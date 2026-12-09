@@ -1,0 +1,25 @@
+{
+  "section": "research",
+  "updated_at": "2026-12-07",
+  "stats": {
+    "topics": 1,
+    "papers": 0,
+    "read": 0,
+    "skimmed": 0
+  },
+  "recent": [
+    {
+      "kind": "topic",
+      "id": "gpu-megakernel",
+      "title": "GPU Megakernel 原理与论文调研",
+      "summary": "围绕 GPU Megakernel 的核心原理、十七年论文脉络、2025–2026 四条技术路线与 2026 下半年反论展开调研；以 27 页中文调研报告为底本生成 survey.html 精读导览，逐节标注报告物理页码。",
+      "href": "topics/gpu-megakernel/survey.html",
+      "updated_at": "2026-12-07",
+      "tags": [
+        "gpu",
+        "megakernel",
+        "systems"
+      ]
+    }
+  ]
+}

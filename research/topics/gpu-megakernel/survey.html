@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MegaKernel 报告精讲 · GPU Megakernel</title>
+  <link rel="stylesheet" href="../../_assets/reading.css" />
+  <style>
+    :root {
+      --mk-blue: #3b82f6;
+      --mk-amber: #f59e0b;
+      --mk-teal: #14b8a6;
+      --mk-rose: #f43f5e;
+      --mk-violet: #8b5cf6;
+      --mk-gray: #a8a29e;
+    }
+
+    .lede {
+      font-size: 16.5px;
+      color: var(--text);
+    }
+
+    .reading-paths {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 18px 0 8px;
+    }
+
+    .path-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .path-card strong {
+      display: block;
+      color: var(--text);
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .path-card code {
+      font-size: 12px;
+    }
+
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .stat b {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      line-height: 1.2;
+      color: var(--text);
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Ledger bars */
+    .ledger {
+      margin: 18px 0;
+      padding: 16px 16px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 148px minmax(0, 1fr) 72px;
+      gap: 10px;
+      align-items: center;
+      margin: 9px 0;
+      font-size: 13px;
+    }
+
+    .bar-row > span:first-child {
+      color: var(--text-muted);
+    }
+
+    .bar-track {
+      height: 13px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .ledger-note {
+      margin: 6px 0 4px;
+      font-size: 12px;
+      color: var(--text-faint);
+    }
+
+    /* Route cards */
+    .route-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    .route-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 17px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .route-kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .route-card h3 {
+      margin: 0 0 8px;
+      font-size: 16.5px;
+    }
+
+    .route-card p {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.65;
+    }
+
+    .route-card .route-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 6px;
+      margin-right: 6px;
+    }
+
+    /* SVG diagram helpers */
+    .figure-box svg {
+      width: 100%;
+      height: auto;
+    }
+
+    svg .s-panel {
+      fill: var(--surface-alt);
+      opacity: 0.4;
+    }
+
+    svg .s-box {
+      fill: var(--surface-alt);
+      stroke: var(--border-strong);
+      stroke-width: 1;
+    }
+
+    svg .s-box-accent {
+      fill: var(--accent-soft);
+      stroke: var(--accent-border);
+      stroke-width: 1;
+    }
+
+    svg .s-box-warm {
+      fill: var(--pdf-bg);
+      stroke: var(--pdf-border);
+      stroke-width: 1;
+    }
+
+    svg .s-box-teal {
+      fill: var(--teal-soft);
+      stroke: var(--teal-border);
+      stroke-width: 1;
+    }
+
+    svg .s-text {
+      fill: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12px;
+    }
+
+    svg .s-small {
+      fill: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+    }
+
+    svg .s-tiny {
+      fill: var(--text-faint);
+      font-family: var(--font-sans);
+      font-size: 9.5px;
+    }
+
+    svg .s-mono {
+      font-family: var(--font-mono);
+    }
+
+    svg .s-line {
+      stroke: var(--border-strong);
+      stroke-width: 1.2;
+      fill: none;
+    }
+
+    svg .s-dash {
+      stroke: var(--text-faint);
+      stroke-width: 1.1;
+      stroke-dasharray: 4 3;
+      fill: none;
+    }
+
+    svg .s-arrow {
+      stroke: #9a938a;
+      stroke-width: 1.3;
+      fill: none;
+      marker-end: url(#mk-arrow);
+    }
+
+    svg .s-arrow2 {
+      stroke: #9a938a;
+      stroke-width: 1.3;
+      fill: none;
+      marker-end: url(#mk-arrow2);
+    }
+
+    .fig-source {
+      display: block;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--text-faint);
+    }
+
+    .matrix td,
+    .matrix th {
+      font-size: 13px;
+    }
+
+    .matrix td:first-child {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .term-table td:first-child {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+
+    .check-ok {
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    .check-warn {
+      color: var(--pdf-text);
+      font-weight: 700;
+    }
+
+    .small-note {
+      font-size: 12.5px;
+      color: var(--text-faint);
+    }
+
+    @media (max-width: 720px) {
+      .bar-row {
+        grid-template-columns: 108px minmax(0, 1fr) 62px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="btn" href="../../index.html">← 总索引</a>
+      <span class="topbar-title">专题 · GPU Megakernel · 报告精讲</span>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="btn" type="button">☾ 深色</button>
+    </div>
+  </header>
+
+  <div class="page-shell">
+    <main class="article">
+      <section class="hero">
+        <div class="hero-eyebrow">
+          <span class="badge-status">专题调研 · 报告精讲</span>
+          <span>底本 27 页 · 覆盖 2009–2026 ·</span>
+          <span>整理于 2026-12-07</span>
+        </div>
+        <h1>把整个模型塞进一个 GPU 内核，然后呢？</h1>
+        <p class="hero-subtitle">
+          对《GPU MegaKernel 原理精讲与核心论文全景调研》的精读导览：为什么“单核推理”曾在 Llama-1B 上快 2.5 倍，
+          又为什么 2026 年下半年的四组实证把问题改写成“在哪里切开”。
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href="#source-map">跳到页码速查</a>
+        </div>
+
+        <div class="tldr-box">
+          <strong>一句话：</strong>MegaKernel 的收益来自“删掉内核边界并把等待搬到片上”，不是来自“融合”两个字本身；
+          当边界成本被 PDL 压到约 645 ns、固定开销又被大 batch 摊薄，单一大内核就会输给“切几刀 + 常规图”。
+        </div>
+      </section>
+
+      <div class="reading-paths">
+        <div class="path-card">
+          <strong>只有 10 分钟</strong>
+          第 1 节（账本）→ 第 3 节（600 µs 拆分）→ 第 6 节（四盆冷水）。
+        </div>
+        <div class="path-card">
+          <strong>要做技术选型</strong>
+          6.1 切分边界 → 6.4 替代范式 → 第 6 节末尾的四范式矩阵。
+        </div>
+        <div class="path-card">
+          <strong>从零入门</strong>
+          第 1 节 → 第 2 节（微架构）→ 第 4 节（历史）→ 第 5 节（四条路线）。
+        </div>
+      </div>
+
+      <p class="small-note">
+        本页按“先算账、再拆机器、再看历史与路线、最后看边界”重排了报告的五个部分；正文中的
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.1</span>
+        一类徽章都指这份 PDF 的物理页码。报告本身是一份二次汇编，第 7 节专门讨论哪些数字可以直接信、哪些要回原文。
+      </p>
+      <p class="small-note">
+        如果你说的“报告”是 Hazy 的 <em>Look Ma, No Bubbles</em> 博客，第 1–3 节与 5.1 节就是它的精讲；
+        本页的底本则是那份 27 页中文调研。
+      </p>
+
+      <h2 id="bill">1. 先算一笔账：decode 时 GPU 到底在等什么</h2>
+
+      <p class="lede">
+        把场景钉死：Llama-3.2-1B，batch=1，BF16，单卡 H100 或 B200 做自回归解码。每生成一个 token，
+        都要把约 1B 参数的权重从 HBM 完整读一遍；算力用得很少，瓶颈在访存带宽。理想状态是权重像传送带一样
+        不停喂进 SM。报告说，这条传送带会被三件事打断。
+      </p>
+
+      <h3>1.1 停顿一：每道工序都要重新开一次机器</h3>
+      <p>
+        vLLM、SGLang 这类框架在 H100 上每生成一个 token，通常要发 280–448 个独立 CUDA kernel；其中
+        RMSNorm、RoPE、KV 写入这类完全不读权重的算子就占了约 158 次。A100 上跑 Llama-3.2-1B 时，
+        仅启动开销就能吃掉总执行时间的 41.8%。即使上了 CUDA Graphs，把 Python/PyTorch 的宿主派发压掉，
+        H100 每个 kernel 边界仍会留下约 1.05–1.3 µs 的空转。报告还引了 Together AI 的剖析：Llama-1B
+        单个下投影算子的 ATen 派发要 37 µs，而它在 GPU 上只算 15 µs。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.1</span>
+      </p>
+
+      <h3>1.2 停顿二：最后一波填不满，整张卡陪着等</h3>
+      <p>
+        传统模型要求前一个 kernel 的所有线程块彻底退场，后一个才能启动。于是当一个算子被切成很多 CTA 时，
+        最后一波往往只剩一小撮，其他 SM 只能空转。报告用的例子是 Llama-1B 的下投影层：512 个 CTA，
+        B200 有 148 个 SM。<span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.1–2</span>
+      </p>
+
+      <p class="math-lead">
+        设 B 为 CTA 总数、S 为 SM 数、W 为波数、r 为末波 CTA 数，则：
+      </p>
+      <!-- MathJax 3.2.2 预渲染 TeX -> SVG（fontCache: local）后内联；file:// 下无运行时依赖。
+      TeX 源：
+        \begin{aligned}
+        B &= 512,\quad S = 148\\
+        W &= \left\lceil \frac{B}{S} \right\rceil = 4\\
+        r &= B - (W-1)\,S = 512 - 3\times 148 = 68\\
+        N_{\mathrm{idle}} &= S - r = 148 - 68 = 80 \quad (54\%)
+        \end{aligned}
+      -->
+      <div class="math-display" role="img" aria-label="B 等于 512，S 等于 148；W 等于 512 除以 148 向上取整，等于 4；r 等于 512 减 3 乘 148，等于 68；空转 SM 数等于 148 减 68，等于 80，约占 54%。">
+        <svg xmlns="http://www.w3.org/2000/svg" width="43.606ex" height="14.251ex" role="img" focusable="false" viewBox="0 -3399.5 19273.7 6299" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><path id="MJX-1-TEX-I-1D435" d="M231 637Q204 637 199 638T194 649Q194 676 205 682Q206 683 335 683Q594 683 608 681Q671 671 713 636T756 544Q756 480 698 429T565 360L555 357Q619 348 660 311T702 219Q702 146 630 78T453 1Q446 0 242 0Q42 0 39 2Q35 5 35 10Q35 17 37 24Q42 43 47 45Q51 46 62 46H68Q95 46 128 49Q142 52 147 61Q150 65 219 339T288 628Q288 635 231 637ZM649 544Q649 574 634 600T585 634Q578 636 493 637Q473 637 451 637T416 636H403Q388 635 384 626Q382 622 352 506Q352 503 351 500L320 374H401Q482 374 494 376Q554 386 601 434T649 544ZM595 229Q595 273 572 302T512 336Q506 337 429 337Q311 337 310 336Q310 334 293 263T258 122L240 52Q240 48 252 48T333 46Q422 46 429 47Q491 54 543 105T595 229Z"></path><path id="MJX-1-TEX-N-3D" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"></path><path id="MJX-1-TEX-N-35" d="M164 157Q164 133 148 117T109 101H102Q148 22 224 22Q294 22 326 82Q345 115 345 210Q345 313 318 349Q292 382 260 382H254Q176 382 136 314Q132 307 129 306T114 304Q97 304 95 310Q93 314 93 485V614Q93 664 98 664Q100 666 102 666Q103 666 123 658T178 642T253 634Q324 634 389 662Q397 666 402 666Q410 666 410 648V635Q328 538 205 538Q174 538 149 544L139 546V374Q158 388 169 396T205 412T256 420Q337 420 393 355T449 201Q449 109 385 44T229 -22Q148 -22 99 32T50 154Q50 178 61 192T84 210T107 214Q132 214 148 197T164 157Z"></path><path id="MJX-1-TEX-N-31" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"></path><path id="MJX-1-TEX-N-32" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"></path><path id="MJX-1-TEX-N-2C" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"></path><path id="MJX-1-TEX-I-1D446" d="M308 24Q367 24 416 76T466 197Q466 260 414 284Q308 311 278 321T236 341Q176 383 176 462Q176 523 208 573T273 648Q302 673 343 688T407 704H418H425Q521 704 564 640Q565 640 577 653T603 682T623 704Q624 704 627 704T632 705Q645 705 645 698T617 577T585 459T569 456Q549 456 549 465Q549 471 550 475Q550 478 551 494T553 520Q553 554 544 579T526 616T501 641Q465 662 419 662Q362 662 313 616T263 510Q263 480 278 458T319 427Q323 425 389 408T456 390Q490 379 522 342T554 242Q554 216 546 186Q541 164 528 137T492 78T426 18T332 -20Q320 -22 298 -22Q199 -22 144 33L134 44L106 13Q83 -14 78 -18T65 -22Q52 -22 52 -14Q52 -11 110 221Q112 227 130 227H143Q149 221 149 216Q149 214 148 207T144 186T142 153Q144 114 160 87T203 47T255 29T308 24Z"></path><path id="MJX-1-TEX-N-34" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"></path><path id="MJX-1-TEX-N-38" d="M70 417T70 494T124 618T248 666Q319 666 374 624T429 515Q429 485 418 459T392 417T361 389T335 371T324 363L338 354Q352 344 366 334T382 323Q457 264 457 174Q457 95 399 37T249 -22Q159 -22 101 29T43 155Q43 263 172 335L154 348Q133 361 127 368Q70 417 70 494ZM286 386L292 390Q298 394 301 396T311 403T323 413T334 425T345 438T355 454T364 471T369 491T371 513Q371 556 342 586T275 624Q268 625 242 625Q201 625 165 599T128 534Q128 511 141 492T167 463T217 431Q224 426 228 424L286 386ZM250 21Q308 21 350 55T392 137Q392 154 387 169T375 194T353 216T330 234T301 253T274 270Q260 279 244 289T218 306L210 311Q204 311 181 294T133 239T107 157Q107 98 150 60T250 21Z"></path><path id="MJX-1-TEX-I-1D44A" d="M436 683Q450 683 486 682T553 680Q604 680 638 681T677 682Q695 682 695 674Q695 670 692 659Q687 641 683 639T661 637Q636 636 621 632T600 624T597 615Q597 603 613 377T629 138L631 141Q633 144 637 151T649 170T666 200T690 241T720 295T759 362Q863 546 877 572T892 604Q892 619 873 628T831 637Q817 637 817 647Q817 650 819 660Q823 676 825 679T839 682Q842 682 856 682T895 682T949 681Q1015 681 1034 683Q1048 683 1048 672Q1048 666 1045 655T1038 640T1028 637Q1006 637 988 631T958 617T939 600T927 584L923 578L754 282Q586 -14 585 -15Q579 -22 561 -22Q546 -22 542 -17Q539 -14 523 229T506 480L494 462Q472 425 366 239Q222 -13 220 -15T215 -19Q210 -22 197 -22Q178 -22 176 -15Q176 -12 154 304T131 622Q129 631 121 633T82 637H58Q51 644 51 648Q52 671 64 683H76Q118 680 176 680Q301 680 313 683H323Q329 677 329 674T327 656Q322 641 318 637H297Q236 634 232 620Q262 160 266 136L501 550L499 587Q496 629 489 632Q483 636 447 637Q428 637 422 639T416 648Q416 650 418 660Q419 664 420 669T421 676T424 680T428 682T436 683Z"></path><path id="MJX-1-TEX-S3-2308" d="M246 -949V1450H571V1388H308V-949H246Z"></path><path id="MJX-1-TEX-S3-2309" d="M11 1388V1450H336V-949H274V1388H11Z"></path><path id="MJX-1-TEX-I-1D45F" d="M21 287Q22 290 23 295T28 317T38 348T53 381T73 411T99 433T132 442Q161 442 183 430T214 408T225 388Q227 382 228 382T236 389Q284 441 347 441H350Q398 441 422 400Q430 381 430 363Q430 333 417 315T391 292T366 288Q346 288 334 299T322 328Q322 376 378 392Q356 405 342 405Q286 405 239 331Q229 315 224 298T190 165Q156 25 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 114 189T154 366Q154 405 128 405Q107 405 92 377T68 316T57 280Q55 278 41 278H27Q21 284 21 287Z"></path><path id="MJX-1-TEX-N-2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path><path id="MJX-1-TEX-N-28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path><path id="MJX-1-TEX-N-29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path><path id="MJX-1-TEX-N-33" d="M127 463Q100 463 85 480T69 524Q69 579 117 622T233 665Q268 665 277 664Q351 652 390 611T430 522Q430 470 396 421T302 350L299 348Q299 347 308 345T337 336T375 315Q457 262 457 175Q457 96 395 37T238 -22Q158 -22 100 21T42 130Q42 158 60 175T105 193Q133 193 151 175T169 130Q169 119 166 110T159 94T148 82T136 74T126 70T118 67L114 66Q165 21 238 21Q293 21 321 74Q338 107 338 175V195Q338 290 274 322Q259 328 213 329L171 330L168 332Q166 335 166 348Q166 366 174 366Q202 366 232 371Q266 376 294 413T322 525V533Q322 590 287 612Q265 626 240 626Q208 626 181 615T143 592T132 580H135Q138 579 143 578T153 573T165 566T175 555T183 540T186 520Q186 498 172 481T127 463Z"></path><path id="MJX-1-TEX-N-D7" d="M630 29Q630 9 609 9Q604 9 587 25T493 118L389 222L284 117Q178 13 175 11Q171 9 168 9Q160 9 154 15T147 29Q147 36 161 51T255 146L359 250L255 354Q174 435 161 449T147 471Q147 480 153 485T168 490Q173 490 175 489Q178 487 284 383L389 278L493 382Q570 459 587 475T609 491Q630 491 630 471Q630 464 620 453T522 355L418 250L522 145Q606 61 618 48T630 29Z"></path><path id="MJX-1-TEX-N-36" d="M42 313Q42 476 123 571T303 666Q372 666 402 630T432 550Q432 525 418 510T379 495Q356 495 341 509T326 548Q326 592 373 601Q351 623 311 626Q240 626 194 566Q147 500 147 364L148 360Q153 366 156 373Q197 433 263 433H267Q313 433 348 414Q372 400 396 374T435 317Q456 268 456 210V192Q456 169 451 149Q440 90 387 34T253 -22Q225 -22 199 -14T143 16T92 75T56 172T42 313ZM257 397Q227 397 205 380T171 335T154 278T148 216Q148 133 160 97T198 39Q222 21 251 21Q302 21 329 59Q342 77 347 104T352 209Q352 289 347 316T329 361Q302 397 257 397Z"></path><path id="MJX-1-TEX-I-1D441" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"></path><path id="MJX-1-TEX-N-69" d="M69 609Q69 637 87 653T131 669Q154 667 171 652T188 609Q188 579 171 564T129 549Q104 549 87 564T69 609ZM247 0Q232 3 143 3Q132 3 106 3T56 1L34 0H26V46H42Q70 46 91 49Q100 53 102 60T104 102V205V293Q104 345 102 359T88 378Q74 385 41 385H30V408Q30 431 32 431L42 432Q52 433 70 434T106 436Q123 437 142 438T171 441T182 442H185V62Q190 52 197 50T232 46H255V0H247Z"></path><path id="MJX-1-TEX-N-64" d="M376 495Q376 511 376 535T377 568Q377 613 367 624T316 637H298V660Q298 683 300 683L310 684Q320 685 339 686T376 688Q393 689 413 690T443 693T454 694H457V390Q457 84 458 81Q461 61 472 55T517 46H535V0Q533 0 459 -5T380 -11H373V44L365 37Q307 -11 235 -11Q158 -11 96 50T34 215Q34 315 97 378T244 442Q319 442 376 393V495ZM373 342Q328 405 260 405Q211 405 173 369Q146 341 139 305T131 211Q131 155 138 120T173 59Q203 26 251 26Q322 26 373 103V342Z"></path><path id="MJX-1-TEX-N-6C" d="M42 46H56Q95 46 103 60V68Q103 77 103 91T103 124T104 167T104 217T104 272T104 329Q104 366 104 407T104 482T104 542T103 586T103 603Q100 622 89 628T44 637H26V660Q26 683 28 683L38 684Q48 685 67 686T104 688Q121 689 141 690T171 693T182 694H185V379Q185 62 186 60Q190 52 198 49Q219 46 247 46H263V0H255L232 1Q209 2 183 2T145 3T107 3T57 1L34 0H26V46H42Z"></path><path id="MJX-1-TEX-N-65" d="M28 218Q28 273 48 318T98 391T163 433T229 448Q282 448 320 430T378 380T406 316T415 245Q415 238 408 231H126V216Q126 68 226 36Q246 30 270 30Q312 30 342 62Q359 79 369 104L379 128Q382 131 395 131H398Q415 131 415 121Q415 117 412 108Q393 53 349 21T250 -11Q155 -11 92 58T28 218ZM333 275Q322 403 238 411H236Q228 411 220 410T195 402T166 381T143 340T127 274V267H333V275Z"></path><path id="MJX-1-TEX-N-30" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"></path><path id="MJX-1-TEX-N-25" d="M465 605Q428 605 394 614T340 632T319 641Q332 608 332 548Q332 458 293 403T202 347Q145 347 101 402T56 548Q56 637 101 693T202 750Q241 750 272 719Q359 642 464 642Q580 642 650 732Q662 748 668 749Q670 750 673 750Q682 750 688 743T693 726Q178 -47 170 -52Q166 -56 160 -56Q147 -56 142 -45Q137 -36 142 -27Q143 -24 363 304Q469 462 525 546T581 630Q528 605 465 605ZM207 385Q235 385 263 427T292 548Q292 617 267 664T200 712Q193 712 186 709T167 698T147 668T134 615Q132 595 132 548V527Q132 436 165 403Q183 385 203 385H207ZM500 146Q500 234 544 290T647 347Q699 347 737 292T776 146T737 0T646 -56Q590 -56 545 0T500 146ZM651 -18Q679 -18 707 24T736 146Q736 215 711 262T644 309Q637 309 630 306T611 295T591 265T578 212Q577 200 577 146V124Q577 -18 647 -18H651Z"></path></defs><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mtable"><g data-mml-node="mtr" transform="translate(0,2649.5)"><g data-mml-node="mtd" transform="translate(1227.3,0)"><g data-mml-node="mi"><use data-c="1D435" xlink:href="#MJX-1-TEX-I-1D435"></use></g></g><g data-mml-node="mtd" transform="translate(1986.3,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(1333.6,0)"><use data-c="35" xlink:href="#MJX-1-TEX-N-35"></use><use data-c="31" xlink:href="#MJX-1-TEX-N-31" transform="translate(500,0)"></use><use data-c="32" xlink:href="#MJX-1-TEX-N-32" transform="translate(1000,0)"></use></g><g data-mml-node="mo" transform="translate(2833.6,0)"><use data-c="2C" xlink:href="#MJX-1-TEX-N-2C"></use></g><g data-mml-node="mstyle" transform="translate(3111.6,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(4278.2,0)"><use data-c="1D446" xlink:href="#MJX-1-TEX-I-1D446"></use></g><g data-mml-node="mo" transform="translate(5201,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(6256.8,0)"><use data-c="31" xlink:href="#MJX-1-TEX-N-31"></use><use data-c="34" xlink:href="#MJX-1-TEX-N-34" transform="translate(500,0)"></use><use data-c="38" xlink:href="#MJX-1-TEX-N-38" transform="translate(1000,0)"></use></g></g></g><g data-mml-node="mtr" transform="translate(0,650)"><g data-mml-node="mtd" transform="translate(938.3,0)"><g data-mml-node="mi"><use data-c="1D44A" xlink:href="#MJX-1-TEX-I-1D44A"></use></g></g><g data-mml-node="mtd" transform="translate(1986.3,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mrow" transform="translate(1333.6,0)"><g data-mml-node="mo" transform="translate(0 -0.5)"><use data-c="2308" xlink:href="#MJX-1-TEX-S3-2308"></use></g><g data-mml-node="mfrac" transform="translate(583,0)"><g data-mml-node="mi" transform="translate(220,676)"><use data-c="1D435" xlink:href="#MJX-1-TEX-I-1D435"></use></g><g data-mml-node="mi" transform="translate(277,-686)"><use data-c="1D446" xlink:href="#MJX-1-TEX-I-1D446"></use></g><rect width="959" height="60" x="120" y="220"></rect></g><g data-mml-node="mo" transform="translate(1782,0) translate(0 -0.5)"><use data-c="2309" xlink:href="#MJX-1-TEX-S3-2309"></use></g></g><g data-mml-node="mo" transform="translate(3976.3,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(5032.1,0)"><use data-c="34" xlink:href="#MJX-1-TEX-N-34"></use></g></g></g><g data-mml-node="mtr" transform="translate(0,-1349.5)"><g data-mml-node="mtd" transform="translate(1535.3,0)"><g data-mml-node="mi"><use data-c="1D45F" xlink:href="#MJX-1-TEX-I-1D45F"></use></g></g><g data-mml-node="mtd" transform="translate(1986.3,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mi" transform="translate(1333.6,0)"><use data-c="1D435" xlink:href="#MJX-1-TEX-I-1D435"></use></g><g data-mml-node="mo" transform="translate(2314.8,0)"><use data-c="2212" xlink:href="#MJX-1-TEX-N-2212"></use></g><g data-mml-node="mo" transform="translate(3315,0)"><use data-c="28" xlink:href="#MJX-1-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(3704,0)"><use data-c="1D44A" xlink:href="#MJX-1-TEX-I-1D44A"></use></g><g data-mml-node="mo" transform="translate(4974.2,0)"><use data-c="2212" xlink:href="#MJX-1-TEX-N-2212"></use></g><g data-mml-node="mn" transform="translate(5974.4,0)"><use data-c="31" xlink:href="#MJX-1-TEX-N-31"></use></g><g data-mml-node="mo" transform="translate(6474.4,0)"><use data-c="29" xlink:href="#MJX-1-TEX-N-29"></use></g><g data-mml-node="mstyle" transform="translate(6863.4,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(7030.4,0)"><use data-c="1D446" xlink:href="#MJX-1-TEX-I-1D446"></use></g><g data-mml-node="mo" transform="translate(7953.2,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(9009,0)"><use data-c="35" xlink:href="#MJX-1-TEX-N-35"></use><use data-c="31" xlink:href="#MJX-1-TEX-N-31" transform="translate(500,0)"></use><use data-c="32" xlink:href="#MJX-1-TEX-N-32" transform="translate(1000,0)"></use></g><g data-mml-node="mo" transform="translate(10731.2,0)"><use data-c="2212" xlink:href="#MJX-1-TEX-N-2212"></use></g><g data-mml-node="mn" transform="translate(11731.4,0)"><use data-c="33" xlink:href="#MJX-1-TEX-N-33"></use></g><g data-mml-node="mo" transform="translate(12453.7,0)"><use data-c="D7" xlink:href="#MJX-1-TEX-N-D7"></use></g><g data-mml-node="mn" transform="translate(13453.9,0)"><use data-c="31" xlink:href="#MJX-1-TEX-N-31"></use><use data-c="34" xlink:href="#MJX-1-TEX-N-34" transform="translate(500,0)"></use><use data-c="38" xlink:href="#MJX-1-TEX-N-38" transform="translate(1000,0)"></use></g><g data-mml-node="mo" transform="translate(15231.7,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(16287.4,0)"><use data-c="36" xlink:href="#MJX-1-TEX-N-36"></use><use data-c="38" xlink:href="#MJX-1-TEX-N-38" transform="translate(500,0)"></use></g></g></g><g data-mml-node="mtr" transform="translate(0,-2649.5)"><g data-mml-node="mtd"><g data-mml-node="msub"><g data-mml-node="mi"><use data-c="1D441" xlink:href="#MJX-1-TEX-I-1D441"></use></g><g data-mml-node="TeXAtom" transform="translate(836,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use data-c="69" xlink:href="#MJX-1-TEX-N-69"></use><use data-c="64" xlink:href="#MJX-1-TEX-N-64" transform="translate(278,0)"></use><use data-c="6C" xlink:href="#MJX-1-TEX-N-6C" transform="translate(834,0)"></use><use data-c="65" xlink:href="#MJX-1-TEX-N-65" transform="translate(1112,0)"></use></g></g></g></g></g><g data-mml-node="mtd" transform="translate(1986.3,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mi" transform="translate(1333.6,0)"><use data-c="1D446" xlink:href="#MJX-1-TEX-I-1D446"></use></g><g data-mml-node="mo" transform="translate(2200.8,0)"><use data-c="2212" xlink:href="#MJX-1-TEX-N-2212"></use></g><g data-mml-node="mi" transform="translate(3201,0)"><use data-c="1D45F" xlink:href="#MJX-1-TEX-I-1D45F"></use></g><g data-mml-node="mo" transform="translate(3929.8,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(4985.6,0)"><use data-c="31" xlink:href="#MJX-1-TEX-N-31"></use><use data-c="34" xlink:href="#MJX-1-TEX-N-34" transform="translate(500,0)"></use><use data-c="38" xlink:href="#MJX-1-TEX-N-38" transform="translate(1000,0)"></use></g><g data-mml-node="mo" transform="translate(6707.8,0)"><use data-c="2212" xlink:href="#MJX-1-TEX-N-2212"></use></g><g data-mml-node="mn" transform="translate(7708,0)"><use data-c="36" xlink:href="#MJX-1-TEX-N-36"></use><use data-c="38" xlink:href="#MJX-1-TEX-N-38" transform="translate(500,0)"></use></g><g data-mml-node="mo" transform="translate(8985.8,0)"><use data-c="3D" xlink:href="#MJX-1-TEX-N-3D"></use></g><g data-mml-node="mn" transform="translate(10041.6,0)"><use data-c="38" xlink:href="#MJX-1-TEX-N-38"></use><use data-c="30" xlink:href="#MJX-1-TEX-N-30" transform="translate(500,0)"></use></g><g data-mml-node="mstyle" transform="translate(11041.6,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(12041.6,0)"><use data-c="28" xlink:href="#MJX-1-TEX-N-28"></use></g><g data-mml-node="mn" transform="translate(12430.6,0)"><use data-c="35" xlink:href="#MJX-1-TEX-N-35"></use><use data-c="34" xlink:href="#MJX-1-TEX-N-34" transform="translate(500,0)"></use></g><g data-mml-node="mi" transform="translate(13430.6,0)"><use data-c="25" xlink:href="#MJX-1-TEX-N-25"></use></g><g data-mml-node="mo" transform="translate(14263.6,0)"><use data-c="29" xlink:href="#MJX-1-TEX-N-29"></use></g></g></g></g></g></g></svg>
+      </div>
+
+      <p>
+        这不是“算力不够”，是“排班排不满”。报告称之为波次量化（wave quantization）：大部分 SM 早早完工，
+        却要等最慢的那一批 CTA 结束，才能一起跨过 kernel 边界。
+      </p>
+
+      <h3>1.3 停顿三：中间值在 HBM 与 SM 之间来回搬</h3>
+      <p>
+        不同 kernel 之间不能保留寄存器和共享内存，每个算子的中间激活必须写回 HBM，再由下一个 kernel 读出来。
+        报告引用的测算是：仅无权重算子在 HBM 与 SMEM 之间搬运中间值，就占每 token 解码延迟的约 20%；
+        新 kernel 启动后还要等第一批权重从 HBM 到达，关键路径又被拉长一截。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.2</span>
+      </p>
+
+      <div class="callout callout-insight">
+        <p class="callout-title">把三笔账加在一起</p>
+        <p>
+          慢的不是矩阵乘，而是“启动—尾波—搬运”三次等待。MegaKernel 的思路因此很直接：只启动一次，
+          让 CTA 常驻，把调度器搬进 GPU，用片上的页、原子计数器和异步拷贝把这三段等待接起来。
+        </p>
+      </div>
+
+            <p class="small-note">
+        读图约定：把 SM 想成工位、CTA 想成工件。横轴是时间，纵轴是 4 个 SM（GPU 计算单元，示意）；
+        每个小条是一个 CTA（线程块）；A–D 代表四类算子（真实模型约 100 个算子，这里只画 4 类）。
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 860 500" role="img" aria-labelledby="fig1-title fig1-desc">
+          <title id="fig1-title">传统单算子、PDL 与持久化 MegaKernel 的时间线对比</title>
+          <desc id="fig1-desc">横轴是时间，纵轴是四个 SM。传统模式中，算子 A 有六个 CTA，最后一波只剩两个，两个 SM 空转，所有 CTA 退场后 B 才能启动；PDL 让 B 的 CTA 提前占用空出的 SM 预热，但数据仍要等 A；持久化 MegaKernel 让同一批 CTA 不退出，A、B、C、D 连续执行，用原子计数器逐块放行。</desc>
+
+          <!-- legend -->
+          <text x="90" y="18" class="s-tiny">图例</text>
+          <rect x="130" y="8" width="10" height="10" fill="#3b82f6" rx="2" />
+          <text x="146" y="18" class="s-tiny">A RMSNorm</text>
+          <rect x="230" y="8" width="10" height="10" fill="#14b8a6" rx="2" />
+          <text x="246" y="18" class="s-tiny">B QKV</text>
+          <rect x="305" y="8" width="10" height="10" fill="#8b5cf6" rx="2" />
+          <text x="321" y="18" class="s-tiny">C Attention</text>
+          <rect x="415" y="8" width="10" height="10" fill="#f59e0b" rx="2" />
+          <text x="431" y="18" class="s-tiny">D MLP</text>
+          <rect x="490" y="8" width="10" height="10" fill="#d6d3d1" rx="2" />
+          <text x="506" y="18" class="s-tiny">空闲</text>
+          <text x="570" y="18" class="s-tiny">每小条 = 1 个 CTA；纵轴 = 4 个 SM（示意）</text>
+
+          <!-- panel 1: traditional -->
+          <text x="8" y="38" class="s-tiny">时间 →</text>
+          <text x="8" y="92" class="s-text">传统</text>
+          <text x="8" y="108" class="s-small">kernel-per-op</text>
+          <text x="104" y="63" class="s-tiny" text-anchor="end">SM0</text>
+          <text x="104" y="81" class="s-tiny" text-anchor="end">SM1</text>
+          <text x="104" y="99" class="s-tiny" text-anchor="end">SM2</text>
+          <text x="104" y="117" class="s-tiny" text-anchor="end">SM3</text>
+          <rect x="110" y="42" width="720" height="110" class="s-panel" rx="6" />
+          <text x="215" y="36" class="s-small" text-anchor="middle">A</text>
+          <text x="345" y="36" class="s-small" text-anchor="middle">A 的最后一波</text>
+          <text x="475" y="36" class="s-small" text-anchor="middle">B</text>
+          <text x="610" y="36" class="s-small" text-anchor="middle">C</text>
+          <text x="745" y="36" class="s-small" text-anchor="middle">D</text>
+          <rect x="120" y="54" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="72" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="90" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="108" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="54" width="70" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="72" width="70" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="90" width="70" height="12" fill="#d6d3d1" opacity="0.9" rx="2" />
+          <rect x="310" y="108" width="70" height="12" fill="#d6d3d1" opacity="0.9" rx="2" />
+          <text x="345" y="99" class="s-tiny" text-anchor="middle" style="fill:#3f3a35">空转</text>
+          <rect x="400" y="54" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="400" y="72" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="400" y="90" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="400" y="108" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="560" y="54" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="560" y="72" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="560" y="90" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="560" y="108" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="670" y="54" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="670" y="72" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="670" y="90" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="670" y="108" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <line x1="390" y1="44" x2="390" y2="150" class="s-dash" />
+          <text x="110" y="166" class="s-small">① 全局栅栏：A 的最后一波只剩 2 个 CTA，2 个 SM 空转；A 全部退场后 B 才能启动。</text>
+
+          <!-- panel 2: PDL -->
+          <text x="8" y="240" class="s-text">PDL</text>
+          <text x="8" y="256" class="s-small">提前启动</text>
+          <rect x="110" y="190" width="720" height="110" class="s-panel" rx="6" />
+          <text x="215" y="184" class="s-small" text-anchor="middle">A</text>
+          <text x="345" y="184" class="s-small" text-anchor="middle">B 预热</text>
+          <text x="475" y="184" class="s-small" text-anchor="middle">B</text>
+          <text x="610" y="184" class="s-small" text-anchor="middle">C</text>
+          <text x="745" y="184" class="s-small" text-anchor="middle">D</text>
+          <rect x="120" y="202" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="220" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="238" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="256" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="202" width="70" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="220" width="70" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="238" width="70" height="12" fill="#14b8a6" opacity="0.35" rx="2" stroke="#0f766e" stroke-dasharray="3 2" />
+          <rect x="310" y="256" width="70" height="12" fill="#14b8a6" opacity="0.35" rx="2" stroke="#0f766e" stroke-dasharray="3 2" />
+          <rect x="400" y="202" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="400" y="220" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="400" y="238" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="400" y="256" width="150" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="560" y="202" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="560" y="220" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="560" y="238" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="560" y="256" width="100" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="670" y="202" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="670" y="220" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="670" y="238" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="670" y="256" width="150" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <line x1="390" y1="192" x2="390" y2="298" class="s-dash" />
+          <text x="110" y="314" class="s-small">② PDL：B 的 CTA 提前占住 A 尾波空出的 SM，但还不能读 A 的结果；栅栏仍在。</text>
+
+          <!-- panel 3: persistent mega-kernel -->
+          <text x="8" y="388" class="s-text">持久 MK</text>
+          <text x="8" y="404" class="s-small">一次启动</text>
+          <rect x="110" y="338" width="720" height="110" class="s-panel" rx="6" />
+          <text x="215" y="332" class="s-small" text-anchor="middle">A</text>
+          <text x="400" y="332" class="s-small" text-anchor="middle">B</text>
+          <text x="565" y="332" class="s-small" text-anchor="middle">C</text>
+          <text x="730" y="332" class="s-small" text-anchor="middle">D</text>
+          <rect x="120" y="350" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="368" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="386" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="120" y="404" width="190" height="12" fill="#3b82f6" opacity="0.8" rx="2" />
+          <rect x="310" y="350" width="180" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="310" y="368" width="180" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="310" y="386" width="180" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="310" y="404" width="180" height="12" fill="#14b8a6" opacity="0.8" rx="2" />
+          <rect x="490" y="350" width="150" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="490" y="368" width="150" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="490" y="386" width="150" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="490" y="404" width="150" height="12" fill="#8b5cf6" opacity="0.75" rx="2" />
+          <rect x="640" y="350" width="180" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="640" y="368" width="180" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="640" y="386" width="180" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <rect x="640" y="404" width="180" height="12" fill="#f59e0b" opacity="0.8" rx="2" />
+          <line x1="310" y1="340" x2="310" y2="446" class="s-dash" />
+          <line x1="490" y1="340" x2="490" y2="446" class="s-dash" />
+          <line x1="640" y1="340" x2="640" y2="446" class="s-dash" />
+          <text x="110" y="462" class="s-small">③ 同一批 CTA 不退出；A 算完一块就原子加一，B 就绪一块就跑一块。</text>
+        </svg>
+        <div class="figure-caption">
+          三种范式跑同一个四算子小模型。上：A 有 6 个 CTA，第一波占满 4 个 SM，第二波只剩 2 个，
+          SM2/SM3 空转；A 全部退场后 B 才能启动。中：PDL 让 B 的 CTA 提前占住 A 尾波空出的 SM 预热，
+          但数据仍要等 A 写完。下：只发 4 个 CTA（每 SM 一个），同一批 CTA 不退出，A→B→C→D 连续跑，原子计数器逐块放行。
+        </div>
+        <span class="fig-source">依据报告 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.2</span> 重绘；真实规模（512 个 CTA / 148 个 SM，末波 68 个，80 个 SM 空转）见 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.1–2</span>。</span>
+      </div>
+
+      <h2 id="machine">2. 拆开内核：让 CTA 不退出，靠的是哪四件事</h2>
+
+      <p class="lede">
+        删掉边界，等于把调度器搬进 GPU。报告把现代 LLM MegaKernel 的做法拆成四件事（p.2–3）。
+        理解这四件事，比记住“megakernel”这个词有用得多。
+      </p>
+
+      <h3>2.1 常驻 CTA 与片上解释器 / 任务图</h3>
+      <p>
+        只发刚好填满 SM 的线程块：H100 132 个，B200 148 个，整个推理周期不退出。每个 SM 跑一个轻量主循环。
+        Hazy 的 Llama-1B 内核把它做成“片上虚拟机”：Python 端把约 100 个算子排成 7 类静态融合指令
+        （RMSNorm+QKV+RoPE、Attention、UpGate+SiLU 等），SM 顺序消费，指令流可以跨数百次前向复用。
+        MPK 则把 SM 分成 worker 与 scheduler warp（每 SM 4 个），用事件驱动的任务图去中心化派发。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.2</span>
+      </p>
+
+      <h3>2.2 Warp 特化与现代异步原语</h3>
+      <p>
+        一个 CTA 里，少数生产者线程用 TMA 按张量描述符异步搬 1D–5D 数据块，用 mbarrier 通知“到了”；
+        消费者 warpgroup 用 WGMMA 算。setmaxnreg 在每 SM 65,536 个 32 位寄存器里动态分账：生产者可以压到
+        40 个/线程，把额度让给消费者。到了 Blackwell（SM100），每 SM 多出 256 KB 的 TMEM 放 tcgen05.mma
+        的累加器，mma 由单线程代表整个 CTA 发射，cta_group::2 还能让两个 SM 拼 256 行的大块矩阵。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.2–3</span>
+      </p>
+
+      <h3>2.3 页式共享内存与跨算子权重重取</h3>
+      <p>
+        H100 每 SM 约 228 KiB 共享内存，报告说 Hazy 在其中划了 13 个 16 KiB 的固定页（剩余区域放指令参数）。
+        每条指令执行前向解释器申请页面来缓存权重，算完、写出，立刻释放；解释器把空页交给下一条指令的加载线程
+        异步预取。这样“算完就腾地方，下一批已经在路上”，不必等整个算子结束再加载下一层。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.3</span>
+      </p>
+
+      <h3>2.4 原子计数器：跨 SM 的细粒度放行</h3>
+      <p>
+        内核不退出，就不需要全局栅栏。做法是在全局内存里放一组初始为 0 的整数：生产者每完成一个局部输出块，
+        就原子加一；消费者轮询到目标计数就开工。报告举的例子是 MLP：把中间状态切成 4 块、配 4 个计数器，
+        Down 投影不必等整个 Up/Gate 结束，可以“就绪一块、抢跑一块”。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.3</span>
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 860 330" role="img" aria-labelledby="fig2-title">
+          <title id="fig2-title">一个 SM 内的持久内核数据流</title>
+          <defs>
+            <marker id="mk-arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#9a938a" />
+            </marker>
+          </defs>
+
+          <rect x="16" y="126" width="112" height="70" class="s-box" rx="6" />
+          <text x="72" y="154" class="s-text" text-anchor="middle">HBM</text>
+          <text x="72" y="172" class="s-small" text-anchor="middle">权重 / KV</text>
+
+          <rect x="164" y="132" width="124" height="58" class="s-box-accent" rx="6" />
+          <text x="226" y="156" class="s-text" text-anchor="middle">TMA 生产者</text>
+          <text x="226" y="173" class="s-small" text-anchor="middle">1–5D 异步搬运</text>
+
+          <rect x="324" y="88" width="180" height="146" class="s-box" rx="6" />
+          <text x="414" y="108" class="s-text" text-anchor="middle">SMEM 页池</text>
+          <g>
+            <rect x="340" y="120" width="30" height="18" fill="#93c5fd" opacity="0.8" rx="2" />
+            <rect x="376" y="120" width="30" height="18" fill="#93c5fd" opacity="0.8" rx="2" />
+            <rect x="412" y="120" width="30" height="18" fill="#93c5fd" opacity="0.8" rx="2" />
+            <rect x="448" y="120" width="30" height="18" fill="#e5e7eb" rx="2" />
+            <rect x="340" y="146" width="30" height="18" fill="#93c5fd" opacity="0.8" rx="2" />
+            <rect x="376" y="146" width="30" height="18" fill="#93c5fd" opacity="0.8" rx="2" />
+            <rect x="412" y="146" width="30" height="18" fill="#e5e7eb" rx="2" />
+            <rect x="448" y="146" width="30" height="18" fill="#e5e7eb" rx="2" />
+            <rect x="340" y="172" width="30" height="18" fill="#93c5fd" opacity="0.8" rx="2" />
+            <rect x="376" y="172" width="30" height="18" fill="#e5e7eb" rx="2" />
+            <rect x="412" y="172" width="30" height="18" fill="#e5e7eb" rx="2" />
+            <rect x="448" y="172" width="30" height="18" fill="#e5e7eb" rx="2" />
+          </g>
+          <text x="414" y="214" class="s-small" text-anchor="middle">13 × 16 KiB，按需申请 / 释放</text>
+
+          <rect x="540" y="102" width="158" height="72" class="s-box-teal" rx="6" />
+          <text x="619" y="126" class="s-text" text-anchor="middle">消费者 warpgroup</text>
+          <text x="619" y="144" class="s-small" text-anchor="middle">WGMMA / tcgen05</text>
+          <text x="619" y="160" class="s-small" text-anchor="middle">accumulator in registers</text>
+
+          <rect x="540" y="222" width="158" height="46" class="s-box" rx="6" />
+          <text x="619" y="241" class="s-text" text-anchor="middle">激活写出</text>
+          <text x="619" y="257" class="s-small" text-anchor="middle">global buffer</text>
+
+          <rect x="330" y="222" width="168" height="46" class="s-box-warm" rx="6" />
+          <text x="414" y="241" class="s-text" text-anchor="middle">原子计数器</text>
+          <text x="414" y="257" class="s-small" text-anchor="middle">每块 +1，消费者轮询</text>
+
+          <rect x="330" y="28" width="168" height="40" class="s-box-accent" rx="6" />
+          <text x="414" y="53" class="s-text" text-anchor="middle">解释器主循环</text>
+
+          <rect x="724" y="222" width="112" height="46" class="s-box" rx="6" />
+          <text x="780" y="241" class="s-text" text-anchor="middle">下一个 SM</text>
+          <text x="780" y="257" class="s-small" text-anchor="middle">或 decoder</text>
+
+          <line x1="128" y1="161" x2="158" y2="161" class="s-arrow2" />
+          <line x1="288" y1="161" x2="318" y2="161" class="s-arrow2" />
+          <line x1="504" y1="161" x2="534" y2="140" class="s-arrow2" />
+          <line x1="619" y1="174" x2="619" y2="216" class="s-arrow2" />
+          <line x1="540" y1="245" x2="504" y2="245" class="s-arrow2" />
+          <path d="M414,268 L414,292 L780,292 L780,274" class="s-arrow2" />
+          <line x1="414" y1="68" x2="414" y2="82" class="s-arrow2" />
+          <line x1="414" y1="82" x2="388" y2="88" class="s-arrow2" />
+          <line x1="440" y1="68" x2="440" y2="84" class="s-arrow2" />
+        </svg>
+        <div class="figure-caption">
+          一个 SM 内的数据流：TMA 生产者把权重从 HBM 搬进页池，消费者用张量核心计算，写出激活并更新原子计数器；
+          解释器按页的空闲情况安排下一条指令的预取。依据报告 p.2–3 重绘，简化示意。
+        </div>
+      </div>
+
+      <div class="callout callout-caution">
+        <p class="callout-title">别把这四件事当成一个整体</p>
+        <p>
+          它们可以拆开用：PDL 只借了“提前启动”，MegaOps 只借了“跨流 + tile 信号量”，ClusterFusion 只借了
+          DSMEM 集群融合。看到一篇论文声称 megakernel，先问它到底动了哪一件、在哪一层动。
+        </p>
+      </div>
+
+      <h2 id="ledger">3. 600 微秒的账本：瓶颈会搬家</h2>
+
+      <p class="lede">
+        报告里最值得反复看的是 p.4 的 600 µs 拆解。它把“大内核很快”拆成一笔明细账，也顺手解释了为什么
+        这套范式在 2026 年会遇到麻烦。
+      </p>
+
+      <div class="ledger" role="img" aria-label="B200 上 Llama-1B 单次前向约 600 微秒的耗时构成">
+        <div class="bar-row">
+          <span>跨 SM 激活 + 原子</span>
+          <div class="bar-track"><div class="bar-fill" style="width:41.7%; background: var(--mk-amber);"></div></div>
+          <span class="bar-val">250 µs · 41.7%</span>
+        </div>
+        <div class="bar-row">
+          <span>计算（95% 为 GEMV）</span>
+          <div class="bar-track"><div class="bar-fill" style="width:33.3%; background: var(--mk-blue);"></div></div>
+          <span class="bar-val">200 µs · 33.3%</span>
+        </div>
+        <div class="bar-row">
+          <span>解释器调度</span>
+          <div class="bar-track"><div class="bar-fill" style="width:13.3%; background: var(--mk-gray);"></div></div>
+          <span class="bar-val">80 µs · 13.3%</span>
+        </div>
+        <div class="bar-row">
+          <span>mbarrier 栅栏</span>
+          <div class="bar-track"><div class="bar-fill" style="width:6.7%; background: var(--mk-violet);"></div></div>
+          <span class="bar-val">40 µs · 6.7%</span>
+        </div>
+        <div class="bar-row">
+          <span>等待权重（预取后）</span>
+          <div class="bar-track"><div class="bar-fill" style="width:5%; background: var(--mk-teal);"></div></div>
+          <span class="bar-val">30 µs · 5.0%</span>
+        </div>
+        <div class="ledger-note">B200，Llama-1B，单次前向约 600 µs；数据取自报告 p.4 的双面板图。 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.4</span></div>
+      </div>
+
+      <p>
+        账本的读法：跨 SM 的激活传递与原子操作 250 µs，比真正的计算 200 µs 还多。报告的解释是，每条指令的跨 SM
+        依赖要付两次加载延迟（查就绪、读激活）和两次存储延迟（写激活、标就绪）；按每次约 500 ns 算，
+        约 100 条指令、每条 4 次延迟，合计约 200 µs；再加全局原子操作约 50 µs。mbarrier 即使已就绪，
+        每次仍要约 60 ns，累计 40 µs。权重预取把“等权重”压到 30 µs，其中 40% 来自最大、最同质的 LM Head。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.4</span>
+      </p>
+
+      <div class="callout callout-insight">
+        <p class="callout-title">融合把“等权重”换成了“等激活”</p>
+        <p>
+          当同步成本超过计算成本，单内核的账本就开始不划算。这不是说融合没用，而是说收益的上限被“跨 SM 交接”
+          卡住了；后面第 6 节的所有反论，本质上都在算这笔交接账。
+        </p>
+      </div>
+
+      <h3>3.1 与 PDL 的对照：边界成本被抹平了</h3>
+      <p>
+        报告引 Together AI 的基准：CUDA Graph + PDL 的跨 kernel 边界，H100 645 ns、B200 642 ns；
+        MegaKernel 的纯软件网格同步是 646 ns / 795 ns。H100 上几乎打平，B200 上慢 153 ns（约 24%）。
+        报告据此下结论：单就“消除边界延迟”这件事，软件网格同步已经不再占优。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.4–5</span>
+      </p>
+      <p>
+        这句话的边界要看清：它否定的是“省边界”这一项收益，不否定“提前加载 / 重叠”的收益。后者才是
+        2026 年争论的核心，也是第 6.2 节 PDL 消融实验要回答的问题。
+      </p>
+
+      <h2 id="history">4. 十七年：同一套想法，为什么时灵时不灵</h2>
+
+      <p class="lede">
+        报告用“十七年螺旋”讲历史，真正想回答的是一个工程问题：同一套常驻内核，为什么在光追里被判定“有害”，
+        在 RNN 里却能快 30 倍？
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 860 250" role="img" aria-labelledby="fig3-title">
+          <title id="fig3-title">MegaKernel 相关工作的十七年时间线</title>
+          <line x1="40" y1="128" x2="818" y2="128" class="s-line" />
+          <path d="M818,128 l-8,-4 v8 z" fill="#9a938a" />
+          <text x="40" y="146" class="s-tiny">2009</text>
+          <text x="742" y="146" class="s-tiny">2026</text>
+
+          <line x1="76" y1="124" x2="76" y2="132" class="s-line" />
+          <line x1="210" y1="124" x2="210" y2="132" class="s-line" />
+          <line x1="340" y1="124" x2="340" y2="132" class="s-line" />
+          <line x1="456" y1="124" x2="456" y2="132" class="s-line" />
+          <line x1="620" y1="124" x2="620" y2="132" class="s-line" />
+          <line x1="762" y1="124" x2="762" y2="132" class="s-line" />
+
+          <!-- above -->
+          <rect x="40" y="42" width="150" height="66" class="s-box-accent" rx="6" />
+          <text x="52" y="60" class="s-mono" font-size="10">2009 HPG</text>
+          <text x="52" y="76" class="s-text">持久线程做光追</text>
+          <text x="52" y="92" class="s-small">1.5–2×，达理想 80–85%</text>
+          <line x1="115" y1="108" x2="115" y2="122" class="s-dash" />
+
+          <rect x="270" y="42" width="150" height="66" class="s-box" rx="6" />
+          <text x="282" y="60" class="s-mono" font-size="10">2016 ICML</text>
+          <text x="282" y="76" class="s-text">Persistent RNNs</text>
+          <text x="282" y="92" class="s-small">0.099→2.8 TFLOP/s（约 28×）</text>
+          <line x1="345" y1="108" x2="345" y2="122" class="s-dash" />
+
+          <rect x="548" y="42" width="160" height="66" class="s-box-teal" rx="6" />
+          <text x="560" y="60" class="s-mono" font-size="10">2025.05</text>
+          <text x="560" y="76" class="s-text">Hazy Llama-1B</text>
+          <text x="560" y="92" class="s-small">78% MBU，&lt;1 ms</text>
+          <line x1="628" y1="108" x2="628" y2="122" class="s-dash" />
+
+          <!-- below -->
+          <rect x="160" y="156" width="170" height="70" class="s-box-warm" rx="6" />
+          <text x="172" y="174" class="s-mono" font-size="10">2013 HPG</text>
+          <text x="172" y="190" class="s-text">Megakernels Considered Harmful</text>
+          <text x="172" y="206" class="s-small">Wavefront 快 36%–221%</text>
+          <line x1="245" y1="136" x2="245" y2="152" class="s-dash" />
+
+          <rect x="380" y="156" width="150" height="70" class="s-box" rx="6" />
+          <text x="392" y="174" class="s-mono" font-size="10">2020 OSDI</text>
+          <text x="392" y="190" class="s-text">Rammer</text>
+          <text x="392" y="206" class="s-small">超 XLA/TVM 20.1×</text>
+          <line x1="455" y1="136" x2="455" y2="152" class="s-dash" />
+
+          <rect x="660" y="156" width="160" height="70" class="s-box" rx="6" />
+          <text x="672" y="174" class="s-mono" font-size="10">2026</text>
+          <text x="672" y="190" class="s-text">重测与反思</text>
+          <text x="672" y="206" class="s-small">Wavefront 仍快；PDL 追平</text>
+          <line x1="740" y1="136" x2="740" y2="152" class="s-dash" />
+        </svg>
+        <div class="figure-caption">
+          报告梳理的十七年脉络：光追里的持久线程 → 形式化与“有害”警告 → 深度学习里的两次破冰 →
+          LLM 时代的爆发 → 2026 年的复验与反思。年份位置为示意，不按比例。
+        </div>
+        <span class="fig-source">来源：报告 p.5–7；节点数字依次见 p.5、p.5、p.6、p.6、p.8、p.5。</span>
+      </div>
+
+      <h3>4.1 光追里的诞生与警告</h3>
+      <p>
+        2009 年，NVIDIA 的 Timo Aila 与 Samuli Laine 在 HPG 发表光线遍历研究：光追的每条光线耗时差异极大，
+        硬件调度容易被最慢的 warp 拖住。他们只启动刚好填满 GPU 的线程，让每个 warp 用原子计数器从全局任务池
+        领新光线，结果快 1.5–2×，达到理想模拟器的 80–85%。2012 年 UC Davis 的 Gupta 等人把这种写法形式化为
+        Persistent Threads，列出四类适用场景，也点出两个坑：占用率下降，以及启动的线程超过物理常驻上限时
+        会死锁。<span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.5</span>
+      </p>
+      <p>
+        2013 年，Laine、Karras、Aila 自己泼冷水：<em>Megakernels Considered Harmful</em>。他们指出三重惩罚：
+        同一 warp 内不同材质的分支被迫串行（发散）、复杂着色器拉高整个大内核的寄存器上限导致常驻 warp 变少、
+        代码体量撑爆 SM 的指令缓存（I-cache）。拆成 Wavefront 三阶段后，三个场景分别快 36%、79%、221%，
+        CONFERENCE 场景的线程利用率从 23% 拉到 53%。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.5</span>
+      </p>
+
+      <h3>4.2 深度学习里的两次破冰</h3>
+      <p>
+        2016 年，百度研究院的 Persistent RNNs 反过来利用 GPU 的寄存器堆：把 RNN 权重常驻在寄存器里跨时间步复用，
+        配 4 级软件流水线和汇编级跨 SM 栅栏。mini-batch=4 时，吞吐从 0.099 TFLOP/s 提到 2.8 TFLOP/s 以上
+        （约 28×，报告写 30×），激活显存降 16×，扩到 128 卡约 250 TFLOP/s（约 30% 峰值）。它自己也承认：受寄存器容量限制，
+        且要约 30 个时间步才能摊薄启动成本。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.6</span>
+      </p>
+      <p>
+        2020 年，Rammer 把整网拆成 SM 级微任务（rTask）、把物理 SM 抽象成虚拟执行单元（vEU），
+        在编译期生成跨算子的波前计划。它超越 XLA/TVM 最高 20.1×、TensorRT 最高 3.1×。
+        这已经很像五年后的 MPK，只是当时只面向静态图与固定形状。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.6</span>
+      </p>
+      <p>
+        为什么 LLM 时代又行了？因为 Transformer 的算子高度同质，几乎没有“材质分支”；但权重太大，
+        不可能像 RNN 那样全驻留寄存器，于是改成“页式共享内存 + 流式预取”。同样的“常驻”思想，
+        换了一个容纳权重的地方。
+      </p>
+
+      <h3>4.3 2026 年的复验：结论一样，病因换了</h3>
+      <p>
+        2026 年 5 月，Padilla 等人在 RTX 3060 Ti + Vulkan 上重测 2013 年的命题：Wavefront 73.6 FPS，
+        MegaKernel 64.7 FPS（按 FPS 算是快 13.8%，报告写作“约 16%”，见第 7 节的口径核对）。
+        有意思的是，MegaKernel 的 SM 吞吐（37.1% vs 34.1%）和 RT Core 吞吐（16.9% vs 11.7%）其实更高，
+        它输在显存吞吐（41.4% vs 19.3%）和 L2 吞吐（22.5% vs 15.8%）。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.5</span>
+      </p>
+
+      <div class="callout callout-caution">
+        <p class="callout-title">历史类比要小心</p>
+        <p>
+          2013 年怪“发散与寄存器”，2026 年怪“访存局部性”。结论都是“大内核在这类负载上不划算”，
+          但机制不同。读历史时别把当年的解释直接套到今天；要看当时的硬件瓶颈和你手上的负载是否同构。
+        </p>
+      </div>
+
+      <h2 id="routes">5. 2025–2026：四条路线，各自在回答不同的问题</h2>
+
+      <p class="lede">
+        报告把两年里的工作分成四类。它们不在同一层：手工路线探“天花板”，编译路线降“做出来的成本”，
+        MoE 路线找“最值得融合的场景”，Agent 路线把手工过程自动化。
+      </p>
+
+      <div class="route-grid">
+        <div class="route-card">
+          <div class="route-kicker">ROUTE 01 · 手工整模型</div>
+          <h3><span class="route-num">1</span>把模型写成一个大内核</h3>
+          <p>代表：Hazy 的 Llama-1B / 70B TP、ThunderKittens、ClusterFusion、FlashFormer。</p>
+          <p>机制：Tile 原语 + 片上解释器 + 页式 SMEM；或用 Hopper 集群的 DSMEM 做子图融合。</p>
+          <p>报告数字：H100 78% MBU、&lt;1 ms、较 vLLM 近 2.5×；B200 &lt;680 µs、&gt;3.5×；70B TP 较 SGLang +22%。
+            <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.8</span></p>
+        </div>
+
+        <div class="route-card">
+          <div class="route-kicker">ROUTE 02 · 编译器</div>
+          <h3><span class="route-num">2</span>把“写内核”变成编译问题</h3>
+          <p>代表：MPK、Event Tensor（ETC）、DITRON、Fleet、Ada-MK。</p>
+          <p>机制：计算图 → SM 级任务图 → 自动生成 CUDA；再解决动态形状、多机、芯粒、线上部署。</p>
+          <p>报告数字：MPK 论文 1.0–1.7×；ETC 最高 1.40×；Fleet 6.73 ms；Ada-MK 单批较 vLLM +50.2%。
+            <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.8–10</span></p>
+        </div>
+
+        <div class="route-card">
+          <div class="route-kicker">ROUTE 03 · 分布式 MoE</div>
+          <h3><span class="route-num">3</span>把通信也融进内核</h3>
+          <p>代表：FlashMoE、Perseus、Mixture-of-Kittens（MoK）。</p>
+          <p>机制：Dispatch / FFN / Combine 塞进一个持久内核，GPU 主动发 NVSHMEM；多节点 RDMA 保序；
+            NVL72 超节点上重构推拉方向。</p>
+          <p>报告数字：FlashMoE 17.7 MTokens/s（5.7× FasterMoE）；Perseus 最高 10.3×；MoK 512 卡 1.41×。
+            <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.11–12</span></p>
+        </div>
+
+        <div class="route-card">
+          <div class="route-kicker">ROUTE 04 · LLM Agent</div>
+          <h3><span class="route-num">4</span>让模型自己合成内核</h3>
+          <p>代表：AutoMegaKernel（AMK）、ForgeMegakernel、QiMeng-MegaKernel。</p>
+          <p>机制：LLM 生成 + 真机闭环反馈 + 静态死锁检查；用结构里程碑和中间态 oracle 防“看起来快、其实算错”。</p>
+          <p>报告数字：ForgeMegakernel 50.5%–85.9% MBU；QiMeng 最高 5.04× vLLM。
+            <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13</span></p>
+        </div>
+      </div>
+
+      <p>
+        这四条路线不是互相替代，而是同一目标的不同成本函数。路线一在探“手工能做到多快”，路线二在降
+        “做出来要多久”，路线三在找“哪里最值得融合”，路线四在问“能不能让模型自己写”。报告 p.13–16
+        汇总了 13 篇代表作；下面挑 9 篇，按路线排一下，方便建立索引。
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>工作</th>
+              <th>路线</th>
+              <th>机制一句话</th>
+              <th>报告给的数字</th>
+              <th>页码</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hazy Llama-1B（2025.05，博客）</td>
+              <td>手工</td>
+              <td>片上 VM + 13 页 SMEM + 原子计数器</td>
+              <td>H100 78% MBU、&lt;1 ms、较 vLLM 近 2.5×</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.8</span></td>
+            </tr>
+            <tr>
+              <td>Hazy 70B TP（2025.09，博客）</td>
+              <td>手工</td>
+              <td>复制 O-proj + 分布式转置 + GWQ + 指令交错</td>
+              <td>较 SGLang +22%；8192 batch 31,516 tok/s</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.8</span></td>
+            </tr>
+            <tr>
+              <td>ClusterFusion（NeurIPS 2025）</td>
+              <td>手工 + 集群</td>
+              <td>DSMEM 的 ClusterGather / ClusterReduce</td>
+              <td>平均 1.61×；Llama2-7B 较 TRT-LLM 1.43×</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.8</span></td>
+            </tr>
+            <tr>
+              <td>MPK（OSDI 2026）</td>
+              <td>编译</td>
+              <td>tGraph + Mirage 超优化 + Worker/Scheduler</td>
+              <td>论文 1.0–1.7×；博客特定负载 1.2–6.7×</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.8–9</span></td>
+            </tr>
+            <tr>
+              <td>Fleet（2026.04，AMD）</td>
+              <td>编译 + 芯粒</td>
+              <td>Wave→CU→Chiplet→Device 四级任务层次 + 两级同步</td>
+              <td>MI350 6.73 ms；L2 命中 12%→54%；HBM 流量 −37%</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.9–10</span></td>
+            </tr>
+            <tr>
+              <td>FlashMoE（NeurIPS 2025）</td>
+              <td>MoE</td>
+              <td>响应式 Actor + 单边 NVSHMEM + 零填充</td>
+              <td>17.7 MTokens/s；5.7× FasterMoE；延迟最高降 6×</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.11–12</span></td>
+            </tr>
+            <tr>
+              <td>Perseus（2026.05）</td>
+              <td>MoE 多节点</td>
+              <td>解耦信号 + 网卡侧保序，削掉隐性 fence</td>
+              <td>Libfabric 最高 10.3×；TensorCore 31%→95–98%</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.12</span></td>
+            </tr>
+            <tr>
+              <td>Mixture-of-Kittens（2026.09）</td>
+              <td>MoE 训练</td>
+              <td>Pull 分发 / Push 合并 + 可调粒度 + GPU 环形缓冲</td>
+              <td>单层最高 2.37×；512 卡生产 1.41×</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.12</span></td>
+            </tr>
+            <tr>
+              <td>ForgeMegakernel（2026.09）</td>
+              <td>Agent</td>
+              <td>10 阶段结构里程碑 + 中间态测试预言机</td>
+              <td>50.5%–85.9% MBU；1.21× SGLang、1.54× MPK</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-caution">
+        <p class="callout-title">横比之前先看条件</p>
+        <p>
+          这些数字几乎都是作者自报，硬件、精度、batch、基线各不相同。比如 FlashMoE 跑 FP32 而基线是 FP16
+          （报告 p.12 有注）；MoK 的 512 卡是内部训练栈，没和公开基线逐项消融（p.12）；MPK 的 1.0–1.7× 是论文口径，
+          1.2–6.7× 是首发博客的特定负载（p.9）。表格可以当索引，不能当排行榜。
+        </p>
+      </div>
+
+      <h2 id="limits">6. 2026 下半年：四盆冷水</h2>
+
+      <p class="lede">
+        报告最值得读的是第四部分。2026 年 10–11 月，四组实证从“切分”“重叠”“工程”“替代”四个角度，
+        给单一大内核划出了边界。它们不是要否定 MegaKernel，而是把问题从“要不要融合”改写成“在哪切、怎么重叠”。
+      </p>
+
+      <h3>6.1 第一刀：一个内核不够用</h3>
+      <p>
+        NVIDIA 的 <em>One Megakernel is Not Enough</em> 指出三个结构性约束，<span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.17–18</span>：
+      </p>
+      <ul>
+        <li>
+          <strong>启动契约刚性。</strong>所有被融算子共享同一线程块规模和寄存器上限，特化没了。
+          NH-TTS 在 batch=32 时，单内核只能全阶段用 512 个线程块；三区域切分让 stage 0 用 256 个，
+          首音频延迟（TTFA）比常规 TensorRT 快 4.05×，还比单内核再快 21.4%。
+        </li>
+        <li>
+          <strong>固定成本被 batch 摊薄。</strong>核内同步、宿主协议、缓存驻留这些成本不随计算量缩小。
+          Qwen3-TTS 的四区 MegaKernel 领先优势从 batch=16 的 15.9 ms，缩到 batch=64 的 0.65 ms，
+          跌破 0.7–1.1 ms 的固定成本，于是在 batch=48 与 64 被常规图反超。
+        </li>
+        <li>
+          <strong>共置干扰。</strong>持久 CTA 在整个生命周期死占 SM。给 NH-TTS 生产者多配 8 个 CTA（88 vs 80），
+          它自己快 2.2%，但抢了编解码器的 CTA，整条流水线反而慢 30.3%；编解码器与持久生产者并跑时慢 7.57×，
+          而编解码器本身也是 MegaKernel 时只慢 1.23×。
+        </li>
+      </ul>
+
+      <p>
+        用一个简化模型看这个反转（示意，不是报告的拟合）：把固定开销记作 C，MegaKernel 每 token 的边际成本记作 s，常规图记作 c。
+      </p>
+      <!-- TeX 源：
+        \begin{aligned}
+        T_{\mathrm{MK}}(b) &\approx C + s\,b\\
+        T_{\mathrm{graph}}(b) &\approx c\,b \qquad (s<c)\\
+        \Delta T(b) &= T_{\mathrm{MK}}(b) - T_{\mathrm{graph}}(b) = C - (c-s)\,b\\
+        b^{*} &= \frac{C}{c-s}
+        \end{aligned}
+      -->
+      <div class="math-display" role="img" aria-label="T_MK(b) 约等于 C 加 s 乘 b；T_graph(b) 约等于 c 乘 b，且 s 小于 c；Delta T(b) 等于 C 减 (c 减 s) 乘 b；交叉点 b* 等于 C 除以 (c 减 s)。">
+        <svg xmlns="http://www.w3.org/2000/svg" width="44.643ex" height="13.892ex" role="img" focusable="false" viewBox="0 -3320.2 19732.2 6140.3" xmlns:xlink="http://www.w3.org/1999/xlink"><defs><path id="MJX-2-TEX-I-1D447" d="M40 437Q21 437 21 445Q21 450 37 501T71 602L88 651Q93 669 101 677H569H659Q691 677 697 676T704 667Q704 661 687 553T668 444Q668 437 649 437Q640 437 637 437T631 442L629 445Q629 451 635 490T641 551Q641 586 628 604T573 629Q568 630 515 631Q469 631 457 630T439 622Q438 621 368 343T298 60Q298 48 386 46Q418 46 427 45T436 36Q436 31 433 22Q429 4 424 1L422 0Q419 0 415 0Q410 0 363 1T228 2Q99 2 64 0H49Q43 6 43 9T45 27Q49 40 55 46H83H94Q174 46 189 55Q190 56 191 56Q196 59 201 76T241 233Q258 301 269 344Q339 619 339 625Q339 630 310 630H279Q212 630 191 624Q146 614 121 583T67 467Q60 445 57 441T43 437H40Z"></path><path id="MJX-2-TEX-N-4D" d="M132 622Q125 629 121 631T105 634T62 637H29V683H135Q221 683 232 682T249 675Q250 674 354 398L458 124L562 398Q666 674 668 675Q671 681 683 682T781 683H887V637H854Q814 636 803 634T785 622V61Q791 51 802 49T854 46H887V0H876Q855 3 736 3Q605 3 596 0H585V46H618Q660 47 669 49T688 61V347Q688 424 688 461T688 546T688 613L687 632Q454 14 450 7Q446 1 430 1T410 7Q409 9 292 316L176 624V606Q175 588 175 543T175 463T175 356L176 86Q187 50 261 46H278V0H269Q254 3 154 3Q52 3 37 0H29V46H46Q78 48 98 56T122 69T132 86V622Z"></path><path id="MJX-2-TEX-N-4B" d="M128 622Q121 629 117 631T101 634T58 637H25V683H36Q57 680 180 680Q315 680 324 683H335V637H313Q235 637 233 620Q232 618 232 462L233 307L379 449Q425 494 479 546Q518 584 524 591T531 607V608Q531 630 503 636Q501 636 498 636T493 637H489V683H499Q517 680 630 680Q704 680 716 683H722V637H708Q633 633 589 597Q584 592 495 506T406 419T515 254T631 80Q644 60 662 54T715 46H736V0H728Q719 3 615 3Q493 3 472 0H461V46H469Q515 46 515 72Q515 78 512 84L336 351Q332 348 278 296L232 251V156Q232 62 235 58Q243 47 302 46H335V0H324Q303 3 180 3Q45 3 36 0H25V46H58Q100 47 109 49T128 61V622Z"></path><path id="MJX-2-TEX-N-28" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"></path><path id="MJX-2-TEX-I-1D44F" d="M73 647Q73 657 77 670T89 683Q90 683 161 688T234 694Q246 694 246 685T212 542Q204 508 195 472T180 418L176 399Q176 396 182 402Q231 442 283 442Q345 442 383 396T422 280Q422 169 343 79T173 -11Q123 -11 82 27T40 150V159Q40 180 48 217T97 414Q147 611 147 623T109 637Q104 637 101 637H96Q86 637 83 637T76 640T73 647ZM336 325V331Q336 405 275 405Q258 405 240 397T207 376T181 352T163 330L157 322L136 236Q114 150 114 114Q114 66 138 42Q154 26 178 26Q211 26 245 58Q270 81 285 114T318 219Q336 291 336 325Z"></path><path id="MJX-2-TEX-N-29" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"></path><path id="MJX-2-TEX-N-2248" d="M55 319Q55 360 72 393T114 444T163 472T205 482Q207 482 213 482T223 483Q262 483 296 468T393 413L443 381Q502 346 553 346Q609 346 649 375T694 454Q694 465 698 474T708 483Q722 483 722 452Q722 386 675 338T555 289Q514 289 468 310T388 357T308 404T224 426Q164 426 125 393T83 318Q81 289 69 289Q55 289 55 319ZM55 85Q55 126 72 159T114 210T163 238T205 248Q207 248 213 248T223 249Q262 249 296 234T393 179L443 147Q502 112 553 112Q609 112 649 141T694 220Q694 249 708 249T722 217Q722 153 675 104T555 55Q514 55 468 76T388 123T308 170T224 192Q164 192 125 159T83 84Q80 55 69 55Q55 55 55 85Z"></path><path id="MJX-2-TEX-I-1D436" d="M50 252Q50 367 117 473T286 641T490 704Q580 704 633 653Q642 643 648 636T656 626L657 623Q660 623 684 649Q691 655 699 663T715 679T725 690L740 705H746Q760 705 760 698Q760 694 728 561Q692 422 692 421Q690 416 687 415T669 413H653Q647 419 647 422Q647 423 648 429T650 449T651 481Q651 552 619 605T510 659Q484 659 454 652T382 628T299 572T226 479Q194 422 175 346T156 222Q156 108 232 58Q280 24 350 24Q441 24 512 92T606 240Q610 253 612 255T628 257Q648 257 648 248Q648 243 647 239Q618 132 523 55T319 -22Q206 -22 128 53T50 252Z"></path><path id="MJX-2-TEX-N-2B" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"></path><path id="MJX-2-TEX-I-1D460" d="M131 289Q131 321 147 354T203 415T300 442Q362 442 390 415T419 355Q419 323 402 308T364 292Q351 292 340 300T328 326Q328 342 337 354T354 372T367 378Q368 378 368 379Q368 382 361 388T336 399T297 405Q249 405 227 379T204 326Q204 301 223 291T278 274T330 259Q396 230 396 163Q396 135 385 107T352 51T289 7T195 -10Q118 -10 86 19T53 87Q53 126 74 143T118 160Q133 160 146 151T160 120Q160 94 142 76T111 58Q109 57 108 57T107 55Q108 52 115 47T146 34T201 27Q237 27 263 38T301 66T318 97T323 122Q323 150 302 164T254 181T195 196T148 231Q131 256 131 289Z"></path><path id="MJX-2-TEX-N-67" d="M329 409Q373 453 429 453Q459 453 472 434T485 396Q485 382 476 371T449 360Q416 360 412 390Q410 404 415 411Q415 412 416 414V415Q388 412 363 393Q355 388 355 386Q355 385 359 381T368 369T379 351T388 325T392 292Q392 230 343 187T222 143Q172 143 123 171Q112 153 112 133Q112 98 138 81Q147 75 155 75T227 73Q311 72 335 67Q396 58 431 26Q470 -13 470 -72Q470 -139 392 -175Q332 -206 250 -206Q167 -206 107 -175Q29 -140 29 -75Q29 -39 50 -15T92 18L103 24Q67 55 67 108Q67 155 96 193Q52 237 52 292Q52 355 102 398T223 442Q274 442 318 416L329 409ZM299 343Q294 371 273 387T221 404Q192 404 171 388T145 343Q142 326 142 292Q142 248 149 227T179 192Q196 182 222 182Q244 182 260 189T283 207T294 227T299 242Q302 258 302 292T299 343ZM403 -75Q403 -50 389 -34T348 -11T299 -2T245 0H218Q151 0 138 -6Q118 -15 107 -34T95 -74Q95 -84 101 -97T122 -127T170 -155T250 -167Q319 -167 361 -139T403 -75Z"></path><path id="MJX-2-TEX-N-72" d="M36 46H50Q89 46 97 60V68Q97 77 97 91T98 122T98 161T98 203Q98 234 98 269T98 328L97 351Q94 370 83 376T38 385H20V408Q20 431 22 431L32 432Q42 433 60 434T96 436Q112 437 131 438T160 441T171 442H174V373Q213 441 271 441H277Q322 441 343 419T364 373Q364 352 351 337T313 322Q288 322 276 338T263 372Q263 381 265 388T270 400T273 405Q271 407 250 401Q234 393 226 386Q179 341 179 207V154Q179 141 179 127T179 101T180 81T180 66V61Q181 59 183 57T188 54T193 51T200 49T207 48T216 47T225 47T235 46T245 46H276V0H267Q249 3 140 3Q37 3 28 0H20V46H36Z"></path><path id="MJX-2-TEX-N-61" d="M137 305T115 305T78 320T63 359Q63 394 97 421T218 448Q291 448 336 416T396 340Q401 326 401 309T402 194V124Q402 76 407 58T428 40Q443 40 448 56T453 109V145H493V106Q492 66 490 59Q481 29 455 12T400 -6T353 12T329 54V58L327 55Q325 52 322 49T314 40T302 29T287 17T269 6T247 -2T221 -8T190 -11Q130 -11 82 20T34 107Q34 128 41 147T68 188T116 225T194 253T304 268H318V290Q318 324 312 340Q290 411 215 411Q197 411 181 410T156 406T148 403Q170 388 170 359Q170 334 154 320ZM126 106Q126 75 150 51T209 26Q247 26 276 49T315 109Q317 116 318 175Q318 233 317 233Q309 233 296 232T251 223T193 203T147 166T126 106Z"></path><path id="MJX-2-TEX-N-70" d="M36 -148H50Q89 -148 97 -134V-126Q97 -119 97 -107T97 -77T98 -38T98 6T98 55T98 106Q98 140 98 177T98 243T98 296T97 335T97 351Q94 370 83 376T38 385H20V408Q20 431 22 431L32 432Q42 433 61 434T98 436Q115 437 135 438T165 441T176 442H179V416L180 390L188 397Q247 441 326 441Q407 441 464 377T522 216Q522 115 457 52T310 -11Q242 -11 190 33L182 40V-45V-101Q182 -128 184 -134T195 -145Q216 -148 244 -148H260V-194H252L228 -193Q205 -192 178 -192T140 -191Q37 -191 28 -194H20V-148H36ZM424 218Q424 292 390 347T305 402Q234 402 182 337V98Q222 26 294 26Q345 26 384 80T424 218Z"></path><path id="MJX-2-TEX-N-68" d="M41 46H55Q94 46 102 60V68Q102 77 102 91T102 124T102 167T103 217T103 272T103 329Q103 366 103 407T103 482T102 542T102 586T102 603Q99 622 88 628T43 637H25V660Q25 683 27 683L37 684Q47 685 66 686T103 688Q120 689 140 690T170 693T181 694H184V367Q244 442 328 442Q451 442 463 329Q464 322 464 190V104Q464 66 466 59T477 49Q498 46 526 46H542V0H534L510 1Q487 2 460 2T422 3Q319 3 310 0H302V46H318Q379 46 379 62Q380 64 380 200Q379 335 378 343Q372 371 358 385T334 402T308 404Q263 404 229 370Q202 343 195 315T187 232V168V108Q187 78 188 68T191 55T200 49Q221 46 249 46H265V0H257L234 1Q210 2 183 2T145 3Q42 3 33 0H25V46H41Z"></path><path id="MJX-2-TEX-I-1D450" d="M34 159Q34 268 120 355T306 442Q362 442 394 418T427 355Q427 326 408 306T360 285Q341 285 330 295T319 325T330 359T352 380T366 386H367Q367 388 361 392T340 400T306 404Q276 404 249 390Q228 381 206 359Q162 315 142 235T121 119Q121 73 147 50Q169 26 205 26H209Q321 26 394 111Q403 121 406 121Q410 121 419 112T429 98T420 83T391 55T346 25T282 0T202 -11Q127 -11 81 37T34 159Z"></path><path id="MJX-2-TEX-N-3C" d="M694 -11T694 -19T688 -33T678 -40Q671 -40 524 29T234 166L90 235Q83 240 83 250Q83 261 91 266Q664 540 678 540Q681 540 687 534T694 519T687 505Q686 504 417 376L151 250L417 124Q686 -4 687 -5Q694 -11 694 -19Z"></path><path id="MJX-2-TEX-N-394" d="M51 0Q46 4 46 7Q46 9 215 357T388 709Q391 716 416 716Q439 716 444 709Q447 705 616 357T786 7Q786 4 781 0H51ZM507 344L384 596L137 92L383 91H630Q630 93 507 344Z"></path><path id="MJX-2-TEX-N-3D" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"></path><path id="MJX-2-TEX-N-2212" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"></path><path id="MJX-2-TEX-N-2217" d="M229 286Q216 420 216 436Q216 454 240 464Q241 464 245 464T251 465Q263 464 273 456T283 436Q283 419 277 356T270 286L328 328Q384 369 389 372T399 375Q412 375 423 365T435 338Q435 325 425 315Q420 312 357 282T289 250L355 219L425 184Q434 175 434 161Q434 146 425 136T401 125Q393 125 383 131T328 171L270 213Q283 79 283 63Q283 53 276 44T250 35Q231 35 224 44T216 63Q216 80 222 143T229 213L171 171Q115 130 110 127Q106 124 100 124Q87 124 76 134T64 161Q64 166 64 169T67 175T72 181T81 188T94 195T113 204T138 215T170 230T210 250L74 315Q65 324 65 338Q65 353 74 363T98 374Q106 374 116 368T171 328L229 286Z"></path></defs><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mtable"><g data-mml-node="mtr" transform="translate(0,2570.2)"><g data-mml-node="mtd" transform="translate(572,0)"><g data-mml-node="msub"><g data-mml-node="mi"><use data-c="1D447" xlink:href="#MJX-2-TEX-I-1D447"></use></g><g data-mml-node="TeXAtom" transform="translate(617,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use data-c="4D" xlink:href="#MJX-2-TEX-N-4D"></use><use data-c="4B" xlink:href="#MJX-2-TEX-N-4B" transform="translate(917,0)"></use></g></g></g></g><g data-mml-node="mo" transform="translate(1865.5,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(2254.5,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="mo" transform="translate(2683.5,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g></g><g data-mml-node="mtd" transform="translate(3644.6,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="2248" xlink:href="#MJX-2-TEX-N-2248"></use></g><g data-mml-node="mi" transform="translate(1333.6,0)"><use data-c="1D436" xlink:href="#MJX-2-TEX-I-1D436"></use></g><g data-mml-node="mo" transform="translate(2315.8,0)"><use data-c="2B" xlink:href="#MJX-2-TEX-N-2B"></use></g><g data-mml-node="mi" transform="translate(3316,0)"><use data-c="1D460" xlink:href="#MJX-2-TEX-I-1D460"></use></g><g data-mml-node="mstyle" transform="translate(3785,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(3952,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g></g></g><g data-mml-node="mtr" transform="translate(0,1270.2)"><g data-mml-node="mtd"><g data-mml-node="msub"><g data-mml-node="mi"><use data-c="1D447" xlink:href="#MJX-2-TEX-I-1D447"></use></g><g data-mml-node="TeXAtom" transform="translate(617,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use data-c="67" xlink:href="#MJX-2-TEX-N-67"></use><use data-c="72" xlink:href="#MJX-2-TEX-N-72" transform="translate(500,0)"></use><use data-c="61" xlink:href="#MJX-2-TEX-N-61" transform="translate(892,0)"></use><use data-c="70" xlink:href="#MJX-2-TEX-N-70" transform="translate(1392,0)"></use><use data-c="68" xlink:href="#MJX-2-TEX-N-68" transform="translate(1948,0)"></use></g></g></g></g><g data-mml-node="mo" transform="translate(2437.6,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(2826.6,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="mo" transform="translate(3255.6,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g></g><g data-mml-node="mtd" transform="translate(3644.6,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="2248" xlink:href="#MJX-2-TEX-N-2248"></use></g><g data-mml-node="mi" transform="translate(1333.6,0)"><use data-c="1D450" xlink:href="#MJX-2-TEX-I-1D450"></use></g><g data-mml-node="mstyle" transform="translate(1766.6,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(1933.6,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="mstyle" transform="translate(2362.6,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(4362.6,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(4751.6,0)"><use data-c="1D460" xlink:href="#MJX-2-TEX-I-1D460"></use></g><g data-mml-node="mo" transform="translate(5498.3,0)"><use data-c="3C" xlink:href="#MJX-2-TEX-N-3C"></use></g><g data-mml-node="mi" transform="translate(6554.1,0)"><use data-c="1D450" xlink:href="#MJX-2-TEX-I-1D450"></use></g><g data-mml-node="mo" transform="translate(6987.1,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g></g></g><g data-mml-node="mtr" transform="translate(0,-75.5)"><g data-mml-node="mtd" transform="translate(900.6,0)"><g data-mml-node="mi"><use data-c="394" xlink:href="#MJX-2-TEX-N-394"></use></g><g data-mml-node="mi" transform="translate(833,0)"><use data-c="1D447" xlink:href="#MJX-2-TEX-I-1D447"></use></g><g data-mml-node="mo" transform="translate(1537,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(1926,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="mo" transform="translate(2355,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g></g><g data-mml-node="mtd" transform="translate(3644.6,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="3D" xlink:href="#MJX-2-TEX-N-3D"></use></g><g data-mml-node="msub" transform="translate(1333.6,0)"><g data-mml-node="mi"><use data-c="1D447" xlink:href="#MJX-2-TEX-I-1D447"></use></g><g data-mml-node="TeXAtom" transform="translate(617,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use data-c="4D" xlink:href="#MJX-2-TEX-N-4D"></use><use data-c="4B" xlink:href="#MJX-2-TEX-N-4B" transform="translate(917,0)"></use></g></g></g></g><g data-mml-node="mo" transform="translate(3199.1,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(3588.1,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="mo" transform="translate(4017.1,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g><g data-mml-node="mo" transform="translate(4628.3,0)"><use data-c="2212" xlink:href="#MJX-2-TEX-N-2212"></use></g><g data-mml-node="msub" transform="translate(5628.5,0)"><g data-mml-node="mi"><use data-c="1D447" xlink:href="#MJX-2-TEX-I-1D447"></use></g><g data-mml-node="TeXAtom" transform="translate(617,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use data-c="67" xlink:href="#MJX-2-TEX-N-67"></use><use data-c="72" xlink:href="#MJX-2-TEX-N-72" transform="translate(500,0)"></use><use data-c="61" xlink:href="#MJX-2-TEX-N-61" transform="translate(892,0)"></use><use data-c="70" xlink:href="#MJX-2-TEX-N-70" transform="translate(1392,0)"></use><use data-c="68" xlink:href="#MJX-2-TEX-N-68" transform="translate(1948,0)"></use></g></g></g></g><g data-mml-node="mo" transform="translate(8066.1,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(8455.1,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="mo" transform="translate(8884.1,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g><g data-mml-node="mo" transform="translate(9550.9,0)"><use data-c="3D" xlink:href="#MJX-2-TEX-N-3D"></use></g><g data-mml-node="mi" transform="translate(10606.7,0)"><use data-c="1D436" xlink:href="#MJX-2-TEX-I-1D436"></use></g><g data-mml-node="mo" transform="translate(11588.9,0)"><use data-c="2212" xlink:href="#MJX-2-TEX-N-2212"></use></g><g data-mml-node="mo" transform="translate(12589.1,0)"><use data-c="28" xlink:href="#MJX-2-TEX-N-28"></use></g><g data-mml-node="mi" transform="translate(12978.1,0)"><use data-c="1D450" xlink:href="#MJX-2-TEX-I-1D450"></use></g><g data-mml-node="mo" transform="translate(13633.4,0)"><use data-c="2212" xlink:href="#MJX-2-TEX-N-2212"></use></g><g data-mml-node="mi" transform="translate(14633.6,0)"><use data-c="1D460" xlink:href="#MJX-2-TEX-I-1D460"></use></g><g data-mml-node="mo" transform="translate(15102.6,0)"><use data-c="29" xlink:href="#MJX-2-TEX-N-29"></use></g><g data-mml-node="mstyle" transform="translate(15491.6,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(15658.6,0)"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g></g></g><g data-mml-node="mtr" transform="translate(0,-2052.2)"><g data-mml-node="mtd" transform="translate(2779,0)"><g data-mml-node="msup"><g data-mml-node="mi"><use data-c="1D44F" xlink:href="#MJX-2-TEX-I-1D44F"></use></g><g data-mml-node="TeXAtom" transform="translate(462,413) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mo"><use data-c="2217" xlink:href="#MJX-2-TEX-N-2217"></use></g></g></g></g><g data-mml-node="mtd" transform="translate(3644.6,0)"><g data-mml-node="mi"></g><g data-mml-node="mo" transform="translate(277.8,0)"><use data-c="3D" xlink:href="#MJX-2-TEX-N-3D"></use></g><g data-mml-node="mfrac" transform="translate(1333.6,0)"><g data-mml-node="mi" transform="translate(902.2,676)"><use data-c="1D436" xlink:href="#MJX-2-TEX-I-1D436"></use></g><g data-mml-node="mrow" transform="translate(220,-686)"><g data-mml-node="mi"><use data-c="1D450" xlink:href="#MJX-2-TEX-I-1D450"></use></g><g data-mml-node="mo" transform="translate(655.2,0)"><use data-c="2212" xlink:href="#MJX-2-TEX-N-2212"></use></g><g data-mml-node="mi" transform="translate(1655.4,0)"><use data-c="1D460" xlink:href="#MJX-2-TEX-I-1D460"></use></g></g><rect width="2324.4" height="60" x="120" y="220"></rect></g></g></g></g></g></g></svg>
+      </div>
+      <p>
+        小 batch 时 C 占主导，MK 赢；batch 变大，C 被摊薄，常规图把边界开销摊到海量计算上，就会反超。
+        论文据此给四象限：Stable（稳定赢）、Receding（随 batch 衰退）、Advancing（理论预测会变好）、
+        Averse（如已算力饱和的大模型 Prefill）。它的一阶规划器不做端到端试跑，在全部 13 组模型-批大小测试里
+        命中了实测最优切分；次优切分有 3%–29% 的损失。
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.18</span>
+      </p>
+
+      <div class="callout callout-insight">
+        <p class="callout-title">“切”不是退让，是换一种方式买重叠</p>
+        <p>
+          多区域 MegaKernel 保留“区域内单次启动”，同时让每个区域重新拿回线程块/寄存器的特化自由。
+          它的边界成本比整模型单核高，但比传统 kernel-per-op 低；关键是切点选得对。
+        </p>
+      </div>
+
+      <h3>6.2 第二刀：驻留不等于有效重叠</h3>
+      <p>
+        UCSD 与 RadixArk 的 <em>Why Residency Can Mislead</em> 把 ThunderKittens 与 VDCores 的 MegaKernel
+        拆回独立 kernel，用 PDL 重建，做两组成对消融
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.18</span>：
+        只允许后继 kernel 提前启动、隐藏启停，省约 97.4 µs；再允许在
+        <code>cudaGridDependencySynchronize</code> 等待前提前发起独立加载，再省约 61.5 µs。
+      </p>
+      <p>
+        持久 CTA 确实有预取窗口：O-proj 只用了 13 页里的 5 页，下一层 Up/Gate 的权重可以提前中位数 11.5 µs
+        搬进来。但独立 kernel 受“整块 CTA 准入”限制——O-proj 占去 86% 的 SM 寄存器堆，后继 CTA 挤不进来；
+        而只要存在全算子级依赖，持久运行时的同步排序代价又往往抵消这份预取优势。
+      </p>
+      <p>
+        全量结果更直接：48 组融合配置里，快超过 1% 的只有 11 组（10 组是 batch ≤ 65 的下投影），
+        慢超过 1% 的却有 31 组。底层原因很物理：H100 上 32/132 个 SM 就能打满 95.4% 的全卡 TMA 读带宽；
+        在带宽受限阶段硬填尾波，收益微乎其微，给通信预留 SM 甚至会让 GEMM 多出一个波次。
+        反过来，在计算受限的 MLP 场景释放已完成切片，能换回约 13% 增益。
+      </p>
+
+      <div class="stat-strip">
+        <div class="stat"><b>11 / 48</b><span>融合后快超过 1% 的配置</span></div>
+        <div class="stat"><b>6 / 48</b><span>在 ±1% 以内，算打平</span></div>
+        <div class="stat"><b>31 / 48</b><span>融合后慢超过 1% 的配置</span></div>
+      </div>
+
+      <div class="callout callout-insight">
+        <p class="callout-title">带宽受限时，“让更多 SM 忙”不是目标</p>
+        <p>
+          目标是让带宽不停。32 个 SM 已经能把 TMA 读出打满，剩下的 SM 再忙也加不了吞吐；
+          这时“填满尾波”的收益接近零，而同步和预留 SM 的成本是实打实的。
+        </p>
+      </div>
+
+      <h3>6.3 第三刀：工业复盘，“去年手写，今年删除”</h3>
+      <p>
+        Together AI 在 2026 年 11 月的复盘标题很直白：<em>Last year we built megakernels. This year we deleted them.</em>
+        报告转述了四项工程硬伤
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.19</span>：
+      </p>
+      <ul>
+        <li>
+          <strong>收益边际很窄。</strong>Llama-1B 每层 5 条生产者-消费者数据边里，3 条必须全网格栅栏，
+          第 4 条接近全栅栏，真正能细粒度 CTA 重叠的只有 Attention。核内权重预取只贡献约 3.3%
+          （990 vs 961 tok/s）；在默认 Torch Inductor 上精细放置 PDL，不写融合代码就追回了手写 MegaKernel
+          98% 的吞吐（975 vs 990 tok/s）。
+        </li>
+        <li>
+          <strong>被“多内核 + 智能体调优”反超。</strong>B200 上，智能体调优的多内核方案 2,118 tok/s，
+          高于手写 MegaKernel 的 1,649 tok/s（约 28%）；65K 长输出时，MegaKernel 的吞吐甚至跌到普通
+          CUDA Graphs 之下。
+        </li>
+        <li>
+          <strong>社区复现更冷。</strong>msaroufim 的仓库测得，Hazy 原版 Llama-1B MegaKernel 在 H100 上
+          只比“100 核 CUDA Graphs + PDL”快 0.69%（972.78 vs 979.51 µs），H200 上快 4.59%，且没通过
+          FP32 数值精度参考校验；B300 跑 65K 上下文的 Evo 2 7B 时，普通 CUDA Graph 7.38 ms/tok，
+          Hyperkernel MegaKernel 要 16.48 ms/tok。
+        </li>
+        <li>
+          <strong>兼容性与维护成本高。</strong>Llama-1B 的 H100 内核被迫统一锁定 20 个 warp（16 算 + 4 控），
+          而 Hopper 的 wgmma GEMM 在 12 warp 下寄存器最充裕，强行升到 20 warp 让 GEMM 慢 1.2–1.5×；
+          巨型代码撑爆 I-cache；Blackwell 上 PTX 禁止同一内核混用 cta_group::1 与 ::2；
+          MoE 用 TP、Attention 用 DP 时，统一集群配置损失 5%–19%。
+        </li>
+      </ul>
+      <p>
+        最后是维护账：团队耗时数月适配 Paged KV Cache 与 Blackwell，线上只服务“1 个模型、1 个批大小、
+        1 种精度、1 位客户”。公开 Issue 里还能看到并发内存序的脆弱性：跨 SM 交接缺少 release/acquire，
+        在 PTX 合法乱序下可能输出乱码，补齐内存序又要损失约 9% 性能。
+      </p>
+
+      <div class="callout callout-caution">
+        <p class="callout-title">来源要分层</p>
+        <p>
+          Together AI 是卖编译器（TKCC）的厂商，这组数字服务于它的叙事；msaroufim 的复现是社区单点。
+          两者方向一致，但都不是中立评测。报告自己在 p.18 提醒了这一点：核心对比集中在 Llama-3.2-1B、
+          batch=1、BF16，前沿大规模 MoE 的泛化能力仍待第三方检验。
+        </p>
+      </div>
+
+      <h3>6.4 第四刀不是批评，是替代</h3>
+      <p>
+        三条路线都不要求“整模型单核”，却想拿到近似重叠的红利
+        <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.19</span>：
+      </p>
+      <ul>
+        <li>
+          <strong>MegaOps（康奈尔，2026.11）。</strong>每个算子仍是独立 kernel，但提交到不同 CUDA stream，
+          在中间张量的数据分块上绑信号量做跨流同步；复用现成的 Triton / cuBLAS / cuDNN 内核，
+          额外代码量只有标准 PyTorch 的 2.09×，吞吐追平手调 ThunderKittens，解码 1.09–1.10×。
+        </li>
+        <li>
+          <strong>VDCores（UCSD / 康奈尔，2026.05）。</strong>把计算、访存、控制解耦成资源隔离的虚拟核，
+          运行时自动调度带依赖的微操作；解码吞吐平均 +24%，动态输入最高 +77%，内核特化工作量削减 90%。
+        </li>
+        <li>
+          <strong>SubGPU Pipelining（2026.11）。</strong>用 CUDA Green Contexts 把一张卡的 SM 切成互不干扰的
+          流水段池，大 batch 切微批在段间流式推进；Blackwell 原型上 DRAM 带宽利用率从 71.8% 提到 83.6%，
+          36 层解码迭代耗时缩短 10.33%。
+        </li>
+      </ul>
+
+      <p>报告 p.20 用六个维度比较四种执行范式；下面压成一张四行的表，只保留最影响选型的四个维度：</p>
+
+      <div class="table-wrap matrix">
+        <table>
+          <thead>
+            <tr>
+              <th>范式</th>
+              <th>边界成本</th>
+              <th>算子特化</th>
+              <th>细粒度重叠</th>
+              <th>适用场景</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>传统单算子 + CUDA Graphs</td>
+              <td>中：约 0.9–1.3 µs/核，严格尾波</td>
+              <td>最优：每个算子独立选 warp / 寄存器</td>
+              <td>差：粗粒度集合通信会阻断</td>
+              <td>大批量 Prefill、高并发常规服务</td>
+            </tr>
+            <tr>
+              <td>CUDA Graphs + PDL / MegaOps</td>
+              <td>极低：约 642–645 ns，可跨流早启</td>
+              <td>优：独立二进制，但受整块 CTA 准入限制</td>
+              <td>良：MegaOps 可做 tile 级跨流同步</td>
+              <td>低维护成本的通用低延迟、多模型服务</td>
+            </tr>
+            <tr>
+              <td>多区域 / 子图 MegaKernel</td>
+              <td>区域内极低，区域边界保留特化</td>
+              <td>良：按阶段分块，平衡压力</td>
+              <td>极优：区域内 tile / 层间可重叠</td>
+              <td>分布式 MoE、流式推理、混合 Decode 插件</td>
+            </tr>
+            <tr>
+              <td>整模型持久化 MegaKernel</td>
+              <td>单次启动；软件同步约 646–795 ns</td>
+              <td>较差：统一几何易致寄存器溢出、I-cache 驱逐</td>
+              <td>极优，但静态图遇动态形状/混合并行受限</td>
+              <td>极致单流低延迟小模型、固定形态专用场景</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="report-meta">7. 这份报告本身：怎么读，信几分</h2>
+
+      <p class="lede">
+        读到这里，你已经能判断这份报告的价值和边界。它是一份 27 页、Google Docs 导出的中文二次汇编，
+        引用 102 条来源，图多、数字密。强项是把 2009–2026 的线、四条路线、正反证据串成一张地图；
+        弱项也明显：数字是转述中的转述，个别地方口径不一致。
+      </p>
+
+      <p>
+        我抽查了七处关键说法，用一手论文/博客/会议页对照。结论是：关键工作与量级基本对得上，
+        真正要小心的是二手百分比和跨条件横比。
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>报告的说法</th>
+              <th>一手核对</th>
+              <th>结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hazy Llama-1B：H100 78% MBU、&lt;1 ms；B200 &lt;680 µs</td>
+              <td>Hazy 2025-05-27 博客与多家转述一致</td>
+              <td class="check-ok">对得上</td>
+            </tr>
+            <tr>
+              <td>MPK 发表于 OSDI 2026，arXiv:2512.22219</td>
+              <td>USENIX OSDI'26 议程与 arXiv 页面</td>
+              <td class="check-ok">对得上</td>
+            </tr>
+            <tr>
+              <td><em>One Megakernel is Not Enough</em>（arXiv:2610.35336）</td>
+              <td>arXiv 摘要与正文；NVIDIA 作者</td>
+              <td class="check-ok">对得上</td>
+            </tr>
+            <tr>
+              <td><em>Why Residency Can Mislead</em>（arXiv:2611.00495）</td>
+              <td>arXiv 摘要；结论与报告转述一致</td>
+              <td class="check-ok">对得上</td>
+            </tr>
+            <tr>
+              <td>Together：B200 2,118 vs 1,649 tok/s（+28%）；PDL 追回 98%</td>
+              <td>Together 2026-11 博客原文</td>
+              <td class="check-ok">对得上</td>
+            </tr>
+            <tr>
+              <td>2026 复验：Wavefront 73.6 vs 64.7 FPS，“约 16%”</td>
+              <td>按 FPS 算是 +13.8%；16% 可能是多场景平均或另一口径</td>
+              <td class="check-warn">口径待核</td>
+            </tr>
+            <tr>
+              <td>MPK 论文 1.0–1.7×，博客 1.2–6.7×</td>
+              <td>报告自己注明两者来源与负载不同</td>
+              <td class="check-ok">有注，可用</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        读法建议：先读它的第 4 部分（反论），再回头看第 1–3 部分；把 p.13–16 的汇总表当索引，不当结论；
+        每个要引用的数字，回到 arXiv、会议页或博客原文。报告做得好的地方也要看到：它给 FlashMoE 标了
+        FP32 vs FP16 的口径，给 MoK 标了“512 卡内部栈、未与公开基线逐项消融”，给 Together 标了厂商立场。
+        这些注比数字本身更有价值。
+      </p>
+
+      <div class="callout callout-evidence">
+        <p class="callout-title">一句话评价</p>
+        <p>
+          这是一张很好的“领域地图”：能让你在两小时内知道谁在做什么、争论在哪、该读哪几篇。
+          但它不是“证据库”：单个数字的可信度取决于它背后的那篇论文，而不是这份 PDF 的排版。
+        </p>
+      </div>
+
+      <h2 id="takeaway">8. 如果只记五件事</h2>
+      <ol>
+        <li>
+          <strong>收益来自删边界与重叠，不是“融合”两个字。</strong>先问省掉了哪段等待：启动、尾波、HBM 往返，
+          还是跨 SM 同步。
+        </li>
+        <li>
+          <strong>适用域很窄。</strong>规则、小 batch、带宽受限的 decode 最合适；batch 变大、阶段异构、
+          混合注意力/混合并行时容易反转。
+        </li>
+        <li>
+          <strong>2026 的主线从“要不要”变成“在哪切”。</strong>PDL 把边界成本打到约 645 ns，固定成本随 batch
+          摊薄，切点规划比整模型单核更重要。
+        </li>
+        <li>
+          <strong>MoE 是目前最有说服力的落地场景。</strong>因为通信与计算被切得最碎，融合的收益最直接；
+          但多节点 RDMA、超节点拓扑会引入新的隐藏成本。
+        </li>
+        <li>
+          <strong>报告是地图，一手论文才是证据。</strong>引用前回原文，尤其警惕跨硬件、跨精度、跨 batch 的
+          横向数字。
+        </li>
+      </ol>
+
+      <h2 id="source-map">附录 A：页码速查</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>主题</th>
+              <th>报告页码</th>
+              <th>你先看什么</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>三重瓶颈：启动、尾波、HBM 往返</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.1–2</span></td>
+              <td>280–448 次启动、512/148/68/80 的尾波例子</td>
+            </tr>
+            <tr>
+              <td>微架构四机制</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.2–3</span></td>
+              <td>常驻 CTA、warp 特化、页式 SMEM、原子计数器</td>
+            </tr>
+            <tr>
+              <td>600 µs 账本与 PDL 对照</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.4</span></td>
+              <td>为什么“等激活”比“等权重”贵</td>
+            </tr>
+            <tr>
+              <td>2009–2020 历史脉络</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.5–7</span></td>
+              <td>Persistent Threads、Harmful、Persistent RNNs、Rammer</td>
+            </tr>
+            <tr>
+              <td>2025–2026 四条路线</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.7–13</span></td>
+              <td>Hazy、MPK、FlashMoE/Perseus/MoK、Agent 合成</td>
+            </tr>
+            <tr>
+              <td>13 篇核心文献汇总表</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13–16</span></td>
+              <td>当索引查，别当排行榜</td>
+            </tr>
+            <tr>
+              <td>四盆冷水：切分、重叠、工程、替代</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.16–20</span></td>
+              <td>One Megakernel、Residency、Together、MegaOps</td>
+            </tr>
+            <tr>
+              <td>四范式选型矩阵</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.20</span></td>
+              <td>启动开销 / 特化 / 重叠 / 维护成本</td>
+            </tr>
+            <tr>
+              <td>学习路线与开源项目</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.20–22</span></td>
+              <td>四阶段阅读顺序 + 可上手仓库</td>
+            </tr>
+            <tr>
+              <td>参考文献</td>
+              <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.22–27</span></td>
+              <td>102 条，按关键词找一手来源</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="glossary">附录 B：术语小抄</h2>
+
+      <div class="table-wrap term-table">
+        <table>
+          <thead>
+            <tr>
+              <th>术语</th>
+              <th>在这个语境里指什么</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>CTA</td><td>线程块，GPU 调度的基本单位；一个 SM 可同时驻留多个 CTA。</td></tr>
+            <tr><td>SM</td><td>流多处理器，GPU 的计算单元；H100 有 132 个，B200 有 148 个。</td></tr>
+            <tr><td>持久线程 / 持久 CTA</td><td>启动后不退出、循环领任务的线程或线程块。</td></tr>
+            <tr><td>尾波 / 波次量化</td><td>最后一批 CTA 填不满 SM，造成整卡等待；不是算力不够，是排班不满。</td></tr>
+            <tr><td>TMA</td><td>Hopper 起的张量内存加速器，单线程异步搬大块数据，用 mbarrier 通知。</td></tr>
+            <tr><td>mbarrier</td><td>共享内存异步栅栏；报告里即使已就绪，每次也要约 60 ns。</td></tr>
+            <tr><td>WGMMA / tcgen05</td><td>Hopper / Blackwell 的张量核心指令；后者配合 TMEM 存累加器。</td></tr>
+            <tr><td>PDL</td><td>程序化依赖启动，允许后继 kernel 提前进 SM 预热，但还不能碰依赖数据。</td></tr>
+            <tr><td>DSMEM</td><td>线程块集群内跨 SM 的共享内存；ClusterFusion 用它做集群集合通信。</td></tr>
+            <tr><td>NVSHMEM</td><td>GPU 主动发起的单边跨卡通信；FlashMoE / MoK 用它绕开 CPU 代理。</td></tr>
+            <tr><td>MBU</td><td>内存带宽利用率；Hazy 常用这个指标衡量 decode 是否把 HBM 喂满。</td></tr>
+            <tr><td>网格栅栏</td><td>整个 grid 的全局同步；MegaKernel 想用原子计数器避免的那种“最贵的等待”。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="sources">附录 C：一手来源（建议直接读）</h2>
+      <ul>
+        <li><a href="https://hazyresearch.stanford.edu/blog/2025-05-27-no-bubbles" target="_blank" rel="noopener">Look Ma, No Bubbles!</a>：Hazy 的 Llama-1B MegaKernel 博客，78% MBU、600 µs 拆解的一手出处。</li>
+        <li><a href="https://hazyresearch.stanford.edu/blog/2025-09-28-tp-llama-main" target="_blank" rel="noopener">We Bought the Whole GPU</a>：70B 张量并行的工程细节。</li>
+        <li><a href="https://research.nvidia.com/publication/2013-07_megakernels-considered-harmful-wavefront-path-tracing-gpus" target="_blank" rel="noopener">Megakernels Considered Harmful</a>：2013 年的经典反论。</li>
+        <li><a href="https://www.usenix.org/conference/osdi26/presentation/cheng" target="_blank" rel="noopener">MPK（OSDI 2026）</a>：把多卡模型编译成单一大内核。</li>
+        <li><a href="https://arxiv.org/abs/2610.35336" target="_blank" rel="noopener">One Megakernel is Not Enough</a>：切分边界与四象限。</li>
+        <li><a href="https://arxiv.org/abs/2611.00495" target="_blank" rel="noopener">Why Residency Can Mislead</a>：PDL 消融与 48 组配置。</li>
+        <li><a href="https://www.together.ai/blog/road-to-together-compiler" target="_blank" rel="noopener">Together Compiler 复盘</a>：厂商视角的工程账。</li>
+        <li><a href="https://arxiv.org/abs/2611.16248" target="_blank" rel="noopener">MegaOps</a>：不融合也能重叠。</li>
+        <li><a href="https://github.com/qhy991/Awesome-MegaKernel" target="_blank" rel="noopener">Awesome-MegaKernel</a>：持续更新的论文清单（有中文 README）。</li>
+        <li><a href="https://github.com/HazyResearch/Megakernels" target="_blank" rel="noopener">HazyResearch/Megakernels</a>：可以直接编译的整模型内核。</li>
+      </ul>
+
+      <footer class="page-footer">
+        <span>底本：<span>GPU MegaKernel 原理精讲与核心论文全景调研</span>（27 页）</span>
+        <span>整理：2026-12-07 · 页码均为 PDF 物理页</span>
+      </footer>
+    </main>
+
+    <aside class="toc" aria-label="目录">
+      <div class="toc-heading">目录</div>
+      <ul id="toc-list" class="toc-list"></ul>
+    </aside>
+  </div>
+
+  <script src="../../_assets/reading.js"></script>
+</body>
+</html>
