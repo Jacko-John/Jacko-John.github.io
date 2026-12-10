@@ -63,6 +63,7 @@ body {
   font-size: 16px;
   line-height: 1.72;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -202,7 +203,7 @@ a:hover {
 
 .section-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 
@@ -366,19 +367,57 @@ a:hover {
 }
 
 @media (max-width: 640px) {
+  :root {
+    --topbar-h: 52px;
+  }
+
+  body {
+    font-size: 15.5px;
+  }
+
   .topbar {
-    padding: 0 14px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .topbar-nav {
+    gap: 6px;
+  }
+
+  .btn {
+    padding: 6px 10px;
+    font-size: 12.5px;
+    min-height: 34px;
   }
 
   .shell {
-    padding: 24px 16px 56px;
+    padding: 20px 14px 52px;
   }
 
   .hero {
-    padding: 24px 20px;
+    padding: 20px 16px;
+    margin-bottom: 24px;
+    border-radius: var(--radius-md);
   }
 
   .hero h1 {
-    font-size: 26px;
+    font-size: 23px;
+  }
+
+  .hero p {
+    font-size: 14px;
+  }
+
+  .section-head {
+    margin: 24px 0 12px;
+  }
+
+  .section-head h2 {
+    font-size: 18px;
+  }
+
+  .section-card,
+  .recent-item {
+    padding: 16px;
   }
 }
