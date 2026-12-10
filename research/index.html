@@ -108,7 +108,7 @@
     }
     .card-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
       gap: 16px;
     }
     .paper-list {
@@ -230,6 +230,66 @@
       border-radius: var(--radius-md);
       font-size: 14.5px;
     }
+    @media (max-width: 640px) {
+      .portal-shell {
+        padding: 18px 14px 56px;
+      }
+      .portal-hero {
+        margin-bottom: 16px;
+      }
+      .portal-hero h1 {
+        font-size: 22px;
+      }
+      .portal-hero p {
+        font-size: 13.5px;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .stat-card {
+        padding: 10px 12px;
+      }
+      .stat-value {
+        font-size: 20px;
+      }
+      .toolbar {
+        padding: 12px;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+      .search-input {
+        flex: 1 1 100%;
+        min-width: 0;
+        font-size: 16px;
+      }
+      .filter-select {
+        flex: 1 1 calc(50% - 4px);
+        min-width: 0;
+        font-size: 14px;
+      }
+      #reset-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .section-head {
+        margin: 22px 0 12px;
+      }
+      .section-head h2 {
+        font-size: 18px;
+      }
+      .card {
+        padding: 15px 15px;
+      }
+      .card-title {
+        font-size: 16px;
+      }
+      .card-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+    }
   </style>
 </head>
 <body>
@@ -326,7 +386,7 @@
     {
       "id": "gpu-megakernel",
       "title": "GPU Megakernel 原理与论文调研",
-      "summary": "围绕 GPU Megakernel 的核心原理、十七年论文脉络、2025–2026 四条技术路线与 2026 下半年反论展开调研；以 27 页中文调研报告为底本生成 survey.html 精读导览，逐节标注报告物理页码。",
+      "summary": "从 GPU 车间类比和 Llama-1B 单步解码账本出发，逐层拆解 MegaKernel 四大微架构机制、600 µs 瓶颈迁移、十七年演进因果、2025–2026 四大技术路线，以及 2026 年底的四次反证与工程选型矩阵。",
       "status": "active",
       "status_label": "进行中",
       "survey_href": "topics/gpu-megakernel/survey.html",
@@ -347,7 +407,7 @@
         "megakernel",
         "systems"
       ],
-      "updated_at": "2026-12-07"
+      "updated_at": "2026-12-10"
     }
   ],
   "papers": []
