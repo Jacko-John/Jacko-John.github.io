@@ -339,6 +339,56 @@
       line-height: 1.55;
     }
 
+    /* Side-by-side paired study cards (desktop 2-col, mobile 1-col) */
+    .pair-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: 12px;
+      margin: 14px 0 4px;
+    }
+
+    .pair-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pair-card.pair-guard {
+      border-top-color: var(--mk-amber);
+    }
+
+    .pair-kicker {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+
+    .pair-card.pair-guard .pair-kicker {
+      color: var(--pdf-text);
+    }
+
+    .pair-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .pair-card p {
+      margin: 0;
+      font-size: 13.8px;
+      color: var(--text-muted);
+      line-height: 1.65;
+    }
+
     /* SVG diagram helpers */
     svg .s-panel {
       fill: var(--surface-alt);
@@ -505,7 +555,7 @@
       <section class="hero">
         <div class="hero-eyebrow">
           <span class="badge-status">专题精讲</span>
-          <span>覆盖 2009–2026 核心文献 · 更新于 2026-12-10</span>
+          <span>覆盖 2009–2026 核心文献 · 更新于 2026-12-11</span>
         </div>
         <h1>把整个模型塞进一个 GPU 内核，然后呢？</h1>
         <p class="hero-subtitle">
@@ -1130,19 +1180,42 @@
       </div>
 
       <div class="route-block">
-        <div class="route-kicker">ROUTE 04 · LLM Agent 自动合成</div>
-        <h3>5.4 让编程智能体自己写大核：最值钱的不是加速比，是“防算错”</h3>
+        <div class="route-kicker">ROUTE 04 · LLM Agent 自动合成与生产验收</div>
+        <h3>5.4 让编程智能体写融合核：开发门槛降下来了，真正的关卡在端到端验收</h3>
         <p>
-          既然手写太贵、固定规则编译器又怕边缘形状，2026 年中后期出现了 <strong>AutoMegaKernel（AMK）</strong>、<strong>ForgeMegakernel</strong> 与 <strong>QiMeng-MegaKernel</strong> 等 Agent 闭环合成方案。
-          这一方向目前以作者受控实验为主，但 <strong>ForgeMegakernel</strong> 揭示了两个极现实的工程规律：
+          手写大核动辄按月计，固定规则编译器又常卡在内置算子之外的边缘形状，2026 年下半年起陆续出现了 <strong>AutoMegaKernel（AMK）</strong>、<strong>ForgeMegakernel</strong>、<strong>QiMeng-MegaKernel</strong> 等智能体闭环生成方案。
+          早期探索中，<strong>ForgeMegakernel</strong> 先踩出了两条训练与校验底线 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13</span>：只拿总 MBU 当奖励会让智能体卡死在全局栅栏（约 34.2% MBU），拆成 10 阶段结构里程碑逐步引导后，才在 8 个模型家族上跑出 <strong>50.5%–85.9% MBU</strong>（超 SGLang 1.21×、超 MPK 1.54×）；同时融合核把中间激活藏在片上，单看最终输出会漏掉 <strong>1.0–5.0 分的 GSM8K 隐性精度跌落</strong>，必须对全部 7L 个融合位点做独立的 <code>float64</code> 中间态误差校验。
         </p>
-        <ul>
-          <li><strong>不能只给总指标当奖励：</strong>只看总 MBU，智能体会迅速偷懒卡死在全局栅栏（约 34.2% MBU）；必须拆出 10 阶段结构里程碑一步步引导，最终在 8 个模型家族上跑出 <strong>50.5%–85.9% MBU</strong>（超 SGLang 1.21×、超 MPK 1.54×）。</li>
-          <li><strong>必须做中间态精度审计：</strong>融合核把中间激活藏在片上形成黑盒，只比对最终输出会漏掉高达 <strong>1.0–5.0 分的 GSM8K 隐性精度跌落</strong>；必须用独立中间态测试预言机，对全部 7L 个融合位点做 <code>float64</code> 误差强校验 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13</span>。</li>
-        </ul>
+        <p>
+          2026 年 11 月底至 12 月初先后发布的两项实证研究，把这条路线的工程价值与验收红线并列摆上了台面：前者证明智能体确实能把长尾专用融合核的开发成本从数月压到小时级，后者则证明脱离真实服务链路的孤立加速比极易失真，端到端正确性与性能才是真正的验收标准。
+        </p>
+
+        <div class="pair-grid">
+          <div class="pair-card">
+            <div class="pair-kicker">正面潜力 · 降低专用融合核定制成本</div>
+            <div class="pair-title">VibeSys（UW SyFI Lab，2026.11.30） <a class="pdf-ref pdf-ref-ext" href="https://syfi.cs.washington.edu/blog/2026-11-30-megakernels/" target="_blank" rel="noopener">11.30 博客</a></div>
+            <p>
+              <strong>做法与收益：</strong>采用分阶段并行优化（单任务 5 小时预算，派生 40–104 个上下文隔离的子 Agent）：主控先跑通单次启动（single-launch）基准核并剖析阶段耗时，再派子 Agent 并行攻坚慢阶段，且只合入能缩短整步总延迟并通过随机输入校验的改动。6 种 <code>batch=1</code> 负载（稠密 Qwen3-0.6B、MoE Qwen3-30B-A3B、W8/W4 量化 Gemma 3 4B、CSM-1B 语音、π0.5 具身动作模型）在 <strong>B300、MI350X、Trainium2</strong> 上，较开满 <code>torch.compile</code>、CUDA/HIP Graphs、PDL 与最优算子库的非 Agent 基线分别获得 <strong>1.69×、2.20×、1.65×</strong> 几何平均加速（另在 Apple M4 Max 上将语音编码与说话人分离 Metal 大核提速 1.59×、2.21×）。
+            </p>
+            <p>
+              <strong>边界同样清晰：</strong>计算密集的视频世界模型 <code>Waypoint-1.5-1B</code> 没有明显优势（三平台仅达基线的 <strong>0.92×、1.02×、0.77×</strong>，核启动占比极小且单核难敌高度调优的 cuBLAS + FlashAttention-4）；<code>4× GB300</code> 张量并行的 <code>DeepSeek-V4.1-Flash</code>（<code>batch=1</code>）有约 3/4 预算耗在排查核内跨卡 <code>All-Reduce</code> 同步死锁，最终吞吐只有手写大核 <code>sgl-nvidia-mega</code> 的 <strong>1/4（0.25×）</strong>。
+            </p>
+          </div>
+
+          <div class="pair-card pair-guard">
+            <div class="pair-kicker">验收标尺 · 端到端正确性与性能大考</div>
+            <div class="pair-title">FastKernels v3（Snowflake / CMU / UCSD，2026.12.03） <a class="pdf-ref pdf-ref-ext" href="https://arxiv.org/html/2605.23215v3" target="_blank" rel="noopener">arXiv v3</a></div>
+            <p>
+              <strong>组合即露馅：</strong>从 47 个真实模型自顶向下拆出 L1 基础算子、L2 融合子图、L3 完整层到 L4 整模型的生产级层级基准，在 B200 上耗时 6,900 Agent 小时评测五种 Agent（Dr. Kernel、Claude Code、KDA、AKO、Codex）。孤立 kernel 评测加速达 <strong>1.6–6.6×</strong>，但把获胜 kernel 组合原封不动装回 11 个生产模型后，<strong>只有 20%（22/110）无需修改就能正确运行</strong>：86% 的已查明故障源于 <code>torch.compile</code> 编译栈冲突与微基准未覆盖的动态形状，另有实现单测全过却在整网吐出 NaN 或退化图像。
+            </p>
+            <p>
+              <strong>端到端缩水与排名倒挂：</strong>二分筛掉崩溃与算错的失败实现后，可部署子集的端到端几何平均加速最高仅 <strong>1.25×</strong>（LLM 服务与生产框架原生核差距不足 6%）。孤立分数还会误排优劣：单核各级均占优的 Claude Code 仅 6/11 模型有效，端到端 MacroEval 得分反被 11/11 全通过、带独立审查阶段的 KDA 拉开 <strong>2×</strong>（1.138 vs 0.574）。
+            </p>
+          </div>
+        </div>
       </div>
 
-      <p>下表压缩了 9 篇核心代表作方便按路线查阅（完整 13 篇清单见底本 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13–16</span>）：</p>
+      <p>下表汇总了 11 项核心代表工作方便按路线查阅（底本 13 篇清单见 <span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13–16</span>，末两项为 2026 年 11–12 月新增）：</p>
 
       <div class="table-wrap">
         <table>
@@ -1152,7 +1225,7 @@
               <th>路线</th>
               <th>核心破局机制</th>
               <th>论文/博客自报指标</th>
-              <th>页码</th>
+              <th>出处</th>
             </tr>
           </thead>
           <tbody>
@@ -1218,6 +1291,20 @@
               <td>10 阶段结构里程碑 + 中间态 float64 预言机</td>
               <td>50.5–85.9% MBU；1.21× SGLang、1.54× MPK</td>
               <td><span class="pdf-ref pdf-ref-local" title="本地资料页码（线上未托管原 PDF）">p.13</span></td>
+            </tr>
+            <tr>
+              <td>VibeSys（2026.11）</td>
+              <td>Agent</td>
+              <td>主从分阶段并行优化，仅合入整步加速且校验通过的改动</td>
+              <td>6 类 B=1 负载：B300 1.69× / MI350X 2.20× / Trainium2 1.65×；4×GB300 DeepSeek 仅手写 1/4</td>
+              <td><a class="pdf-ref pdf-ref-ext" href="https://syfi.cs.washington.edu/blog/2026-11-30-megakernels/" target="_blank" rel="noopener">11.30 博客</a></td>
+            </tr>
+            <tr>
+              <td>FastKernels v3（2026.12）</td>
+              <td>Agent 评测</td>
+              <td>L1–L4 生产接口对齐 + 组合与端到端 MacroEval 评测</td>
+              <td>孤立 1.6–6.6× → 端到端最高 1.25×；仅 20% 获胜组合免改直跑</td>
+              <td><a class="pdf-ref pdf-ref-ext" href="https://arxiv.org/html/2605.23215v3" target="_blank" rel="noopener">arXiv v3</a></td>
             </tr>
           </tbody>
         </table>
@@ -1437,6 +1524,7 @@
         <li><a href="https://research.nvidia.com/publication/2013-07_megakernels-considered-harmful-wavefront-path-tracing-gpus" target="_blank" rel="noopener">Megakernels Considered Harmful（HPG 2013）</a> — 经典反论原点</li>
         <li><a href="https://arxiv.org/abs/2512.22219" target="_blank" rel="noopener">MPK（OSDI 2026）</a> · <a href="https://arxiv.org/abs/2604.13327" target="_blank" rel="noopener">Event Tensor（MLSys 2026）</a> · <a href="https://arxiv.org/abs/2604.15379" target="_blank" rel="noopener">AMD Fleet</a> — 编译器三部曲</li>
         <li><a href="https://arxiv.org/abs/2506.04667" target="_blank" rel="noopener">FlashMoE（NeurIPS 2025）</a> · <a href="https://arxiv.org/abs/2605.00686" target="_blank" rel="noopener">Perseus</a> · <a href="https://arxiv.org/abs/2609.36070" target="_blank" rel="noopener">Mixture-of-Kittens</a> — MoE 演进三部曲</li>
+        <li><a href="https://syfi.cs.washington.edu/blog/2026-11-30-megakernels/" target="_blank" rel="noopener">VibeSys Megakernels（UW SyFI Lab）</a> · <a href="https://arxiv.org/html/2605.23215v3" target="_blank" rel="noopener">FastKernels v3（arXiv:2605.23215v3）</a> — Agent 分治生成专用大核与生产端到端评测基准</li>
         <li><a href="https://arxiv.org/abs/2610.35336" target="_blank" rel="noopener">One Megakernel is Not Enough</a> · <a href="https://arxiv.org/abs/2611.00495" target="_blank" rel="noopener">Why Residency Can Mislead</a> · <a href="https://arxiv.org/abs/2611.16248" target="_blank" rel="noopener">MegaOps</a> — 2026 反论与替代范式</li>
         <li><a href="https://www.together.ai/blog/road-to-together-compiler" target="_blank" rel="noopener">Together Compiler 复盘</a> · <a href="https://github.com/qhy991/Awesome-MegaKernel" target="_blank" rel="noopener">Awesome-MegaKernel 论文清单</a> · <a href="https://github.com/HazyResearch/Megakernels" target="_blank" rel="noopener">HazyResearch/Megakernels</a></li>
       </ul>
@@ -1498,7 +1586,7 @@
 
       <footer class="page-footer">
         <span>底本：<span>GPU MegaKernel 原理精讲与核心论文全景调研</span>（27 页）</span>
-        <span>精讲修订：2026-12-10 · 桌面与移动端双适配</span>
+        <span>精讲修订：2026-12-11 · 桌面与移动端双适配</span>
       </footer>
     </main>
 

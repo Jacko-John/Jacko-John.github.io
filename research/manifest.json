@@ -1,6 +1,6 @@
 {
   "section": "research",
-  "updated_at": "2026-12-10",
+  "updated_at": "2026-12-11",
   "stats": {
     "topics": 1,
     "papers": 0,
@@ -14,7 +14,7 @@
       "title": "GPU Megakernel 原理与论文调研",
       "summary": "从 GPU 车间类比和 Llama-1B 单步解码账本出发，逐层拆解 MegaKernel 四大微架构机制、600 µs 瓶颈迁移、十七年演进因果、2025–2026 四大技术路线，以及 2026 年底的四次反证与工程选型矩阵。",
       "href": "topics/gpu-megakernel/survey.html",
-      "updated_at": "2026-12-10",
+      "updated_at": "2026-12-11",
       "tags": [
         "gpu",
         "megakernel",
