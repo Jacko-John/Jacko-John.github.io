@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>99 考前速查卡</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .cheat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0 30px}
+  @media (max-width:960px){.cheat-grid{grid-template-columns:1fr}}
+  .cheat{border:1px solid var(--line);border-radius:12px;background:#fffdf9;padding:13px 18px 15px;break-inside:avoid;min-width:0;overflow:hidden}
+  .cheat .katex-display{overflow-x:auto;overflow-y:hidden}
+  .cheat .katex{font-size:.97em}
+  .cheat h3{margin:.1em 0 .5em;font-size:15.5px;font-family:var(--serif);color:#26221b}
+  .cheat .katex-display{margin:.45em 0}
+  .cheat .katex-display>.katex{text-align:left;font-size:1em}
+  .cheat p{margin:.3em 0;font-size:13.5px;color:#5a5142}
+  .cheat .tag{font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell wide">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content wide">
+    <span class="lecture-tag">考前 · 99</span>
+    <h1>考前速查卡</h1>
+    <p class="subtitle">全部公式压成一页。进考场前十五分钟只翻这个。</p>
+
+    <div class="note key">
+      <span class="h">三条纪律</span>
+      ① 答案留分数，$0.3333$ 就是 $\tfrac13$；② 中间步骤保五六位，最后才四舍五入；③ 每步自检三十秒 —— 插值代回节点，方程组代回原式，积分看量级。
+    </div>
+
+    <h2>公式总表</h2>
+
+    <div class="cheat-grid">
+
+      <div class="cheat">
+        <h3>误差</h3>
+        $$e=x^*-x,\qquad |e|\le\varepsilon,\qquad e_r=\frac{e}{x^*},\qquad \varepsilon_r=\frac{\varepsilon}{|x^*|}$$
+        $$\bigl|x-x^*\bigr|\le\frac12\times10^{m-n}\;\Longleftrightarrow\;\text{有 }n\text{ 位有效数字}$$
+        $$\varepsilon(x\pm y)=\varepsilon(x)+\varepsilon(y),\qquad
+          \varepsilon_r(xy)\approx\varepsilon_r(x)+\varepsilon_r(y)$$
+        <p>避免：相近数相减、小除数、大数吃小数、减少运算次数。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>插值：拉格朗日</h3>
+        $$L_n(x)=\sum_{i=0}^{n}y_i\,l_i(x),\qquad l_i(x)=\prod_{j\neq i}\frac{x-x_j}{x_i-x_j}$$
+        $$R_n(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\omega_{n+1}(x)$$
+        $$\!|R_n(x)|\le\frac{M}{(n+1)!}|\omega_{n+1}(x)|$$
+      </div>
+
+      <div class="cheat">
+        <h3>插值：牛顿与差商</h3>
+        $$N_n=f_0+f[x_0,x_1](x-x_0)+f[x_0,x_1,x_2](x-x_0)(x-x_1)+\cdots$$
+        $$f[x_i,x_j]=\frac{y_j-y_i}{x_j-x_i},\qquad
+          f[x_0,\dots,x_k]=\frac{f[x_1,\dots,x_k]-f[x_0,\dots,x_{k-1}]}{x_k-x_0}$$
+        $$\text{前插：}N=f_0+t\Delta f_0+\frac{t(t-1)}{2!}\Delta^2f_0+\cdots,\quad t=\frac{x-x_0}{h}$$
+      </div>
+
+      <div class="cheat">
+        <h3>Hermite 与样条</h3>
+        $$H(x)=y_0\alpha_0+y_1\alpha_1+m_0\beta_0+m_1\beta_1,\quad t=\frac{x-x_0}{h}$$
+        $$\alpha_0=(1+2t)(1-t)^2,\qquad\alpha_1=t^2(3-2t)$$
+        $$\beta_0=t(1-t)^2h,\qquad\beta_1=t^2(t-1)h$$
+        $$\text{余项：}\frac{f^{(4)}(\xi)}{4!}(x-x_0)^2(x-x_1)^2$$
+        $$\text{三弯矩：}\mu_iM_{i-1}+2M_i+\lambda_iM_{i+1}=6f[x_{i-1},x_i,x_{i+1}]$$
+        <p>自然边界 $M_0=M_n=0$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>逼近与最小二乘</h3>
+        $$\text{最佳平方逼近：}\sum_j(\varphi_i,\varphi_j)a_j=(f,\varphi_i)$$
+        $$\text{直线：}\begin{cases}(m+1)a_0+(\sum x)a_1=\sum y\\[2pt](\sum x)a_0+(\sum x^2)a_1=\sum xy\end{cases}$$
+        <p>抛物线再加一阶：$\sum x^2,\ \sum x^3,\ \sum x^4$ 那一行。</p>
+        $$\text{加权：}\sum_j a_j\Bigl[\sum_i w_i\varphi_j\varphi_k\Bigr]=\sum_i w_iy_i\varphi_k(x_i)$$
+        $$\text{残差：}S=\sum y_i^2-\sum_j a_j\sum_i y_i\varphi_j(x_i)\;(\text{加权时每项乘 }w_i)$$
+        <p>节点对称（$x_i$ 与 $-x_i$ 成对）$\Rightarrow\sum x=\sum x^3=0$，法方程解耦。</p>
+        $$P_0=1,\;P_1=x,\;P_2=\tfrac{3x^2-1}{2},\;P_3=\tfrac{5x^3-3x}{2}$$
+      </div>
+
+      <div class="cheat">
+        <h3>数值积分</h3>
+        $$M=(b-a)f\Bigl(\frac{a+b}{2}\Bigr),\qquad
+          T=\frac{b-a}{2}\bigl[f(a)+f(b)\bigr]$$
+        $$S=\frac{b-a}{6}\Bigl[f(a)+4f\bigl(\tfrac{a+b}{2}\bigr)+f(b)\Bigr]$$
+        $$T_n=\frac h2\Bigl[f_0+2\sum_{i=1}^{n-1}f_i+f_n\Bigr],\qquad
+          S_n=\frac h3\Bigl[f_0+4\sum_{\text{奇}}+2\sum_{\text{偶}}+f_n\Bigr]$$
+        $$S_n=\frac{4T_{2n}-T_n}{3},\quad C_n=\frac{16S_{2n}-S_n}{15},\quad R_n=\frac{64C_{2n}-C_n}{63}$$
+      </div>
+
+      <div class="cheat">
+        <h3>Gauss 与数值微分</h3>
+        $$\int_{-1}^{1}f\approx f\Bigl(-\tfrac{1}{\sqrt3}\Bigr)+f\Bigl(\tfrac{1}{\sqrt3}\Bigr)\quad(\text{精度 }3)$$
+        $$\int_{-1}^{1}f\approx\tfrac59f\Bigl(-\sqrt{\tfrac35}\Bigr)+\tfrac89f(0)+\tfrac59f\Bigl(\sqrt{\tfrac35}\Bigr)\quad(\text{精度 }5)$$
+        $$f'\approx\frac{f(x+h)-f(x-h)}{2h},\qquad
+          f''\approx\frac{f(x+h)-2f(x)+f(x-h)}{h^2}$$
+      </div>
+
+      <div class="cheat">
+        <h3>矩阵分解</h3>
+        $$A=LU,\qquad u_{kj}=a_{kj}-\sum_{r&lt;k}l_{kr}u_{rj},\qquad
+          l_{ik}=\frac{a_{ik}-\sum_{r&lt;k}l_{ir}u_{rk}}{u_{kk}}$$
+        $$A=LL^{\mathsf T}:\quad l_{ii}=\sqrt{a_{ii}-\sum_{k&lt;i}l_{ik}^2},\quad
+          l_{ij}=\frac{a_{ij}-\sum_{k&lt;j}l_{ik}l_{jk}}{l_{jj}}$$
+        $$\!c_i'=\frac{c_i}{b_i-a_ic_{i-1}'},\quad
+          d_i'=\frac{d_i-a_id_{i-1}'}{b_i-a_ic_{i-1}'},\quad
+          x_i=d_i'-c_i'x_{i+1}$$
+      </div>
+
+      <div class="cheat">
+        <h3>范数与迭代</h3>
+        $$\|x\|_1=\sum|x_i|,\qquad\|x\|_\infty=\max|x_i|$$
+        $$\|A\|_1=\text{最大列和},\qquad\|A\|_\infty=\text{最大行和}$$
+        $$\!x_i^{(k+1)}=\frac{1}{a_{ii}}\Bigl(b_i-\sum_{j\neq i}a_{ij}x_j^{(k)}\Bigr)\quad\text{(Jacobi)}$$
+        <p>G-S：把 $j&lt;i$ 的项换成新值。SOR：增量乘 $\omega$。</p>
+        <p>判据：严格对角占优 $\Rightarrow$ 都收敛；$\rho(B)&lt;1\Leftrightarrow$ 收敛。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>方程求根</h3>
+        $$\text{二分：}f(a)f(b)&lt;0,\qquad |x_k-\alpha|\le\frac{b-a}{2^{k+1}}$$
+        $$x_{k+1}=\varphi(x_k):\quad |\varphi'(\alpha)|&lt;1\ \text{局部收敛}$$
+        <p>全局：$\varphi([a,b])\subset[a,b]$ 且 $|\varphi'|\le L&lt;1$。误差界 $|x_k-\alpha|\le\frac{L}{1-L}|x_k-x_{k-1}|$。</p>
+        $$x_{k+1}=x_k-\frac{f(x_k)}{f'(x_k)}$$
+        $$\lim\frac{|e_{k+1}|}{|e_k|^p}=C:\quad \varphi'(\alpha)\ne0\Rightarrow p=1,\ C=|\varphi'(\alpha)|$$
+        $$\varphi'(\alpha)=0\Rightarrow p=2;\qquad \text{单根 Newton }p=2$$
+        <p>$m$ 重根：$p=1$，$C=\frac{m-1}{m}$；补救 $x_{k+1}=x_k-m\frac{f}{f'}$。单根判据：$f(\alpha)=0$ 且 $f'(\alpha)\ne0$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>椭圆方程五点格式</h3>
+        $$-u_{xx}-u_{yy}=f\;\Longrightarrow\;
+          \frac{4u_{ij}-u_{i\pm1,j}-u_{i,j\pm1}}{h^2}=f_{ij}$$
+        $$4u_{ij}-u_{i-1,j}-u_{i+1,j}-u_{i,j-1}-u_{i,j+1}=h^2f_{ij}$$
+        <p>截断误差 $O(h^2)$。边界值移到右边变号。矩阵对称正定且稀疏，用 G-S 或 SOR。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>常微分方程</h3>
+        $$y_{n+1}=y_n+hf_n\quad\text{(Euler, 一阶)}$$
+        $$\bar y=y_n+hf_n,\quad y_{n+1}=y_n+\frac h2\bigl[f_n+f(x_{n+1},\bar y)\bigr]\quad\text{(二阶)}$$
+        $$y_{n+1}=y_n+\frac h6(k_1+2k_2+2k_3+k_4)\quad\text{(RK4)}$$
+        $$k_{1}=f(x_n,y_n),\quad k_{2}=f\bigl(x_n+\tfrac h2,y_n+\tfrac h2k_1\bigr)$$
+        $$k_{3}=f\bigl(x_n+\tfrac h2,y_n+\tfrac h2k_2\bigr),\quad k_{4}=f(x_n+h,y_n+hk_3)$$
+      </div>
+
+      <div class="cheat">
+        <h3>蛙跳、ETD 与稳定性</h3>
+        $$y_{n+1}=y_{n-1}+2hf_n,\qquad y''=f:\;y_{n+1}=2y_n-y_{n-1}+h^2f_n$$
+        $$u'=Lu+N(u):\quad u_{n+1}=e^{Lh}u_n+L^{-1}(e^{Lh}-I)N(u_n)$$
+        $$y'=\lambda y:\quad |R(h\lambda)|&lt;1$$
+        <p>$R=1+z$（Euler）、$\frac{1}{1-z}$（向后 Euler）、$\frac{1+z/2}{1-z/2}$（梯形）。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>最优化</h3>
+        $$x_{k+1}=x_k-\alpha_k\nabla f(x_k),\qquad
+          \alpha=\frac{g^{\mathsf T}g}{g^{\mathsf T}Ag}$$
+        $$x_{k+1}=x_k-[\nabla^2f]^{-1}\nabla f(x_k),\qquad
+          x_{k+1}=P_\Omega\bigl(x_k-\alpha\nabla f\bigr)$$
+        $$L=f+\sum\lambda_ih_i:\quad \nabla f+\sum\lambda_i\nabla h_i=0,\quad h_i=0$$
+        <p>KKT 再加：$\lambda_j\ge0$，$\lambda_jg_j=0$，$g_j\le0$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>PINN</h3>
+        $$L(\theta)=\frac{1}{N_r}\sum_i\bigl|\mathcal{N}[u_\theta](x_i)-f(x_i)\bigr|^2
+          +\lambda_b\frac{1}{N_b}\sum_j\bigl|\mathcal{B}[u_\theta]-g\bigr|^2$$
+        $$\text{误差}=\text{逼近}+\text{泛化}+\text{优化}$$
+        <p>优点：无网格、高维、自动微分、可融合数据。缺点：精度低、训练慢、无理论保证。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>常数与分数</h3>
+        $$\sqrt2=1.4142,\quad\sqrt3=1.7321,\quad\sqrt5=2.2361$$
+        $$\pi=3.1416,\quad e=2.7183,\quad\ln2=0.6931,\quad\ln3=1.0986$$
+        <p>$0.3333\to\tfrac13$，$0.6667\to\tfrac23$，$0.1429\to\tfrac17$，$0.375\to\tfrac38$。</p>
+      </div>
+
+    </div>
+
+    <h2>进考场前的最后三句</h2>
+
+    <ol class="steps">
+      <li><strong>看清题目要什么形式。</strong>插值要多项式还是只要某点值；积分要公式还是要填表；PDE 要方程还是要解。</li>
+      <li><strong>每一步自检三十秒</strong>，比全部做完再检查划算得多。</li>
+      <li><strong>卡住就先做下一题。</strong>这门课的题相互独立，一道不会不影响其他。</li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

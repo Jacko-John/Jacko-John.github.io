@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Fisher 信息</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 08 讲</span>
+    <h1>Fisher 信息</h1>
+    <p class="subtitle">度量观测数据对未知参数的敏感程度：从得分函数、Fisher 信息矩阵到 Cramér–Rao 下界与自然梯度。</p>
+
+    <div class="lead">
+      <p><b>课件定位：</b>Lect.07《Fisher Information》（26 页，包含参数估计、Fisher 信息矩阵及其应用三部分）。</p>
+      <p><b>阅读路径：</b>第 1–5 节为核心主干（MLE、得分函数、Fisher 信息、三个经典分布推导、Cramér–Rao 下界），先按一维标量参数讲清再推广到多维矩阵；第 6–8 节为进阶应用（渐近正态、与 KL 散度的关系、自然梯度），较长的推导均收在可展开块中。</p>
+      <p><b>核心要求：</b>能写出得分函数定义及零均值性质、$I(\theta)$ 的两种等价表达式与可加性；能独立推导伯努利、泊松、高斯分布的 Fisher 信息；掌握 Cramér–Rao 下界、MLE 渐近正态性、KL 局部二次展开与自然梯度更新式。</p>
+    </div>
+
+    <h2>一、参数估计与最大似然估计</h2>
+
+    <p>设独立同分布的观测样本 $X_1,\dots,X_n$ 来自参数化概率族 $\{p_\theta:\theta\in\Theta\}$，其中 $\Theta\subseteq\mathbb R^d$。在经典统计设定中，<strong>真实参数 $\theta$ 是固定的未知常数，随机的是观测数据 $X_1,\dots,X_n$</strong>。本讲所有期望 $\mathbb E_\theta[\cdot]$、方差 $\mathrm{Var}_\theta(\cdot)$ 与协方差 $\mathrm{Cov}_\theta(\cdot)$ 均表示在参数取真值 $\theta$ 时对随机数据求平均；$\log$ 一律取自然对数（单位 nat）。</p>
+
+    <div class="prop">
+      <span class="h">定义 · 似然函数、对数似然与 MLE</span>
+      <p>将联合概率（密度）视为参数 $\theta$ 的函数，称为<strong>似然函数</strong>与<strong>对数似然函数</strong>：</p>
+      $$L_n(\theta)=\prod_{i=1}^{n}p_\theta(x_i),\qquad
+        \ell_n(\theta)=\log L_n(\theta)=\sum_{i=1}^{n}\log p_\theta(x_i).$$
+      <p>使对数似然取最大值的参数称为<strong>最大似然估计（MLE）</strong>：</p>
+      $$\hat\theta_{\mathrm{ML}}=\arg\max_{\theta\in\Theta}\ell_n(\theta).$$
+    </div>
+
+    <p><strong>手算示例（伯努利分布）：</strong>设 $p_\theta(x)=\theta^x(1-\theta)^{1-x}$（$x\in\{0,1\}$），记 $k=\sum_{i=1}^n x_i$，则</p>
+    $$\ell_n(\theta)=k\log\theta+(n-k)\log(1-\theta),\qquad
+      \ell_n'(\theta)=\frac{k}{\theta}-\frac{n-k}{1-\theta}.$$
+    <p>令 $\ell_n'(\theta)=0$ 解得 $k(1-\theta)=(n-k)\theta$，即 $\hat\theta_{\mathrm{ML}}=k/n=\bar x$。</p>
+
+    <div class="note">
+      <span class="h">本讲默认的正则条件</span>
+      后文所有涉及求导与积分交换的结论均假设以下条件成立：（1）样本支撑集 $\{x:p_\theta(x)&gt;0\}$ 不依赖于 $\theta$；（2）$p_\theta(x)$ 对 $\theta$ 二阶可微；（3）对 $\theta$ 的求导运算与对 $x$ 的积分（或求和）运算可交换次序。自测题 3 给出了不满足条件（1）时的反例。
+    </div>
+
+    <h2>二、得分函数</h2>
+
+    <p>对单个样本 $x$，定义<strong>得分函数（score function）</strong>为对数似然关于参数的导数（多参数时为梯度向量 $s_\theta(x)\in\mathbb R^d$）：</p>
+
+    $$s_\theta(x)=\frac{\partial}{\partial\theta}\log p_\theta(x)=\frac{1}{p_\theta(x)}\frac{\partial p_\theta(x)}{\partial\theta}.$$
+
+    <p>得分函数衡量样本 $x$ 对参数微小变动的敏感程度：$|s_\theta(x)|$ 越大，参数轻微变化引起的对数似然变化越剧烈，该样本提供的参数定位信息越强。</p>
+
+    <div class="prop">
+      <span class="h">性质 · 得分函数在真值处的期望为零</span>
+      $$\mathbb E_\theta[s_\theta(X)]=\int p_\theta(x)\frac{\partial\log p_\theta(x)}{\partial\theta}\,\mathrm{d}x
+        =\int\frac{\partial p_\theta(x)}{\partial\theta}\,\mathrm{d}x
+        =\frac{\partial}{\partial\theta}\int p_\theta(x)\,\mathrm{d}x
+        =\frac{\partial}{\partial\theta}1=0.$$
+    </div>
+
+    <p>得分函数的均值为零，意味着正负偏差在平均意义下相互抵消；<strong>真正反映参数敏感度的是得分函数的波动幅度（方差）</strong>。若分布对 $\theta$ 完全不敏感，则 $s_\theta(x)\equiv 0$，其方差也为 $0$。因为均值为 $0$，得分的方差恰好等于其二阶矩：$\mathrm{Var}_\theta(s_\theta(X))=\mathbb E_\theta[s_\theta(X)^2]$。</p>
+
+    <p><strong>验算（伯努利分布 $\theta=p$）：</strong>$\log p(x;p)=x\log p+(1-x)\log(1-p)$，求导并通分得</p>
+    $$s_p(x)=\frac{x}{p}-\frac{1-x}{1-p}=\frac{x-p}{p(1-p)}.$$
+    <p>由于 $\mathbb E_p[X]=p$，立得 $\mathbb E_p[s_p(X)]=0$。</p>
+
+    <h2>三、Fisher 信息与 Fisher 信息矩阵</h2>
+
+    <div class="prop">
+      <span class="h">定义 · Fisher 信息（标量参数）</span>
+      $$I(\theta)=\mathbb E_\theta\bigl[s_\theta(X)^2\bigr]
+        =-\mathbb E_\theta\Bigl[\frac{\partial^2}{\partial\theta^2}\log p_\theta(X)\Bigr].$$
+      <p>第一式为定义（得分的方差）；第二式表明 $I(\theta)$ 等于对数似然函数在真值处<strong>平均曲率的相反数</strong>。恒有 $I(\theta)\ge 0$。</p>
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：为什么得分二阶矩等于负二阶导的期望</summary>
+      <p>对恒等式 $\int p_\theta(x)s_\theta(x)\,\mathrm{d}x=\mathbb E_\theta[s_\theta(X)]=0$ 两边再关于 $\theta$ 求一次导：</p>
+      $$0=\frac{\partial}{\partial\theta}\int p_\theta s_\theta\,\mathrm{d}x
+        =\int\frac{\partial p_\theta}{\partial\theta}s_\theta\,\mathrm{d}x+\int p_\theta\frac{\partial s_\theta}{\partial\theta}\,\mathrm{d}x
+        =\mathbb E_\theta\bigl[s_\theta^2\bigr]+\mathbb E_\theta\Bigl[\frac{\partial^2\log p_\theta}{\partial\theta^2}\Bigr].$$
+      <p>其中第一项利用了 $\partial_\theta p_\theta = p_\theta s_\theta$。移项即得 $\mathbb E_\theta[s_\theta^2]=-\mathbb E_\theta[\partial_\theta^2\log p_\theta]$。</p>
+    </details>
+
+    <figure>
+      <img src="figs/fisher-curvature.svg" alt="归一化似然在峰值附近的曲率对比：平坦曲线对应小的 Fisher 信息，尖锐曲线对应大的 Fisher 信息">
+      <figcaption>归一化似然曲线 $L(\theta)/L(\theta^\ast)$ 在峰值附近的曲率对比。曲线越尖锐，二阶导的绝对值越大，$I(\theta)$ 越大，参数越容易被精确估计；曲线越平坦，$I(\theta)$ 越小，估计方差下界越大。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">推广 · Fisher 信息矩阵（FIM）与可加性</span>
+      <p>当参数 $\theta=(\theta_1,\dots,\theta_d)^\top\in\mathbb R^d$ 为向量时，Fisher 信息推广为 $d\times d$ 对称半正定矩阵：</p>
+      $$[I(\theta)]_{ij}=\mathbb E_\theta\Bigl[\frac{\partial\log p_\theta(X)}{\partial\theta_i}\frac{\partial\log p_\theta(X)}{\partial\theta_j}\Bigr]
+        =-\mathbb E_\theta\Bigl[\frac{\partial^2\log p_\theta(X)}{\partial\theta_i\partial\theta_j}\Bigr].$$
+      <p>对于 $n$ 个独立同分布样本，总得分是各样本得分之和，独立随机变量之和的协方差等于协方差之和，因此满足<strong>线性可加性</strong>：</p>
+      $$I_n(\theta)=n\,I(\theta).$$
+    </div>
+
+    <p>需特别注意：$I(\theta)$ 是<strong>参数 $\theta$ 的确定性函数</strong>，仅由概率模型族决定，不随具体抽样结果变化（不是随机变量）。实际中写成 $I(\hat\theta)$ 只是用估计值代入未知真值进行近似计算。</p>
+
+    <h2>四、三个经典分布的计算</h2>
+
+    <p>以下三个模型展示了计算 $I(\theta)$ 的标准流程（通常二阶导法更简便，一阶导法可用于核对）：</p>
+
+    <h3>1. 伯努利分布 $\mathrm{Bern}(p)$</h3>
+    <div class="deriv">
+      <span class="h">计算步骤</span>
+      <p>由 $\log p(x;p)=x\log p+(1-x)\log(1-p)$，求二阶导得 $\partial_p^2\log p(x;p)=-\frac{x}{p^2}-\frac{1-x}{(1-p)^2}$。取期望并加负号：</p>
+      $$I(p)=-\mathbb E_p\Bigl[-\frac{X}{p^2}-\frac{1-X}{(1-p)^2}\Bigr]=\frac{p}{p^2}+\frac{1-p}{(1-p)^2}=\frac{1}{p}+\frac{1}{1-p}=\frac{1}{p(1-p)}.$$
+      <p>$n$ 个样本时 $I_n(p)=\frac{n}{p(1-p)}$。样本均值 $\hat p=\bar X$ 的方差为 $\frac{p(1-p)}{n}=\frac{1}{nI(p)}$。</p>
+    </div>
+
+    <h3>2. 泊松分布 $\mathrm{Poisson}(\lambda)$</h3>
+    <div class="deriv">
+      <span class="h">计算步骤</span>
+      <p>由 $p_\lambda(x)=e^{-\lambda}\lambda^x/x!$，取对数得 $\log p_\lambda(x)=-\lambda+x\log\lambda-\log x!$。求二阶导得 $\partial_\lambda^2\log p_\lambda(x)=-x/\lambda^2$。利用 $\mathbb E[X]=\lambda$：</p>
+      $$I(\lambda)=-\mathbb E_\lambda\Bigl[-\frac{X}{\lambda^2}\Bigr]=\frac{\lambda}{\lambda^2}=\frac{1}{\lambda}.$$
+      <p>$n$ 个样本时 $I_n(\lambda)=n/\lambda$，样本均值 $\hat\lambda=\bar X$ 的方差为 $\lambda/n=1/(nI(\lambda))$。</p>
+    </div>
+
+    <h3>3. 高斯分布 $\mathcal N(\mu,\sigma^2)$（$\sigma$ 已知）</h3>
+    <div class="deriv">
+      <span class="h">计算步骤</span>
+      <p>由 $\log p_\mu(x)=-\tfrac12\log(2\pi\sigma^2)-\frac{(x-\mu)^2}{2\sigma^2}$，求二阶导得 $\partial_\mu^2\log p_\mu(x)=-\frac{1}{\sigma^2}$（常数）。取负号即得：</p>
+      $$I(\mu)=\frac{1}{\sigma^2}.$$
+      <p>$n$ 个样本时 $I_n(\mu)=n/\sigma^2$，样本均值 $\bar X$ 的方差为 $\sigma^2/n=1/(nI(\mu))$。</p>
+    </div>
+
+    <div class="note">
+      <span class="h">双参数高斯分布 $\mathcal N(\mu,\sigma^2)$（$\mu,\sigma^2$ 均未知）</span>
+      若以 $(\mu,\sigma^2)$ 为参数，交叉二阶导 $\partial_\mu\partial_{\sigma^2}\log p=-(x-\mu)/\sigma^4$ 的期望为 $0$，因此 FIM 是对角矩阵：
+      $$I(\mu,\sigma^2)=\mathrm{diag}\Bigl(\frac{1}{\sigma^2},\ \frac{1}{2\sigma^4}\Bigr).$$
+      若改以 $(\mu,\sigma)$ 为参数，则 $I_{\sigma\sigma}=2/\sigma^2$，与 $1/(2\sigma^4)$ 相差因子 $(2\sigma)^2$，这源于参数化改变（见第 7 节）。
+    </div>
+
+    <table class="tbl-tight">
+      <thead><tr><th>模型</th><th>单样本 $I(\theta)$</th><th>MLE</th><th>$\mathrm{Var}(\hat\theta)$</th><th>是否达到下界</th></tr></thead>
+      <tbody>
+        <tr><td>伯努利 $p$</td><td>$1/[p(1-p)]$</td><td>$k/n$</td><td>$p(1-p)/n$</td><td>是</td></tr>
+        <tr><td>泊松 $\lambda$</td><td>$1/\lambda$</td><td>$\bar X$</td><td>$\lambda/n$</td><td>是</td></tr>
+        <tr><td>高斯 $\mu$（$\sigma$ 已知）</td><td>$1/\sigma^2$</td><td>$\bar X$</td><td>$\sigma^2/n$</td><td>是</td></tr>
+      </tbody>
+    </table>
+
+    <h2>五、Cramér–Rao 下界（CRB）</h2>
+
+    <p>Fisher 信息最重要的统计意义在于给出<strong>无偏估计量方差的理论下界</strong>：</p>
+
+    <div class="prop">
+      <span class="h">定理 · Cramér–Rao 下界（CRB）</span>
+      <p>设 $\hat\theta=\hat\theta(X_1,\dots,X_n)$ 是参数 $\theta$ 的无偏估计（即 $\mathbb E_\theta[\hat\theta]=\theta$），在正则条件下：</p>
+      <ul>
+        <li><strong>一维标量参数：</strong>
+        $$\mathrm{Var}_\theta(\hat\theta)\ \ge\ \frac{1}{n\,I(\theta)}.$$</li>
+        <li><strong>$d$ 维向量参数：</strong>
+        $$\mathrm{Cov}_\theta(\hat\theta)\ \succeq\ I_n(\theta)^{-1}.$$
+        其中矩阵不等式 $A\succeq B$ 表示差矩阵 $A-B$ 半正定（即对任意非零常向量 $a$ 有 $a^\top(A-B)a\ge 0$）。特别取 $a=e_i$ 可知，第 $i$ 个参数估计的方差下界为<strong>逆矩阵的第 $i$ 个对角元</strong> $[I_n(\theta)^{-1}]_{ii}$。</li>
+      </ul>
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：标量 CRB 的 Cauchy–Schwarz 证明与取等条件</summary>
+      <p>记 $n$ 个样本的总得分为 $S_n=\sum_{i=1}^n s_\theta(X_i)$，则 $\mathbb E_\theta[S_n]=0$，$\mathrm{Var}_\theta(S_n)=nI(\theta)$。由无偏性 $\int\hat\theta(x_{1:n})p_\theta(x_{1:n})\,\mathrm{d}x_{1:n}=\theta$，两边对 $\theta$ 求导并交换求导与积分次序：</p>
+      $$1=\int\hat\theta(x_{1:n})\frac{\partial p_\theta(x_{1:n})}{\partial\theta}\,\mathrm{d}x_{1:n}=\mathbb E_\theta[\hat\theta S_n]=\mathrm{Cov}_\theta(\hat\theta,S_n).$$
+      <p>对随机变量 $\hat\theta-\theta$ 与 $S_n$ 应用 Cauchy–Schwarz 不等式：</p>
+      $$1=\mathrm{Cov}_\theta(\hat\theta,S_n)^2\ \le\ \mathrm{Var}_\theta(\hat\theta)\,\mathrm{Var}_\theta(S_n)=\mathrm{Var}_\theta(\hat\theta)\cdot nI(\theta),$$
+      <p>移项即得 $\mathrm{Var}_\theta(\hat\theta)\ge 1/(nI(\theta))$。等号成立当且仅当 $\hat\theta-\theta$ 与 $S_n$ 几乎必然线性相关（即 $\hat\theta-\theta=c(\theta)S_n$），满足该条件的无偏估计称为<strong>有效估计</strong>。</p>
+    </details>
+
+    <div class="note warn">
+      <span class="h">两个常见误区</span>
+      <ul>
+        <li><strong>无偏性是必要前提：</strong>若不要求无偏，常值估计 $\hat\theta\equiv\theta_0$ 的方差为 $0$，显然不受 CRB 约束。</li>
+        <li><strong>多参数下界必须做矩阵求逆：</strong>不能对 FIM 的对角元逐个取倒数。例如 $I=\begin{pmatrix}2&amp;1\\1&amp;2\end{pmatrix}$ 时，$I^{-1}=\frac13\begin{pmatrix}2&amp;-1\\-1&amp;2\end{pmatrix}$，对角元下界为 $2/3$；若误取对角元倒数会得到 $1/2$，结论错误。</li>
+      </ul>
+    </div>
+
+    <h2>六、MLE 的渐近正态性（进阶）</h2>
+
+    <p>对于一般模型，有限样本下未必存在精确达到 CRB 的无偏估计。然而当样本量 $n\to\infty$ 且满足正则条件时，最大似然估计自动满足以下渐近性质：</p>
+
+    <div class="prop">
+      <span class="h">定理 · MLE 的一致性与渐近正态性</span>
+      <p>在正则条件下，$\hat\theta_{\mathrm{ML}}\xrightarrow{\ p\ }\theta$（一致性），且</p>
+      $$\sqrt{n}\bigl(\hat\theta_{\mathrm{ML}}-\theta\bigr)\ \xrightarrow{\ d\ }\ \mathcal N\bigl(0,\,I(\theta)^{-1}\bigr).$$
+    </div>
+
+    <p>大样本下可近似写作 $\hat\theta_{\mathrm{ML}}\approx\mathcal N\bigl(\theta,\,\frac{1}{nI(\theta)}\bigr)$。其渐近方差正好等于 Cramér–Rao 下界，因此称 MLE 是<strong>渐近有效</strong>的。实用推论：估计误差的标准差按 $1/\sqrt{n}$ 速率缩小——要使估计标准差减半，样本量需要扩大为原来的 4 倍。</p>
+
+    <p><strong>正则条件失效的反例：</strong>均匀分布 $U(0,\theta)$ 的 MLE 为 $\hat\theta=\max_i X_i$，其收敛速率为 $1/n$ 而非 $1/\sqrt{n}$，极限分布为指数分布而非正态分布，原因在于支撑集 $[0,\theta]$ 依赖于未知参数 $\theta$，破坏了正则条件。</p>
+
+    <h2>七、FIM 与 KL 散度的局部二次关系（进阶）</h2>
+
+    <p>当参数发生微小扰动 $\delta$ 时，两个邻近分布 $p_\theta$ 与 $p_{\theta+\delta}$ 之间的 KL 散度可用 Fisher 信息矩阵的二次型精确近似：</p>
+
+    <div class="prop">
+      <span class="h">定理 · KL 散度的二阶泰勒展开</span>
+      $$D_{\mathrm{KL}}\bigl(p_\theta\,\|\,p_{\theta+\delta}\bigr)=\tfrac12\,\delta^{\top}I(\theta)\,\delta+o\bigl(\|\delta\|^2\bigr).$$
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：KL 散度为何局部退化为 Fisher 二次型</summary>
+      <p>记 $g(x)=\log p_\theta(x)$，对 $\log p_{\theta+\delta}(x)$ 在 $\theta$ 处做二阶泰勒展开：</p>
+      $$\log p_{\theta+\delta}(x)=\log p_\theta(x)+\delta^\top\nabla g(x)+\tfrac12\delta^\top\nabla^2 g(x)\delta+o(\|\delta\|^2).$$
+      <p>代入 $D_{\mathrm{KL}}(p_\theta\|p_{\theta+\delta})=\mathbb E_\theta[\log p_\theta-\log p_{\theta+\delta}]$，得</p>
+      $$D_{\mathrm{KL}}=-\delta^\top\mathbb E_\theta[\nabla g]-\tfrac12\delta^\top\mathbb E_\theta[\nabla^2 g]\delta+o(\|\delta\|^2).$$
+      <p>因 $\mathbb E_\theta[\nabla g]=\mathbb E_\theta[s_\theta]=0$，且 $-\mathbb E_\theta[\nabla^2 g]=I(\theta)$，即得结论。</p>
+    </details>
+
+    <p>这一关系给出三点重要推论：</p>
+    <ul>
+      <li><strong>局部对称性：</strong>KL 散度全局不对称，但在局部二阶近似下对称，均由同一个矩阵 $I(\theta)$ 决定。</li>
+      <li><strong>参数空间上的距离度量：</strong>$\mathrm{d}s^2=\delta^\top I(\theta)\delta$ 在参数空间上定义了衡量“分布差异”的黎曼度量（称 Fisher 度量）。</li>
+      <li><strong>重参数化法则：</strong>若更换参数坐标 $\phi=g(\theta)$，标量情形下由链式法则有 $I(\phi)=I(\theta)\bigl(\mathrm{d}\theta/\mathrm{d}\phi\bigr)^2$，从而分布距离 $\mathrm{d}s^2$ 保持不变。以高斯分布为例：已知 $I(\sigma)=2/\sigma^2$，令 $\phi=\sigma^2$，则 $\mathrm{d}\sigma/\mathrm{d}\phi=1/(2\sigma)$，得 $I(\sigma^2)=\frac{2}{\sigma^2}\cdot\frac{1}{4\sigma^2}=\frac{1}{2\sigma^4}$，与第 4 节直接求导的结果完全一致。</li>
+    </ul>
+
+    <div class="note key">
+      <span class="h">FIM 的三种等价形式（课件 Lect.07 第 19 页小结）</span>
+      $$I(\theta)=\mathbb E_\theta\bigl[s_\theta s_\theta^\top\bigr]
+        =-\mathbb E_\theta\bigl[\nabla_\theta^2\log p_\theta(X)\bigr]
+        =\nabla_{\theta'}^2 D_{\mathrm{KL}}\bigl(p_\theta\,\|\,p_{\theta'}\bigr)\big|_{\theta'=\theta}.$$
+    </div>
+
+    <h2>八、自然梯度下降（进阶）</h2>
+
+    <p>在优化损失函数 $L(\theta)$ 时，普通梯度下降 $\theta_{t+1}=\theta_t-\eta\nabla_\theta L(\theta_t)$ 依赖于参数的选取方式。例如仅将标量参数缩放为 $\phi=2\theta$，同一个模型处的梯度分量就缩小为原来的一半，固定步长 $\eta$ 产生的实际分布变化幅度也随之改变。</p>
+
+    <p>为了在“分布变化幅度相等”的约束（即 Fisher 距离球 $\Delta\theta^\top I(\theta)\Delta\theta\le\varepsilon$）下寻找使 $L(\theta)$ 下降最快的方向，需要用 $I(\theta)^{-1}$ 对普通梯度做预条件修正，这就是 <strong>自然梯度下降（Amari, 1998）</strong>：</p>
+
+    <div class="prop">
+      <span class="h">公式 · 自然梯度更新</span>
+      $$\theta_{t+1}=\theta_t-\eta\,I(\theta_t)^{-1}\nabla_\theta L(\theta_t).$$
+      <p>若目标为极大化对数似然 $\ell_n(\theta)$，将减号改为加号即可。</p>
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：自然梯度方向在一阶意义下对重参数化不变</summary>
+      <p>设可逆坐标变换 $\phi=g(\theta)$，雅可比矩阵 $J=\partial\phi/\partial\theta$。由链式法则，新坐标下的梯度与 FIM 满足 $\nabla_\phi L=J^{-\top}\nabla_\theta L$、$I(\phi)=J^{-\top}I(\theta)J^{-1}$。因此新坐标下的自然梯度为</p>
+      $$I(\phi)^{-1}\nabla_\phi L=J\,I(\theta)^{-1}J^\top J^{-\top}\nabla_\theta L=J\,I(\theta)^{-1}\nabla_\theta L,$$
+      <p>恰好是原坐标自然梯度步长经过切映射 $J$ 后的像，说明无穷小优化轨迹不依赖于坐标选取。</p>
+    </details>
+
+    <p>当损失函数取平均负对数似然 $L(\theta)=-\frac1n\ell_n(\theta)$ 时，大样本下 $I(\theta)\approx\nabla^2 L(\theta)$，因此自然梯度可视为“用期望 Hessian 代替实际 Hessian”的牛顿法（统计学中称为 Fisher scoring）。其主要工程瓶颈在于高维参数下 $I(\theta)$ 的求逆开销，实践中常采用对角近似或 Kronecker 分解（如 K-FAC）。</p>
+
+    <h2>九、常见错误与一页结论</h2>
+
+    <ol>
+      <li><strong>误将 $I(\theta)$ 当作随机变量：</strong>$I(\theta)$ 是关于参数 $\theta$ 的确定函数，与具体样本无关。</li>
+      <li><strong>漏乘样本量 $n$：</strong>$n$ 个独立同分布样本的 Fisher 信息为 $I_n(\theta)=nI(\theta)$，CRB 分母必须包含 $n$。</li>
+      <li><strong>忘记 CRB 的无偏前提：</strong>有偏估计的方差可以小于 CRB。</li>
+      <li><strong>漏掉二阶导公式的负号：</strong>$I(\theta)=-\mathbb E[\partial^2\log p_\theta]$，计算后应检查 $I(\theta)\ge 0$。</li>
+      <li><strong>多参数下界逐元素取倒数：</strong>必须先求逆矩阵 $I_n(\theta)^{-1}$，再取对角元。</li>
+    </ol>
+
+    <div class="recall">
+      <h4>第 08 讲速记</h4>
+      <ul>
+        <li><strong>得分函数：</strong>$s_\theta(x)=\nabla_\theta\log p_\theta(x)$，正则条件下 $\mathbb E_\theta[s_\theta(X)]=0$。</li>
+        <li><strong>FIM 三式与可加性：</strong>$I(\theta)=\mathbb E[s_\theta s_\theta^\top]=-\mathbb E[\nabla^2\log p_\theta]=\nabla_{\theta'}^2 D_{\mathrm{KL}}(p_\theta\|p_{\theta'})|_{\theta'=\theta}$；$I_n(\theta)=nI(\theta)$。</li>
+        <li><strong>三个基础值：</strong>伯努利 $1/[p(1-p)]$；泊松 $1/\lambda$；高斯已知方差 $1/\sigma^2$，双参数 $(\mu,\sigma^2)$ 为 $\mathrm{diag}(1/\sigma^2,\,1/(2\sigma^4))$。</li>
+        <li><strong>CRB 与 MLE：</strong>无偏估计满足 $\mathrm{Cov}(\hat\theta)\succeq I_n(\theta)^{-1}$；正则条件下 $\sqrt{n}(\hat\theta_{\mathrm{ML}}-\theta)\xrightarrow{d}\mathcal N(0,I(\theta)^{-1})$，MLE 渐近有效。</li>
+        <li><strong>KL 与自然梯度：</strong>$D_{\mathrm{KL}}(p_\theta\|p_{\theta+\delta})\approx\frac12\delta^\top I(\theta)\delta$；自然梯度更新为 $\theta\leftarrow\theta-\eta I(\theta)^{-1}\nabla L$。</li>
+      </ul>
+    </div>
+
+    <h2>十、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>$X_1,\dots,X_n\stackrel{\text{i.i.d.}}{\sim}\mathrm{Bern}(p)$。推导 $I(p)$ 并验证 $\hat p=\bar X$ 达到 CRB；取 $n=100$，分别计算 $p=0.5$ 与 $p=0.3$ 时 $\hat p$ 的标准差下界。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$s_p(x)=(x-p)/[p(1-p)]$，故 $I(p)=\mathbb E[(X-p)^2]/[p^2(1-p)^2]=1/[p(1-p)]$。$\hat p$ 无偏且 $\mathrm{Var}(\hat p)=p(1-p)/n=1/(nI(p))$，达到 CRB。</p>
+          <p>$n=100$ 时：$p=0.5$ 对应方差下界 $0.0025$、标准差下界 $0.05$；$p=0.3$ 对应方差下界 $0.0021$、标准差下界 $\approx 0.0458$。</p>
+        </details>
+      </li>
+      <li>
+        <p>$X_1,\dots,X_n\stackrel{\text{i.i.d.}}{\sim}\mathrm{Poisson}(\lambda)$。求 $I(\lambda)$；取 $\lambda=4$、$n=25$，求无偏估计的方差下界与标准差下界；若 $n$ 增至 $100$，标准差下界变为多少？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\partial_\lambda^2\log p_\lambda(x)=-x/\lambda^2$，故 $I(\lambda)=\mathbb E[X]/\lambda^2=1/\lambda$。</p>
+          <p>$\lambda=4$ 时 $I=0.25$。$n=25$：方差下界 $0.16$，标准差下界 $0.4$。$n=100$：方差下界 $0.04$，标准差下界 $0.2$（样本量扩大 4 倍，标准差减半）。</p>
+        </details>
+      </li>
+      <li>
+        <p>（正则条件反例）对均匀分布 $U(0,\theta)$ 计算得分函数、$\mathbb E_\theta[s]$、$\mathbb E_\theta[s^2]$、$\mathrm{Var}_\theta(s)$ 与 $-\mathbb E_\theta[\partial_\theta^2\log p]$，说明为何 CRB 失效。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>在 $0\le x\le\theta$ 上 $\log p_\theta(x)=-\log\theta$，故 $s_\theta(x)=-1/\theta$ 为常数。此时 $\mathbb E_\theta[s]=-1/\theta\ne 0$，$\mathbb E_\theta[s^2]=1/\theta^2$，$\mathrm{Var}_\theta(s)=0$，$-\mathbb E[\partial_\theta^2\log p]=-1/\theta^2$，等价关系全部失效。</p>
+          <p>根源在于支撑集 $[0,\theta]$ 依赖参数 $\theta$，求导与积分不可交换。无偏估计 $\hat\theta=\frac{n+1}{n}X_{(n)}$ 的方差为 $\theta^2/[n(n+2)]$，远小于形式上套用 CRB 算出的 $\theta^2/n$。</p>
+        </details>
+      </li>
+      <li>
+        <p>$X_1,\dots,X_9\stackrel{\text{i.i.d.}}{\sim}\mathcal N(\mu,\sigma^2)$，$\sigma=2$ 已知。求 $I(\mu)$ 与 $\mu$ 的无偏估计方差下界；若 $\sigma$ 未知而取参数 $(\mu,\sigma^2)$，写出单样本与 9 样本 FIM，并说明 $\mu$ 的 CRB 是否改变。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$I(\mu)=1/\sigma^2=1/4$，$n=9$ 时方差下界为 $1/(9\times 1/4)=4/9$，$\bar X$ 达到该下界。</p>
+          <p>双参数时 $I(\mu,\sigma^2)=\mathrm{diag}(1/4,\,1/32)$，$I_9=\mathrm{diag}(9/4,\,9/32)$，$I_9^{-1}=\mathrm{diag}(4/9,\,32/9)$。因 $\mu$ 与 $\sigma^2$ 的 FIM 非对角元为 $0$（正交），$\mu$ 的 CRB 仍为 $4/9$，保持不变。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

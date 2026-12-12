@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 最小描述长度 MDL</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 07 讲</span>
+    <h1>最小描述长度</h1>
+    <p class="subtitle">将模型本身的编码长度计入总描述长度，使“数据压缩能力”直接成为模型选择的客观准则。</p>
+
+    <div class="lead">
+      <p><b>课件定位：</b>Lect.06a–06b《Minimum Description Length Principle》（83 页，包含模型选择、思想渊源、粗略 MDL 与精炼 MDL）。</p>
+      <p><b>阅读路径：</b>第 1–5 节为核心主干（模型选择困境、AIC/BIC、压缩与学习的关系、两部分码及多项式选阶算例），零基础可直接通读；第 6–8 节为精炼理论（通用码、NML 与贝叶斯混合码），建议先掌握定义与核心结论，再按需展开折叠推导。</p>
+      <p><b>核心要求：</b>能写出 AIC/BIC 判据、两部分码 $L(D)=L(H)+L(D|H)$、NML 分布与随机复杂度表达式，并理解 $\mathrm{COMP}_n(\mathcal M)$ 与 BIC 惩罚项 $\tfrac d2\log n$ 的联系与区别。</p>
+    </div>
+
+    <h2>一、模型选择的问题：为什么不能仅靠似然</h2>
+
+    <p>在多项式回归中确定阶数、在聚类中确定簇数 $K$，都属于<strong>模型选择</strong>问题：给定一组复杂度递增的候选模型族 $\{\mathcal M_K\}$ 以及长度为 $N$ 的训练样本 $X^N$，如何选出对未见数据泛化最好的 $K$？</p>
+
+    <p>仅最大化训练集似然（等价于最小化训练误差）无法解决这一问题。例如，$K$-means 的类内平方误差随 $K$ 单调不增，当 $K=N$ 时误差降为 $0$；高斯混合模型（GMM）中，若某个高斯分量退化到单个样本点且方差趋于 $0$，似然值会直接发散。因此，模型选择判据必须在拟合优度之外加入复杂度惩罚项：</p>
+
+    <div class="prop">
+      <span class="h">判据 · AIC 与 BIC<small>两项式准则</small></span>
+      <p>设模型族 $\mathcal M_K$ 包含 $d_K$ 个自由参数，$\hat\theta_K$ 为该模型族上的最大似然估计（MLE），样本量为 $N$，则</p>
+      $$\mathrm{AIC}=\ln p(X^N\mid\hat\theta_K)-d_K,\qquad
+        \mathrm{BIC}=\ln p(X^N\mid\hat\theta_K)-\tfrac12 d_K\ln N.$$
+      <p>两项判据均为<strong>数值越大越好</strong>。第一项度量拟合程度，第二项惩罚自由参数个数。AIC 对每个参数固定惩罚 $1$ nat；BIC 对每个参数惩罚 $\tfrac12\ln N$ nat，样本量越大惩罚越重。</p>
+    </div>
+
+    <p>常用参考值：$N=100$ 时 $\tfrac12\ln N\approx 2.303$ nat；$N=1000$ 时 $\tfrac12\ln N\approx 3.454$ nat。若统一换算为 bit，只需同时除以 $\ln 2$，不改变模型排序。</p>
+
+    <p><strong>标准两阶段流程：</strong>第一步（组内拟合），在每个固定复杂度 $K$ 下求最大似然估计 $\hat\theta_K=\arg\max_{\theta\in\Theta_K}\ln p(X^N\mid\theta)$；第二步（组间比较），将各 $\hat\theta_K$ 代入判据（如 BIC），选出得分最高的 $K^*$。后文引入的 MDL 与 NML 改变的是第二步的复杂度度量方式，第一步仍以似然为基础。</p>
+
+    <h2>二、思想渊源与 Kolmogorov 复杂度</h2>
+
+    <p>在科学归纳中，面对同一批观测数据，通常存在无穷多个能够完全拟合它的假设。伊壁鸠鲁的多重解释原则主张保留所有与观测一致的解释，而奥卡姆剃刀主张选择最简单的解释。MDL 原理将“简单性”定量化为<strong>编码长度</strong>：用最短的总编码长度来衡量假设的优劣。</p>
+
+    <p>这一思想在可计算性理论中的理想形式是 <strong>Kolmogorov 复杂度</strong>：给定一台通用图灵机 $U$，数据串 $x$ 的复杂度定义为能够输出 $x$ 的最短程序长度（单位 bit）：</p>
+
+    $$K_U(x)=\min\{\,|p|:\ U(p)=x\,\}.$$
+
+    <p>根据<strong>不变性定理</strong>，更换另一台通用图灵机 $U'$ 时，存在仅依赖于 $(U,U')$ 而与 $x$ 无关的常数 $c_{U,U'}$，使得 $K_{U'}(x)\le K_U(x)+c_{U,U'}$。这说明最短描述长度在相差一个常数的意义下具有客观性。</p>
+
+    <p>然而，Kolmogorov 复杂度无法直接用于统计学习，原因有三：</p>
+    <ul>
+      <li><strong>不可计算：</strong>由停机问题可证明，不存在通用算法对任意 $x$ 计算出 $K(x)$。</li>
+      <li><strong>短样本常数影响大：</strong>常数 $c_{U,U'}$ 没有已知上界，在有限样本下可能掩盖模型间的真实差异。</li>
+      <li><strong>缺乏概率预测结构：</strong>$K(x)$ 仅关注生成当前串 $x$ 的程序长度，不直接提供对未来样本的概率预测。</li>
+    </ul>
+
+    <p>因此，实用 MDL 退一步，将“任意计算机程序”限制为<strong>参数化的概率模型族</strong> $\mathcal M=\{P(\cdot\mid\theta):\theta\in\Theta\}$，从而将不可计算问题转化为可求解的统计编码问题。</p>
+
+    <h2>三、核心命题：压缩等价于学习</h2>
+
+    <p>数据中存在的任何确定性或统计规律，都可以转化为更短的编码长度。对比三条长度为 $n$ 的二进制序列：</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>序列</th><th>内在规律</th><th>最短描述长度（约）</th></tr></thead>
+      <tbody>
+        <tr><td><code>000100010001…</code></td><td>确定性周期 4</td><td>记录重复次数，约 $\log_2 n$ bit</td></tr>
+        <tr><td>公平硬币独立投掷 $n$ 次</td><td>无统计规律</td><td>逐位记录，$n$ bit</td></tr>
+        <tr><td>4:1 偏置硬币独立投掷 $n$ 次</td><td>概率偏置 $p=0.8$</td><td>约 $nH(0.8)\approx 0.722n$ bit</td></tr>
+      </tbody>
+    </table>
+
+    <p>规律越强，序列可压缩的程度越高；完全随机的序列无法压缩。在 MDL 框架下，<strong>学习等价于寻找规律，进而等价于压缩数据</strong>：如果一个复杂模型仅仅记住了训练样本中的随机噪声，它省下的残差编码长度不足以抵消描述该模型本身增加的编码长度，总长度反而上升，从而自然抑制过拟合。</p>
+
+    <h2>四、粗略 MDL：两部分码</h2>
+
+    <p>MDL 最直接的实现方式是将数据 $D$ 的总描述长度拆分为两部分：</p>
+
+    $$L(D)=L(H)+L(D\mid H).$$
+
+    <ul>
+      <li><strong>模型码长 $L(H)$：</strong>描述所选假设（模型结构及其参数）所需的长度；</li>
+      <li><strong>残差码长 $L(D\mid H)$：</strong>在已知模型 $H$（即已知概率分布 $P(\cdot\mid H)$）的条件下，编码数据 $D$ 所需的长度。</li>
+    </ul>
+
+    <p>由第 <a href="05-compression.html">05 讲</a>的无损压缩理论，给定分布 $P(\cdot\mid H)$ 后，第二项存在唯一的最优码长（忽略取整误差）：</p>
+
+    $$L(D\mid H)=-\log P(D\mid H).$$
+
+    <details class="deriv">
+      <summary>展开推导：为什么 $-\log P(D\mid H)$ 是最优残差码长</summary>
+      <p><strong>可达性：</strong>对每个数据结果 $D$ 分配码长 $\lceil-\log_2 P(D\mid H)\rceil$，则 $\sum_D 2^{-\lceil-\log_2 P(D\mid H)\rceil}\le\sum_D P(D\mid H)=1$，满足 Kraft 不等式，故存在对应前缀码。</p>
+      <p><strong>最优性：</strong>对任意前缀码长度 $L(D)$，令 $q(D)=2^{-L(D)}$，由 Kraft 不等式有 $\sum_D q(D)\le 1$。利用 $\ln t\le t-1$ 得 $\sum_D P(D\mid H)\ln\frac{q(D)}{P(D\mid H)}\le \sum_D q(D)-1\le 0$，整理即得期望码长 $\sum_D P(D\mid H)L(D)\ge -\sum_D P(D\mid H)\log P(D\mid H)$。</p>
+    </details>
+
+    <figure>
+      <img src="figs/mdl-two-part.svg" alt="两部分码权衡曲线：模型码 L(H) 上升、残差码 L(D|H) 下降，总描述长度在谷底 k* 取最小">
+      <figcaption>两部分码的总描述长度随模型复杂度 $k$ 的变化。复杂度上升时 $L(H)$ 增大、$L(D\mid H)$ 减小；最优模型 $k^*$ 位于<strong>总长度曲线的最低点</strong>（两项边际变化率相等处），而不是两曲线的交点。</figcaption>
+    </figure>
+
+    <div class="note warn">
+      <span class="h">两部分码的主要局限</span>
+      残差码长 $L(D\mid H)=-\log P(D\mid H)$ 是唯一确定的，但模型码长 $L(H)$ 需要人为规定参数编码方案（例如约定每个实参数占 $\tfrac12\log N$ nat）。不同的编码约定会直接影响模型排序。这正是第 6 节引入精炼 MDL（NML）的直接原因。
+    </div>
+
+    <h2>五、算例：多项式拟合选阶</h2>
+
+    <p>设观测到 $N$ 组数据 $(x_i,y_i)$，用含 $k$ 个自由参数的多项式拟合，假设残差服从零均值高斯分布，残差方差的最大似然估计为 $\hat\sigma_k^2=\frac1N\sum_{i=1}^N(y_i-\hat y_i)^2$。按每个参数占 $\tfrac12\ln N$ nat 的标准约定，两部分码总长度（单位 nat，省去与 $k$ 无关的离散化精度常数）为：</p>
+
+    $$L(k)=\underbrace{\tfrac N2\ln(2\pi e\,\hat\sigma_k^2)}_{\text{残差拟合项 } L(D\mid H)}+\underbrace{\tfrac k2\ln N}_{\text{模型参数项 } L(H)}.$$
+
+    <details class="deriv">
+      <summary>展开推导：高斯负对数似然如何化简为 $\tfrac N2\ln(2\pi e\,\hat\sigma_k^2)$</summary>
+      <p>将方差极大似然估计 $\hat\sigma_k^2=\frac1N\sum_{i=1}^N(y_i-\hat y_i)^2$ 代入高斯负对数似然：</p>
+      $$-\ln p(D\mid\hat\theta_k)=\frac N2\ln(2\pi\hat\sigma_k^2)+\frac{1}{2\hat\sigma_k^2}\sum_{i=1}^N(y_i-\hat y_i)^2=\frac N2\ln(2\pi\hat\sigma_k^2)+\frac N2=\frac N2\ln(2\pi e\,\hat\sigma_k^2).$$
+    </details>
+
+    <p>取样本量 $N=100$，则 $\tfrac N2=50$，每增加 1 个参数固定增加代价 $\tfrac12\ln 100\approx 2.303$ nat。比较 $k=1,2,3,4$ 的结果：</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th class="num">$k$</th><th class="num">$\hat\sigma_k^2$</th><th class="num">拟合项 / nat</th><th class="num">参数项 / nat</th><th class="num">总长 / nat</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td class="num">4.00</td><td class="num">211.209</td><td class="num">2.303</td><td class="num">213.511</td></tr>
+        <tr><td class="num">2</td><td class="num">2.00</td><td class="num">176.551</td><td class="num">4.605</td><td class="num">181.156</td></tr>
+        <tr><td class="num">3</td><td class="num">1.90</td><td class="num">173.987</td><td class="num">6.908</td><td class="num"><strong>180.894</strong></td></tr>
+        <tr><td class="num">4</td><td class="num">1.89</td><td class="num">173.723</td><td class="num">9.210</td><td class="num">182.933</td></tr>
+      </tbody>
+    </table>
+
+    <ul>
+      <li><strong>$k=2\to 3$：</strong>拟合项减少 $2.564$ nat，超过参数代价 $2.303$ nat，总长净减 $0.261$ nat，增加参数合算。</li>
+      <li><strong>$k=3\to 4$：</strong>拟合项仅减少 $0.264$ nat，远小于参数代价 $2.303$ nat，总长净增 $2.039$ nat，属于过拟合。</li>
+    </ul>
+
+    <p>因此最优阶数为 $k^*=3$。由于最小化 $-\ln p(D\mid\hat\theta_k)+\tfrac k2\ln N$ 与最大化 $\ln p(D\mid\hat\theta_k)-\tfrac k2\ln N$ 完全等价，此例中两部分码与 BIC 给出完全相同的选择。</p>
+
+    <h2>六、精炼 MDL：通用码与 NML（拓展）</h2>
+
+    <p>为了消除两部分码中“人为指定 $L(H)$”的随意性，精炼 MDL 不再“先选定一个模型参数 $\theta$ 再编码”，而是直接为整个模型族 $\mathcal M=\{P(\cdot\mid\theta):\theta\in\Theta\}$ 构造一个统一的编码分布 $\bar P(x^n)$，称为<strong>通用码（universal code）</strong>（对应码长为 $-\log\bar P(x^n)$，本节数值均取自然对数，单位 nat）。</p>
+
+    <p>如何衡量一个通用码 $\bar P$ 的好坏？将其码长与“事后已知该序列 $x^n$ 的最大似然参数 $\hat\theta(x^n)$ 时的最短码长”做差，差值称为<strong>后悔（regret）</strong>：</p>
+
+    $$\mathrm{regret}(\bar P,\mathcal M;x^n)=-\log\bar P(x^n)-\Bigl(-\log P\bigl(x^n\mid\hat\theta(x^n)\bigr)\Bigr)=\log\frac{P\bigl(x^n\mid\hat\theta(x^n)\bigr)}{\bar P(x^n)}.$$
+
+    <p>精炼 MDL 的目标是寻找使<strong>最坏情况下的后悔最小</strong>的通用码，即求解 $\min_{\bar P}\max_{x^n}\mathrm{regret}(\bar P,\mathcal M;x^n)$。该极小极大问题有唯一的解析解——<strong>归一化最大似然分布（NML）</strong>：</p>
+
+    <div class="prop">
+      <span class="h">定理 · NML 分布与随机复杂度<small>极小极大最优通用码</small></span>
+      $$\bar P_{\mathrm{NML}}(x^n)=\frac{P\bigl(x^n\mid\hat\theta(x^n)\bigr)}{\sum_{y^n}P\bigl(y^n\mid\hat\theta(y^n)\bigr)},\qquad
+        \mathrm{COMP}_n(\mathcal M):=\log\sum_{y^n}P\bigl(y^n\mid\hat\theta(y^n)\bigr).$$
+      <p>NML 对应的码长称为<strong>随机复杂度（stochastic complexity）</strong>：</p>
+      $$-\log\bar P_{\mathrm{NML}}(x^n)=-\log P\bigl(x^n\mid\hat\theta(x^n)\bigr)+\mathrm{COMP}_n(\mathcal M).$$
+      <p>对任意观测序列 $x^n$，NML 的后悔恒等于常数 $\mathrm{COMP}_n(\mathcal M)$，称为模型族的<strong>参数复杂度</strong>。</p>
+    </div>
+
+    <div class="note">
+      <span class="h">极简算例：理解 $\sum_{y^n}P(y^n\mid\hat\theta(y^n))$ 究竟在算什么</span>
+      考虑伯努利模型族 $\theta\in[0,1]$，序列长度 $n=2$。所有可能的观测序列 $y^2$ 仅有 4 种，各自用最有利于自己的参数 $\hat\theta(y^2)$ 计算概率：
+      <ul>
+        <li>$y^2=00$：$\hat\theta=0$，$P(00\mid 0)=1$；</li>
+        <li>$y^2=01$：$\hat\theta=0.5$，$P(01\mid 0.5)=0.25$；</li>
+        <li>$y^2=10$：$\hat\theta=0.5$，$P(10\mid 0.5)=0.25$；</li>
+        <li>$y^2=11$：$\hat\theta=1$，$P(11\mid 1)=1$。</li>
+      </ul>
+      四项相加得归一化常数 $C_2=1+0.25+0.25+1=2.5$（大于 1，因为每条序列各自挑选了最有利的参数）。取对数即得参数复杂度 $\mathrm{COMP}_2=\ln 2.5\approx 0.916$ nat。模型族越灵活，能为越多序列分配高概率，$C_n$ 和 $\mathrm{COMP}_n$ 就越大。
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：为什么 NML 是最坏后悔最小的通用码</summary>
+      <p>记 $C_n=\sum_{y^n}P(y^n\mid\hat\theta(y^n))$。对任何合法编码分布 $q$（满足 $\sum_{y^n}q(y^n)\le 1$），有</p>
+      $$C_n=\sum_{y^n}q(y^n)\frac{P(y^n\mid\hat\theta(y^n))}{q(y^n)}\le\Bigl(\max_{y^n}\frac{P(y^n\mid\hat\theta(y^n))}{q(y^n)}\Bigr)\sum_{y^n}q(y^n)\le\max_{y^n}\frac{P(y^n\mid\hat\theta(y^n))}{q(y^n)}.$$
+      <p>两边取对数可知，任何通用码的最坏后悔都不小于 $\log C_n=\mathrm{COMP}_n(\mathcal M)$。而取 $\bar P_{\mathrm{NML}}(x^n)=P(x^n\mid\hat\theta(x^n))/C_n$ 时，它不仅满足 $\sum_{x^n}\bar P_{\mathrm{NML}}(x^n)=1$，且对所有 $x^n$ 后悔恒为 $\log C_n$，正好达到该下界。</p>
+    </details>
+
+    <div class="note key">
+      <span class="h">记号提醒（与课件 Lect.06b 一致）</span>
+      按课件采用的 Grünwald 记号，$\mathrm{COMP}_n(\mathcal M)$ 本身<strong>已经包含对数 $\log$</strong>。写随机复杂度时直接写 $-\log P(x^n\mid\hat\theta(x^n))+\mathrm{COMP}_n(\mathcal M)$，切勿再额外套一层 $\log$。
+    </div>
+
+    <h2>七、NML 与 BIC 的关系（拓展）</h2>
+
+    <p>当样本量 $n$ 很大且模型族满足正则条件时，参数复杂度 $\mathrm{COMP}_n(\mathcal M)$ 存在如下渐近展开：</p>
+
+    <div class="prop">
+      <span class="h">定理 · $\mathrm{COMP}_n(\mathcal M)$ 的渐近展开<small>正则 $d$ 维参数模型</small></span>
+      $$\mathrm{COMP}_n(\mathcal M)=\frac d2\log\frac{n}{2\pi}+\log\int_\Theta\sqrt{\det I(\theta)}\,\dd\theta+o(1).$$
+      <p>注：公式中的 $I(\theta)$ 是第 <a href="08-fisher.html">08 讲</a>将详细定义的 <strong>Fisher 信息矩阵</strong>；初次阅读此处时，只需将其理解为衡量“分布对参数变化的敏感程度”的矩阵，整个积分项刻画了模型族在参数空间中的几何体积。</p>
+    </div>
+
+    <p>该展开式清楚揭示了精炼 MDL 与 BIC 的联系与区别：</p>
+    <ul>
+      <li><strong>主项一致：</strong>随样本量 $n$ 增长的主项为 $\tfrac d2\log n$，与 BIC 的复杂度惩罚项完全一致。</li>
+      <li><strong>常数项区分几何复杂度：</strong>第二项 $\log\int_\Theta\sqrt{\det I(\theta)}\,\dd\theta$ 与 $n$ 无关，但能区分“参数个数 $d$ 相同、拟合灵活性不同”的模型。例如课件（Lect.06a 第 41 页）中的心理物理模型对比：Stevens 幂函数模型 $y=ax^b+Z$ 与 Fechner 对数模型 $y=a\ln(x+b)+Z$ 均有 $d=2$ 个参数，BIC 给出相同惩罚；但前者对应的积分体积更大、能拟合更多随机波动，精炼 MDL 会对其施加更重的惩罚。</li>
+    </ul>
+
+    <details class="deriv">
+      <summary>展开推导：渐近展开的 Laplace 近似思路（建议读完第 08 讲后回看）</summary>
+      <p><strong>第一步：</strong>构造 Jeffreys 先验 $w_J(\theta)=\sqrt{\det I(\theta)}/V$，其中 $V=\int_\Theta\sqrt{\det I(\theta')}\,\dd\theta'$。对任意序列 $y^n$，在 MLE $\hat\theta$ 附近对 $\ln P(y^n\mid\theta)$ 做二阶泰勒展开（Hessian 约为 $-nI(\hat\theta)$），用高斯积分（Laplace 近似）计算贝叶斯边际似然：</p>
+      $$\bar P_{\mathrm{Bayes}}(y^n)=\int_\Theta P(y^n\mid\theta)w_J(\theta)\,\dd\theta\approx P(y^n\mid\hat\theta)\,w_J(\hat\theta)\,\frac{(2\pi/n)^{d/2}}{\sqrt{\det I(\hat\theta)}}=\frac{P(y^n\mid\hat\theta)}{(n/2\pi)^{d/2}\cdot V}.$$
+      <p><strong>第二步：</strong>将分母移至左侧并对所有 $y^n$ 求和，利用 $\sum_{y^n}\bar P_{\mathrm{Bayes}}(y^n)=1$，得</p>
+      $$\sum_{y^n}P(y^n\mid\hat\theta(y^n))\approx\Bigl(\frac{n}{2\pi}\Bigr)^{d/2}\int_\Theta\sqrt{\det I(\theta)}\,\dd\theta.$$
+      <p><strong>第三步：</strong>两边取对数即得渐近展开式。对一维伯努利模型，$I(\theta)=1/[\theta(1-\theta)]$，积分 $\int_0^1\frac{\dd\theta}{\sqrt{\theta(1-\theta)}}=\pi$，代入得 $\mathrm{COMP}_n\approx\tfrac12\log\frac{n\pi}{2}$。</p>
+    </details>
+
+    <table class="tbl-tight">
+      <thead><tr><th>对比维度</th><th>BIC / 两部分码</th><th>NML / 精炼 MDL</th></tr></thead>
+      <tbody>
+        <tr><td>模型复杂度项</td><td>人为指定（如 $\tfrac d2\log n$）</td><td>由 $\mathrm{COMP}_n(\mathcal M)$ 自动确定</td></tr>
+        <tr><td>先验依赖</td><td>不需先验，但依赖参数编码方案</td><td>完全不依赖先验</td></tr>
+        <tr><td>真模型假设</td><td>BIC 渐近推导通常假设真分布位于模型族内</td><td>不要求真分布位于模型族内</td></tr>
+        <tr><td>几何常数项</td><td>忽略</td><td>保留 $\log\int\sqrt{\det I(\theta)}\,\dd\theta$</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note warn">
+      <span class="h">注意：$\mathrm{COMP}_n$ 可能发散</span>
+      对于无限字母表或无界参数空间（如全体实数上的高斯模型），求和 $\sum_{y^n}P(y^n\mid\hat\theta(y^n))$ 可能发散至 $+\infty$，此时 NML 分布无定义。实际处理需限制参数空间为有界区域，或对数据进行离散化。
+    </div>
+
+    <h2>八、贝叶斯混合码（拓展）</h2>
+
+    <p>构造通用码的另一条路线是赋予参数先验分布 $w(\theta)$，对模型族取加权平均，得到<strong>贝叶斯混合码</strong>：</p>
+
+    $$\bar P_{\mathrm{Bayes}}(x^n)=\int_\Theta P(x^n\mid\theta)\,w(\theta)\,\dd\theta.$$
+
+    <p>由于它是合法概率分布的凸组合，满足 $\sum_{x^n}\bar P_{\mathrm{Bayes}}(x^n)=1$，对应的码长 $-\log\bar P_{\mathrm{Bayes}}(x^n)$ 是合法的前缀码长。</p>
+
+    <div class="prop">
+      <span class="h">性质 · 离散模型集上贝叶斯码不劣于两部分码</span>
+      <p>若候选模型集 $\Theta$ 为有限集或可数集，取先验 $w(\theta)=2^{-L(\theta)}$（对应两部分码中的模型码长 $L(\theta)$），由于求和各项非负，总和不小于最大项：</p>
+      $$\bar P_{\mathrm{Bayes}}(x^n)=\sum_{\theta\in\Theta}P(x^n\mid\theta)\,w(\theta)\ \ge\ \max_{\theta\in\Theta}\bigl[P(x^n\mid\theta)\,2^{-L(\theta)}\bigr].$$
+      <p>两边取 $-\log$ 即得：</p>
+      $$-\log\bar P_{\mathrm{Bayes}}(x^n)\ \le\ \min_{\theta\in\Theta}\bigl[L(\theta)-\log P(x^n\mid\theta)\bigr].$$
+    </div>
+
+    <p>这一关系说明：先验越分散，单个候选模型分到的权重 $w(\theta)$ 越小，等价的模型码长 $L(\theta)=-\log w(\theta)$ 越大，复杂度惩罚也就越重。需要留意，上述放缩仅适用于有限/可数模型集；在连续参数空间中需借助 Laplace 近似得到 $\tfrac d2\log n$ 量级的复杂度惩罚。与 NML 相比，贝叶斯混合码无需计算难以求和的 $C_n$，但结果依赖先验选择。</p>
+
+    <h2>九、常见错误与一页结论</h2>
+
+    <ul>
+      <li><strong>误以为 MDL 总是选择参数最少的模型：</strong>MDL 比较的是总描述长度 $L(H)+L(D\mid H)$。只要新增参数带来的拟合改善超过其编码代价，较复杂的模型总长度反而更短。</li>
+      <li><strong>混淆 NML 与贝叶斯混合码：</strong>NML 是无先验的极小极大解；贝叶斯混合码依赖先验分布做平均。两者仅在大样本主项（$\tfrac d2\log n$）上一致。</li>
+      <li><strong>对 $\mathrm{COMP}_n$ 重复取对数：</strong>按课件记号 $\mathrm{COMP}_n$ 已经取过对数，随机复杂度直接写作 $-\log P(x^n\mid\hat\theta)+\mathrm{COMP}_n$。</li>
+      <li><strong>忽略 NML 的有限性前提：</strong>使用 NML 必须确认归一化常数 $C_n$ 有限，否则分布不存在。</li>
+    </ul>
+
+    <div class="recall">
+      <h4>第 07 讲速记</h4>
+      <ul>
+        <li><strong>基本原则：</strong>学习即寻找规律即压缩；将模型编码长度计入总长，防止过拟合。</li>
+        <li><strong>两部分码与 BIC：</strong>$L(D)=L(H)-\log P(D\mid H)$；取 $L(H)=\tfrac d2\ln N$ 时最小化总长等价于最大化 $\mathrm{BIC}=\ln P(D\mid\hat\theta)-\tfrac d2\ln N$。</li>
+        <li><strong>NML 与随机复杂度：</strong>$\bar P_{\mathrm{NML}}(x^n)=P(x^n\mid\hat\theta)/\sum_{y^n}P(y^n\mid\hat\theta)$，随机复杂度 $-\log P(x^n\mid\hat\theta)+\mathrm{COMP}_n(\mathcal M)$，最坏后悔恒为 $\mathrm{COMP}_n(\mathcal M)$。</li>
+        <li><strong>渐近展开：</strong>$\mathrm{COMP}_n(\mathcal M)=\tfrac d2\log\frac{n}{2\pi}+\log\int_\Theta\sqrt{\det I(\theta)}\,\dd\theta+o(1)$，主项同 BIC，常数项刻画几何复杂度。</li>
+        <li><strong>贝叶斯混合码：</strong>离散模型集上严格不劣于对应两部分码，但依赖先验选择。</li>
+      </ul>
+    </div>
+
+    <h2>十、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>样本量 $N=1000$，某模型已有 $d=3$ 个自由参数。按 BIC 准则，再增加 1 个参数至少需要使对数似然提高多少 nat（以及折合多少 bit）才值得？三个参数的总惩罚是多少？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>每增加 1 个参数的边际惩罚为 $\tfrac12\ln 1000\approx 3.4539$ nat（折合 $3.4539/\ln 2\approx 4.98$ bit），故对数似然至少需提高超过 $3.45$ nat。</p>
+          <p>$d=3$ 个参数的总惩罚为 $\tfrac32\ln 1000\approx 10.3616$ nat（约 $14.95$ bit）。</p>
+        </details>
+      </li>
+      <li>
+        <p>某模型族在 $n=50$ 时归一化常数 $C_n=\sum_{y^n}P(y^n\mid\hat\theta(y^n))=12.5$；某观测序列的 $-\ln P(x^n\mid\hat\theta)=100$ nat。按课件记号求 $\mathrm{COMP}_n(\mathcal M)$、该序列的随机复杂度以及 NML 的最坏后悔。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\mathrm{COMP}_n(\mathcal M)=\ln 12.5\approx 2.5257$ nat，这同时也是该模型族的 NML 最坏后悔。</p>
+          <p>该序列的随机复杂度为 $-\ln P(x^n\mid\hat\theta)+\mathrm{COMP}_n(\mathcal M)=100+2.5257=102.5257$ nat（约 $147.9$ bit）。</p>
+        </details>
+      </li>
+      <li>
+        <p>为什么残差码长 $L(D\mid H)$ 可以唯一确定，而模型码长 $L(H)$ 不能？NML 如何解决这一问题？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>给定模型 $H$ 后，分布 $P(\cdot\mid H)$ 固定，无损编码下界唯一确定 $L(D\mid H)=-\log P(D\mid H)$。而 $L(H)$ 需要对整个模型族人为设计编码或先验，缺乏唯一标准。</p>
+          <p>NML 不再对单个模型单独编码，而是将所有可能序列各自的最大似然值求和归一化，构造出单一的极小极大通用分布 $\bar P_{\mathrm{NML}}$，从而消除了 $L(H)$ 的随意性（前提是 $\mathrm{COMP}_n&lt;\infty$）。</p>
+        </details>
+      </li>
+      <li>
+        <p>对有限/可数模型集，写出贝叶斯混合码不劣于两部分码的不等式及证明，并说明为什么“先验越分散，复杂度惩罚越重”。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>令 $w(\theta)=2^{-L(\theta)}$，由于求和各项非负，有 $\bar P_{\mathrm{Bayes}}(x^n)=\sum_{\theta\in\Theta}P(x^n\mid\theta)w(\theta)\ge\max_{\theta\in\Theta}[P(x^n\mid\theta)2^{-L(\theta)}]$。两边取 $-\log$ 即得 $-\log\bar P_{\mathrm{Bayes}}(x^n)\le\min_\theta[L(\theta)-\log P(x^n\mid\theta)]$。</p>
+          <p>先验越分散，单个候选模型获得的权重 $w(\theta)$ 越小，等价模型码长 $L(\theta)=-\log w(\theta)$ 越大，因此对复杂模型族的惩罚越重。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

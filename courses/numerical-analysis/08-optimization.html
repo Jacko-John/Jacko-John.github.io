@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 最优化方法</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 08 讲</span>
+    <h1>最优化方法</h1>
+    <p class="subtitle">拿到优化题先看「有没有约束、是什么约束」，选对工具后计算量很小，列式正确就能拿大部分分。</p>
+
+    <div class="lead">
+      <b>考法：</b>对二次函数做一步最速下降（精确线搜索）或牛顿法；计算点到区间 / 半空间 / 球面的投影并走一步投影梯度；用拉格朗日乘子法求等式约束极值；写出不等式约束的 KKT 条件并用活跃集法求解。<br>
+      <b>怎么读这一讲：</b>按「无约束 → 简单凸集约束 → 等式约束 → 不等式约束」四级阶梯推进，每一级只在前一级基础上多加一个机制。
+    </div>
+
+    <h2>一、先分清三类优化问题</h2>
+
+    <p>微积分求极值是直接解驻点方程 $\nabla f(x)=0$。当变量多、函数非二次或者带有约束时，驻点方程往往解不动，于是改用<strong>迭代下降</strong>：从初值 $x^{(0)}$ 出发，每一步回答两个问题——<strong>朝哪走（搜索方向 $d_k$）</strong>和<strong>走多远（步长 $\alpha_k$）</strong>，即 $x^{(k+1)}=x^{(k)}+\alpha_k d_k$。</p>
+
+    <p>动笔前先判断约束类型，直接决定用哪套工具：</p>
+
+    <table>
+      <thead><tr><th style="width:135px">问题类型</th><th>数学形式</th><th>核心方法</th></tr></thead>
+      <tbody>
+        <tr><td><strong>无约束优化</strong></td><td>$\min_x f(x)$</td><td>最速下降法（一阶）、牛顿法（二阶）</td></tr>
+        <tr><td><strong>简单凸集约束</strong></td><td>$\min_{x\in\Omega} f(x)$（$\Omega$ 为区间、半空间、球等）</td><td>投影梯度法</td></tr>
+        <tr><td><strong>等式约束</strong></td><td>$\min f(x),\;\; h_i(x)=0$</td><td>拉格朗日乘子法</td></tr>
+        <tr><td><strong>一般不等式约束</strong></td><td>$\min f(x),\;\; g_j(x)\le 0,\;\; h_i(x)=0$</td><td>KKT 条件 + 活跃集求解</td></tr>
+      </tbody>
+    </table>
+
+    <h2>二、无约束优化：最速下降与牛顿法</h2>
+
+    <h3>1. 最速下降法（一阶信息：梯度）</h3>
+
+    <p>梯度 $\nabla f(x_k)$ 指向函数增长最快的方向，因此<strong>负梯度 $-\nabla f(x_k)$ 是局部下降最快的方向</strong>。最速下降法的迭代式为：</p>
+
+    $$x^{(k+1)} = x^{(k)} - \alpha_k \nabla f\bigl(x^{(k)}\bigr)$$
+
+    <p>步长 $\alpha_k &gt; 0$ 常见有三种取法：</p>
+    <ul>
+      <li><strong>精确线搜索（考试最常考）：</strong>沿负梯度射线找最低点，把 $\varphi(\alpha)=f(x^{(k)}-\alpha g_k)$ 对 $\alpha$ 求导令零，解出 $\alpha_k$。特别地，对正定二次函数 $f(x)=\tfrac12 x^{\mathsf T}Ax - b^{\mathsf T}x$（梯度 $g_k=Ax^{(k)}-b$），有闭式公式：
+        $$\alpha_k = \frac{g_k^{\mathsf T} g_k}{g_k^{\mathsf T} A g_k}$$
+      </li>
+      <li><strong>固定步长：</strong>取满足 $0&lt;\alpha&lt;2/L$（$L$ 为 $\nabla f$ 的 Lipschitz 常数）的常数。</li>
+      <li><strong>回溯线搜索（Armijo）：</strong>从 $\alpha=1$ 起不断减半，直到满足充分下降条件。</li>
+    </ul>
+
+    <figure>
+      <img src="figs/gd-path.svg" alt="最速下降在椭圆等高线中的锯齿路径">
+      <figcaption>$f(x_1,x_2)=x_1^2+2x_2^2$ 从 $(1,1)$ 出发的最速下降路径。精确线搜索使相邻两步搜索方向互相正交，因此在狭长椭圆山谷（条件数 $\kappa$ 大）里会走「之」字形锯齿，收敛速度仅为<strong>线性收敛</strong>。</figcaption>
+    </figure>
+
+    <h3>2. 牛顿法（二阶信息：Hessian 矩阵）</h3>
+
+    <p>最速下降只看脚下坡度，忽略了地形弯曲，所以容易走锯齿。牛顿法在 $x^{(k)}$ 处用二阶 Taylor 展开构造局部二次曲面，直接跳到该二次曲面的极小点（等价于对 $\nabla f(x)=0$ 用求根牛顿法）：</p>
+
+    $$x^{(k+1)} = x^{(k)} - \bigl[\nabla^2 f(x^{(k)})\bigr]^{-1}\nabla f\bigl(x^{(k)}\bigr)$$
+
+    <p>其中 $H_k=\nabla^2 f(x^{(k)})$ 是 Hessian 矩阵（由二阶偏导组成）。</p>
+
+    <table>
+      <thead><tr><th></th><th>最速下降法</th><th>牛顿法</th></tr></thead>
+      <tbody>
+        <tr><td>每步所需信息与代价</td><td>仅需梯度，计算量小</td><td>需算 Hessian 矩阵并求逆（或解线性方程组），代价大</td></tr>
+        <tr><td>收敛速度</td><td>线性收敛（条件数大时慢）</td><td><strong>局部二次收敛</strong>（接近极小点时极快）</td></tr>
+        <tr><td>步长与稳定性</td><td>需要线搜索选步长</td><td>无需选步长，但初值离极小点远或 $H_k$ 不正定时可能发散</td></tr>
+      </tbody>
+    </table>
+
+    <h3>3. 基准例题：同一函数对比最速下降与牛顿法</h3>
+
+    <p>设 $f(x_1,x_2)=x_1^2+2x_2^2$，从 $x^{(0)}=(1,1)^{\mathsf T}$ 出发，分别走一步最速下降（精确线搜索）与牛顿法。</p>
+
+    <p>先算梯度与 Hessian：$\nabla f(x_1,x_2)=(2x_1,\,4x_2)^{\mathsf T}$，在 $x^{(0)}$ 处 $g^{(0)}=(2,4)^{\mathsf T}$；$H=\begin{pmatrix}2&amp;0\\0&amp;4\end{pmatrix}$。</p>
+
+    <p><strong>（1）最速下降（精确线搜索）：</strong>沿负梯度写 $x(\alpha)=(1-2\alpha,\;1-4\alpha)$，代入目标函数：</p>
+
+    $$\varphi(\alpha)=(1-2\alpha)^2+2(1-4\alpha)^2$$
+    $$\varphi'(\alpha)=-4(1-2\alpha)-16(1-4\alpha)=72\alpha-20=0 \;\Longrightarrow\; \alpha_0=\frac{20}{72}=\frac{5}{18}$$
+
+    <p>（用二次闭式公式验算：$\dfrac{g^{\mathsf T}g}{g^{\mathsf T}Hg}=\dfrac{2^2+4^2}{2\cdot 2^2+4\cdot 4^2}=\dfrac{20}{72}=\dfrac{5}{18}$ ✓。）</p>
+
+    $$x^{(1)} = \Bigl(1-2\cdot\frac{5}{18},\; 1-4\cdot\frac{5}{18}\Bigr) = \Bigl(\frac49,\; -\frac19\Bigr)^{\mathsf T}$$
+
+    <p>函数值由 $f(x^{(0)})=3$ 下降到 $f(x^{(1)})=\tfrac{16}{81}+\tfrac{2}{81}=\tfrac29\approx 0.222$，但尚未到达极小点 $(0,0)$。</p>
+
+    <p><strong>（2）牛顿法：</strong>$H^{-1}=\begin{pmatrix}\tfrac12&amp;0\\0&amp;\tfrac14\end{pmatrix}$，直接代入：</p>
+
+    $$x^{(1)} = \begin{pmatrix}1\\1\end{pmatrix} - \begin{pmatrix}\tfrac12&amp;0\\0&amp;\tfrac14\end{pmatrix}\begin{pmatrix}2\\4\end{pmatrix}
+              = \begin{pmatrix}1\\1\end{pmatrix} - \begin{pmatrix}1\\1\end{pmatrix} = \begin{pmatrix}0\\0\end{pmatrix}$$
+
+    <p>对正定二次函数，牛顿法因为二阶近似本身就是精确函数，<strong>一步直达全局极小点</strong>。</p>
+
+    <h2>三、简单凸集约束：投影梯度法</h2>
+
+    <p>对于 $\min_{x\in\Omega} f(x)$，如果可行域 $\Omega$ 是一个结构简单的闭凸集，最速下降走出去时只要把它<strong>拉回 $\Omega$ 中距离最近的点</strong>（欧氏投影）：</p>
+
+    $$x^{(k+1)} = P_\Omega\Bigl(x^{(k)} - \alpha_k \nabla f\bigl(x^{(k)}\bigr)\Bigr),\qquad
+      P_\Omega(v) = \arg\min_{y\in\Omega}\|y-v\|_2$$
+
+    <table>
+      <thead><tr><th style="width:165px">常见闭凸集 $\Omega$</th><th>投影公式 $P_\Omega(v)$</th></tr></thead>
+      <tbody>
+        <tr><td>区间 / 箱约束 $[a,b]$</td><td>逐分量截断：$\min\bigl(\max(v,a),\,b\bigr)$</td></tr>
+        <tr><td>非负象限 $x\ge 0$</td><td>负分量清零：$\max(v,0)$</td></tr>
+        <tr><td>欧氏球 $\|x\|_2 \le r$</td><td>若 $\|v\|_2\le r$ 取 $v$；否则缩回球面 $r\dfrac{v}{\|v\|_2}$</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>例题（走一步投影梯度）：</strong>求解 $\min f(x_1,x_2)=(x_1-3)^2+(x_2-2)^2$，约束 $x\in\Omega=[0,2]\times[0,1]$。取初值 $x^{(0)}=(1,1)^{\mathsf T}$，步长 $\alpha=\tfrac12$。</p>
+
+    <ol class="steps">
+      <li>算梯度：$\nabla f(1,1)=\bigl(2(1-3),\,2(1-2)\bigr)=(-4,-2)^{\mathsf T}$。</li>
+      <li>沿负梯度走一步（暂不看约束）：$v = (1,1) - \tfrac12(-4,-2) = (3,2)^{\mathsf T}$。</li>
+      <li>投影回箱约束 $[0,2]\times[0,1]$：$x^{(1)} = P_\Omega(3,2) = \bigl(\min(3,2),\,\min(2,1)\bigr) = (2,1)^{\mathsf T}$。</li>
+    </ol>
+
+    <div class="note warn">
+      <span class="h">注意不要误解投影法</span>
+      多维问题中，<strong>不能</strong>先求无约束最优解再做一次投影当作约束最优解（只有目标函数等高线是圆时才碰巧成立；若等高线是倾斜椭圆，直接投影无约束解一般是错的）。正确做法是每走一步梯度就投影一次，迭代收敛到约束最优点。
+    </div>
+
+    <h2>四、等式约束：拉格朗日乘子法</h2>
+
+    <p>问题：$\min f(x)$，约束 $h_i(x)=0$（$i=1,\dots,m$）。</p>
+
+    <figure>
+      <img src="figs/lagrange-tangent.svg" alt="目标函数等高线与约束直线相切">
+      <figcaption>求 $\min(x^2+y^2)$ 满足 $x+y=2$。圆周等高线从原点向外扩张，首次碰到直线 $x+y=2$ 时必然<strong>相切</strong>于 $(1,1)$——此时两曲线法向量（即梯度 $\nabla f$ 与 $\nabla h$）平行。</figcaption>
+    </figure>
+
+    <p>几何相切写成代数条件，就是目标梯度与约束梯度线性相关：$\nabla f(x)+\sum_i \lambda_i\nabla h_i(x)=0$。把约束本身合并进去，等价于构造<strong>拉格朗日函数</strong>并令其全部偏导为零：</p>
+
+    $$L(x,\lambda) = f(x) + \sum_{i=1}^{m}\lambda_i h_i(x),\qquad
+      \nabla_x L = 0,\quad \nabla_\lambda L = 0\text{（即 }h_i(x)=0\text{）}$$
+
+    <p><strong>例题（对应上图）：</strong>求 $\min f(x,y)=x^2+y^2$，约束 $x+y=2$。</p>
+
+    $$L(x,y,\lambda) = x^2+y^2+\lambda(x+y-2)$$
+
+    $$\begin{cases}
+      \dfrac{\partial L}{\partial x} = 2x+\lambda = 0 \;\Rightarrow\; x = -\dfrac{\lambda}{2} \\[6pt]
+      \dfrac{\partial L}{\partial y} = 2y+\lambda = 0 \;\Rightarrow\; y = -\dfrac{\lambda}{2} \\[6pt]
+      \dfrac{\partial L}{\partial \lambda} = x+y-2 = 0
+    \end{cases}$$
+
+    <p>由前两式 $x=y=-\tfrac{\lambda}{2}$，代入约束得 $-\lambda=2 \Rightarrow \lambda=-2$，于是最优解为 <strong>$(x,y)=(1,1)$</strong>，最优值 $f_{\min}=1^2+1^2=2$，与图中切点完全一致。</p>
+
+    <div class="note">
+      <span class="h">乘子 $\lambda$ 的含义（简答常考）</span>
+      $\lambda_i$ 是第 $i$ 个约束的<strong>灵敏度（影子价格）</strong>：当约束 $h_i(x)=0$ 放宽为 $h_i(x)=\delta$ 时，最优目标值的一阶变化率与 $\lambda_i$ 成正比。注意拉格朗日条件只是极值的<strong>必要条件</strong>，解出驻点后要确认它是极小点而非极大点或鞍点。
+    </div>
+
+    <h2>五、不等式约束：KKT 条件</h2>
+
+    <p>一般约束问题（考试一定要先把所有不等式统一改写成 $\le 0$ 的标准形式！）：</p>
+
+    $$\min f(x)\qquad \text{s.t.}\quad g_j(x)\le 0\;(j=1,\dots,p),\quad h_i(x)=0\;(i=1,\dots,m)$$
+
+    <h3>1. 四条 KKT 条件及其含义</h3>
+
+    <p>构造广义拉格朗日函数 $L(x,\lambda,\mu)=f(x)+\sum_j\lambda_j g_j(x)+\sum_i\mu_i h_i(x)$，最优点 $x^*$ 满足四组条件：</p>
+
+    <ol class="steps">
+      <li><strong>平稳性：</strong>$\nabla f(x^*) + \sum_j \lambda_j \nabla g_j(x^*) + \sum_i \mu_i \nabla h_i(x^*) = 0$</li>
+      <li><strong>原始可行：</strong>$g_j(x^*)\le 0$，$h_i(x^*)=0$</li>
+      <li><strong>对偶可行：</strong>不等式乘子 <strong>$\lambda_j \ge 0$</strong>（等式乘子 $\mu_i$ 符号任意）</li>
+      <li><strong>互补松弛：</strong>$\lambda_j g_j(x^*) = 0$</li>
+    </ol>
+
+    <p><strong>怎么直观理解后两条：</strong>对每个不等式约束 $g_j(x)\le 0$，最优点只有两种处境——要么落在可行域内部（$g_j&lt;0$，约束没起作用，因此 $\lambda_j=0$），要么被顶在边界上（$g_j=0$，起作用）；且顶在边界时，想让 $f$ 继续下降的方向（$-\nabla f$）必须指向可行域外部（$\nabla g_j$ 方向），所以 $-\nabla f = \lambda_j\nabla g_j$ 要求 <strong>$\lambda_j\ge 0$</strong>。合起来就是互补松弛 $\lambda_j g_j=0$ 与 $\lambda_j\ge 0$。</p>
+
+    <p>对于<strong>凸优化问题</strong>（$f$ 与 $g_j$ 为凸函数、$h_i$ 为仿射函数，且满足适当约束规范如 Slater 条件），KKT 条件不仅是必要条件，而且是<strong>全局最优的充分条件</strong>。</p>
+
+    <h3>2. 完整例题：用活跃集法解 KKT</h3>
+
+    <p>求 $\min f(x,y)=(x-2)^2+(y-3)^2$，约束 $x+y \le 3$。</p>
+
+    <p><strong>第 1 步，化标准形式并写 KKT 条件：</strong>令 $g(x,y)=x+y-3\le 0$，则 $L=(x-2)^2+(y-3)^2+\lambda(x+y-3)$：</p>
+
+    $$\text{① }2(x-2)+\lambda=0,\qquad \text{② }2(y-3)+\lambda=0,\qquad
+      \text{③ }x+y-3\le 0,\qquad \text{④ }\lambda\ge 0,\qquad \text{⑤ }\lambda(x+y-3)=0$$
+
+    <p><strong>第 2 步，按互补松弛分情况讨论（猜活跃集）：</strong></p>
+    <ul>
+      <li><strong>情况 1（约束不起作用，$\lambda=0$）：</strong>由 ①② 得 $x=2,\,y=3$。代入 ③ 检查可行性：$2+3-3=2 &gt; 0$，不满足 $g\le 0$，舍去。</li>
+      <li><strong>情况 2（约束起作用，$x+y-3=0$）：</strong>由 ①② 解得 $x=2-\tfrac{\lambda}{2}$、$y=3-\tfrac{\lambda}{2}$。代入 $x+y=3$：
+        $$\Bigl(2-\frac{\lambda}{2}\Bigr)+\Bigl(3-\frac{\lambda}{2}\Bigr)=3 \;\Longrightarrow\; 5-\lambda=3 \;\Longrightarrow\; \lambda=2$$
+        检验对偶可行：$\lambda=2 \ge 0$ ✓。代回得 $x=1,\,y=2$。
+      </li>
+    </ul>
+
+    <p>因为目标是严格凸二次函数、约束是线性的，该 KKT 点即为唯一全局最优解：<strong>$(x^*,y^*)=(1,2)$</strong>，$f_{\min}=(1-2)^2+(2-3)^2=2$。</p>
+
+    <h2>六、本讲公式总览</h2>
+
+    <div class="recall">
+      <h4>无约束与投影法</h4>
+      $$\text{最速下降：}\; x^{(k+1)}=x^{(k)}-\alpha_k \nabla f(x^{(k)}),\qquad
+        \text{二次精确步长：}\; \alpha_k=\frac{g_k^{\mathsf T}g_k}{g_k^{\mathsf T}Ag_k}$$
+      $$\text{牛顿法：}\; x^{(k+1)}=x^{(k)}-\bigl[\nabla^2 f(x^{(k)})\bigr]^{-1}\nabla f(x^{(k)})$$
+      $$\text{投影梯度：}\; x^{(k+1)}=P_\Omega\bigl(x^{(k)}-\alpha_k\nabla f(x^{(k)})\bigr)$$
+
+      <h4>拉格朗日乘子与 KKT（约束统一为 $g_j\le 0,\;h_i=0$）</h4>
+      $$L(x,\lambda,\mu)=f(x)+\sum_j \lambda_j g_j(x)+\sum_i \mu_i h_i(x)$$
+      $$\nabla_x L = 0,\qquad g_j(x)\le 0,\qquad h_i(x)=0,\qquad \lambda_j\ge 0,\qquad \lambda_j g_j(x)=0$$
+    </div>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>最速下降写反符号</strong>：最小化问题沿<strong>负梯度</strong>走，是 $x-\alpha\nabla f$，不是 $x+\alpha\nabla f$。</li>
+      <li><strong>写 KKT 前忘了把 $\ge$ 翻转成 $\le 0$</strong>：例如约束 $x+y\ge 1$ 必须写成 $g(x,y)=1-x-y\le 0$，否则乘子 $\lambda\ge 0$ 的符号判据会完全反掉。</li>
+      <li><strong>拉格朗日乘子只找驻点不辨极小/极大</strong>：对非凸目标（如 $\min xy$ 满足 $x+y=2$，驻点 $(1,1)$ 其实是极大值点、原问题无最小值），必须结合目标函数凸性或二阶条件确认。</li>
+      <li><strong>把 $\lambda\ge 0$ 和 $g\le 0$ 的验算漏掉</strong>：活跃集法算出的候选点必须回代检查原始可行与对偶可行，缺一步都不完整。</li>
+      <li><strong>牛顿法忽略局部收敛前提</strong>：简答题问牛顿法缺点时，要写清两件事——需算 Hessian 矩阵及求逆，且仅保证局部二次收敛（初值太远可能发散）。</li>
+    </ul>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>设 $f(x,y)=x^2+y^2$，从 $x^{(0)}=(1,2)^{\mathsf T}$ 出发，用最速下降法（精确线搜索）求 $x^{(1)}$。</li>
+      <li>用牛顿法求 $f(x)=x^3-3x$ 的极小点，从 $x^{(0)}=2$ 出发计算一步 $x^{(1)}$。</li>
+      <li>用拉格朗日乘子法求 $\min f(x,y)=x^2+2y^2$，约束 $x+y=3$。</li>
+      <li>求向量 $v=(3,4)^{\mathsf T}$ 在欧氏球 $\Omega=\{x\in\mathbb{R}^2 : \|x\|_2\le 2\}$ 上的投影 $P_\Omega(v)$。</li>
+      <li>写出优化问题 $\min (x^2+y^2)$、约束 $x+y\ge 1$ 的全部 KKT 条件，并用活跃集法求出最优解。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> $g^{(0)}=(2,4)^{\mathsf T}$，$x(\alpha)=(1-2\alpha,\;2-4\alpha)$。</p>
+      $$\varphi(\alpha)=(1-2\alpha)^2+(2-4\alpha)^2 \;\Longrightarrow\; \varphi'(\alpha)=-4(1-2\alpha)-8(2-4\alpha)=40\alpha-20=0$$
+      <p>得 $\alpha=\tfrac12$，$x^{(1)}=(0,0)^{\mathsf T}$。等高线是标准圆（条件数 $\kappa=1$），最速下降一步到位。</p>
+
+      <p><strong>2.</strong> $f'(x)=3x^2-3$，$f''(x)=6x$。在 $x^{(0)}=2$ 处：$f'(2)=9$，$f''(2)=12$。</p>
+      $$x^{(1)} = 2 - \frac{9}{12} = \frac54 = 1.25$$
+      <p>（真极小点为 $x=1$，下一步会迅速逼近 $1$。）</p>
+
+      <p><strong>3.</strong> 构造 $L=x^2+2y^2+\lambda(x+y-3)$：</p>
+      $$\frac{\partial L}{\partial x}=2x+\lambda=0 \Rightarrow x=-\frac{\lambda}{2},\qquad
+        \frac{\partial L}{\partial y}=4y+\lambda=0 \Rightarrow y=-\frac{\lambda}{4}$$
+      <p>代入约束 $x+y=3$：$-\tfrac34\lambda=3 \Rightarrow \lambda=-4$，故 $x=2,\,y=1$。目标函数严格凸，唯一全局最优解为 <strong>$(2,1)$</strong>，$f_{\min}=2^2+2\cdot 1^2=6$。</p>
+
+      <p><strong>4.</strong> 先算模长：$\|v\|_2=\sqrt{3^2+4^2}=5 &gt; 2$（在球外），缩回半径 $2$ 的球面：</p>
+      $$P_\Omega(v) = 2\cdot\frac{(3,4)^{\mathsf T}}{5} = \Bigl(\frac65,\;\frac85\Bigr)^{\mathsf T} = (1.2,\;1.6)^{\mathsf T}$$
+
+      <p><strong>5.</strong> 先改写约束为标准形式 $g(x,y)=1-x-y\le 0$，构造 $L=x^2+y^2+\lambda(1-x-y)$，KKT 条件为：</p>
+      $$\text{① }2x-\lambda=0,\quad \text{② }2y-\lambda=0,\quad \text{③ }1-x-y\le 0,\quad \text{④ }\lambda\ge 0,\quad \text{⑤ }\lambda(1-x-y)=0$$
+      <p>讨论：若 $\lambda=0$，得 $(0,0)$，违背 $1-0-0\le 0$，舍去；若 $1-x-y=0$，由 ①② 得 $x=y=\tfrac{\lambda}{2}$，代入 $x+y=1$ 得 $\lambda=1\ge 0$ ✓，最优解为 <strong>$(\tfrac12,\tfrac12)$</strong>，$f_{\min}=\tfrac12$。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 GPU 架构与 CUDA 编程</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 04 讲</span>
+    <h1>GPU 架构与 CUDA 编程</h1>
+    <p class="subtitle">全课篇幅之王（134 页）。吃透 H100 SM 微架构、Warp 零开销延迟隐藏、32B 扇区合并、32-Bank 填充、双屏障分块 GEMM 与并行归约，才算真正拿到了 GPU 的钥匙。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>04-cuda-programming.pdf</code>（134 页，全课单讲页数最多、细节最扎实的一讲）。<br>
+      <b>要能写出：</b>SISD/SIMD/SIMT/MIMD 区分与 H100 SM 内部 4 子分区结构；Host/Device 六步生命周期、1D/2D 线程坐标与 SM 驻留块数（Occupancy）算术；全局内存 <strong>32 字节扇区合并访存效率</strong>；1D 卷积 Halo 协作加载与尾块早退陷阱；<strong>共享内存 32-Bank 冲突机理与 <code>tile[32][33]</code> 填充证明</strong>；分块 GEMM 双屏障（防 RAW + 防 WAR）与 $2\times 2$ 寄存器粗化；并行树状归约的四步演进与 FP32 非结合律。
+    </div>
+
+    <div class="fast-track">
+      <div class="ft-head">
+        <span>3 分钟重点速通路线（没时间先抓这五条）</span>
+        <span class="ft-badge">重点速通</span>
+      </div>
+      <ul>
+        <li><strong>SIMT 与 H100 SM：</strong>每 <strong>32 个连续线性线程组成 1 个 Warp</strong> 锁步执行；常驻寄存器堆的多个 Warp 靠<strong>零开销指令切换</strong>掩盖显存延迟；同一 Warp 内走不同 <code>if/else</code> 分支会触发 <strong>Warp 分化（串行化）</strong>。H100 SXM5 含 132 个 SM，每 SM 含 4 子分区、256 KiB 寄存器、256 KB L1/SMEM、第四代 Tensor Core 与异步搬运引擎 <strong>TMA</strong>。</li>
+        <li><strong>全局内存 32B 扇区合并（Coalescing）：</strong>一个 Warp 一次连续读 32 个 FP32（128 B）刚好命中 <strong>4 个 32B 扇区（效率 100%）</strong>；若按步长 $\ge 8$ 个 float 跨步读，会捅醒 <strong>32 个独立扇区搬 1024 B（效率暴跌至 12.5%）</strong>！</li>
+        <li><strong>共享内存 32-Bank 冲突与 $+1$ 填充：</strong><code>bank = wordAddr mod 32</code>。矩阵转置按列读 <code>float tile[32][32]</code> 时 32 个线程同撞 Bank 0（32 路串行冲突）；改为 <code>float tile[32][33]</code>（仅多花 128 B），因 $(33 \times \text{lane}) \bmod 32 = \text{lane}$ 彻底变为<strong>零冲突</strong>！（注：同址同读走<strong>广播 Broadcast</strong> 无冲突；多写同址是<strong>数据竞争 Bug</strong>。）</li>
+        <li><strong>分块 GEMM 双屏障与 1D 卷积早退禁忌：</strong>分块循环必须配<strong>两次 <code>__syncthreads()</code></strong>（第 1 个在加载后防 RAW，第 2 个在计算后防快 Warp 下一轮覆盖慢 Warp 的 WAR）；任何条件越界线程<strong>绝对不能在 <code>__syncthreads()</code> 之前提前 <code>return</code></strong>！$2\times 2$ 线程粗化将共享内存读取流量再砍一半。</li>
+        <li><strong>并行归约标准解：</strong>用<strong>顺序折半寻址</strong> <code>for (stride = B/2; stride &gt; 0; stride &gt;&gt;= 1) if (t &lt; stride) s[t] += s[t+stride]</code>（既无 Warp 分化又无 Bank 冲突）+ 全局加载时首轮两数相加；因 FP32 在 $2^{24}=16{,}777{,}216$ 处加法不满足结合律，并行归约与串行求和存在末位舍入差异。</li>
+      </ul>
+    </div>
+
+    <h2>一、原版架构图精讲：SIMT、H100 SM 解剖与 Warp 延迟隐藏</h2>
+
+    <p>CPU 把晶体管花在大缓存与乱序分支预测上追求单线程<strong>低延迟（Latency）</strong>；GPU 则铺满成千上万个算术通道追求海量独立任务的<strong>高吞吐（Throughput）</strong>。在 Flynn 分类法（SISD、SIMD、MIMD）之上，GPU 采用独特的 <strong>SIMT（Single Instruction, Multiple Threads）</strong>：向程序员暴露拥有独立寄存器和 <code>threadIdx</code> 的标量线程，硬件执行时则将每 32 个线程编为 1 个 <strong>Warp</strong> 同步广播指令。</p>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l04_h100_chip.png" alt="NVIDIA H100 全芯片架构原版图">
+        <figcaption><b>原版课件图（04 讲 p.25 · H100 全芯片）：</b>完整 GH100 含 144 个 SM（H100 SXM5 启用 132 个 SM），共享大容量片上 L2 Cache、HBM3 显存控制器与 NVLink。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l04_h100_sm.png" alt="NVIDIA H100 单个 SM 内部微架构解剖原版图">
+        <figcaption><b>原版课件图（04 讲 p.26 · H100 SM 内部结构）：</b>右上田字格为 4 个独立处理子分区，底部红框标出 Hopper 王牌 TMA 异步张量引擎与 256 KB 共享内存/L1。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 拆开一颗 H100 SM 看清里面到底装了什么（课件 p.19–29）</span>
+      <ul>
+        <li><strong>看右图田字格的 4 个子分区（Sub-partitions）：</strong>每颗 SM 被均分为 4 块，每块各自拥有 1 个 <strong>Warp Scheduler + Dispatch Unit</strong>（每周期发射一条 32 线程 Warp 指令）、<strong><code>16,384 × 32-bit</code> 寄存器堆</strong>（每子分区 <code>64 KiB</code>，<strong>整颗 SM 高达 <code>256 KiB</code> 寄存器</strong>！）、绿色标量 INT32/FP32/FP64 CUDA Cores、右侧大块绿色<strong>第四代 Tensor Core</strong>（单指令做矩阵块乘累加 $D = A\times B + C$），以及底部的 <code>LD/ST</code> 访存单元与 <code>SFU</code> 特殊函数单元（算 <code>exp/sin/rsqrt</code>——记住它只有薄薄一小格，这正是第 08 讲 Blackwell FA4 被 Softmax <code>exp</code> 卡脖子的伏笔！）。</li>
+        <li><strong>看右图底部红框的两件共享神器：</strong>① <strong>256 KB L1 Data Cache / Shared Memory</strong>（同一线程块 Block 内的所有线程通过它高速交换数据）；② <strong>Tensor Memory Accelerator（TMA）</strong>——Hopper 新增的硬件异步 DMA 单元，专门在全局 HBM 与共享内存之间异步搬运多维张量块，解放计算线程不用再去手算地址搬数据！</li>
+        <li><strong>四级存储作用域边界（p.22）：</strong><code>Registers</code>（单线程私有，最快）$\to$ <code>Shared Memory</code>（单 Block 内共享，程序员显式管理）$\to$ <code>L1 / L2 Cache</code>（硬件自动缓存）$\to$ <code>Global Memory (HBM)</code>（全 Grid 所有线程与 Host 经拷贝可见，容量最大但延迟数百周期）。</li>
+      </ul>
+    </div>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l04_warp_latency.png" alt="Warp 调度器通过切换其他就绪 Warp 隐藏访存等待延迟">
+      <figcaption><b>原版课件图（04 讲 p.54 · Warp 零开销延迟隐藏）：</b>当某个 Warp 因等待显存操作数挂起时，调度器在下一周期无缝发射其他常驻就绪 Warp 的指令。</figcaption>
+    </figure>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · GPU 为什么不需要像操作系统切换进程那样保存上下文？</span>
+      <ul>
+        <li>CPU 切线程要把寄存器压栈写进内存再恢复，花几千个周期；而 GPU 把所有常驻（Resident）在当前 SM 上的几十个 Warp 的寄存器<strong>同时静态划好、物理并存于那 256 KiB 巨型寄存器堆里</strong>！</li>
+        <li>因此如上图所示，Warp 0 发起一次慢速 HBM 读取后进入等待态，Warp 调度器只需改一下指针，<strong>下一拍立刻零开销发射 Warp 1、Warp 2 的算术指令</strong>，等几十拍后数据回来了再切回 Warp 0。这也引出了 <strong>Occupancy（驻留率）</strong>算账：单个 Block 绝不能跨 SM 拆分；若某 SM 只有 <code>48 KiB</code> 共享内存，而你每 Block 申请 <code>20 KiB</code>（256 线程），则该 SM 最多同时驻留 $\lfloor 48/20 \rfloor = 2$ 个 Block（$512$ 线程 $= 16$ 个常驻 Warp），剩下 <code>8 KiB</code> 闲置。</li>
+      </ul>
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度精学：CUDA 六步完整程序模板、多维网格切 Warp 规则与 Warp 分化重构（课件 p.35–68）</span><span class="dd-tag">完整精学</span></summary>
+      <p><strong>1. Host 与 Device 严格隔离的完整 CUDA C++ 代码骨架（p.40, 65–67）：</strong>主机指针绝不可传给内核解引用，设备指针也绝不可在 CPU 上 <code>deviceA[0]</code> 直接读！</p>
+      <pre data-title="Host-Device 六步完整生命周期与错误检查（课件 04 p.40, 65–67）"><code class="language-cuda">inline void check(cudaError_t e) { if (e != cudaSuccess) abort(); }
+
+__global__ void vecAdd(const float* a, const float* b, float* c, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;   // 1D 全局线程下标
+    if (i &lt; n) c[i] = a[i] + b[i];                   // 尾块越界保护必不可少！
+}
+
+int main() {
+    int n = 1000, bytes = n * sizeof(float);
+    float *dA, *dB, *dC;
+    check(cudaMalloc(&amp;dA, bytes));                   // 1. 分配设备 HBM
+    check(cudaMalloc(&amp;dB, bytes)); check(cudaMalloc(&amp;dC, bytes));
+    check(cudaMemcpy(dA, hA, bytes, cudaMemcpyHostToDevice)); // 2. H2D 拷贝
+    check(cudaMemcpy(dB, hB, bytes, cudaMemcpyHostToDevice));
+
+    int block = 256, grid = (n + block - 1) / block; // 向上取整：1000 → 4 个 Block (1024 线程，末块 24 个越界)
+    vecAdd&lt;&lt;&lt;grid, block&gt;&gt;&gt;(dA, dB, dC, n);          // 3. 异步启动内核
+    check(cudaGetLastError());                       // 4. 抓启动配置错误
+    check(cudaDeviceSynchronize());                  //    等异步执行完成并抓运行时错误
+    check(cudaMemcpy(hC, dC, bytes, cudaMemcpyDeviceToHost)); // 5. D2H 读回验证
+    cudaFree(dA); cudaFree(dB); cudaFree(dC);        // 6. 释放显存
+}</code></pre>
+      <p><strong>2. 多维 Block 怎么线性切成 32 线程 Warp（p.50–51）：</strong>永远是 <strong><code>threadIdx.x</code> 变化最快</strong>，接着 <code>y</code>，最后 <code>z</code>：$\mathrm{tid} = t_z (D_x D_y) + t_y D_x + t_x$，每连续 32 个 <code>tid</code> 组成一个 Warp（例如 <code>blockDim = (16, 4)</code> 共 64 线程：<code>ty=0,1</code> 的 32 个线程组成 Warp 0；<code>ty=2,3</code> 的 32 个线程组成 Warp 1）。</p>
+      <p><strong>3. Warp 分化（Divergence）只取决于「同一个 Warp 内」走不走同一分支（p.57–64）：</strong>课件第 64 页对比了同样 64 个数（32 正、32 非正）：若奇偶交错排布，每个 Warp 内一半线程走 <code>if (x &gt; 0)</code>、一半走 <code>else</code>，硬件只能用活跃掩码先把 <code>else</code> 通道关掉跑一遍 <code>if</code>，再反过来跑一遍 <code>else</code>（耗时翻倍）；若把 32 个正数排在前 32 位（Warp 0 全走 <code>if</code>）、32 个非正数排在后 32 位（Warp 1 全走 <code>else</code>），则<strong>两个 Warp 各自内部 100% 一致（Coherent），零分化开销</strong>！</p>
+    </details>
+
+    <h2>二、原版架构图精讲：全局 32B 扇区合并与共享内存 32-Bank 填充</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l04_coalesced_vs_strided.png" alt="连续合并加载与步长8跨步加载触碰的32字节扇区数对比">
+        <figcaption><b>原版课件图（04 讲 p.75 · 全局内存 32B 扇区效率）：</b>同样请求 128 B 有效数据，连续访问仅搬 4 个 32B 扇区（128 B），步长 8 访问竟搬了 32 个扇区（1024 B）！</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l04_bank_padding.png" alt="共享内存 +1 列填充改变 Bank 映射消除 32 路冲突原版图">
+        <figcaption><b>原版课件图（04 讲 p.96 · 共享内存 <code>tile[32][33]</code> 填充）：</b>行宽从 32 改为 33 后，同列第 $l$ 行错位落入 Bank $l$，32 路串行冲突瞬间归零。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 两条最重要的数据布局铁律</span>
+      <ul>
+        <li><strong>看左图的全局显存合并（Coalescing，p.72–75）：</strong>二维行优先矩阵 <code>A[row * cols + col]</code> 中，<strong>必须把变化最快的 <code>threadIdx.x</code> 映射到连续的列维 <code>col</code></strong>！这样同一 Warp 的 32 个线程一次读取紧挨着的 128 B，100% 合并；一旦写反成 <code>A[tx * cols + ty]</code>，相邻线程跨过整行宽度，立刻退化为左图右侧那种 12.5% 效率的扇区灾难。</li>
+        <li><strong>看右图的共享内存矩阵转置与 32-Bank 填充（p.90–98）：</strong>矩阵转置读 <code>A</code> 与写 <code>B</code> 必有一头跨步，故先合并读 <code>A</code> 按行写进共享内存 <code>tile[ty][tx]</code>，<code>__syncthreads()</code> 后对调 <code>blockIdx.x/y</code>，再让同一 Warp 沿列 <code>tile[tx][ty]</code> 读出并合并写回 <code>B</code>。由于共享内存按 4 字节字地址轮转映射到 32 个 Bank（$\mathrm{bank} = \mathrm{wordAddr} \bmod 32$），在 <code>tile[32][32]</code> 中按列读 <code>tile[lane][0]</code>（字地址 <code>0, 32, 64...</code>）全部撞死在 Bank 0（32 路冲突）！右图仅在末尾多声明 1 列废元素 <code>__shared__ float tile[32][33]</code>（多花 $32\times 4 = 128\text{ B}$），字地址变成 $33 \cdot \mathrm{lane} \equiv \mathrm{lane} \pmod{32}$，第 0..31 号线程完美散落进 Bank 0..31，1 周期全速读完！</li>
+      </ul>
+      <pre data-title="共享内存 +1 列填充实现 100% 全局合并 + 零 Bank 冲突矩阵转置（课件 04 p.93–96）"><code class="language-cuda">__global__ void transposePadded(const float* __restrict__ A, float* __restrict__ B, int rows, int cols) {
+    __shared__ float tile[32][33];               // +1 填充列：将列步长从 32 改为 33，彻底消除 32 路 Bank 冲突！
+
+    int in_col = blockIdx.x * 32 + threadIdx.x;  // threadIdx.x 对齐输入连续列 → 100% 合并读取 A
+    int in_row = blockIdx.y * 32 + threadIdx.y;
+    if (in_row &lt; rows &amp;&amp; in_col &lt; cols) {
+        tile[threadIdx.y][threadIdx.x] = A[in_row * cols + in_col];
+    }
+    __syncthreads();                             // 确保整块 32x32 全部写完再跨线程读取
+
+    int out_col = blockIdx.y * 32 + threadIdx.x; // 对调 blockIdx，但仍让 threadIdx.x 对齐输出连续列！
+    int out_row = blockIdx.x * 32 + threadIdx.y;
+    if (out_row &lt; cols &amp;&amp; out_col &lt; rows) {
+        B[out_row * rows + out_col] = tile[threadIdx.x][threadIdx.y]; // 零 Bank 冲突读 + 100% 合并写回 B
+    }
+}</code></pre>
+    </div>
+
+    <div class="note warn">
+      <span class="h">1D 三点卷积 Halo 加载的「尾块早退死锁」大坑（课件 p.76–84）</span>
+      算 <code>y[i] = x[i] + x[i+1] + x[i+2]</code> 时，$B$ 线程块协作把 $B+2$ 个输入（含右侧 2 个 Halo 边界值）搬进共享内存 <code>s[0..B+1]</code>，全局读取从 $3B$ 降到 $B+2$（$B=128$ 时 $384 \to 130$ 次）。在最后一个不满 $B$ 的部分块里，<strong>越界线程绝对不能在文件开头写 <code>if (i &gt;= n) return;</code> 早退</strong>：① 它可能还承担着搬运有效 Halo 元素的任务；② <strong><code>__syncthreads()</code> 要求块内全体线程一个不落到达屏障</strong>，部分线程早退会导致未定义行为乃至死锁！必须先全员协作搬完（各自带读取范围判断）、全员一起过 <code>__syncthreads()</code>，最后写输出 <code>y[i]</code> 时再加 <code>if (i &lt; n)</code>。
+    </div>
+
+    <h2>三、原版架构图精讲：分块 GEMM 双屏障、$2\times 2$ 寄存器粗化与并行归约</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l04_gemm_second_barrier.png" alt="分块矩阵乘第二个屏障保护共享内存缓冲区安全复用原版图">
+        <figcaption><b>原版课件图（04 讲 p.108 · 为什么分块循环必须有第 2 个屏障）：</b>保护当前轮共享槽位（值 <code>1</code>）在慢 Warp 读完前，不被快 Warp 提前覆写成下一轮的值 <code>9</code>。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l04_register_tile_2x2.png" alt="单线程负责 2x2 输出块的寄存器分块粗化原版图">
+        <figcaption><b>原版课件图（04 讲 p.113 · $2\times 2$ 寄存器分块 / 线程粗化）：</b>单个线程持有 4 个私有寄存器累加器，每步从共享内存读 $2+2=4$ 个数完成 4 次乘加。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 从全局复用进化到片上共享内存复用，再到寄存器复用</span>
+      <ul>
+        <li><strong>看左图的双屏障铁律（p.104–111）：</strong>$T\times T$ 共享内存分块把 $N\times N$ 矩阵乘的全局输入请求从 $2N^3$ 砍成 $2N^3 / T$（$N=128, T=16$ 时从 $16\text{ MiB}$ 砍到 $1\text{ MiB}$）。每一轮 <code>k0</code> 循环里：加载完 <code>As, Bs</code> 后的<strong>第 1 个 <code>__syncthreads()</code> 防 RAW</strong>（没搬完不准算）；内积 <code>k</code> 循环结束后的<strong>第 2 个 <code>__syncthreads()</code> 防 WAR</strong>（如左图所示，若漏掉它，快 Warp 冲进下一轮把共享槽位里的 <code>1</code> 覆写成新块的值 <code>9</code>，还在算上一轮的慢 Warp 就会把 <code>9</code> 当成 <code>1</code> 乘进去，算出一锅粥！）。</li>
+        <li><strong>看右图的 $2\times 2$ 寄存器分块（Thread Coarsening，p.112–117）：</strong>当全局带宽不再卡脖子后，共享内存读取成了新瓶颈。若 1 个线程只算 1 个输出，算 $2\times 2 = 4$ 个输出要 4 个线程共发 8 次共享内存读取；右图让 <strong>1 个线程独占 $2\times 2$ 四个私有累加器</strong>，每步 <code>k</code> 只从共享内存读 <code>a0, a1</code> 和 <code>b0, b1</code> 共 4 个数到寄存器里交叉相乘，<strong>共享内存读取流量直接腰斩</strong>！代价是每块线程数或共享内存/寄存器需求变化会影响 SM 驻留 Warp 数（课件 p.115–116 专门提醒：块分得太大若把常驻 Warp 压得太低，反而可能因藏不住延迟而变慢！）。</li>
+      </ul>
+      <pre data-title="共享内存分块矩阵乘 Tiled GEMM 与双屏障保护标准实现（课件 04 p.105–110）"><code class="language-cuda">template &lt;int T&gt;
+__global__ void gemmTiled(const float* A, const float* B, float* C, int M, int N, int K) {
+    __shared__ float As[T][T];
+    __shared__ float Bs[T][T];
+
+    int tx = threadIdx.x, ty = threadIdx.y;
+    int row = blockIdx.y * T + ty;
+    int col = blockIdx.x * T + tx;
+    float acc = 0.0f;
+
+    for (int k0 = 0; k0 &lt; K; k0 += T) {
+        // 协作搬运 T x T 分块至片上共享内存（越界位置补 0，严禁提前 return！）
+        As[ty][tx] = (row &lt; M &amp;&amp; (k0 + tx) &lt; K) ? A[row * K + (k0 + tx)] : 0.0f;
+        Bs[ty][tx] = ((k0 + ty) &lt; K &amp;&amp; col &lt; N) ? B[(k0 + ty) * N + col] : 0.0f;
+        __syncthreads();                         // 屏障 1（防 RAW）：等全块搬完才许开算
+
+        for (int k = 0; k &lt; T; ++k) {
+            acc += As[ty][k] * Bs[k][tx];        // 每次全局读取在片上被复用 T 次！
+        }
+        __syncthreads();                         // 屏障 2（防 WAR）：等慢 Warp 读完才许下一轮覆写 As/Bs！
+    }
+    if (row &lt; M &amp;&amp; col &lt; N) C[row * N + col] = acc;
+}</code></pre>
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度精学：并行树状归约（Parallel Reduction）的四步完整代码演化与 FP32 非结合律（课件 p.118–130）</span><span class="dd-tag">完整精学</span></summary>
+      <p>把长数组在 GPU 上求和是闭卷最爱考的代码改错与优化题。课件用 13 页拆解了块内共享内存归约 <code>s[0..B-1]</code> 的四步进化：</p>
+      <pre data-title="共享内存树状并行归约的四步演进（课件 04 p.120–129）"><code class="language-cuda">// 【写法 1：交错寻址 Interleaved】—— 慢！每个 Warp 内只有倍数号线程干活，严重 Warp 分化！
+for (int stride = 1; stride &lt; B; stride *= 2) {
+    if (t % (2 * stride) == 0) s[t] += s[t + stride];
+    __syncthreads();
+}
+
+// 【写法 2：紧凑下标交错 Indexed】—— 消除了分化（活跃线程集中在前几个连续 Warp），但触发 Bank 冲突！
+// 当 stride = 1 时，t = 0 读 s[0] (Bank 0)，t = 16 读 s[32] (还是 Bank 0) → 2 路（后续更高路）Bank 冲突！
+for (int stride = 1; stride &lt; B; stride *= 2) {
+    int index = 2 * stride * t;
+    if (index &lt; B) s[index] += s[index + stride];
+    __syncthreads();
+}
+
+// 【写法 3 + 4：顺序折半寻址 Sequential + 全局加载首轮相加（终极标准解！）】
+// 1. 每个块直接跨 2B 元素合并加载并顺手做第一次加法（启动块数直接砍半！）
+int i = blockIdx.x * (2 * B) + t;
+s[t] = (i &lt; n ? x[i] : 0.0f) + (i + B &lt; n ? x[i + B] : 0.0f);
+__syncthreads();
+// 2. 从 B/2 往下折半：前半连续线程活跃（stride &gt;= 32 时零 Warp 分化），且 s[t] 与 s[t+stride] 均落入 Bank (t mod 32)，零 Bank 冲突！
+for (int stride = B / 2; stride &gt; 0; stride &gt;&gt;= 1) {
+    if (t &lt; stride) s[t] += s[t + stride];
+    __syncthreads();
+}
+if (t == 0) partial[blockIdx.x] = s[0]; // 跨块汇总由第二次小归约内核完成</code></pre>
+      <p><strong>为什么归约结果与 CPU <code>for</code> 循环不完全相等（p.130）：</strong>FP32 仅有 24 位有效二进制尾数（$2^{24} = 16{,}777{,}216$）。取 $a = 16{,}777{,}216,\; b = 1,\; c = -16{,}777{,}216$：按左结合 $(a + b) + c = 16{,}777{,}216 - 16{,}777{,}216 = \mathbf{0}$（<code>+1</code> 在大数旁直接被舍入吃掉！），而换个树状分组 $a + (b + c) = 16{,}777{,}216 - 16{,}777{,}215 = \mathbf{1}$！</p>
+    </details>
+
+    <h2>四、常见坑</h2>
+
+    <ul>
+      <li><strong>只拿纯内核时间（Kernel-only Time）吹嘘端到端加速比。</strong>课件 p.86 算例：<code>H2D 2 ms + Kernel 3 ms + D2H 2 ms = 7 ms</code>；把内核提速 $3\times$ 压到 <code>1 ms</code>，端到端其实是 <code>7 ms → 5 ms</code>（仅 $1.4\times$）！计时必须用 <code>cudaEventRecord</code> + <code>cudaEventSynchronize</code> 并在预热后取中位数。</li>
+      <li><strong>转置写回全局内存时忘了只对调 <code>blockIdx</code> 而不对调块内 <code>threadIdx.x</code>。</strong>写回 <code>B</code> 的列坐标必须是 <code>out_col = blockIdx.y * 32 + threadIdx.x</code>，让连续的 <code>tx</code> 依然对齐全局内存的连续列！</li>
+    </ul>
+
+    <h2>五、一页结论</h2>
+
+    <div class="recall">
+      <h4>第 04 讲必记清单</h4>
+      <ul>
+        <li><strong>SIMT 与 H100：</strong>32 线程 = 1 Warp（零开销切换藏延迟，同 Warp 分支分化串行）；H100 SXM5 含 132 SM，每 SM 4 子分区、256 KiB 寄存器、256 KB L1/SMEM、Tensor Core + TMA。</li>
+        <li><strong>两把访存尺子：</strong>全局内存看 <strong>32B 扇区合并率</strong>（连续 100% vs 步长 $\ge 8$ 12.5%）；共享内存看 <strong>32 Banks</strong>（<code>wordAddr mod 32</code>，<code>[32][33]</code> 填充消解列读 32 路冲突；同址读走广播零冲突）。</li>
+        <li><strong>同步与归约：</strong>分块 GEMM 必配<strong>双 <code>__syncthreads()</code></strong>（前防 RAW，后防 WAR），越界线程严禁在屏障前早退；归约必选<strong>顺序折半 + 加载首轮相加</strong>。</li>
+      </ul>
+    </div>
+
+    <h2>六、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>某 GPU 每个 SM 上限为：最多 <code>1536</code> 线程（48 Warp）、<code>65,536</code> 个寄存器、<code>96 KiB</code> 共享内存。某内核每 Block <code>256</code> 线程、每线程用 <code>64</code> 个寄存器、每 Block 用 <code>24 KiB</code> 共享内存。求单 SM 最多同时驻留几个 Block（多少个活跃 Warp）？受哪项资源限制？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>线程上限 $\lfloor 1536/256 \rfloor = 6$ 块；共享内存上限 $\lfloor 96/24 \rfloor = 4$ 块；寄存器上限 $\lfloor 65536 / (256\times 64) \rfloor = \lfloor 65536 / 16384 \rfloor = 4$ 块。取最小值，最多驻留 <strong>4 个 Block（32 个活跃 Warp，驻留率 66.7%）</strong>，同时受寄存器与共享内存限制。</p>
+        </details>
+      </li>
+      <li>
+        <p>一个 Warp（<code>lane = 0..31</code>）执行 FP32 全局对齐读取 <code>A[2 * lane]</code>，触碰几个 32B 扇区、效率多少？若执行共享内存读取 <code>smem[2 * lane]</code>，发生几路 Bank 冲突？若改为 <code>tile[32][34]</code> 按列读 <code>tile[lane][0]</code> 呢？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>全局 <code>A[2*lane]</code> 横跨 64 个 float（256 B），触碰 <strong>8 个 32B 扇区，扇区效率 50%</strong>。共享内存 <code>smem[2*lane]</code> 中 <code>lane</code> 与 <code>lane+16</code> 相差 32 个 word 同落入偶数 Bank，发生 <strong>2 路 Bank 冲突</strong>。<code>tile[32][34]</code> 按列读字地址为 $34\cdot\text{lane} \equiv 2\cdot\text{lane} \pmod{32}$（因 $\gcd(34,32)=2$），同样退化为 <strong>2 路 Bank 冲突</strong>（行宽必须取奇数如 33 才能与 32 互质无冲突！）。</p>
+        </details>
+      </li>
+      <li>
+        <p>在 $N=256$ 的 FP32 方阵乘法中，采用 $T=32$ 的共享内存分块 + 每线程负责 $2\times 2$ 输出块的寄存器粗化。问：① 每个线程块需要多少个线程？② 相比朴素无复用内核，全局显存输入读取流量降低了多少倍？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>① 一个线程块负责 $32\times 32 = 1024$ 个输出元素，每个线程算 $2\times 2 = 4$ 个输出，故每块只需 $1024 / 4 = \mathbf{256}$ 个线程（8 个 Warp）。② 块内 32×32 输出依然共享加载 $32\times 32$ 的共享内存输入块，故全局显存读取降低 <strong>$T = 32$ 倍</strong>（而 $2\times 2$ 粗化在此基础上把片上共享内存到寄存器的读取流量又降低了一半）。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

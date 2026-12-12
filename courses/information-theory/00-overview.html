@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00 总纲：这门课在讲什么</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 00 讲</span>
+    <h1>总纲：这门课在讲什么</h1>
+    <p class="subtitle">一门用概率量「知道多少」的课。先把地图摊开，再决定往里走多深。</p>
+
+    <div class="lead">
+      <b>课程：</b>信息科学经典理论（Classical Theories of Information Science），2026 年秋，上海交通大学计算机系，涂仕奎。
+      <b>成绩：</b>平时 50%（课堂测验、考勤）+ 期末 50%（闭卷笔试）；若期末高于平时，总评直接取期末 100% —— 这条规则的意思是：<strong>期末考得好，平时可以一笔勾销</strong>。
+      <b>本讲义范围：</b>只覆盖课件 Lect.01–09，即绪论、信息论选讲、AI 中的信息论、信号处理四块。
+    </div>
+
+    <h2>一、课件给了什么，没给什么</h2>
+
+    <p>课程大纲一共六个部分。你手上的课件只到第三部分，后面三部分（控制理论、其他交叉、专题讨论）没有课件，本讲义也就不写 —— 与其凭印象补一段卡尔曼滤波，不如把边界说清楚。</p>
+
+    <table>
+      <thead><tr><th>课程大纲</th><th>内容</th><th>课件</th><th>本讲义</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>前置</td>
+          <td>概率、对数、凸性、拉格朗日、矩阵与复指数</td>
+          <td>—</td>
+          <td><a href="0A-math.html">0A</a></td>
+        </tr>
+        <tr>
+          <td>绪论</td>
+          <td>信息是什么、信息科学谱系、发展史</td>
+          <td>Lect.01（81 页）</td>
+          <td><a href="01-what-is-info.html">01</a></td>
+        </tr>
+        <tr>
+          <td rowspan="4">第一部分<br>信息论选讲</td>
+          <td>熵、条件熵、互信息、信息散度、信息不等式</td>
+          <td>Lect.02a–02c（87 页）</td>
+          <td><a href="02-entropy.html">02</a>、<a href="03-inequalities.html">03</a></td>
+        </tr>
+        <tr>
+          <td>离散无记忆信道、信道编码定理</td>
+          <td>Lect.03a–03b（62 页）</td>
+          <td><a href="04-channel.html">04</a></td>
+        </tr>
+        <tr>
+          <td>数据压缩：Kraft 不等式、Huffman 编码</td>
+          <td>Lect.04（44 页）</td>
+          <td><a href="05-compression.html">05</a></td>
+        </tr>
+        <tr>
+          <td>（课件额外补的）率失真理论、信息瓶颈</td>
+          <td>Lect.05（47 页）</td>
+          <td><a href="06-rate-distortion.html">06</a></td>
+        </tr>
+        <tr>
+          <td rowspan="3">第二部分<br>信息科学与 AI</td>
+          <td>概率分布与编码长度、最小描述长度 MDL</td>
+          <td>Lect.06a–06b（83 页）</td>
+          <td><a href="07-mdl.html">07</a></td>
+        </tr>
+        <tr>
+          <td>Fisher 信息</td>
+          <td>Lect.07（26 页）</td>
+          <td><a href="08-fisher.html">08</a></td>
+        </tr>
+        <tr>
+          <td>人工智能经典学习理论</td>
+          <td>并入上面两讲</td>
+          <td>07、08</td>
+        </tr>
+        <tr>
+          <td>第三部分<br>信息科学与信号处理</td>
+          <td>信号与系统、采样定理、傅里叶变换、FFT</td>
+          <td>Lect.08–09（120 页）</td>
+          <td><a href="09-dsp.html">09</a></td>
+        </tr>
+        <tr>
+          <td>第四部分<br>信息科学与控制理论</td>
+          <td>控制论基本问题、卡尔曼滤波</td>
+          <td class="num">无</td>
+          <td>不涉及</td>
+        </tr>
+        <tr>
+          <td>第五、六部分</td>
+          <td>生命系统信息学、信息传输硬件、专题讨论</td>
+          <td class="num">无</td>
+          <td>不涉及</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note warn">
+      <span class="h">关于「只是部分课件」</span>
+      上面的表就是边界。凡是本讲义没写的，都是课件里没有的；反过来，凡是课件里反复出现的，本讲义都至少给出了结论和用法。
+    </div>
+
+    <h2>二、三条主线</h2>
+
+    <p>把这门课当成零散知识点背，会很痛苦。它其实只有三条线，每条线都是一句话加一个极限。</p>
+
+    <h3>主线一：度量不确定性</h3>
+
+    <p>一个随机变量的不确定性有多重？答案是熵 $H(X)=-\sum_x p(x)\log p(x)$。有了它，才能定义「知道 $Y$ 之后关于 $X$ 还剩多少不确定性」（条件熵）和「$Y$ 到底告诉了我多少关于 $X$ 的事」（互信息 $I(X;Y)$）。</p>
+
+    $$H(X)\;\ge\;H(X|Y)\;\ge\;0,\qquad I(X;Y)=H(X)-H(X|Y)\;\ge\;0$$
+
+    <p>这两个不等式不是显然的，它们等价于一条更底层的不等式：$\ln x\le x-1$。第 <a href="03-inequalities.html">03</a> 讲整讲都在干这件事。</p>
+
+    <h3>主线二：两个极限</h3>
+
+    <p>度量一旦有了，就能问「最好能怎样」。</p>
+
+    <ul>
+      <li><strong>信道能传多快？</strong>容量 $C=\max_{p(x)} I(X;Y)$。低于 $C$ 的速率可以做到错误概率任意小，高于 $C$ 一定做不到。这是第 <a href="04-channel.html">04</a> 讲。</li>
+      <li><strong>信源能压多小？</strong>无损时下界是熵 $H(X)$，允许失真 $D$ 时下界是率失真函数 $R(D)$。这是第 <a href="05-compression.html">05</a>、<a href="06-rate-distortion.html">06</a> 讲。</li>
+    </ul>
+
+    <p>这两个极限合起来，就是香农 1948 年那篇文章的全部野心：<strong>先给你一把尺子，再告诉你尺子量出来的边界在哪，最后证明这个边界真的能达到</strong>。注意最后一步：香农定理是存在性定理，不是构造性定理，它不告诉你具体的编码怎么设计 —— 这是后面几十年编码理论的全部工作。</p>
+
+    <h3>主线三：同一把尺子量别的东西</h3>
+
+    <p>后半学期是在「移民」：</p>
+
+    <ul>
+      <li>把「描述数据的最短长度」当成学习的目标，就是 <a href="07-mdl.html">MDL</a>（第 07 讲）。</li>
+      <li>把「分布对参数的敏感度」当成几何度量，就是 <a href="08-fisher.html">Fisher 信息</a>（第 08 讲）。</li>
+      <li>把「带宽有限时信号能携带多少信息」问到底，就是 <a href="09-dsp.html">采样定理与傅里叶分析</a>（第 09 讲）。</li>
+    </ul>
+
+    <p>它们共享同一个数学动作：<strong>取对数，再取期望</strong>。看穿这一点，后面的公式就都是熟人。</p>
+
+    <h2>三、复习优先级</h2>
+
+    <p>按「结论能不能直接考、推导要不要会」分三档。</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>档位</th><th>内容</th><th>要求</th></tr></thead>
+      <tbody>
+        <tr><td><strong>A · 必须能写</strong></td><td>熵、条件熵、互信息的定义与关系；链式法则；散度非负；BSC/BEC 容量；Kraft 不等式；Huffman 过程；采样定理</td><td>合上书默写公式，并能做数值小题</td></tr>
+        <tr><td><strong>B · 必须能讲</strong></td><td>信道编码定理的正逆两部分在说什么；Fano 不等式怎么用；率失真函数的定义与性质；MDL 两部分码的思想；Cramér–Rao 的含义</td><td>能用自己的话讲清「定理说了什么、为什么重要」</td></tr>
+        <tr><td><strong>C · 知道即可</strong></td><td>典型集与随机编码的技术细节；NML 的渐近展开；信息瓶颈的迭代公式；FFT 蝶形运算的具体结构</td><td>认出名词、知道在哪一页</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note key">
+      <span class="h">一个判断重点的土办法</span>
+      数课件里某一节占的页数。课件是老师自己写的，页数就是他讲的时候愿意花的时间。信道编码定理用了 19 页，MDL 的历史用了 10 页 —— 前者要会，后者知道个梗概就行。
+    </div>
+
+    <h2>四、两天怎么用这套讲义</h2>
+
+    <ol class="steps">
+      <li><strong>第零步（二十分钟）：</strong>如果概率、对数、拉格朗日已经生疏，先过一遍 <a href="0A-math.html">0A</a>，后面每一讲的推导都靠它。</li>
+      <li><strong>第一天上午：</strong>读 02。把四个度量的关系图（信息图）自己画一遍，链式法则推一遍。这是全课的地基。</li>
+      <li><strong>第一天下午：</strong>读 03 的前半（散度、基本不等式、数据处理），再做 04 的 BSC/BEC 容量计算。04 的定理证明只看逆定理的思路即可。</li>
+      <li><strong>第二天上午：</strong>05 全讲。Kraft 和 Huffman 必须动手算一个例子，平均码长要能算到小数点后一位。</li>
+      <li><strong>第二天下午：</strong>06–09 每讲只读开头两节和末尾的「一页结论」，把 99 速查卡过两遍。</li>
+    </ol>
+
+    <h2>五、教材与记号</h2>
+
+    <p>课件主要跟三本书：Cover &amp; Thomas《Elements of Information Theory》、Yeung《Information Theory and Network Coding》（第 02 讲的命题编号、信息图都来自这本）、傅祖芸《信息论——基础理论与应用》。三本的记号略有差别，本讲义统一用下面这套：</p>
+
+    <div class="recall">
+      <p>$X,Y,Z$：随机变量，取值于有限字母表 $\mathcal{X},\mathcal{Y},\mathcal{Z}$；$p(x)$ 简写 $P(X=x)$。</p>
+      <p>$p(x,y)$：联合分布；$p(x|y)$：条件分布；$p(x)p(y)$：把 $X,Y$ 当成独立时的分布。</p>
+      $$\begin{aligned}
+      H(X)&=-\sum_{x}p(x)\log p(x) &&\text{熵}\\
+      H(X|Y)&=-\sum_{x,y}p(x,y)\log p(x|y) &&\text{条件熵}\\
+      I(X;Y)&=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)} &&\text{互信息}\\
+      D(p\|q)&=\sum_x p(x)\log\frac{p(x)}{q(x)} &&\text{相对熵 / KL 散度}
+      \end{aligned}$$
+      <p style="margin-top:.2em">对数的底：写 $\log$ 时按上下文取 2（单位 bit）或 $e$（单位 nat）；涉及数值计算时本讲义一律注明底。</p>
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

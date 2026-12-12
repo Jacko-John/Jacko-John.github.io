@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 数字信号处理</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 09 讲</span>
+    <h1>数字信号处理</h1>
+    <p class="subtitle">从连续信号的频率分解，到采样、混叠与量化，再到离散滤波、DFT 与快速算法 FFT。</p>
+
+    <div class="lead">
+      <p><b>课件定位：</b>Lect.08《数字信号处理（一）》与 Lect.09《数字信号处理（二）》（共 120 页）。本讲与前八讲的概率论主线相对独立，属于确定性信号与频域分析体系。</p>
+      <p><b>阅读路径：</b>全讲按因果顺序分为三段——第一段（1–3 节）：连续信号与频率分解；第二段（4–6 节）：连续信号如何通过采样与量化变为离散数字序列；第三段（7–9 节）：离散滤波、DFT/IDFT 与 FFT 计算加速。首次出现的工程数学符号（复指数、冲激函数等）均给出明确说明。</p>
+      <p><b>核心要求：</b>掌握连续傅里叶变换及频谱基本性质；熟练运用奈奎斯特条件 $f_s&gt;2f_c$、混叠频率折叠公式与重抽样规律；能写出 DFT/IDFT 变换对、物理频率换算 $f_k=kf_s/N$ 及 FFT 复杂度 $\frac N2\log_2 N$。</p>
+    </div>
+
+    <h2>一、信号的基本分类</h2>
+
+    <p>信号是随自变量（通常是时间 $t$ 或空间坐标）变化并携带信息的物理量。对信号分类时，必须严格区分<strong>自变量（时间轴）</strong>与<strong>函数值（幅度轴）</strong>是否连续：</p>
+
+    <ul>
+      <li><strong>连续时间 / 离散时间：</strong>仅看自变量。$t\in\mathbb R$ 处处有定义为连续时间信号；仅在离散时刻 $t=n\Delta$（$n\in\mathbb Z$）有定义为离散时间信号。</li>
+      <li><strong>模拟信号 / 数字信号：</strong>同时看时间轴与幅度轴。模拟信号 = 时间连续且幅度连续；数字信号 = 时间离散且幅度离散。因此离散时间信号还需经过<strong>量化</strong>才能成为数字信号。</li>
+      <li><strong>周期 / 非周期：</strong>存在最小正数 $T&gt;0$ 使 $x(t+T)=x(t)$ 对所有 $t$ 成立，则为周期信号。</li>
+      <li><strong>确定 / 随机：</strong>给定自变量能否唯一确定取值。</li>
+      <li><strong>能量信号 / 功率信号：</strong>总能量 $\int_{-\infty}^{\infty}|x(t)|^2\,\mathrm{d}t$ 有限为能量信号（如有限长脉冲）；平均功率 $\lim_{T\to\infty}\frac1T\int_{-T/2}^{T/2}|x(t)|^2\,\mathrm{d}t$ 有限且非零为功率信号（如周期信号）。</li>
+    </ul>
+
+    <p>三个常见实例：<strong>语音</strong>为连续时间随机信号，主要能量集中在 $4\ \text{kHz}$ 以下；<strong>心电图</strong>为连续时间近似周期信号加噪声，主要频率在 $0.05\text{–}150\ \text{Hz}$；<strong>日收盘股价</strong>为离散时间、随机、非周期序列。</p>
+
+    <h2>二、周期信号与傅里叶级数</h2>
+
+    <p>对于周期为 $T$、基波频率 $f_0=1/T$ 的周期信号，只要满足狄利克雷条件（一个周期内绝对可积、极值点有限、第一类间断点有限），就可以分解为直流分量 $a_0$ 与各次谐波（频率 $kf_0$）的叠加：</p>
+
+    $$x(t)=a_0+\sum_{k=1}^{\infty}\bigl[a_k\cos(2\pi kf_0t)+b_k\sin(2\pi kf_0t)\bigr],$$
+
+    <p>利用三角函数的正交性，各系数由一个周期上的积分确定：</p>
+
+    $$a_0=\frac1T\int_0^T x(t)\,\mathrm{d}t,\qquad
+      a_k=\frac2T\int_0^T x(t)\cos(2\pi kf_0t)\,\mathrm{d}t,\qquad
+      b_k=\frac2T\int_0^T x(t)\sin(2\pi kf_0t)\,\mathrm{d}t\quad(k\ge 1).$$
+
+    <p>周期信号的频率成分只出现在离散点 $f=kf_0$ 上，间隔恰好为 $f_0=1/T$。这体现了傅里叶分析中第一条基本对偶规律：<strong>时域周期对应频域离散</strong>。</p>
+
+    <h2>三、非周期信号与连续傅里叶变换</h2>
+
+    <p>非周期信号可看作周期 $T\to\infty$ 的极限，离散谱线间隔 $1/T\to 0$，级数求和变为连续频率积分。为书写简便，信号处理统一采用复指数记号：按欧拉公式 $e^{j\theta}=\cos\theta+j\sin\theta$（其中 $j=\sqrt{-1}$ 为虚数单位），$e^{j2\pi ft}$ 表示频率为 $f$ 的复正弦分量。</p>
+
+    <div class="prop">
+      <span class="h">定义 · 连续傅里叶变换（CTFT）</span>
+      $$X(f)=\int_{-\infty}^{\infty}x(t)e^{-j2\pi ft}\,\mathrm{d}t,\qquad
+        x(t)=\int_{-\infty}^{\infty}X(f)e^{j2\pi ft}\,\mathrm{d}f.$$
+      <p>频谱 $X(f)=|X(f)|e^{j\arg X(f)}$ 一般为复函数：$|X(f)|$ 称为<strong>幅度谱</strong>，$\arg X(f)$ 称为<strong>相位谱</strong>。两者合起来唯一确定原信号 $x(t)$。</p>
+    </div>
+
+    <p><strong>三个基本变换对：</strong>（注：单位冲激 $\delta(t)$ 满足 $t\ne 0$ 时为 $0$ 且 $\int_{-\infty}^{\infty}\delta(t)\,\mathrm{d}t=1$，具有筛选性质 $\int x(t)\delta(t-t_0)\,\mathrm{d}t=x(t_0)$。）</p>
+    <ul>
+      <li><strong>矩形脉冲：</strong>$x(t)=\mathbf 1\{|t|\le\tau/2\}\ \longleftrightarrow\ X(f)=\tau\,\mathrm{sinc}(\tau f)$，其中 $\mathrm{sinc}(y)=\frac{\sin(\pi y)}{\pi y}$。脉宽 $\tau$ 越窄，频谱主瓣宽度 $2/\tau$ 越宽（<strong>时域越窄，频域越宽</strong>）。</li>
+      <li><strong>单位冲激与常数：</strong>$\delta(t)\longleftrightarrow 1$；$1\longleftrightarrow\delta(f)$。</li>
+      <li><strong>单频余弦：</strong>$\cos(2\pi f_0t)\longleftrightarrow\tfrac12\bigl[\delta(f-f_0)+\delta(f+f_0)\bigr]$。</li>
+    </ul>
+
+    <h3>频谱的六条基本性质（课件 Lect.08 表 2-2）</h3>
+
+    <table class="tbl-tight">
+      <thead><tr><th>性质</th><th>时域操作</th><th>频域结果</th><th>物理含义</th></tr></thead>
+      <tbody>
+        <tr><td>共轭对称</td><td>实信号 $x(t)$</td><td>$X(-f)=\overline{X(f)}$</td><td>幅度谱偶对称，相位谱奇对称</td></tr>
+        <tr><td>时移</td><td>$x(t-t_0)$</td><td>$e^{-j2\pi ft_0}X(f)$</td><td>幅度谱不变，相位附加线性相移</td></tr>
+        <tr><td>频移（调制）</td><td>$x(t)e^{j2\pi f_0 t}$</td><td>$X(f-f_0)$</td><td>频谱整体平移至 $f_0$；乘 $\cos(2\pi f_0 t)$ 则各半移至 $\pm f_0$</td></tr>
+        <tr><td>时间展缩</td><td>$x(at)\ (a\ne 0)$</td><td>$\frac{1}{|a|}X(f/a)$</td><td>时域压缩 $a$ 倍，频域展宽 $a$ 倍；$a=-1$ 为时间翻转</td></tr>
+        <tr><td>对称性</td><td>$X(t)$</td><td>$x(-f)$</td><td>频谱函数作为时域信号时，其频谱为原信号翻转</td></tr>
+        <tr><td>卷积定理</td><td>$(x*h)(t)$</td><td>$X(f)H(f)$</td><td>时域卷积等价于频域逐点相乘</td></tr>
+      </tbody>
+    </table>
+
+    <h2>四、采样定理与奈奎斯特条件</h2>
+
+    <p>计算机只能处理离散序列。设采样间隔为 $\Delta$（秒），采样率为 $f_s=1/\Delta$（Hz）。理想采样用周期冲激串截取信号在 $t=n\Delta$ 处的取值：</p>
+
+    $$x_s(t)=x(t)\sum_{n=-\infty}^{\infty}\delta(t-n\Delta)=\sum_{n=-\infty}^{\infty}x(n\Delta)\,\delta(t-n\Delta).$$
+
+    <p>采样在频域产生的直接后果是：<strong>原信号频谱 $X(f)$ 以采样率 $f_s=1/\Delta$ 为周期无限复制并叠加</strong>：</p>
+
+    $$X_s(f)=\frac1\Delta\sum_{k=-\infty}^{\infty}X\Bigl(f-\frac{k}{\Delta}\Bigr).$$
+
+    <details class="deriv">
+      <summary>展开推导：为什么采样导致频谱周期复制</summary>
+      <p>周期冲激串 $s(t)=\sum_n\delta(t-n\Delta)$ 的周期为 $\Delta$，展开为复指数傅里叶级数后各次谐波系数均为 $1/\Delta$：</p>
+      $$s(t)=\frac1\Delta\sum_{k=-\infty}^{\infty}e^{j2\pi kt/\Delta}.$$
+      <p>由时域相乘对应频域卷积，且 $e^{j2\pi kt/\Delta}\leftrightarrow\delta(f-k/\Delta)$，卷积冲激等于平移频谱，故</p>
+      $$X_s(f)=X(f)*S(f)=\frac1\Delta\sum_{k=-\infty}^{\infty}X\Bigl(f-\frac{k}{\Delta}\Bigr).$$
+    </details>
+
+    <div class="prop">
+      <span class="h">定理 · Nyquist–Shannon 采样定理</span>
+      <p>设连续信号 $x(t)$ 带限，即对所有 $|f|&gt;f_c$ 有 $X(f)=0$（$f_c$ 为信号最高频率）。若采样率满足严格不等式</p>
+      $$f_s\ &gt;\ 2f_c,$$
+      <p>则频谱的相邻周期副本互不重叠，原信号 $x(t)$ 由离散样本 $\{x(n\Delta)\}$ 唯一确定，并可通过理想低通滤波（时域等价于 sinc 插值）精确重建：</p>
+      $$x(t)=\sum_{n=-\infty}^{\infty}x(n\Delta)\,\frac{\sin\bigl(\pi(t-n\Delta)/\Delta\bigr)}{\pi(t-n\Delta)/\Delta}.$$
+    </div>
+
+    <div class="recall">
+      <h4>术语与记号区分</h4>
+      <p><strong>信号最高频率 $f_c$</strong>（课件亦称奈奎斯特频率或记作 $f_N$）；<strong>临界采样率 $2f_c$</strong>（称奈奎斯特速率）；<strong>系统可无混叠表示的最高频率 $f_s/2$</strong>（部分教材也称其为奈奎斯特频率，解题时注意按题意区分）。</p>
+      <p><strong>幅度因子说明：</strong>课件（Lect.09 第 42–44 页，程乾生教材）将离散序列频谱直接定义为 $X_\Delta(f)=\Delta\sum_{n=-\infty}^{\infty}x(n\Delta)e^{-j2\pi n\Delta f}$，从而吸收掉 $1/\Delta$，写作 $X_\Delta(f)=\sum_{m=-\infty}^{\infty}X(f+m/\Delta)$。两者仅差常数因子 $\Delta$，采样条件与混叠规律完全相同。</p>
+    </div>
+
+    <figure>
+      <img src="figs/sampling.svg" alt="采样后频谱以 f_s 为周期复制：左图副本分开可恢复，右图副本重叠产生混叠">
+      <figcaption>左图：$f_s&gt;2f_c$，相邻频谱副本分离，通过截止频率为 $f_s/2$ 的理想低通滤波器即可提取基带恢复原信号；右图：$f_s&lt;2f_c$，相邻副本在红色区域重叠，发生不可逆的混叠。</figcaption>
+    </figure>
+
+    <h2>五、混叠与重抽样定理</h2>
+
+    <p>当 $f_s&lt;2f_c$ 时，相邻频谱副本重叠，称为<strong>混叠（aliasing）</strong>。由于对任意整数 $k$ 与采样序号 $n$ 均有</p>
+
+    $$e^{j2\pi(f+kf_s)n\Delta}=e^{j2\pi fn\Delta}\cdot e^{j2\pi kn}=e^{j2\pi fn\Delta},$$
+
+    <p>频率 $f$ 与 $f\pm kf_s$ 在采样后产生完全相同的离散样本。超过 $f_s/2$ 的高频分量会被折叠到基带 $[0,f_s/2]$ 内，其表观频率为落在 $[0,f_s/2]$ 中的 $|f-kf_s|$。</p>
+
+    <ul>
+      <li><strong>电话系统：</strong>语音主要能量在 $4\ \text{kHz}$ 以下，采样率取 $8\ \text{kHz}$；工程上在采样前用模拟抗混叠低通滤波器截断于 $3.4\ \text{kHz}$，留出过渡带防止混叠。</li>
+      <li><strong>CD 与高频折叠示例：</strong>人耳上限约 $20\ \text{kHz}$，CD 取 $f_s=44.1\ \text{kHz}$。若改用 $f_s=8\ \text{kHz}$ 对 $7\ \text{kHz}$ 余弦信号采样，则 $\cos(2\pi\cdot 7000\cdot\frac{n}{8000})=\cos(2\pi n-\frac{2\pi n}{8})=\cos(\frac{2\pi n}{8})$，在样本上与 $1\ \text{kHz}$ 信号（$|7-8|=1\ \text{kHz}$）完全一致，采样后无法通过任何数字算法分离。因此<strong>抗混叠低通滤波器必须放在采样之前的模拟端</strong>。</li>
+    </ul>
+
+    <h3>重抽样定理（课件 Lect.09 第 45–50 页）</h3>
+
+    <p>对已采样的离散序列 $x(n\Delta)$（频谱 $X_\Delta(f)$）调整采样密度有两种操作：</p>
+    <ul>
+      <li><strong>抽稀 / 降采样（$\Delta_1=m\Delta$，$m$ 为正整数）：</strong>每 $m$ 个点保留 1 个，等效采样率降为 $f_s/m$。频谱按更小周期 $1/(m\Delta)$ 折叠相加：
+      $$X_{\Delta_1}(f)=\sum_{l=0}^{m-1}X_\Delta\Bigl(f+\frac{l}{m\Delta}\Bigr).$$
+      为避免混叠，降采样前必须先用数字低通将信号截止在 $f_s/(2m)$ 以下。</li>
+      <li><strong>加密 / 插值（$\Delta_1=\Delta/m$）：</strong>只要原采样已满足奈奎斯特条件，加密不引入新频率，频谱在原带宽 $|f|\le 1/(2\Delta)$ 保持不变、新增高频段为 $0$，时域对应 sinc 插值。</li>
+    </ul>
+
+    <h2>六、幅度量化与 SQNR（拓展补充）</h2>
+
+    <p>采样离散化了时间轴，<strong>量化</strong>离散化了幅度轴。$b$ 位均匀量化将幅度范围 $[-A,A]$ 等分为 $2^b$ 个区间，量化台阶为 $\Delta_q=2A/2^b$。若量化误差 $e=x_q-x$ 在 $[-\Delta_q/2,\Delta_q/2]$ 上近似均匀分布，则量化噪声功率为 $P_n=\Delta_q^2/12$。</p>
+
+    <p>对满量程正弦波 $x(t)=A\sin(2\pi f_0 t)$（平均功率 $P_s=A^2/2$），信号量化噪声比（SQNR）满足常用经验公式：</p>
+
+    $$\mathrm{SQNR}\approx 1.76+6.02b\ \text{dB}.$$
+
+    <p>即<strong>每增加 1 bit 量化位数，台阶减半，噪声功率降为四分之一，信噪比提高约 $6.02\ \text{dB}$</strong>。数值参考：8 bit 约 $49.9\ \text{dB}$，12 bit 约 $74.0\ \text{dB}$，16 bit（CD 标准）约 $98.1\ \text{dB}$。电话 8 bit 语音为改善小信号精度，采用非均匀对数量化（$\mu$-law / A-law）。</p>
+
+    <details class="deriv">
+      <summary>展开推导：SQNR 公式 $1.76+6.02b$ dB 的三步计算</summary>
+      <p>将 $\Delta_q=2A/2^b$ 代入 $P_n=\Delta_q^2/12$ 得 $P_n=\frac{A^2}{3\cdot 2^{2b}}$。因此</p>
+      $$\mathrm{SQNR}=\frac{P_s}{P_n}=\frac{A^2/2}{A^2/(3\cdot 2^{2b})}=\frac32\cdot 2^{2b}.$$
+      <p>换算为分贝：$10\log_{10}(\frac32)+20b\log_{10}2\approx 1.76+6.02b\ \text{dB}$。</p>
+    </details>
+
+    <h2>七、离散信号、卷积与 LTI 滤波</h2>
+
+    <p>记采样序列为 $x[n]=x(n\Delta)$。离散系统的两个基本信号是<strong>单位脉冲</strong> $\delta[n]$（仅 $n=0$ 时为 $1$，其余为 $0$）和<strong>单位阶跃</strong> $u[n]$（$n\ge 0$ 为 $1$，$n&lt;0$ 为 $0$）。任意序列均可写成移位脉冲的加权和 $x[n]=\sum_{k=-\infty}^{\infty}x[k]\delta[n-k]$。</p>
+
+    <p>若系统满足线性与时不变性（LTI 系统），且对单位脉冲 $\delta[n]$ 的响应为 $h[n]$，则输入 $x[n]$ 对应的输出必然为两者的<strong>离散卷积</strong>：</p>
+
+    $$y[n]=\sum_{k=-\infty}^{\infty}x[k]\,h[n-k]=(x*h)[n].$$
+
+    <p>引入归一化角频率 $\omega=2\pi f/f_s$（单位 rad/sample，$f=f_s$ 对应 $\omega=2\pi$），定义<strong>离散时间傅里叶变换（DTFT）</strong>：</p>
+
+    $$X(e^{j\omega})=\sum_{n=-\infty}^{\infty}x[n]e^{-j\omega n},\qquad
+      x[n]=\frac{1}{2\pi}\int_{-\pi}^{\pi}X(e^{j\omega})e^{j\omega n}\,\mathrm{d}\omega.$$
+
+    <div class="prop">
+      <span class="h">定理 · 离散卷积定理与滤波原理</span>
+      $$y[n]=(x*h)[n]\quad\Longleftrightarrow\quad Y(e^{j\omega})=X(e^{j\omega})H(e^{j\omega}).$$
+      <p>滤波即设计频率响应 $H(e^{j\omega})$，在有效信号频带取 $1$、干扰频带取 $0$。理想矩形低通对应的脉冲响应 $h[n]=\sin(\omega_c n)/(\pi n)$ 无限长且非因果（$n&lt;0$ 非零），物理上不可实现，工程上必须截断加窗近似。</p>
+    </div>
+
+    <h2>八、四种傅里叶变换与 DFT/IDFT</h2>
+
+    <p>四种傅里叶变换按时域与频域的连续性、周期性构成完整的 $2\times 2$ 对偶表，遵循两条规律：<strong>一域离散等价于另一域周期；一域连续等价于另一域非周期</strong>。</p>
+
+    <table>
+      <thead><tr><th>变换类型</th><th>时域特征</th><th>频域特征</th><th>典型用途</th></tr></thead>
+      <tbody>
+        <tr><td><strong>CTFT</strong>（连续傅里叶变换）</td><td>连续、非周期</td><td>连续、非周期</td><td>连续信号解析频谱</td></tr>
+        <tr><td><strong>CTFS</strong>（傅里叶级数）</td><td>连续、周期 $T$</td><td>离散、非周期（间隔 $1/T$）</td><td>周期波谐波分解</td></tr>
+        <tr><td><strong>DTFT</strong>（离散时间傅里叶变换）</td><td>离散、非周期</td><td>连续、周期 $2\pi$（或 $f_s$）</td><td>无限长离散序列分析</td></tr>
+        <tr><td><strong>DFS / DFT</strong>（离散傅里叶变换）</td><td>离散、周期 / 有限长 $N$</td><td>离散、周期 / 有限长 $N$</td><td>计算机数值计算</td></tr>
+      </tbody>
+    </table>
+
+    <div class="prop">
+      <span class="h">定义 · $N$ 点 DFT 与 IDFT 变换对</span>
+      $$X[k]=\sum_{n=0}^{N-1}x[n]\,e^{-j2\pi kn/N},\qquad
+        x[n]=\frac{1}{N}\sum_{k=0}^{N-1}X[k]\,e^{j2\pi kn/N}\qquad(n,k=0,1,\dots,N-1).$$
+      <p>利用复指数正交性 $\sum_{k=0}^{N-1}e^{j2\pi k(n-l)/N}=N\delta_{nl}$，可知 $x[n]$ 与 $X[k]$ 之间一一对应且唯一可逆。</p>
+    </div>
+
+    <div class="note key">
+      <span class="h">序号 $k$ 到物理频率的换算</span>
+      $k$ 是频谱序号而非物理频率。第 $k$ 根谱线对应的物理频率为 $f_k=k\,f_s/N$，频率分辨率为 $\Delta f=f_s/N=1/(N\Delta)=1/T$（其中 $T=N\Delta$ 为总观测时长）。对实信号，$k&gt;N/2$ 的谱线与前半段共轭对称，对应负频率。
+    </div>
+
+    <h2>九、快速傅里叶变换（FFT）</h2>
+
+    <p>按定义直接计算 $N$ 点 DFT 需要 $N^2$ 次复数乘法与 $N(N-1)$ 次复数加法。<strong>FFT（快速傅里叶变换）不是一种新的数学变换，而是计算 DFT 的快速算法</strong>，其输出与直接 DFT 完全相同（仅存在浮点舍入差异）。</p>
+
+    <p>基-2 FFT 利用旋转因子 $W_N=e^{-j2\pi/N}$ 的周期性与对称性，将序列按奇偶下标递归二分，每层执行 $N/2$ 次蝶形运算，共 $\log_2 N$ 层，将复数乘法次数降至 $\frac N2\log_2 N$（加法降至 $N\log_2 N$）：</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>点数 $N$</th><th>直接 DFT（$N^2$）</th><th>FFT（$\frac N2\log_2 N$）</th><th>加速比</th></tr></thead>
+      <tbody>
+        <tr><td class="num">64</td><td class="num">4,096</td><td class="num">192</td><td class="num">21</td></tr>
+        <tr><td class="num">1,024</td><td class="num">1,048,576</td><td class="num">5,120</td><td class="num">205</td></tr>
+        <tr><td class="num">1,000,000</td><td class="num">$10^{12}$</td><td class="num">$\approx 10^{7}$</td><td class="num">$\approx 10^{5}$</td></tr>
+      </tbody>
+    </table>
+
+    <details class="deriv">
+      <summary>展开推导：基-2 FFT 的奇偶分治与蝶形公式</summary>
+      <p>记 $W_N=e^{-j2\pi/N}$，将 $N$ 点（$N$ 为 2 的幂）DFT 按偶数项 $n=2m$ 与奇数项 $n=2m+1$ 拆分：</p>
+      $$X[k]=\sum_{m=0}^{N/2-1}x[2m]W_{N/2}^{km}+W_N^{k}\sum_{m=0}^{N/2-1}x[2m+1]W_{N/2}^{km}=E[k]+W_N^k O[k].$$
+      <p>利用 $W_N^{k+N/2}=-W_N^k$ 与 $E[k],O[k]$ 的周期 $N/2$，一次复数乘法即可同时求出一对输出（蝶形运算）：</p>
+      $$X[k]=E[k]+W_N^k O[k],\qquad X[k+N/2]=E[k]-W_N^k O[k]\qquad(0\le k&lt;N/2).$$
+      <p>工程实现中蝶形支持原位计算（覆盖原数组，配合二进制位反转重排），总复杂度为 $O(N\log N)$。</p>
+    </details>
+
+    <div class="note">
+      <span class="h">拓展：傅里叶变换在人工智能中的应用（课件 Lect.08 末尾）</span>
+      主要包括：在神经网络层中显式引入周期基函数建模周期规律（如 FAN, NeurIPS 2025）、利用卷积定理借助 FFT 加速大卷积核运算，以及时间序列与医学成像中的频域特征提取。
+    </div>
+
+    <h2>十、常见错误与一页结论</h2>
+
+    <ul>
+      <li><strong>将 $f_s&gt;2f_c$ 误写为 $\ge$：</strong>临界点 $f_s=2f_c$ 时，频率恰为 $f_c$ 的正弦波 $\cos(\pi n+\varphi)=(-1)^n\cos\varphi$ 在 $\varphi=\pi/2$ 时采样值全为 $0$，无法恢复，必须严格大于。</li>
+      <li><strong>混淆奈奎斯特频率与奈奎斯特速率：</strong>$f_c$ 是信号最高频率，$2f_c$ 是最低采样速率，两者相差两倍。</li>
+      <li><strong>将 DFT 序号 $k$ 直接当成物理频率：</strong>必须换算 $f_k=kf_s/N$；$k&gt;N/2$ 对应负频率。</li>
+      <li><strong>误以为补零能提高频率分辨率：</strong>补零仅在频域做插值加密；真实频率分辨率仅由总观测时长 $T=N\Delta$ 决定（$\Delta f=1/T$）。</li>
+      <li><strong>误以为 FFT 是另一种变换：</strong>FFT 仅是降低计算复杂度的 DFT 算法。</li>
+    </ul>
+
+    <div class="recall">
+      <h4>第 09 讲速记</h4>
+      <ul>
+        <li><strong>三大对偶规律：</strong>一域离散 $\leftrightarrow$ 另一域周期；时域越窄 $\leftrightarrow$ 频域越宽；时域卷积 $\leftrightarrow$ 频域相乘。</li>
+        <li><strong>频谱性质：</strong>时移乘 $e^{-j2\pi ft_0}$；频移搬谱；展缩 $x(at)\leftrightarrow\frac{1}{|a|}X(f/a)$；实信号 $X(-f)=\overline{X(f)}$。</li>
+        <li><strong>采样与混叠：</strong>$f_s&gt;2f_c$ 才无混叠，重建用 sinc 插值；超界频率折叠至 $|f-kf_s|\in[0,f_s/2]$；抗混叠低通必须在采样前。</li>
+        <li><strong>重抽样与量化：</strong>$m$ 倍降采样前须低通至 $f_s/(2m)$ 以下；均匀量化 $\mathrm{SQNR}\approx 1.76+6.02b\ \text{dB}$。</li>
+        <li><strong>DFT 与 FFT：</strong>$f_k=kf_s/N$，$\Delta f=f_s/N=1/T$；FFT 将复数乘法从 $N^2$ 降至 $\frac N2\log_2 N$。</li>
+      </ul>
+    </div>
+
+    <h2>十一、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>采样率为 $32\ \text{kHz}$，可无混叠恢复的最高信号频率是多少？若输入含 $20\ \text{kHz}$ 分量，采样后会折叠到什么频率？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>系统最高可表示频率为 $f_s/2=16\ \text{kHz}$，严格可恢复范围为 $f&lt;16\ \text{kHz}$。</p>
+          <p>$20\ \text{kHz}$ 超出范围，折叠至 $|20-32|=12\ \text{kHz}$，在样本层面与真实 $12\ \text{kHz}$ 信号不可区分。</p>
+        </details>
+      </li>
+      <li>
+        <p>信号包含 $3\ \text{kHz}$ 与 $7\ \text{kHz}$ 两个频率分量，以 $8\ \text{kHz}$ 采样，观测到的频率分别是多少？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>基带上限为 $4\ \text{kHz}$。$3\ \text{kHz}$ 保持不变；$7\ \text{kHz}$ 折叠至 $|7-8|=1\ \text{kHz}$。</p>
+        </details>
+      </li>
+      <li>
+        <p>$N=8$ 时 FFT 相比直接 DFT 减少多少倍复数乘法？利用 IDFT 唯一性求 $x[n]=\cos(2\pi n/8)$ 的 8 点 DFT $X[k]$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>直接 DFT 需 $N^2=64$ 次复数乘法，FFT 需 $\frac N2\log_2 N=12$ 次，加速比约 $5.3$ 倍。</p>
+          <p>由欧拉公式 $x[n]=\frac12 e^{j2\pi\cdot 1\cdot n/8}+\frac12 e^{j2\pi\cdot 7\cdot n/8}$，对照 IDFT $x[n]=\frac18\sum_{k=0}^7 X[k]e^{j2\pi kn/8}$，由唯一性得 $X[1]=X[7]=4$，其余 $X[k]=0$。</p>
+        </details>
+      </li>
+      <li>
+        <p>一个 $4\ \text{kHz}$ 带限信号原以 $16\ \text{kHz}$ 采样，分别做 $m=2$ 倍和 $m=3$ 倍抽稀（降采样），是否会发生混叠？若要无混叠做 $m=3$ 倍抽稀，应如何预处理？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$m=2$ 时等效采样率为 $8\ \text{kHz}=2f_c$，处于临界点（$4\ \text{kHz}$ 边界无法严格恢复）。</p>
+          <p>$m=3$ 时等效采样率为 $16/3\approx 5.33\ \text{kHz}&lt;8\ \text{kHz}$，必然混叠；抽稀前必须先用数字低通将信号截止在 $5.33/2\approx 2.67\ \text{kHz}$ 以下。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 计算图与自动微分</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 02 讲</span>
+    <h1>计算图与自动微分</h1>
+    <p class="subtitle">怎么只花常数倍前向时间算出十亿个参数的精确偏导数？为什么算梯度的真正代价不是时间，而是前向攒下来的那堆激活显存？</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>02-automatic-differentiation.pdf</code>（47 页）。<br>
+      <b>要能写出：</b>中心差分方向导数检验式；前向 AD（JVP）与反向 AD（VJP）的复杂度对比；多路径伴随求和公式 $\bar v_i = \sum_{j\in\text{out}(i)} \bar v_{i\to j}$；扩展计算图伪代码与高阶导原理；PyTorch 动态求导引擎（就绪队列、入度计数、叶节点与 Saved Tensors 生命周期）；以及<strong>缩放点积注意力（Scaled Dot-Product Attention）完整的五步反向矩阵求导与数值验算</strong>。
+    </div>
+
+    <div class="fast-track">
+      <div class="ft-head">
+        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
+        <span class="ft-badge">重点速通</span>
+      </div>
+      <ul>
+        <li><strong>三种求导与方向校验：</strong>数值差分需 $O(n)$ 次前向且受截断/舍入双误差夹击，但用随机方向向量 $\delta$ 做中心差分 $\delta^\top\nabla f(\theta) \approx \frac{f(\theta+\epsilon\delta)-f(\theta-\epsilon\delta)}{2\epsilon}$ 仅需 <strong>2 次前向</strong>即可验算手写反向算子；符号求导会表达式爆炸；自动微分在计算图节点上共享中间值。</li>
+        <li><strong>前向 JVP vs 反向 VJP：</strong>对 $f:\R^n \to \R^k$，前向模式传切线 $\dot v_i$ 每次出一列（总代价 $O(n C_f)$）；<strong>反向模式</strong>逆拓扑序传伴随 $\bar v_i = \frac{\partial y}{\partial v_i}$ 每次出一行（总代价 $O(k C_f)$）。标量损失 $k=1$ 时<strong>一趟反向即得全量梯度，时间仅 $O(C_f)$</strong>；分叉节点必须把所有出边的部分伴随相加：$\bar v_i = \sum_{j\in\text{out}(i)} \bar v_j \frac{\partial v_j}{\partial v_i}$。</li>
+        <li><strong>PyTorch 动态求导铁律：</strong>叶节点梯度持久累加进 <code>.grad</code>（<code>+=</code>，故需 <code>zero_grad</code>）；前向必须把反向要用的中间张量（Saved Tensors）锁在显存里直到 <code>backward()</code> 结束；<strong><code>model.eval()</code> 绝不关闭求导与激活缓存，推理省显存必须套 <code>with torch.no_grad():</code></strong>。</li>
+        <li><strong>Attention 反向五步公式与重计算动机：</strong>$dV = P^\top G$，$dP = G V^\top$，$dS_i = P_i(dP_i - \sum_j P_j dP_j)$，$dQ = \frac{dS\,K}{\sqrt d}$，$dK = \frac{dS^\top Q}{\sqrt d}$。存 $P \in \R^{N\times N}$ 会触发 $O(N^2)$ 显存爆炸（$N=4096$ FP16 单头占 32 MiB），逼出 FlashAttention 片上重计算。</li>
+      </ul>
+    </div>
+
+    <h2>一、三种求导路线对比：数值、符号与自动微分</h2>
+
+    <p>训练神经网络需要求标量损失 $f:\R^n \to \R$ 对 $n$ 维参数向量 $\theta$ 的梯度 $\nabla_\theta f(\theta)$。在自动微分（AD）之外，微积分课本里的两条老路一遇到大模型就双双失效：</p>
+
+    <ul>
+      <li><strong>数值微分（Numerical Differentiation）：</strong>前向差分误差 $O(\epsilon)$；<strong>中心差分（Central Difference）</strong>对称相减消掉偶次项，截断误差提升至 $O(\epsilon^2)$：
+        $$\frac{\partial f(\theta)}{\partial \theta_i} = \frac{f(\theta + \epsilon e_i) - f(\theta - \epsilon e_i)}{2\epsilon} + O(\epsilon^2)$$
+        致命伤有二：① $n$ 个参数要跑 $2n$ 次前向（十亿参数根本跑不完）；② $\epsilon$ 太大有截断误差，$\epsilon$ 太小（如 $10^{-12}$）则两个几乎相等的浮点数相减触发<strong>灾难性有效数字抵消（Roundoff Error）</strong>。但它的黄金用途是<strong>用随机单位方向 $\delta$ 做方向梯度校验</strong>：$\delta^\top \nabla_\theta f(\theta) \approx \frac{f(\theta+\epsilon\delta)-f(\theta-\epsilon\delta)}{2\epsilon}$，只跑 2 次前向就能抓出手写 CUDA 反向算子的 Bug！</li>
+      <li><strong>符号微分（Symbolic Differentiation）：</strong>直接输出导数代数式，但会导致<strong>表达式膨胀（Expression Swell）与重复计算</strong>。课件举例 $f(\theta) = \prod_{i=1}^n \theta_i$：直接展开全部 $n$ 个偏导 $\frac{\partial f}{\partial \theta_k} = \prod_{i\ne k} \theta_i$ 并各自从头乘一遍，总共要做 $n(n-2) = O(n^2)$ 次乘法，因为它不会把中间前缀积存成图节点共享复用。</li>
+    </ul>
+
+    <h2>二、原版架构图精讲：计算图、前/反向模式与「扩展计算图」</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l02_comp_graph.png" alt="课件二元函数计算图原版示意图">
+        <figcaption><b>原版课件图（02 讲 p.9 · 计算图抽象）：</b>将 $f(x_1,x_2) = \ln x_1 + x_1 x_2 - \sin x_2$ 拆解为基本算子节点 $v_1 \dots v_7$ 的有向无环图（注意 $v_1, v_2$ 均为多出边分叉点！）。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l02_extend_graph.png" alt="通过扩展计算图构造反向自动微分原版示意图">
+        <figcaption><b>原版课件图（02 讲 p.25 · 扩展计算图实现反向 AD）：</b>将反向伴随 $\bar v_7 \dots \bar v_1$ 与部分伴随相加直接作为新算子节点追加到原前向图右侧。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 从左图前向求值到右图「把反向也变成一张计算图」</span>
+      <ul>
+        <li><strong>看左图的拓扑序与前向模式（JVP）：</strong>在 $(x_1, x_2) = (2, 5)$ 处，顺着箭头从左往右求值：$v_1=2,\; v_2=5,\; v_3=\ln v_1 \approx 0.693,\; v_4=v_1 v_2=10,\; v_5=\sin v_2 \approx -0.959,\; v_6=v_3+v_4,\; v_7=v_6-v_5$。若跑<strong>前向模式 AD</strong>，令种子 $(\dot v_1, \dot v_2)=(1, 0)$ 同步顺推 $\dot v_i = \frac{\partial v_i}{\partial x_1}$，得 $\dot v_3 = 1/2 = 0.5,\; \dot v_4 = 5,\; \dot v_5 = 0 \implies \dot v_7 = 5.5$；想求对 $x_2$ 的偏导还得再令 $(\dot v_1, \dot v_2)=(0,1)$ 重跑第二趟得 $2 - \cos 5 \approx 1.716$。输入有 $n$ 个就要跑 $n$ 趟！</li>
+        <li><strong>看右图的反向模式（VJP）与分叉汇聚：</strong>反向模式从右上角种子 $\bar v_7 = 1$ 出发逆箭头回传。盯紧左图里分叉成两条出边的输入节点 $v_1$（一条去 $v_3 = \ln v_1$，一条去 $v_4 = v_1 v_2$）：右图清晰地画出了两条部分伴随节点 $\bar v_{1\to 3} = \bar v_3 / v_1$ 与 $\bar v_{1\to 4} = \bar v_4 \cdot v_2$，最后必须经过一个<strong>显式的加法节点 <code>+</code></strong> 汇总成 $\bar v_1 = \bar v_{1\to 3} + \bar v_{1\to 4} = 0.5 + 5 = 5.5$！</li>
+        <li><strong>为什么工业界编译器偏爱右图的「扩展计算图（Extend Graph）」而非原地直接算数值（Compute In-place）？</strong>课件第 26–27 页给出三大理由：① <strong>统一运行时</strong>：反向梯度本身也是普通图节点，无需单独写第二套执行器；② <strong>整图优化</strong>：编译器能把前向与反向图放在一起做算子融合、死代码消除与静态内存规划（正是 <code>AOTAutograd</code> 的核心）；③ <strong>天然支持高阶导数</strong>：对右图产出的 $\bar v_1, \bar v_2$ 节点再调一次同样的 <code>gradient()</code> 扩展算法，立刻就能得到二阶导 / Hessian-向量积（对应 PyTorch <code>create_graph=True</code>）！</li>
+      </ul>
+    </div>
+
+    <div class="prop">
+      <span class="h">核心定理 · 反向模式多路径伴随求和法则与算法伪代码（课件 02 p.15–18）</span>
+      $$\bar v_{i \to j} = \bar v_j \frac{\partial v_j}{\partial v_i}, \qquad \bar v_i = \sum_{j \in \text{outputs}(i)} \bar v_{i \to j}$$
+      <p>反向图构造算法的极简骨架（闭卷能读懂并手推每步字典状态）：</p>
+      <pre data-title="扩展计算图构造反向模式自动微分（课件 02 p.18–25）"><code class="language-python">def gradient(out, wrt):
+    node_to_grad = {out: [Constant(1)]}          # 存放每个节点收到的所有部分伴随列表
+    for i in reverse_topo_order(out):            # 严格按逆拓扑序遍历（保证消费者全算完再算生产者！）
+        v_bar_i = sum_nodes(node_to_grad[i])     # 汇总节点 i 所有出边的部分伴随（分叉点求和！）
+        for k in i.inputs:                       # 向节点 i 的每个上游输入 k 分发局部 VJP
+            v_bar_k_to_i = backward_rule(i, k, v_bar_i)
+            node_to_grad[k].append(v_bar_k_to_i)
+    return sum_nodes(node_to_grad[wrt])</code></pre>
+    </div>
+
+    <figure>
+      <img src="figs/reverse-ad.svg" alt="残差连接多路径反向伴随累加手算验算图">
+      <figcaption>课件第 16–17 页残差随堂验算题（$w=3, x=2 \implies a=wx=6, b=a+x=8, L=b^2=64$）：分叉点 $x$ 必须汇总主干 $\bar x_{x\to a}=48$ 与残差捷径 $\bar x_{x\to b}=16$ 得 $\bar x = 64$。</figcaption>
+    </figure>
+
+    <h2>三、PyTorch 动态求导引擎：就绪队列、叶节点与激活生命周期</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l02_autograd_engine.png" alt="PyTorch 动态求导引擎就绪队列执行机制原版架构图">
+        <figcaption><b>原版课件图（02 讲 p.32 · PyTorch Autograd Engine）：</b>依靠依赖计数器（Dependencies）与就绪队列（Ready Queue）驱动局部 VJP，抵达叶节点后通过 <code>AccumulateGrad</code> 写入 <code>.grad</code>。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l02_saved_tensors.png" alt="前向保存张量与计算图生命周期原版示意图">
+        <figcaption><b>原版课件图（02 讲 p.36 · Saved Tensors 生命周期）：</b>前向执行把中间激活锁在反向图节点上；<code>backward()</code> 一结束立即销毁计算图并释放激活显存。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 动态图在幕后到底怎么转起来的？</span>
+      <ul>
+        <li><strong>看左图的引擎四拍闭环：</strong>调用 <code>loss.backward()</code> 时，引擎并不是笨拙地递归函数调用，而是维护一个<strong>入度依赖计数器 + 就绪队列（Ready Queue）</strong>：① 只有当某个反向节点的所有下游出边伴随都到齐、依赖计数减为 <code>0</code> 时，才推入 Ready Queue；② 弹出节点执行其 C++ <code>Backward rule</code>（即局部 VJP $J^\top v$，若输出非标量则需显式传入种子向量 <code>grad_outputs=v</code>）；③ 将算出的梯度累加进上游缓冲并递减上游依赖计数；④ 一路走到用户创建的<strong>叶张量（Leaf Tensor，<code>requires_grad=True</code> 且 <code>grad_fn=None</code>）</strong>时，触发 <code>AccumulateGrad</code> 把结果<strong>累加（<code>+=</code>）</strong>进持久的 <code>param.grad</code>！（非叶中间张量的梯度用完即弃，除非显式调了 <code>retain_grad()</code>。）</li>
+        <li><strong>看右图的显存驻留真相：</strong>前向每跑一层，需要留给反向求导用的张量（<strong>Saved Tensors</strong>）都会被 <code>grad_fn</code> 强引用锁在 HBM 里——这就是训练显存随层数和序列长度暴涨的根源！一旦 <code>backward()</code> 跑完，整张动态图连同 Saved Tensors 当场自动销毁释放（因此连续调第二次 <code>backward()</code> 会报错，除非首次传 <code>retain_graph=True</code>；而在反向前原地篡改 Saved Tensor 如 <code>x += 1</code> 会触发版本计数器报错）。</li>
+      </ul>
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度精学：四组梯度控制开关辨析与自定义 <code>torch.autograd.Function</code> 写法（课件 p.35–39）</span><span class="dd-tag">完整精学</span></summary>
+      <p><strong>1. 四组开关的精确边界（必考简答/排错）：</strong></p>
+      <table>
+        <thead><tr><th>操作 / 上下文</th><th>是否录制计算图与存激活？</th><th>核心系统语义与典型用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>p.requires_grad_(False)</code></td><td>若所有输入均 False 则不录</td><td>冻结特定叶参数（如 LoRA 微调冻住基座权重），省掉该参数的 <code>.grad</code> 与优化器状态</td></tr>
+          <tr><td><code>with torch.no_grad():</code></td><td><strong>彻底不录、不存激活！</strong></td><td>推理、验证评估与手动参数更新的<strong>标配省显存开关</strong></td></tr>
+          <tr><td><code>z = y.detach()</code></td><td><code>z</code> 之后按需新起，<code>z</code> 之前截断</td><td>与 <code>y</code> 共享底层显存但<code>grad_fn=None</code>，梯度传到 <code>z</code> 就此打住（如 GAN / RL 目标网络）</td></tr>
+          <tr><td><code>model.eval()</code></td><td><strong>照常录图、照常存全部激活！</strong></td><td><strong>仅切换 Dropout / BatchNorm 等层的推理行为，完全不管 Autograd！</strong></td></tr>
+        </tbody>
+      </table>
+      <p><strong>2. 自定义算子接入 Autograd 的标准模板（课件 p.39）：</strong>当你用 CUDA / Triton 写了融合前反向内核，通过继承 <code>torch.autograd.Function</code> 把它挂进 PyTorch 动态图：</p>
+      <pre data-title="自定义算子接入 PyTorch 动态图与推理省显存范式（课件 02 p.35–39）"><code class="language-python">import torch
+
+class FusedSquare(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x: torch.Tensor) -&gt; torch.Tensor:
+        ctx.save_for_backward(x)     # 通过 ctx 安全登记 Saved Tensor（带原地篡改版本检测）
+        return x * x
+
+    @staticmethod
+    def backward(ctx, grad_out: torch.Tensor) -&gt; torch.Tensor:
+        (x,) = ctx.saved_tensors     # 取出前向缓存的激活，计算局部 VJP: J^T @ grad_out
+        return 2.0 * x * grad_out
+
+# 训练态：录制计算图并锁住 Saved Tensors；叶参数梯度采用 += 累加，每步前须清零
+optimizer.zero_grad(set_to_none=True)
+y = FusedSquare.apply(x)
+y.sum().backward()
+optimizer.step()
+
+# 推理态：model.eval() 绝不会关掉求导！必须套 no_grad / inference_mode 才能免存激活省显存
+model.eval()
+with torch.no_grad():
+    logits = model(tokens)</code></pre>
+    </details>
+
+    <h2>四、硬核必推：缩放点积注意力的完整反向推导与数值手算</h2>
+
+    <p>课件第 41–45 页不仅推导了单头注意力 $S = \frac{QK^\top}{\sqrt d},\; P = \mathrm{softmax}_{\text{row}}(S),\; O = PV$ 的矩阵反向公式，还给出了一道<strong>具体数值手算验算题</strong>！先把五步矩阵求导公式钉死在脑海里（记上游传回 $G = dO = \frac{\partial L}{\partial O}$）：</p>
+
+    <div class="prop">
+      <span class="h">定理 · Attention 反向传播五步公式（必须能合书默写）</span>
+      $$dV = P^\top G, \qquad dP = G V^\top$$
+      $$dS_i = P_i \Bigl(dP_i - \sum_j P_j\, dP_j\Bigr) \quad (\text{按行独立计算，恒有 }\sum_i dS_i = 0)$$
+      $$dQ = \frac{dS\, K}{\sqrt{d}}, \qquad dK = \frac{dS^\top Q}{\sqrt{d}}$$
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度精学：跟着课件第 41–44 页手算一遍 1 个 Query、2 个 KV 的完整前反向数值题</span><span class="dd-tag">完整精学</span></summary>
+      <p><strong>题设（课件 p.41–44，$d = 1 \implies \sqrt d = 1$，无掩码）：</strong>设 1 个查询 $Q = [1]$（$1\times 1$），2 个键 $K = [0,\; 0]^\top$（$2\times 1$），2 个值 $V = [2,\; 4]^\top$（$2\times 1$），上游损失对输出 $O$ 的梯度为 $G = dO = [1]$。</p>
+      <ol>
+        <li><strong>前向求值：</strong><br>
+        • $S = Q K^\top / 1 = [1]\begin{bmatrix}0 &amp; 0\end{bmatrix} = [0,\; 0]$；<br>
+        • $P = \mathrm{softmax}([0,\; 0]) = [0.5,\; 0.5]$；<br>
+        • $O = P V = [0.5,\; 0.5]\begin{bmatrix}2 \\ 4\end{bmatrix} = [3]$。</li>
+        <li><strong>反向求 $dV$ 与 $dP$：</strong><br>
+        • $dV = P^\top G = \begin{bmatrix}0.5 \\ 0.5\end{bmatrix}[1] = \begin{bmatrix}0.5 \\ 0.5\end{bmatrix}$；<br>
+        • $dP = G V^\top = [1]\begin{bmatrix}2 &amp; 4\end{bmatrix} = [2,\; 4]$。</li>
+        <li><strong>反向过 Softmax 求 $dS$：</strong><br>
+        • 先算行内点积 $\sum_j P_j dP_j = 0.5 \times 2 + 0.5 \times 4 = 1 + 2 = 3$；<br>
+        • $dS_1 = 0.5 \times (2 - 3) = -0.5$，$dS_2 = 0.5 \times (4 - 3) = +0.5$，故 $dS = [-0.5,\; +0.5]$（和为 $0$ ✓！直觉含义：想增大输出 $O$，就要压低小值 $V_1=2$ 的权重、抬高大值 $V_2=4$ 的权重！）。</li>
+        <li><strong>反向求 $dQ$ 与 $dK$：</strong><br>
+        • $dQ = dS\, K = [-0.5,\; 0.5]\begin{bmatrix}0 \\ 0\end{bmatrix} = [0]$（因为两个 Key 相等都为 0，改变 $Q$ 无法拉开两者的分数差，梯度自然为 0！）；<br>
+        • $dK = dS^\top Q = \begin{bmatrix}-0.5 \\ 0.5\end{bmatrix}[1] = \begin{bmatrix}-0.5 \\ +0.5\end{bmatrix}$。</li>
+      </ol>
+      <p><strong>由此引出的保存 vs 重计算抉择（课件 p.45）：</strong>算 $dV$ 和 $dS$ 都用到了 $P \in \R^{N\times N}$。当 $N=4096$、FP16 时单头 $P$ 占 $4096^2 \times 2 = \mathbf{32\text{ MiB}}$（$O(N^2)$ 爆炸），这直接逼出了第 08 讲 FlashAttention「前向不存 $P$ 只存 $O(N)$ 的行 LSE，反向在片上 SRAM 即时重算 $P$」的经典设计！</p>
+    </details>
+
+    <h2>五、常见坑</h2>
+
+    <ul>
+      <li><strong>写错矩阵乘反向的转置位置。</strong>永远用<strong>形状匹配法</strong>秒验：$C_{M\times N} = A_{M\times K} B_{K\times N}$，已知 $dC_{M\times N}$，凑 $dA_{M\times K}$ 必为 $dC \cdot B^\top$，凑 $dB_{K\times N}$ 必为 $A^\top \cdot dC$；对 $S = Q K^\top$，则 $d(K^\top) = Q^\top dS \implies dK = dS^\top Q$。</li>
+      <li><strong>分叉节点漏加一条出边的梯度。</strong>残差连接 $b = a + x$、自注意力同一个 $X$ 分叉乘 $W_Q, W_K, W_V$、共享权重层，总伴随必须把所有分支传回的梯度<strong>全部加起来</strong>。</li>
+      <li><strong>梯度累积忘了把单微批次 Loss 除以累积步数 $m$。</strong>因为 <code>.grad</code> 是直接相加，若不除以 $m$，累积后的梯度幅值就放大了 $m$ 倍，等效于把学习率偷偷放大了 $m$ 倍！</li>
+    </ul>
+
+    <h2>六、一页结论</h2>
+
+    <div class="recall">
+      <h4>第 02 讲必记清单</h4>
+      <ul>
+        <li><strong>复杂度分野：</strong>映射 $f:\R^n \to \R^k$，数值差分 $O(n)$ 次求值（随机方向检验仅需 2 次）；前向 AD（JVP）$O(n C_f)$；反向 AD（VJP）$O(k C_f)$，标量损失 $k=1$ 时仅 $O(C_f)$。</li>
+        <li><strong>多路径伴随与扩展图：</strong>$\bar v_i = \sum_{j\in\text{out}(i)} \bar v_j \frac{\partial v_j}{\partial v_i}$；扩展计算图将伴随算子追加为图节点，统一运行时并支撑整图融合与高阶导数。</li>
+        <li><strong>Attention 反向：</strong>$dV = P^\top G$，$dP = G V^\top$，$dS_i = P_i(dP_i - \sum_j P_j dP_j)$，$dQ = dS\,K/\sqrt d$，$dK = dS^\top Q/\sqrt d$。</li>
+      </ul>
+    </div>
+
+    <h2>七、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>设 $x = 2$，依次计算 $a = x^2$，$b = 3x$，$L = a \cdot b$。请按反向模式写出 $\bar L, \bar a, \bar b$ 以及分叉点 $x$ 的两条部分伴随 $\bar x_{x\to a}, \bar x_{x\to b}$ 与总伴随 $\bar x$，并用直接求导 $L = 3x^3$ 验证。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>前向：$a = 4,\; b = 6,\; L = 24$。反向种子 $\bar L = 1$；过乘法 $L = ab$ 得 $\bar a = \bar L \cdot b = 6$，$\bar b = \bar L \cdot a = 4$。分叉点 $x$ 有两条出边：$\bar x_{x\to a} = \bar a \cdot (2x) = 6 \times 4 = 24$；$\bar x_{x\to b} = \bar b \cdot 3 = 4 \times 3 = 12$。总伴随 $\bar x = 24 + 12 = 36$。直接对 $L = 3x^3$ 求导得 $9x^2 = 9 \times 4 = 36$，一致。</p>
+        </details>
+      </li>
+      <li>
+        <p>某映射 $g: \R^2 \to \R^{5000}$（输入仅 2 个标量参数，输出 5000 维向量），若要求完整的 $5000 \times 2$ 雅可比矩阵，应该选前向模式 AD 还是反向模式 AD？各需要跑多少趟？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>应选<strong>前向模式 AD（JVP）</strong>！因为输入维数 $n = 2 \ll k = 5000$，前向模式每次拿雅可比矩阵的一列，只需跑 <strong>2 趟</strong>；反向模式每次拿一行，反而要跑 <strong>5000 趟</strong>。</p>
+        </details>
+      </li>
+      <li>
+        <p>单行 Softmax 输出为 $P = [0.2, 0.5, 0.3]$，上游传回梯度为 $dP = [1.0, 2.0, 0.0]$。求输入得分的梯度 $dS = [dS_1, dS_2, dS_3]$，并检查三项之和是否为 0。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>先算内积标量 $\sum_j P_j dP_j = 0.2\times 1.0 + 0.5\times 2.0 + 0.3\times 0.0 = 1.2$。代入 $dS_i = P_i(dP_i - 1.2)$：<br>
+          $dS_1 = 0.2\times(1.0 - 1.2) = -0.04$；<br>
+          $dS_2 = 0.5\times(2.0 - 1.2) = +0.40$；<br>
+          $dS_3 = 0.3\times(0.0 - 1.2) = -0.36$。<br>
+          三项之和 $= -0.04 + 0.40 - 0.36 = 0$ ✓</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

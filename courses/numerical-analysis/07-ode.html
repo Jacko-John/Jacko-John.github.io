@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 常微分方程数值解</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 07 讲</span>
+    <h1>常微分方程数值解</h1>
+    <p class="subtitle">从初值出发一步步往前推进：所有单步格式本质上都是第 04 讲的数值积分在微分方程上的翻版。</p>
+
+    <div class="lead">
+      <b>考法：</b>给初值问题 $y'=f(x,y),\,y(x_0)=y_0$ 和步长 $h$，用显式/向后 Euler、改进 Euler 或 RK4 算一两步；写蛙跳格式与 ETD 的基本思想；求某格式的局部截断误差阶或绝对稳定域；简答刚性问题与 Lax 等价定理。<br>
+      <b>怎么读这一讲：</b>整讲围绕基准方程 $y'=x+y,\,y(0)=1,\,h=0.1$ 展开，把五种单步格式放在同一张纸上实算对比。
+    </div>
+
+    <h2>一、一条主线看懂所有 ODE 格式</h2>
+
+    <p>大多数非线性微分方程（如 $y'=\sin(x+y^2)$）写不出闭式解析解。数值解法放弃求表达式，改为在离散网格点 $x_n=x_0+nh$ 上，由已知的 $y_n$ 一步步推出近似值 $y_{n+1}$。</p>
+
+    <p>把方程 $y'(x)=f(x,y(x))$ 两边从 $x_n$ 积到 $x_{n+1}$，立刻得到整章的母公式：</p>
+
+    $$y(x_{n+1}) = y(x_n) + \int_{x_n}^{x_{n+1}} f\bigl(x,y(x)\bigr)\,\mathrm{d}x$$
+
+    <p>如果把右边的积分替换成第 04 讲学过的不同求积公式，就自然长出了全部基本格式：</p>
+
+    <table>
+      <thead>
+        <tr><th style="width:125px">对积分的近似</th><th>得到的 ODE 格式</th><th class="num">整体阶数</th><th>类型</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>左端点矩形</td><td>显式 Euler：$y_{n+1}=y_n+hf(x_n,y_n)$</td><td class="num">1 阶</td><td>显式</td></tr>
+        <tr><td>右端点矩形</td><td>向后 Euler：$y_{n+1}=y_n+hf(x_{n+1},y_{n+1})$</td><td class="num">1 阶</td><td>隐式</td></tr>
+        <tr><td>梯形公式</td><td>梯形法：$y_{n+1}=y_n+\frac h2[f_n+f_{n+1}]$</td><td class="num">2 阶</td><td>隐式</td></tr>
+        <tr><td>梯形 + 显式预测</td><td>改进 Euler（Heun / 预测-校正）</td><td class="num">2 阶</td><td>显式</td></tr>
+        <tr><td>Simpson 思想推广</td><td>经典四阶 Runge–Kutta（RK4）</td><td class="num">4 阶</td><td>显式</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <span class="h">先分清「局部截断误差」与「整体误差（阶数）」</span>
+      <strong>局部截断误差</strong>是假设上一步完全精确（$y_n=y(x_n)$），走<strong>一步</strong>产生的误差；<strong>整体误差</strong>是走 $N=(b-a)/h$ 步累积后的总误差。由于累积约 $O(1/h)$ 步，整体误差通常比局部截断误差低一阶：局部 $O(h^{p+1}) \;\Longleftrightarrow\;$ 整体 $O(h^p)$（称 <strong>$p$ 阶方法</strong>）。
+    </div>
+
+    <h2>二、Euler 家族：从切线到预测-校正</h2>
+
+    <h3>1. 显式 Euler 与向后 Euler</h3>
+
+    <p><strong>显式 Euler</strong>（也称向前 Euler）把 $y'$ 换成向前差商 $\dfrac{y_{n+1}-y_n}{h}=f(x_n,y_n)$，几何意义是在 $(x_n,y_n)$ 处沿当前切线走一步 $h$：</p>
+
+    $$y_{n+1} = y_n + h\,f(x_n,y_n)$$
+
+    <figure>
+      <img src="figs/euler-tangent.svg" alt="显式 Euler 法沿切线走一步">
+      <figcaption>显式 Euler 沿起点切线迈出一步 $h$。解曲线向上弯曲（$y''&gt;0$）时落点偏低；弯曲越剧烈、步长越大，单步误差 $\frac{h^2}{2}y''$ 越大。</figcaption>
+    </figure>
+
+    <p>将真解展开 $y(x_{n+1})=y(x_n)+hy'(x_n)+\dfrac{h^2}{2}y''(\xi)$，对照公式可知显式 Euler 局部截断误差为 $O(h^2)$，整体为 <strong>1 阶方法</strong>。</p>
+
+    <p><strong>向后 Euler</strong> 改用终点斜率：</p>
+
+    $$y_{n+1} = y_n + h\,f(x_{n+1},y_{n+1})$$
+
+    <p>因为未知量 $y_{n+1}$ 同时出现在等号两边，所以它是<strong>隐式格式</strong>：线性方程可直接移项解出 $y_{n+1}$，非线性方程则需用不动点迭代 $y_{n+1}^{(k+1)}=y_n+hf(x_{n+1},y_{n+1}^{(k)})$ 或牛顿法求解。虽然每步计算更贵、同样只有 1 阶精度，但它的<strong>稳定性远胜显式格式</strong>（见第五节）。</p>
+
+    <table>
+      <thead><tr><th></th><th>显式格式</th><th>隐式格式</th></tr></thead>
+      <tbody>
+        <tr><td>每步计算量</td><td>小（直接代入求值）</td><td>大（每步需解代数方程）</td></tr>
+        <tr><td>稳定性</td><td>差，步长 $h$ 受严格限制</td><td>好，通常允许取大步长</td></tr>
+        <tr><td>适用场景</td><td>非刚性、短时间积分</td><td>刚性方程、长时间推进</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2. 梯形法与改进 Euler（预测-校正）</h3>
+
+    <p>用两端斜率的平均代替单端斜率，得到二阶隐式的<strong>梯形法</strong>：</p>
+
+    $$y_{n+1} = y_n + \frac{h}{2}\bigl[f(x_n,y_n)+f(x_{n+1},y_{n+1})\bigr]$$
+
+    <p>为了免去每步解隐式方程的麻烦，先用显式 Euler <strong>预测</strong>一个临时值 $\bar{y}_{n+1}$，再把它代入梯形公式右端做<strong>校正</strong>，就得到显式二阶的<strong>改进 Euler 法</strong>（又名 Heun 方法、二阶 Runge–Kutta 法）：</p>
+
+    $$\text{预测：}\;\bar{y}_{n+1}=y_n+h\,f(x_n,y_n),\qquad
+      \text{校正：}\;y_{n+1}=y_n+\frac{h}{2}\bigl[f(x_n,y_n)+f(x_{n+1},\bar{y}_{n+1})\bigr]$$
+
+    <p>它局部截断误差为 $O(h^3)$、整体 $O(h^2)$，既保留了二阶精度，又完全是显式计算。</p>
+
+    <h2>三、四阶 Runge–Kutta（RK4）与基准对比</h2>
+
+    <h3>1. 经典 RK4 公式与记忆法</h3>
+
+    <p>只用起点和终点两个斜率最高做到二阶。要想在不显式求高阶导数的前提下把精度推到四阶，就在区间 $[x_n,x_{n+1}]$ 内多试探几个斜率再加权平均——这就是工程上最常用的<strong>经典四阶 Runge–Kutta（RK4）</strong>：</p>
+
+    $$\begin{aligned}
+      k_1 &amp;= f(x_n,\; y_n) \\
+      k_2 &amp;= f\bigl(x_n+\tfrac{h}{2},\; y_n+\tfrac{h}{2}k_1\bigr) \\
+      k_3 &amp;= f\bigl(x_n+\tfrac{h}{2},\; y_n+\tfrac{h}{2}k_2\bigr) \\
+      k_4 &amp;= f\bigl(x_n+h,\; y_n+h k_3\bigr)
+    \end{aligned}$$
+
+    $$y_{n+1} = y_n + \frac{h}{6}\bigl(k_1 + 2k_2 + 2k_3 + k_4\bigr)$$
+
+    <p>怎么记才不会错：</p>
+    <ul>
+      <li>$k_1$ 是<strong>起点</strong>斜率；$k_2$ 用 $k_1$ 走到<strong>中点</strong>再测斜率；$k_3$ 改用更准的 $k_2$ 重新走到<strong>中点</strong>测斜率；$k_4$ 用 $k_3$ 走到<strong>终点</strong>测斜率。</li>
+      <li>权重是 <strong>$1:2:2:1$</strong>（总和为 $6$，对应前面系数 $\frac{h}{6}$）。当 $f(x,y)=f(x)$ 与 $y$ 无关时，$k_2=k_3=f(x_n+\tfrac h2)$，RK4 恰好退化成第 04 讲的 <strong>Simpson 公式</strong> $\frac{h}{6}[f(x_n)+4f(x_n+\tfrac h2)+f(x_{n+1})]$——记住这个联系就不会把 $1:2:2:1$ 和 $1:4:1$ 搞混。</li>
+      <li>局部截断误差 $O(h^5)$，整体 <strong>4 阶（$O(h^4)$）</strong>：步长减半，误差缩小到 $\dfrac{1}{16}$。注意 RK4 虽然算了 4 个斜率，但它只依赖 $y_n$ 就能算出 $y_{n+1}$，仍然是<strong>单步法</strong>。</li>
+    </ul>
+
+    <div class="note">
+      <span class="h">系数怎么定出来的（二阶 RK 推导思路）</span>
+      设两级显式格式 $y_{n+1}=y_n+h(a_1 k_1+a_2 k_2)$，其中 $k_1=f(x_n,y_n)$，$k_2=f(x_n+ph,y_n+phk_1)$。把 $k_2$ 在 $(x_n,y_n)$ 处做二元 Taylor 展开，并与真解展开 $y(x_{n+1})=y_n+hf+\frac{h^2}{2}(f_x+f_yf)+O(h^3)$ 逐项比较，得到阶条件 $a_1+a_2=1$ 且 $a_2 p=\frac12$。取 $p=1,a_1=a_2=\frac12$ 就是改进 Euler；取 $p=\frac12,a_1=0,a_2=1$ 就是中点法。RK4 则是将同样的 Taylor 匹配一路做到 $h^4$ 项解出的系数。
+    </div>
+
+    <h3>2. 基准例题：五种单步格式实算同一步</h3>
+
+    <p>考虑初值问题 $y'=x+y$，$y(0)=1$，步长 $h=0.1$，求 $y(0.1)$。真解为 $y(x)=2e^x-x-1$，故精确值 <strong>$y(0.1)=2e^{0.1}-1.1\approx 1.1103418$</strong>。</p>
+
+    <p><strong>（1）显式 Euler：</strong></p>
+    $$y_1 = 1 + 0.1\times(0+1) = 1.100000 \qquad(\text{误差 }1.03\times 10^{-2})$$
+
+    <p><strong>（2）向后 Euler（线性方程直接移项解 $y_1$）：</strong></p>
+    $$y_1 = 1 + 0.1\times(0.1+y_1) \;\Longrightarrow\; 0.9y_1 = 1.01 \;\Longrightarrow\; y_1 = \frac{101}{90} \approx 1.122222 \qquad(\text{误差 }1.19\times 10^{-2})$$
+
+    <p><strong>（3）梯形法（隐式）：</strong></p>
+    $$y_1 = 1 + \frac{0.1}{2}\bigl[(0+1)+(0.1+y_1)\bigr] \;\Longrightarrow\; 0.95y_1 = 1.055 \;\Longrightarrow\; y_1 = \frac{211}{190} \approx 1.110526 \qquad(\text{误差 }1.84\times 10^{-4})$$
+
+    <p><strong>（4）改进 Euler（预测-校正）：</strong></p>
+    $$\bar{y}_1 = 1 + 0.1\times 1 = 1.1,\qquad f(0.1,1.1)=0.1+1.1=1.2$$
+    $$y_1 = 1 + \frac{0.1}{2}(1+1.2) = 1.110000 \qquad(\text{误差 }3.42\times 10^{-4})$$
+
+    <p><strong>（5）经典 RK4：</strong></p>
+    <table>
+      <thead><tr><th class="num">斜率</th><th>计算过程</th><th class="num">数值</th></tr></thead>
+      <tbody>
+        <tr><td class="num">$k_1$</td><td>$f(0,\;1)=0+1$</td><td class="num">$1.0000$</td></tr>
+        <tr><td class="num">$k_2$</td><td>$f(0.05,\;1+0.05\times 1)=0.05+1.05$</td><td class="num">$1.1000$</td></tr>
+        <tr><td class="num">$k_3$</td><td>$f(0.05,\;1+0.05\times 1.1)=0.05+1.055$</td><td class="num">$1.1050$</td></tr>
+        <tr><td class="num">$k_4$</td><td>$f(0.1,\;1+0.1\times 1.105)=0.1+1.1105$</td><td class="num">$1.2105$</td></tr>
+      </tbody>
+    </table>
+
+    $$y_1 = 1 + \frac{0.1}{6}\bigl(1 + 2\times 1.1 + 2\times 1.105 + 1.2105\bigr)
+          = 1 + \frac{0.1}{6}\times 6.6205 \approx 1.1103417 \qquad(\text{误差 }1.69\times 10^{-7})$$
+
+    <figure>
+      <img src="figs/ode-compare.svg" alt="显式 Euler、改进 Euler 与 RK4 在区间上的误差对比">
+      <figcaption>在 $[0,1]$ 上用 $h=0.1$ 连续推进 10 步的结果。左图三条数值解肉眼几乎重合；右图取对数误差后差距一目了然：一阶 Euler 约 $10^{-2}$，二阶改进 Euler 约 $10^{-3}$，四阶 RK4 压到 $10^{-7}$ 量级。</figcaption>
+    </figure>
+
+    <h2>四、蛙跳格式与指数时间离散（ETD）</h2>
+
+    <h3>1. 蛙跳格式（中心时间差分，两步法）</h3>
+
+    <p>用二阶中心差分 $\dfrac{y_{n+1}-y_{n-1}}{2h}=f(x_n,y_n)$ 代替一阶导数，即得<strong>蛙跳格式</strong>：</p>
+
+    $$y_{n+1} = y_{n-1} + 2h\,f(x_n,y_n)$$
+
+    <p>它每步只算 1 次函数值却有 $O(h^2)$ 二阶精度，但有三个必考特点：</p>
+    <ol class="steps">
+      <li><strong>需要两个启动值</strong>：它同时用到 $y_n$ 和 $y_{n-1}$（属于两步法），题目只给 $y_0$ 时，必须先用单步法（如改进 Euler 或 RK4）算出 $y_1$ 才能启动。</li>
+      <li><strong>存在寄生解（计算模）</strong>：二阶差分方程有两个特征根，除对应真解的主根外，还有一个符号交替的伪解，容易在长时计算中诱发 $2h$ 周期锯齿振荡。</li>
+      <li><strong>常用于二阶常微分方程</strong>：对 $y''=f(x,y)$ 直接套二阶中心差分，得标准显式二阶格式：
+        $$\frac{y_{n+1}-2y_n+y_{n-1}}{h^2}=f_n \;\Longrightarrow\; y_{n+1}=2y_n-y_{n-1}+h^2 f_n$$
+      </li>
+    </ol>
+
+    <h3>2. 指数时间离散（ETD）</h3>
+
+    <p>许多偏微分方程半离散后会得到半线性系统 $u' = Lu + N(u)$，其中线性算子 $L$ 带有极大的负特征值（引起强刚性），$N(u)$ 是非线性项。普通显式格式会被 $L$ 逼得步长极小。</p>
+
+    <p><strong>ETD 的核心思想：对线性部分精确积分，只对非线性部分做数值近似。</strong>两边左乘积分因子 $e^{-Lt}$：</p>
+
+    $$\frac{\mathrm{d}}{\mathrm{d}t}\bigl(e^{-Lt}u\bigr) = e^{-Lt}N(u)$$
+
+    <p>在 $[t_n, t_{n+1}]$ 上精确积分，再把非线性项近似为常数 $N(u_n)$，整理得一阶格式 <strong>ETD1</strong>：</p>
+
+    $$u_{n+1} = e^{Lh}u_n + L^{-1}\bigl(e^{Lh}-I\bigr)N(u_n)$$
+
+    <p>标量情形 $u'=-\lambda u + g(t,u)$ 时记法更直观：$u_{n+1}=e^{-\lambda h}u_n+\dfrac{1-e^{-\lambda h}}{\lambda}g_n$。因为线性刚性项已经被解析地吃进指数 $e^{Lh}$ 里，步长不再受 $L$ 的刚性限制。</p>
+
+    <h2>五、稳定性、刚性与收敛性</h2>
+
+    <h3>1. 绝对稳定域怎么求</h3>
+
+    <p>判断一个格式在步长 $h$ 下会不会「算炸」，标准做法是代入 <strong>Dahlquist 测试方程</strong> $y'=\lambda y$（其中 $\operatorname{Re}(\lambda)&lt;0$，真解随时间指数衰减）。代入任何单步格式后都化为 $y_{n+1}=R(z)y_n$（记 $z=\lambda h$），其中 $R(z)$ 称为<strong>稳定函数</strong>。要求数值解不放大，即满足：</p>
+
+    $$\bigl|R(z)\bigr| &lt; 1$$
+
+    <p>满足该不等式的复平面区域称为<strong>绝对稳定域</strong>。如果整个左半复平面 $\operatorname{Re}(z)&lt;0$ 都落在稳定域内，就称该格式 <strong>A-稳定</strong>（对任意衰减线性问题、任意步长 $h&gt;0$ 都稳定）。</p>
+
+    <table>
+      <thead><tr><th style="width:120px">格式</th><th>稳定函数 $R(z)$（$z=\lambda h$）</th><th>实轴稳定区间</th><th>是否 A-稳定</th></tr></thead>
+      <tbody>
+        <tr><td>显式 Euler</td><td>$1+z$</td><td>$(-2,\;0)$</td><td>否</td></tr>
+        <tr><td>改进 Euler</td><td>$1+z+\dfrac{z^2}{2}$</td><td>$(-2,\;0)$</td><td>否</td></tr>
+        <tr><td>RK4</td><td>$1+z+\dfrac{z^2}{2}+\dfrac{z^3}{6}+\dfrac{z^4}{24}$</td><td>$(-2.785,\;0)$</td><td>否</td></tr>
+        <tr><td>向后 Euler</td><td>$\dfrac{1}{1-z}$</td><td>$(-\infty,\;0)$</td><td><strong>是</strong></td></tr>
+        <tr><td>梯形法</td><td>$\dfrac{1+z/2}{1-z/2}$</td><td>$(-\infty,\;0)$</td><td><strong>是</strong></td></tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="figs/stability.svg" alt="显式 Euler、向后 Euler 与 RK4 的绝对稳定域">
+      <figcaption>阴影部分为 $|R(z)|&lt;1$ 的绝对稳定域。显式 Euler 仅覆盖以 $-1$ 为圆心、半径 $1$ 的小圆盘；RK4 范围大一些但依然有限；向后 Euler 覆盖整个左半平面（A-稳定）。</figcaption>
+    </figure>
+
+    <p><strong>例题（稳定函数推导与步长限制）：</strong>求改进 Euler 法的稳定函数 $R(z)$ 与实稳定区间；并用显式与向后 Euler 对比求解 $y'=-10y,\,y(0)=1,\,h=0.1$。</p>
+
+    <p>对 $y'=\lambda y$ 套改进 Euler（令 $z=\lambda h$）：预测 $\bar{y}_{n+1}=(1+z)y_n$，校正：</p>
+
+    $$y_{n+1} = y_n + \frac{h}{2}\bigl[\lambda y_n + \lambda(1+z)y_n\bigr]
+              = \Bigl(1 + z + \frac{z^2}{2}\Bigr)y_n \;\Longrightarrow\; R(z)=1+z+\frac{z^2}{2}$$
+
+    <p>当 $z$ 为负实数时，要求 $-1 &lt; 1+z+\frac{z^2}{2} &lt; 1$：右边化为 $z(1+\frac{z}{2})&lt;0 \Rightarrow -2&lt;z&lt;0$；左边化为 $\frac{z^2}{2}+z+2&gt;0$（判别式 $\Delta=1-4&lt;0$，恒成立）。故实稳定区间为 <strong>$(-2,0)$</strong>。</p>
+
+    <p>对于 $y'=-10y$（$\lambda=-10$）：显式 Euler 要求 $h&lt;\dfrac{2}{|\lambda|}=0.2$；取 $h=0.1$ 时 $y_1=1+0.1(-10)=0$ 一步归零，若取 $h=0.25$ 则 $y_n=(-1.5)^n$ 直接振荡发散。而向后 Euler 对任意 $h&gt;0$ 均给出 $y_1=\dfrac{1}{1+10h}&gt;0$（$h=0.1$ 时 $y_1=0.5$，真值 $e^{-1}\approx 0.368$），始终单调衰减。</p>
+
+    <h3>2. 刚性问题与三概念（简答必背）</h3>
+
+    <p><strong>刚性（Stiff）方程：</strong>系统同时包含衰减极快的分量（$|\lambda_{\max}|$ 很大、实部为负）和变化缓慢的分量。快分量很快消失、对解已无影响，但显式格式为了保持稳定仍被迫满足 $h&lt;2/|\lambda_{\max}|$，导致步数爆炸。解决刚性问题必须改用 <strong>A-稳定的隐式格式</strong>（向后 Euler、梯形法）或 <strong>ETD / 隐-显（IMEX）方法</strong>。</p>
+
+    <table>
+      <thead><tr><th style="width:90px">概念</th><th>严格含义</th></tr></thead>
+      <tbody>
+        <tr><td><strong>相容性</strong></td><td>$h\to 0$ 时局部截断误差趋于 $0$（格式确实在逼近原微分方程）</td></tr>
+        <tr><td><strong>稳定性</strong></td><td>初值或每步的微小舍入扰动在推进过程中不会无限放大</td></tr>
+        <tr><td><strong>收敛性</strong></td><td>$h\to 0$ 时任意固定点处的数值解 $y_n$ 趋于真解 $y(x_n)$</td></tr>
+      </tbody>
+    </table>
+
+    <p>三者关系（Dahlquist / Lax 等价定理）：<strong>相容 + 稳定 $\Longleftrightarrow$ 收敛</strong>。</p>
+
+    <h2>六、本讲公式总览</h2>
+
+    <div class="recall">
+      <h4>单步法（Euler 家族与 RK4）</h4>
+      $$\text{显式 Euler（1 阶）：}\quad y_{n+1}=y_n+h f(x_n,y_n)$$
+      $$\text{向后 Euler（1 阶，A-稳定）：}\quad y_{n+1}=y_n+h f(x_{n+1},y_{n+1})$$
+      $$\text{梯形法（2 阶，A-稳定）：}\quad y_{n+1}=y_n+\frac h2\bigl[f_n+f_{n+1}\bigr]$$
+      $$\text{改进 Euler（2 阶）：}\quad \bar y=y_n+h f_n,\qquad y_{n+1}=y_n+\frac h2\bigl[f_n+f(x_{n+1},\bar y)\bigr]$$
+      $$\text{经典 RK4（4 阶）：}\quad
+        \begin{aligned}
+          k_1&amp;=f(x_n,y_n), &amp; k_2&amp;=f\bigl(x_n+\tfrac h2,\;y_n+\tfrac h2 k_1\bigr),\\
+          k_3&amp;=f\bigl(x_n+\tfrac h2,\;y_n+\tfrac h2 k_2\bigr), &amp; k_4&amp;=f\bigl(x_n+h,\;y_n+h k_3\bigr)
+        \end{aligned}$$
+      $$y_{n+1}=y_n+\frac h6\bigl(k_1+2k_2+2k_3+k_4\bigr)$$
+
+      <h4>蛙跳、ETD 与稳定性</h4>
+      $$\text{蛙跳：}\; y_{n+1}=y_{n-1}+2h f_n;\qquad y''=f:\; y_{n+1}=2y_n-y_{n-1}+h^2 f_n$$
+      $$\text{ETD1（}u'=Lu+N(u)\text{）：}\; u_{n+1}=e^{Lh}u_n+L^{-1}(e^{Lh}-I)N(u_n)$$
+      $$\text{绝对稳定：}\; |R(h\lambda)|&lt;1;\qquad R_{\text{显}}=1+z,\;\; R_{\text{向后}}=\frac{1}{1-z},\;\; R_{\text{梯形}}=\frac{1+z/2}{1-z/2}$$
+    </div>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>RK4 的 $k_2, k_3$ 算错自变量</strong>：两者都在中点 $x_n+\tfrac h2$ 求值，且 $k_3$ 的纵坐标用的是 $y_n+\tfrac h2 k_2$，不是 $k_1$。</li>
+      <li><strong>RK4 权重记成 $1:4:1$ 或漏乘 $\tfrac h6$</strong>：RK4 是 4 个斜率 $1:2:2:1$（和为 $6$），乘 $\tfrac h6$。</li>
+      <li><strong>把「局部截断误差阶」当成「格式阶数」</strong>：Euler 局部误差 $O(h^2)$，但它是<strong>一阶方法</strong>；RK4 局部误差 $O(h^5)$，是<strong>四阶方法</strong>。</li>
+      <li><strong>把「阶数」和「步数」混为一谈</strong>：RK4 是四阶<strong>单步法</strong>；蛙跳是二阶<strong>两步法</strong>，需要 $y_0,y_1$ 两个初值。</li>
+      <li><strong>判断稳定步长漏看 $\lambda$ 的绝对值</strong>：对 $y'=\lambda y$（$\lambda&lt;0$），显式 Euler 稳定条件是 $0&lt;h&lt;\dfrac{2}{|\lambda|}$。</li>
+    </ul>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>对初值问题 $y'=-2y$，$y(0)=1$，取 $h=0.1$，分别用显式 Euler 求 $y_1, y_2$，用向后 Euler 求 $y_1$，用改进 Euler 求 $y_1$。</li>
+      <li>接基准例题 $y'=x+y$，$y(0)=1$，$h=0.1$，已知 $y_1=1.110342$，用 RK4 算第二步 $y_2$（保留 6 位小数）。</li>
+      <li>写出二阶微分方程 $y''+y=0$ 的蛙跳离散格式，并说明启动该格式需要几个初值。</li>
+      <li>用显式 Euler 求解 $y'=-50y$ 时，为保证绝对稳定，步长 $h$ 必须满足什么条件？若改用梯形法，步长条件如何变化？</li>
+      <li>简述什么叫刚性微分方程，以及 ETD 方法解决刚性问题的核心思想。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong></p>
+      <ul>
+        <li>显式 Euler：$y_1=1+0.1(-2\times 1)=0.8$，$y_2=0.8+0.1(-2\times 0.8)=0.64$（真值 $e^{-0.4}\approx 0.6703$）。</li>
+        <li>向后 Euler：$y_1=1+0.1(-2y_1)\Rightarrow 1.2y_1=1\Rightarrow y_1=\dfrac56\approx 0.8333$（真值 $e^{-0.2}\approx 0.8187$）。</li>
+        <li>改进 Euler：$\bar{y}_1=0.8$，$f(0.1,0.8)=-1.6$，$y_1=1+\tfrac{0.1}{2}(-2-1.6)=0.82$。</li>
+      </ul>
+
+      <p><strong>2.</strong> 起点 $(0.1,\,1.110342)$：</p>
+      $$k_1 = 0.1 + 1.110342 = 1.210342$$
+      $$k_2 = 0.15 + (1.110342 + 0.05\times 1.210342) = 0.15 + 1.170859 = 1.320859$$
+      $$k_3 = 0.15 + (1.110342 + 0.05\times 1.320859) = 0.15 + 1.176385 = 1.326385$$
+      $$k_4 = 0.20 + (1.110342 + 0.1\times 1.326385) = 0.20 + 1.242981 = 1.442981$$
+      $$y_2 = 1.110342 + \frac{0.1}{6}\bigl(1.210342 + 2\times 1.320859 + 2\times 1.326385 + 1.442981\bigr) = 1.242806$$
+      <p>精确值 $y(0.2)=2e^{0.2}-1.2\approx 1.242806$，6 位有效数字全吻合 ✓。</p>
+
+      <p><strong>3.</strong> 方程改写为 $y''=-y$，代入二阶中心差分得 $y_{n+1}=2y_n-y_{n-1}-h^2 y_n=(2-h^2)y_n-y_{n-1}$。启动需要两个初值 $y_0$ 和 $y_1$（通常由已知的 $y(0),y'(0)$ 经 Taylor 展开或单步法算出 $y_1$）。</p>
+
+      <p><strong>4.</strong> 这里 $\lambda=-50$。显式 Euler 要求 $|1-50h|&lt;1 \Rightarrow 0&lt;h&lt;\dfrac{2}{50}=0.04$。梯形法是 A-稳定的，对任意步长 $h&gt;0$ 都满足 $\bigl|\frac{1-25h}{1+25h}\bigr|&lt;1$，无稳定性步长限制。</p>
+
+      <p><strong>5.</strong> 刚性方程是指系统同时包含衰减极快的分量（极大负实部特征值）和变化很慢的分量，使显式格式为了保持稳定被迫使用极小步长。ETD 把方程拆为线性刚性部分 $Lu$ 与非线性部分 $N(u)$，通过积分因子对线性部分做解析精确积分，只对非线性部分做数值近似，从而消除线性刚性对步长的限制。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

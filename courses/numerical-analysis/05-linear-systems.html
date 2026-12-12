@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 矩阵分解与迭代法</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 05 讲</span>
+    <h1>矩阵分解与迭代法</h1>
+    <p class="subtitle">解 $Ax=b$ 只有两条路线：中小规模走「分解」，大型稀疏走「迭代」。每一步都是固定套路，练熟就能稳拿大题分。</p>
+
+    <div class="lead">
+      <b>考法：</b>列主元高斯消去；对 $3\times 3$ 矩阵做 Doolittle（$LU$）或 Cholesky（$LL^{\mathsf T}$）分解并求解；用追赶法解三对角方程组；算矩阵范数；写 Jacobi / Gauss-Seidel / SOR 迭代式、判收敛并迭代一两步。<br>
+      <b>怎么读这一讲：</b>前半讲看直接法如何一步步利用矩阵结构，把计算量从 $O(n^3)$ 压到 $O(n)$；后半讲先立「范数与谱半径」这把尺子，再用它把三种迭代法的收敛性讲透。
+    </div>
+
+    <h2>一、解 $Ax=b$ 的两条路线</h2>
+
+    <p>理论上解 $n$ 阶线性方程组 $Ax=b$ 有克拉默法则 $x_i=\det(A_i)/\det(A)$，但它需要算 $n+1$ 个行列式，乘法次数高达 $O(n!)$——$n=20$ 时就已经算不完。实际数值求解走两条完全不同的路线：</p>
+
+    <table>
+      <thead>
+        <tr><th style="width:96px">路线</th><th>核心思路</th><th>适用场景</th><th>本讲方法</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>直接法</strong></td>
+          <td>经有限步初等变换化为三角方程组，不计舍入误差时可得精确解</td>
+          <td>中小规模、稠密矩阵，或 $A$ 不变但右端 $b$ 多次变化</td>
+          <td>列主元高斯消去、$LU$ 分解、Cholesky 分解、追赶法</td>
+        </tr>
+        <tr>
+          <td><strong>迭代法</strong></td>
+          <td>从初值 $x^{(0)}$ 出发，按递推格式反复逼近真解</td>
+          <td>大型稀疏矩阵（如第 06 讲差分法动辄几千阶、每行仅几个非零元）</td>
+          <td>Jacobi、Gauss-Seidel（G-S）、SOR</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>为什么大型稀疏矩阵不能硬用直接法？一方面 $O(n^3)$ 在 $n=10^4$ 时计算量太大；另一方面消元过程会把原本是 $0$ 的位置算成非 $0$（称为<strong>填充</strong>），稀疏性被破坏、内存吃不住。而迭代法每步只做「矩阵乘向量」，矩阵结构纹丝不动。</p>
+
+    <h2>二、直接法起点：高斯消去与列主元</h2>
+
+    <h3>1. 消元与回代</h3>
+
+    <p>高斯消去就是把中学的加减消元系统化：先用第 1 个方程消去下面所有方程里的 $x_1$，再用新的第 2 个方程消去下面各行里的 $x_2$……如此做 $n-1$ 步，把系数矩阵化为<strong>上三角矩阵</strong>——此时第 1 个方程含 $x_1,\dots,x_n$，倒数第 2 个只含 $x_{n-1},x_n$，最后一个方程只剩 $x_n$。接着从下往上逐个解出 $x_n, x_{n-1}, \dots, x_1$（称为<strong>回代</strong>）。总计算量约 $\dfrac{1}{3}n^3$ 次乘除法。</p>
+
+    <h3>2. 为什么必须选列主元</h3>
+
+    <p>消去第 $k$ 列时，需要用对角元 $a_{kk}$（称为<strong>主元</strong>）作除数计算乘数 $m_{ik}=a_{ik}/a_{kk}$。如果 $a_{kk}=0$，算法直接中断；即便 $a_{kk}$ 只是很小的非零数（如 $10^{-10}$），除下去也会把舍入误差急剧放大，引发「大数吃小数」的灾难。</p>
+
+    <p><strong>列主元法则：</strong>在消去第 $k$ 列之前，从当前第 $k$ 列的第 $k$ 行往下（$i=k,k+1,\dots,n$）找到<strong>绝对值最大</strong>的元素，把该行与第 $k$ 行交换，再做消元。这样保证了所有乘数 $|m_{ik}|\le 1$，数值稳定性大幅提高。</p>
+
+    <div class="note">
+      <span class="h">考场书写规范</span>
+      只要题目写明「用列主元高斯消去法」，<strong>每一次行交换都必须明确写出来</strong>（例如「交换 $R_1 \leftrightarrow R_3$」），交换动作本身就是给分点。
+    </div>
+
+    <h3>3. 例题：列主元高斯消去</h3>
+
+    <p>用列主元高斯消去法解方程组：</p>
+
+    $$\begin{cases}
+      x_1 + 2x_2 + x_3 = 5 \\
+      2x_1 + 2x_2 + 3x_3 = 10 \\
+      -4x_1 - 2x_2 - x_3 = -8
+    \end{cases}$$
+
+    <p>写出增广矩阵 $(A\mid b)$，逐列选主元消去：</p>
+
+    <ol class="steps">
+      <li><strong>第 1 列选主元：</strong>比较 $|1|,\,|2|,\,|-4|$，第 3 行绝对值最大，交换 $R_1 \leftrightarrow R_3$：
+        $$\begin{pmatrix}
+          -4 &amp; -2 &amp; -1 &amp; -8 \\
+           2 &amp;  2 &amp;  3 &amp; 10 \\
+           1 &amp;  2 &amp;  1 &amp;  5
+        \end{pmatrix}$$
+        消去第 1 列（$R_2 \leftarrow R_2 + \tfrac12 R_1$，$R_3 \leftarrow R_3 + \tfrac14 R_1$）：
+        $$\begin{pmatrix}
+          -4 &amp; -2 &amp; -1 &amp; -8 \\
+           0 &amp;  1 &amp; \tfrac52 &amp; 6 \\
+           0 &amp; \tfrac32 &amp; \tfrac34 &amp; 3
+        \end{pmatrix}$$
+      </li>
+      <li><strong>第 2 列选主元：</strong>在第 2、3 行比较 $|1|$ 与 $|\tfrac32|$，第 3 行更大，交换 $R_2 \leftrightarrow R_3$：
+        $$\begin{pmatrix}
+          -4 &amp; -2 &amp; -1 &amp; -8 \\
+           0 &amp; \tfrac32 &amp; \tfrac34 &amp; 3 \\
+           0 &amp;  1 &amp; \tfrac52 &amp; 6
+        \end{pmatrix}$$
+        消去第 2 列（$R_3 \leftarrow R_3 - \tfrac23 R_2$）：
+        $$\begin{pmatrix}
+          -4 &amp; -2 &amp; -1 &amp; -8 \\
+           0 &amp; \tfrac32 &amp; \tfrac34 &amp; 3 \\
+           0 &amp;  0 &amp;  2 &amp; 4
+        \end{pmatrix}$$
+      </li>
+      <li><strong>回代求解：</strong>
+        $$2x_3=4 \;\Rightarrow\; x_3=2$$
+        $$\tfrac32 x_2 + \tfrac34\cdot 2 = 3 \;\Rightarrow\; \tfrac32 x_2 = \tfrac32 \;\Rightarrow\; x_2=1$$
+        $$-4x_1 - 2\cdot 1 - 2 = -8 \;\Rightarrow\; -4x_1 = -4 \;\Rightarrow\; x_1=1$$
+      </li>
+    </ol>
+
+    <p>解为 $(1,1,2)^{\mathsf T}$。代回原方程自检：$1+2+2=5$ ✓，$2+2+6=10$ ✓，$-4-2-2=-8$ ✓。</p>
+
+    <h2>三、直接法的三种结构化分解</h2>
+
+    <p>实际计算里经常遇到三类常见情形：同一矩阵 $A$ 要换着算很多次右端 $b$；矩阵是对称正定的；矩阵只有三条对角线非零。顺着这三个结构，高斯消去依次演化出 <strong>$LU$ 分解、Cholesky 分解、追赶法</strong>，计算量从 $\tfrac13 n^3$ 降到 $\tfrac16 n^3$，再到 $O(n)$。</p>
+
+    <h3>1. Doolittle 分解（$A=LU$）</h3>
+
+    <p>如果矩阵 $A$ 固定、右端 $b$ 要反复更换，每次从头做高斯消去很浪费。事实上，不换行的高斯消去相当于把每一步用的乘数存进一个<strong>单位下三角矩阵 $L$</strong>（对角线全为 $1$），消元后的结果就是<strong>上三角矩阵 $U$</strong>，合起来正好有 $A=LU$。</p>
+
+    <figure>
+      <svg viewBox="0 0 520 190" width="520" role="img" aria-label="A 等于 L 乘以 U">
+        <rect x="20" y="30" width="110" height="110" fill="#f2ece1" stroke="#c9bfae"/>
+        <text x="75" y="92" text-anchor="middle" font-size="18" fill="#3a352e" font-family="Songti SC, serif">A</text>
+        <text x="75" y="166" text-anchor="middle" font-size="12.5" fill="#6f6659">原矩阵</text>
+
+        <text x="155" y="92" text-anchor="middle" font-size="20" fill="#6f6659">=</text>
+
+        <rect x="180" y="30" width="110" height="110" fill="#fff" stroke="#c9bfae"/>
+        <polygon points="180,30 180,140 290,140" fill="#f6e1d8"/>
+        <line x1="180" y1="30" x2="290" y2="140" stroke="#9c3f25" stroke-width="1.2"/>
+        <g font-size="11" fill="#9c3f25" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="600">
+          <text x="197" y="47">1</text>
+          <text x="235" y="85">1</text>
+          <text x="273" y="123">1</text>
+        </g>
+        <text x="210" y="124" font-size="16" fill="#9c3f25" font-family="Songti SC, serif">L</text>
+        <text x="235" y="166" text-anchor="middle" font-size="12.5" fill="#6f6659">单位下三角（对角线全 1）</text>
+
+        <text x="315" y="92" text-anchor="middle" font-size="17" fill="#6f6659">×</text>
+
+        <rect x="340" y="30" width="110" height="110" fill="#fff" stroke="#c9bfae"/>
+        <polygon points="340,30 450,30 450,140" fill="#dde6ef"/>
+        <line x1="340" y1="30" x2="450" y2="140" stroke="#2b4a6f" stroke-width="1.2"/>
+        <text x="418" y="72" font-size="16" fill="#2b4a6f" font-family="Songti SC, serif">U</text>
+        <text x="395" y="166" text-anchor="middle" font-size="12.5" fill="#6f6659">上三角</text>
+      </svg>
+      <figcaption>Doolittle 分解 $A=LU$：$L$ 记录消元乘数且对角线全为 $1$，$U$ 是消元后的上三角矩阵。</figcaption>
+    </figure>
+
+    <p>一旦分解好 $A=LU$，解 $Ax=b$ 就拆成两步极快的三角求解（只需 $O(n^2)$）：</p>
+
+    $$LUx=b \;\Longrightarrow\; \text{先解 } Ly=b\text{（从上往下前代）},\quad \text{再解 } Ux=y\text{（从下往上回代）}$$
+
+    <p><strong>递推公式怎么来：</strong>把 $A=LU$ 按矩阵乘法逐元素展开，以 $3\times 3$ 为例：</p>
+
+    $$\begin{pmatrix}a_{11}&amp;a_{12}&amp;a_{13}\\a_{21}&amp;a_{22}&amp;a_{23}\\a_{31}&amp;a_{32}&amp;a_{33}\end{pmatrix}
+      =\begin{pmatrix}1&amp;0&amp;0\\ l_{21}&amp;1&amp;0\\ l_{31}&amp;l_{32}&amp;1\end{pmatrix}
+       \begin{pmatrix}u_{11}&amp;u_{12}&amp;u_{13}\\ 0&amp;u_{22}&amp;u_{23}\\ 0&amp;0&amp;u_{33}\end{pmatrix}$$
+
+    <p>对比左右两边的元素：第 1 行直接得 $u_{1j}=a_{1j}$；第 1 列得 $a_{i1}=l_{i1}u_{11}\Rightarrow l_{i1}=a_{i1}/u_{11}$；一般地，第 $k$ 行有 $a_{kj}=\sum_{r&lt;k}l_{kr}u_{rj}+u_{kj}$，第 $k$ 列有 $a_{ik}=\sum_{r&lt;k}l_{ir}u_{rk}+l_{ik}u_{kk}$，移项即得 Doolittle 递推式：</p>
+
+    $$u_{kj}=a_{kj}-\sum_{r=1}^{k-1}l_{kr}u_{rj}\;\;(j=k,\dots,n),\qquad
+      l_{ik}=\frac{a_{ik}-\sum_{r=1}^{k-1}l_{ir}u_{rk}}{u_{kk}}\;\;(i=k+1,\dots,n)$$
+
+    <p>手算顺序记住四个字：<strong>一横一竖</strong>——先算 $U$ 的第 1 行，再算 $L$ 的第 1 列；再算 $U$ 的第 2 行，$L$ 的第 2 列……因为每算一个新元素，用到的都是前面刚刚算出来的行和列。</p>
+
+    <p><strong>例题（分解并求解）：</strong>用 Doolittle 分解解 $Ax=b$，其中 $A=\begin{pmatrix}1&amp;2&amp;3\\2&amp;5&amp;2\\3&amp;1&amp;5\end{pmatrix}$，$b=\begin{pmatrix}5\\1\\12\end{pmatrix}$。</p>
+
+    <p><strong>第 1 步，求 $L,U$（一横一竖）：</strong></p>
+    $$U\text{ 第 1 行：}\; u_{11}=1,\quad u_{12}=2,\quad u_{13}=3$$
+    $$L\text{ 第 1 列：}\; l_{21}=\frac21=2,\qquad l_{31}=\frac31=3$$
+    $$U\text{ 第 2 行：}\; u_{22}=5-2\times2=1,\qquad u_{23}=2-2\times3=-4$$
+    $$L\text{ 第 2 列：}\; l_{32}=\frac{1-3\times2}{1}=-5$$
+    $$U\text{ 第 3 行：}\; u_{33}=5-3\times3-(-5)(-4)=5-9-20=-24$$
+
+    $$L=\begin{pmatrix}1&amp;0&amp;0\\2&amp;1&amp;0\\3&amp;-5&amp;1\end{pmatrix},\qquad
+      U=\begin{pmatrix}1&amp;2&amp;3\\0&amp;1&amp;-4\\0&amp;0&amp;-24\end{pmatrix}$$
+
+    <p><em>快速自检：</em>把 $L$ 的第 3 行与 $U$ 各列点乘得 $(3,\, 6-5,\, 9+20-24)=(3,1,5)$，与 $A$ 一致 ✓。</p>
+
+    <p><strong>第 2 步，前代解 $Ly=b$：</strong></p>
+    $$y_1=5,\qquad y_2=1-2y_1=-9,\qquad y_3=12-3y_1-(-5)y_2=12-15-45=-48$$
+
+    <p><strong>第 3 步，回代解 $Ux=y$：</strong></p>
+    $$x_3=\frac{-48}{-24}=2,\qquad x_2=-9-(-4)\cdot 2=-1,\qquad x_1=5-2(-1)-3\cdot 2=1$$
+
+    <p>解为 $x=(1,-1,2)^{\mathsf T}$。代回 $Ax$ 验证：$(1-2+6,\, 2-5+4,\, 3-1+10)=(5,1,12)=b$ ✓。</p>
+
+    <h3>2. 平方根法 / Cholesky 分解（对称正定矩阵）</h3>
+
+    <p>如果 $A$ <strong>对称正定</strong>（$A=A^{\mathsf T}$ 且所有顺序主子式为正，第 06 讲差分法矩阵全具备这个性质），就可以把对称性用足，令 $A=LL^{\mathsf T}$（$L$ 为下三角，对角元为正）。</p>
+
+    <p>把 $A=LL^{\mathsf T}$ 逐元素乘开：对角元 $a_{ii}=\sum_{k=1}^{i}l_{ik}^2$，下三角非对角元 $a_{ij}=\sum_{k=1}^{j}l_{ik}l_{jk}$（$j&lt;i$），解出来就是 Cholesky 递推式：</p>
+
+    $$l_{ii}=\sqrt{a_{ii}-\sum_{k=1}^{i-1}l_{ik}^2},\qquad
+      l_{ij}=\frac{a_{ij}-\sum_{k=1}^{j-1}l_{ik}l_{jk}}{l_{jj}}\quad(j&lt;i)$$
+
+    <p>由于 $L$ 和 $L^{\mathsf T}$ 共用同一批元素，计算量直接降到 $LU$ 的一半（约 $\tfrac16 n^3$）；更重要的是，正定性保证根号内恒为正，所以<strong>平方根法天然数值稳定，不需要选主元</strong>。</p>
+
+    <p><strong>例题：</strong>对 $A=\begin{pmatrix}9&amp;6&amp;3\\6&amp;5&amp;2\\3&amp;2&amp;2\end{pmatrix}$ 做 Cholesky 分解（按列算：先算每列对角元开根号，再算该列下方元素）。</p>
+
+    $$\text{第 1 列：}\; l_{11}=\sqrt{9}=3,\qquad l_{21}=\frac63=2,\qquad l_{31}=\frac33=1$$
+    $$\text{第 2 列：}\; l_{22}=\sqrt{5-2^2}=1,\qquad l_{32}=\frac{2-2\times1}{1}=0$$
+    $$\text{第 3 列：}\; l_{33}=\sqrt{2-1^2-0^2}=1$$
+
+    $$L=\begin{pmatrix}3&amp;0&amp;0\\2&amp;1&amp;0\\1&amp;0&amp;1\end{pmatrix}$$
+
+    <p>自检：$LL^{\mathsf T}$ 的第 1、2、3 列分别为 $(9,6,3)$、$(6,5,2)$、$(3,2,2)$，还原为 $A$ ✓。</p>
+
+    <h3>3. 追赶法 / Thomas 算法（三对角矩阵）</h3>
+
+    <p>一维边值问题、三次样条三弯矩方程产生的系数矩阵，只有主对角线和上下两条次对角线非零：</p>
+
+    $$\begin{pmatrix}
+      b_1 &amp; c_1 &amp;     &amp;     \\
+      a_2 &amp; b_2 &amp; c_2 &amp;     \\
+          &amp; a_3 &amp; b_3 &amp; c_3 \\
+          &amp;     &amp; a_4 &amp; b_4
+    \end{pmatrix}
+    \begin{pmatrix}x_1\\x_2\\x_3\\x_4\end{pmatrix}
+    =\begin{pmatrix}d_1\\d_2\\d_3\\d_4\end{pmatrix}$$
+
+    <p>对它做 $LU$ 分解时，每个未知数只和相邻两项有关，没有任何长求和，于是可以简化成「先往下消（追）、再往上代（赶）」的 <strong>$O(n)$ 追赶法</strong>：</p>
+
+    $$\text{追（消元）：}\quad c_1'=\frac{c_1}{b_1},\;\; d_1'=\frac{d_1}{b_1};\qquad
+      c_i'=\frac{c_i}{b_i-a_i c_{i-1}'},\;\; d_i'=\frac{d_i-a_i d_{i-1}'}{b_i-a_i c_{i-1}'}\;\;(i=2,\dots,n)$$
+
+    $$\text{赶（回代）：}\quad x_n=d_n',\qquad x_i=d_i'-c_i' x_{i+1}\;\;(i=n-1,\dots,1)$$
+
+    <p><strong>例题：</strong>用追赶法解 $\begin{cases}2x_1-x_2=1\\-x_1+2x_2-x_3=0\\-x_2+2x_3=1\end{cases}$。</p>
+
+    <p>读出系数：$b=(2,2,2)$，$a=(0,-1,-1)$，$c=(-1,-1,0)$，$d=(1,0,1)$。</p>
+
+    <table>
+      <thead><tr><th class="num">$i$</th><th>分母 $b_i-a_ic_{i-1}'$</th><th class="num">$c_i'$</th><th class="num">$d_i'$</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>$b_1=2$</td><td class="num">$-\tfrac12$</td><td class="num">$\tfrac12$</td></tr>
+        <tr><td class="num">2</td><td>$2-(-1)(-\tfrac12)=\tfrac32$</td><td class="num">$-\tfrac23$</td><td class="num">$\dfrac{0-(-1)\cdot\tfrac12}{3/2}=\tfrac13$</td></tr>
+        <tr><td class="num">3</td><td>$2-(-1)(-\tfrac23)=\tfrac43$</td><td class="num">—</td><td class="num">$\dfrac{1-(-1)\cdot\tfrac13}{4/3}=1$</td></tr>
+      </tbody>
+    </table>
+
+    <p>回代：$x_3=1$，$x_2=\tfrac13-(-\tfrac23)\cdot 1=1$，$x_1=\tfrac12-(-\tfrac12)\cdot 1=1$。答案 $(1,1,1)^{\mathsf T}$，代回验证 ✓。</p>
+
+    <h2>四、迭代法的尺子：范数与谱半径</h2>
+
+    <p>进入迭代法之前，必须先解决一个问题：迭代序列 $x^{(k)}$ 是向量，怎么衡量「误差 $e^{(k)}=x^{(k)}-x^*$ 越来越小」？靠<strong>向量范数</strong>和<strong>矩阵范数</strong>。</p>
+
+    <h3>1. 常用范数</h3>
+
+    $$\text{向量范数：}\quad \|x\|_1=\sum_{i=1}^{n}|x_i|,\qquad \|x\|_\infty=\max_i |x_i|,\qquad \|x\|_2=\sqrt{\sum_{i=1}^{n}x_i^2}$$
+
+    $$\text{矩阵范数：}\quad \|A\|_1=\max_j\sum_i |a_{ij}|\text{（最大列和）},\qquad \|A\|_\infty=\max_i\sum_j |a_{ij}|\text{（最大行和）},\qquad \|A\|_F=\sqrt{\sum_{i,j}a_{ij}^2}$$
+
+    <p>记忆法：$1$-范数「竖着加」（列和最大），$\infty$-范数「横着加」（行和最大），每项都要先取绝对值。例如对 $A=\begin{pmatrix}1&amp;2\\3&amp;4\end{pmatrix}$，$\|A\|_1=\max(1+3,\,2+4)=6$，$\|A\|_\infty=\max(1+2,\,3+4)=7$。</p>
+
+    <h3>2. 谱半径 $\rho(A)$</h3>
+
+    <p>设 $\lambda_1,\dots,\lambda_n$ 是 $A$ 的全部特征值，称模的最大值为<strong>谱半径</strong>：</p>
+
+    $$\rho(A)=\max_i |\lambda_i|$$
+
+    <p>关于范数与谱半径，考试只需记住一条核心不等式：<strong>对任何算子范数（包括 $\|\cdot\|_1,\|\cdot\|_\infty,\|\cdot\|_2$），恒有 $\rho(A)\le\|A\|$</strong>。这意味着只要你能算出某一个范数小于 $1$，就立刻保证 $\rho(A)&lt;1$，根本不必硬解特征方程。</p>
+
+    <h2>五、三种基本迭代法与收敛判定</h2>
+
+    <h3>1. 迭代式怎么写：把方程解出自己</h3>
+
+    <p>把系数矩阵拆成 $A=D+L+U$（其中 $D$ 是对角阵，$L$ 是严格下三角，$U$ 是严格上三角；注意这里的 $L,U$ 与第三节的三角分解无关）。由 $Ax=b$ 把第 $i$ 个方程解出 $x_i$：</p>
+
+    $$x_i = \frac{1}{a_{ii}}\Bigl(b_i - \sum_{j\neq i}a_{ij}x_j\Bigr)$$
+
+    <p>按右边代入「旧值还是新值」，得到三种经典迭代法：</p>
+
+    <ul>
+      <li><strong>Jacobi 迭代（全部用上一轮的旧值）：</strong>
+        $$x_i^{(k+1)} = \frac{1}{a_{ii}}\Bigl(b_i - \sum_{j\neq i}a_{ij}x_j^{(k)}\Bigr),\qquad B_J=-D^{-1}(L+U)$$
+      </li>
+      <li><strong>Gauss-Seidel 迭代（G-S，算出来一个立刻用最新的）：</strong>
+        $$x_i^{(k+1)} = \frac{1}{a_{ii}}\Bigl(b_i - \sum_{j&lt;i}a_{ij}x_j^{(k+1)} - \sum_{j&gt;i}a_{ij}x_j^{(k)}\Bigr),\qquad B_G=-(D+L)^{-1}U$$
+      </li>
+      <li><strong>SOR（超松弛法，给 G-S 的更新步加权重 $\omega$）：</strong>
+        $$x_i^{(k+1)} = (1-\omega)x_i^{(k)} + \frac{\omega}{a_{ii}}\Bigl(b_i - \sum_{j&lt;i}a_{ij}x_j^{(k+1)} - \sum_{j&gt;i}a_{ij}x_j^{(k)}\Bigr)$$
+        $\omega=1$ 时退化为 G-S；$1&lt;\omega&lt;2$ 为超松弛（常用加速）；$0&lt;\omega&lt;1$ 为低松弛。
+      </li>
+    </ul>
+
+    <h3>2. 怎么判断收敛（必考）</h3>
+
+    <p>任何线性定常迭代都可写成 $x^{(k+1)}=Bx^{(k)}+f$。误差满足 $e^{(k+1)}=Be^{(k)}=B^{k+1}e^{(0)}$，由此得到收敛判据体系：</p>
+
+    <table>
+      <thead><tr><th style="width:46%">条件</th><th>性质</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>$\rho(B) &lt; 1$</td><td><strong>充要条件</strong></td><td>对任意初值 $x^{(0)}$ 均收敛</td></tr>
+        <tr><td>存在某算子范数使 $\|B\| &lt; 1$</td><td>充分条件</td><td>由 $\rho(B)\le\|B\|&lt;1$ 得收敛</td></tr>
+        <tr><td>$A$ <strong>严格对角占优</strong>：每行满足 $|a_{ii}| &gt; \sum_{j\neq i}|a_{ij}|$</td><td>充分条件</td><td>直接保证 $\|B_J\|_\infty&lt;1$，Jacobi 与 G-S 都收敛</td></tr>
+        <tr><td>$A$ 对称正定</td><td>充分条件</td><td>G-S 收敛；且 $0&lt;\omega&lt;2$ 时 SOR 收敛</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note key">
+      <span class="h">考试最常见的坑：不严格对角占优 ≠ 发散</span>
+      严格对角占优只是<strong>充分条件</strong>。看到矩阵满足严格对角占优，可以直接下结论「收敛」；如果不满足，<strong>绝不能直接说发散</strong>，必须写出迭代矩阵 $B_J$ 或 $B_G$，算出谱半径 $\rho(B)$ 再判断！
+    </div>
+
+    <h3>3. 例题一：不满足对角占优时，用谱半径判收敛</h3>
+
+    <p>判断方程组 $\begin{pmatrix}1 &amp; 2 \\ \tfrac14 &amp; 1\end{pmatrix}x=b$ 的 Jacobi 和 G-S 迭代是否收敛。</p>
+
+    <p>检查第 1 行：$|1| &lt; |2|$，不满足严格对角占优，必须算迭代矩阵的特征值：</p>
+
+    $$B_J = -D^{-1}(L+U) = \begin{pmatrix}0 &amp; -2 \\ -\tfrac14 &amp; 0\end{pmatrix}$$
+
+    <p>特征方程 $\det(\lambda I - B_J)=\lambda^2-\tfrac12=0 \Rightarrow \lambda=\pm\dfrac{1}{\sqrt2}$，故 $\rho(B_J)=\dfrac{1}{\sqrt2}\approx 0.707 &lt; 1$，<strong>Jacobi 收敛</strong>。</p>
+
+    <p>再看 G-S：$(D+L)=\begin{pmatrix}1&amp;0\\\tfrac14&amp;1\end{pmatrix}$，其逆为 $\begin{pmatrix}1&amp;0\\-\tfrac14&amp;1\end{pmatrix}$，于是</p>
+
+    $$B_G = -(D+L)^{-1}U = -\begin{pmatrix}1&amp;0\\-\tfrac14&amp;1\end{pmatrix}\begin{pmatrix}0&amp;2\\0&amp;0\end{pmatrix}
+          = \begin{pmatrix}0 &amp; -2 \\ 0 &amp; \tfrac12\end{pmatrix}$$
+
+    <p>上三角矩阵的特征值就是对角元 $0$ 和 $\tfrac12$，故 $\rho(B_G)=\tfrac12 &lt; 1$，<strong>G-S 也收敛</strong>，而且谱半径更小、收敛更快。</p>
+
+    <h3>4. 例题二：手算对比 Jacobi、G-S 与 SOR</h3>
+
+    <p>考察方程组（真解 $x^*=(1,2,-1)^{\mathsf T}$）：</p>
+
+    $$\begin{cases}
+      10x_1 - x_2 + 2x_3 = 6 \\
+      -x_1 + 11x_2 - x_3 = 22 \\
+      2x_1 - x_2 + 10x_3 = -10
+    \end{cases}$$
+
+    <p><strong>判收敛：</strong>$|10|&gt;1+2$ ✓，$|11|&gt;1+1$ ✓，$|10|&gt;2+1$ ✓，严格对角占优，Jacobi 与 G-S 均收敛。</p>
+
+    <p><strong>写出分量迭代式：</strong></p>
+
+    $$x_1^{(k+1)}=\frac{6+x_2^{(k)}-2x_3^{(k)}}{10},\qquad
+      x_2^{(k+1)}=\frac{22+x_1^{(\cdot)}+x_3^{(k)}}{11},\qquad
+      x_3^{(k+1)}=\frac{-10-2x_1^{(\cdot)}+x_2^{(\cdot)}}{10}$$
+
+    <p>（Jacobi 右端全取 $(k)$；G-S 中标 $(\cdot)$ 的已更新分量取 $(k+1)$。）取初值 $x^{(0)}=(0,0,0)^{\mathsf T}$：</p>
+
+    <table>
+      <thead><tr><th>方法与轮次</th><th class="num">$x_1$</th><th class="num">$x_2$</th><th class="num">$x_3$</th></tr></thead>
+      <tbody>
+        <tr><td>Jacobi 第 1 步</td><td class="num">$0.6000$</td><td class="num">$2.0000$</td><td class="num">$-1.0000$</td></tr>
+        <tr><td>Jacobi 第 2 步</td><td class="num">$\frac{6+2+2}{10}=1.0000$</td><td class="num">$\frac{22+0.6-1}{11}=1.9636$</td><td class="num">$\frac{-10-1.2+2}{10}=-0.9200$</td></tr>
+        <tr><td>G-S 第 1 步</td><td class="num">$0.6000$</td><td class="num">$\frac{22+0.6+0}{11}=2.0545$</td><td class="num">$\frac{-10-1.2+2.0545}{10}=-0.9145$</td></tr>
+        <tr><td>G-S 第 2 步</td><td class="num">$\frac{6+2.0545+1.8291}{10}=0.9884$</td><td class="num">$\frac{22+0.9884-0.9145}{11}=2.0067$</td><td class="num">$\frac{-10-1.9767+2.0067}{10}=-0.9970$</td></tr>
+        <tr><td>SOR（$\omega=1.1$）第 1 步</td><td class="num">$1.1\times 0.6=0.6600$</td><td class="num">$1.1\times\frac{22+0.66}{11}=2.2660$</td><td class="num">$1.1\times\frac{-10-1.32+2.266}{10}=-0.9959$</td></tr>
+      </tbody>
+    </table>
+
+    <p>两步之后 G-S 已经逼近到 $(0.9884,\,2.0067,\,-0.9970)$，离精确解 $(1,2,-1)$ 很近；SOR 在算 $x_2,x_3$ 时用的同样是刚刚经 $\omega$ 加权更新出的新值。</p>
+
+    <h2>六、本讲公式总览</h2>
+
+    <div class="recall">
+      <h4>Doolittle 分解（$A=LU$，$L$ 单位下三角）</h4>
+      $$u_{1j}=a_{1j},\qquad l_{i1}=\frac{a_{i1}}{u_{11}}$$
+      $$u_{kj}=a_{kj}-\sum_{r=1}^{k-1}l_{kr}u_{rj},\qquad
+        l_{ik}=\frac{a_{ik}-\sum_{r=1}^{k-1}l_{ir}u_{rk}}{u_{kk}}$$
+
+      <h4>Cholesky 分解（$A$ 对称正定，$A=LL^{\mathsf T}$）</h4>
+      $$l_{ii}=\sqrt{a_{ii}-\sum_{k=1}^{i-1}l_{ik}^2},\qquad
+        l_{ij}=\frac{a_{ij}-\sum_{k=1}^{j-1}l_{ik}l_{jk}}{l_{jj}}\;\;(j&lt;i)$$
+
+      <h4>追赶法（三对角矩阵，$O(n)$）</h4>
+      $$c_1'=\frac{c_1}{b_1},\;\; d_1'=\frac{d_1}{b_1};\qquad
+        c_i'=\frac{c_i}{b_i-a_ic_{i-1}'},\;\; d_i'=\frac{d_i-a_id_{i-1}'}{b_i-a_ic_{i-1}'}$$
+      $$x_n=d_n',\qquad x_i=d_i'-c_i' x_{i+1}$$
+
+      <h4>范数、谱半径与迭代</h4>
+      $$\|A\|_1=\max_j\sum_i|a_{ij}|,\qquad \|A\|_\infty=\max_i\sum_j|a_{ij}|,\qquad \rho(A)=\max_i|\lambda_i|\le\|A\|$$
+      $$B_J=-D^{-1}(L+U),\qquad B_G=-(D+L)^{-1}U,\qquad \text{收敛}\iff \rho(B)&lt;1$$
+      $$\text{SOR：}\quad x_i^{(k+1)}=(1-\omega)x_i^{(k)}+\frac{\omega}{a_{ii}}\Bigl(b_i-\sum_{j&lt;i}a_{ij}x_j^{(k+1)}-\sum_{j&gt;i}a_{ij}x_j^{(k)}\Bigr)$$
+    </div>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>列主元忘了写行交换</strong>：过程分直接丢；而且交换的是整行（包括右端 $b$），别漏掉常数列。</li>
+      <li><strong>$LU$ 分解只算出 $L,U$ 就交卷</strong>：看清题目是「分解」还是「分解并求解」；另外算 $l_{ik}$ 别忘了除以主元 $u_{kk}$。</li>
+      <li><strong>Cholesky 忘了开根号，或对非对角元也开了根号</strong>：只有对角元 $l_{ii}$ 开根号，非对角元 $l_{ij}$ 是除以 $l_{jj}$。</li>
+      <li><strong>追赶法下对角元下标错位</strong>：$a_i$ 是第 $i$ 行的下对角元（对应 $x_{i-1}$），$a_1$ 不存在；$c_n$ 不存在。</li>
+      <li><strong>算矩阵范数忘了取绝对值，或把 $1$-范数与 $\infty$-范数记反</strong>：$1$ 是竖（列和），$\infty$ 是横（行和）。</li>
+      <li><strong>看到不对角占优就直接判发散</strong>：对角占优只是充分条件，必须算 $\rho(B)$ 才能定性。</li>
+    </ul>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>用列主元高斯消去法解方程组：$2x_1+x_2-x_3=3$，$4x_1+5x_2-3x_3=11$，$-2x_1+5x_2-2x_3=6$。</li>
+      <li>对 $A=\begin{pmatrix}4&amp;-1&amp;0\\-1&amp;4&amp;-1\\0&amp;-1&amp;4\end{pmatrix}$ 做 Doolittle 分解。</li>
+      <li>对对称正定矩阵 $A=\begin{pmatrix}4&amp;2&amp;2\\2&amp;5&amp;3\\2&amp;3&amp;6\end{pmatrix}$ 做 Cholesky 分解。</li>
+      <li>用追赶法解：$2x_1+x_2=3$，$x_1+3x_2+x_3=6$，$x_2+2x_3=5$。</li>
+      <li>求 $A=\begin{pmatrix}2&amp;-3\\1&amp;-4\end{pmatrix}$ 的 $\|A\|_1$、$\|A\|_\infty$ 和 $\|A\|_F$。</li>
+      <li>判断方程组 $x_1+2x_2=1$，$3x_1+x_2=2$ 的 Jacobi 与 G-S 迭代是否收敛（写出迭代矩阵并求谱半径）。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> 增广矩阵第 1 列最大元为第 2 行的 $4$，交换 $R_1\leftrightarrow R_2$：</p>
+      $$\begin{pmatrix}4&amp;5&amp;-3&amp;11\\2&amp;1&amp;-1&amp;3\\-2&amp;5&amp;-2&amp;6\end{pmatrix}
+        \xrightarrow[\;R_3+\tfrac12 R_1\;]{R_2-\tfrac12 R_1}
+        \begin{pmatrix}4&amp;5&amp;-3&amp;11\\0&amp;-\tfrac32&amp;\tfrac12&amp;-\tfrac52\\0&amp;\tfrac{15}{2}&amp;-\tfrac72&amp;\tfrac{23}{2}\end{pmatrix}$$
+      <p>第 2 列比较 $|-\tfrac32|$ 与 $|\tfrac{15}{2}|$，交换 $R_2\leftrightarrow R_3$，再做 $R_3+\tfrac15 R_2$：</p>
+      $$\begin{pmatrix}4&amp;5&amp;-3&amp;11\\0&amp;\tfrac{15}{2}&amp;-\tfrac72&amp;\tfrac{23}{2}\\0&amp;0&amp;-\tfrac15&amp;-\tfrac15\end{pmatrix}$$
+      <p>回代得 $x_3=1$，$x_2=2$，$x_1=1$，即 $x=(1,2,1)^{\mathsf T}$。</p>
+
+      <p><strong>2.</strong></p>
+      $$u_{11}=4,\;u_{12}=-1,\;u_{13}=0;\qquad l_{21}=-\tfrac14,\;l_{31}=0$$
+      $$u_{22}=4-\bigl(-\tfrac14\bigr)(-1)=\tfrac{15}{4},\qquad u_{23}=-1;\qquad l_{32}=\frac{-1}{15/4}=-\frac{4}{15}$$
+      $$u_{33}=4-\bigl(-\tfrac{4}{15}\bigr)(-1)=\frac{56}{15}$$
+      $$L=\begin{pmatrix}1&amp;0&amp;0\\-\frac14&amp;1&amp;0\\0&amp;-\frac{4}{15}&amp;1\end{pmatrix},\qquad
+        U=\begin{pmatrix}4&amp;-1&amp;0\\0&amp;\frac{15}{4}&amp;-1\\0&amp;0&amp;\frac{56}{15}\end{pmatrix}$$
+
+      <p><strong>3.</strong></p>
+      $$l_{11}=\sqrt4=2,\quad l_{21}=1,\quad l_{31}=1;\qquad l_{22}=\sqrt{5-1^2}=2,\quad l_{32}=\frac{3-1\times1}{2}=1;\qquad l_{33}=\sqrt{6-1^2-1^2}=2$$
+      $$L=\begin{pmatrix}2&amp;0&amp;0\\1&amp;2&amp;0\\1&amp;1&amp;2\end{pmatrix}$$
+
+      <p><strong>4.</strong> $b=(2,3,2)$，$a=(0,1,1)$，$c=(1,1,0)$，$d=(3,6,5)$。</p>
+      $$c_1'=\tfrac12,\quad d_1'=\tfrac32;\qquad
+        \text{分母}_2=3-\tfrac12=\tfrac52 \Rightarrow c_2'=\tfrac25,\; d_2'=\frac{6-\tfrac32}{5/2}=\frac95$$
+      $$\text{分母}_3=2-\tfrac25=\tfrac85 \Rightarrow d_3'=\frac{5-\tfrac95}{8/5}=2$$
+      $$x_3=2,\qquad x_2=\tfrac95-\tfrac25\cdot 2=1,\qquad x_1=\tfrac32-\tfrac12\cdot 1=1 \;\Longrightarrow\; x=(1,1,2)^{\mathsf T}$$
+
+      <p><strong>5.</strong> 注意取绝对值：</p>
+      $$\|A\|_1=\max(|2|+|1|,\;|-3|+|-4|)=7,\qquad
+        \|A\|_\infty=\max(|2|+|-3|,\;|1|+|-4|)=5,\qquad
+        \|A\|_F=\sqrt{4+9+1+16}=\sqrt{30}$$
+
+      <p><strong>6.</strong> $A=\begin{pmatrix}1&amp;2\\3&amp;1\end{pmatrix}$ 不严格对角占优。</p>
+      $$B_J=\begin{pmatrix}0&amp;-2\\-3&amp;0\end{pmatrix} \;\Rightarrow\; \lambda^2=6 \;\Rightarrow\; \rho(B_J)=\sqrt6\approx 2.449 &gt; 1 \text{（Jacobi 发散）}$$
+      $$B_G=-\begin{pmatrix}1&amp;0\\3&amp;1\end{pmatrix}^{-1}\begin{pmatrix}0&amp;2\\0&amp;0\end{pmatrix}
+           =-\begin{pmatrix}1&amp;0\\-3&amp;1\end{pmatrix}\begin{pmatrix}0&amp;2\\0&amp;0\end{pmatrix}
+           =\begin{pmatrix}0&amp;-2\\0&amp;6\end{pmatrix} \;\Rightarrow\; \rho(B_G)=6 &gt; 1 \text{（G-S 也发散）}$$
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

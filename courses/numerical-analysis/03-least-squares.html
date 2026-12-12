@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 逼近与最小二乘</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 03 讲</span>
+    <h1>逼近与最小二乘</h1>
+    <p class="subtitle">法方程组列对，这道题就赢了一半。剩下的只是解一个二元或三元方程组。</p>
+
+    <div class="lead">
+      <b>考法：</b>给一张数据表，要求「用 $y=a+bx$ 拟合」或「用二次多项式拟合」，让你求系数、写出法方程、并算残差平方和 $S$。有时每个点还带权重 $w_i$；数据关于原点对称时，题目会希望你用对称性少算一半。<br>
+      <b>投入：</b>一小时。这是全课计算量最小的大题。
+    </div>
+
+    <h2>一、先把四条路分清</h2>
+
+    <p>同样给一批数据，目标不同，做法完全不同。这是本章最容易混的地方。</p>
+
+    <table>
+      <thead><tr><th style="width:130px">方法</th><th>目标</th><th>过不过点</th><th>解什么</th></tr></thead>
+      <tbody>
+        <tr><td>插值</td><td>曲线<strong>必须</strong>穿过每个点</td><td>全过</td><td>直接构造多项式</td></tr>
+        <tr><td>最佳一致逼近</td><td>让<strong>最大</strong>误差最小</td><td>一般不过</td><td>切比雪夫交错</td></tr>
+        <tr><td>最佳平方逼近</td><td>让<strong>积分</strong>误差平方最小</td><td>一般不过</td><td>Gram 方程组</td></tr>
+        <tr><td>最小二乘拟合</td><td>让<strong>离散点</strong>误差平方和最小</td><td>一般不过</td><td>法方程组</td></tr>
+      </tbody>
+    </table>
+
+    <p>考试最常见的是最后一种。一句话记住区别：<strong>插值是「必须过点」，拟合是「尽量靠近」。</strong>测量数据有噪声时，硬穿过去反而把噪声也拟合进去了。</p>
+
+    <figure>
+      <img src="figs/lsq-fit.svg" alt="最小二乘拟合">
+      <figcaption>四个数据点与拟合直线。竖直虚线是残差 —— 最小二乘要做的，就是让这些虚线长度的平方和最小。</figcaption>
+    </figure>
+
+    <h2>二、要背的东西</h2>
+
+<div class="recall">
+      $$\text{内积（连续）}\quad (f,g)=\int_a^b\rho(x)f(x)g(x)\,\mathrm{d} x,
+        \qquad \text{内积（离散）}\quad (f,g)=\sum_i w_i f_i g_i$$
+      $$\text{范数}\quad \|f\|_2=\sqrt{(f,f)}$$
+      $$\text{最佳平方逼近}\quad \sum_{j=0}^{n}(\varphi_i,\varphi_j)\,a_j=(f,\varphi_i),
+        \qquad i=0,1,\dots,n$$
+      $$\text{最小二乘}\quad \sum_{j=0}^{n}a_j\Bigl[\sum_i\varphi_j(x_i)\varphi_k(x_i)\Bigr]
+        =\sum_i y_i\varphi_k(x_i)$$
+      $$\text{Legendre}\quad P_0=1,\;P_1=x,\;P_2=\frac{3x^2-1}{2},\;P_3=\frac{5x^3-3x}{2}$$
+      $$\text{Chebyshev}\quad T_0=1,\;T_1=x,\;T_2=2x^2-1,\;T_3=4x^3-3x$$
+    </div>
+
+<h2>三、内积、范数、正交</h2>
+
+    <p><strong>内积</strong>是向量点积的推广：</p>
+
+    $$(f,g)=\int_a^b\rho(x)f(x)g(x)\,\mathrm{d} x\quad\text{或}\quad (f,g)=\sum_i w_i f_i g_i$$
+
+    <p><strong>范数</strong>衡量函数的「大小」，也就是离零函数有多远：</p>
+
+    $$\|f\|_2=\sqrt{(f,f)}=\sqrt{\int\rho f^2\,\mathrm{d} x}$$
+
+    <p>于是「$f$ 和 $g$ 离得多近」就是 $\|f-g\|_2$。</p>
+
+    <p><strong>正交</strong>：$(f,g)=0$。它的好处只有一句 ——</p>
+
+    <div class="note key">
+      <span class="h">为什么正交多项式重要</span>
+      如果基函数两两正交，Gram 矩阵就是<strong>对角阵</strong>，方程组直接除法就解完了。
+      $$a_j=\frac{(f,\varphi_j)}{(\varphi_j,\varphi_j)}$$
+      这是它存在的全部理由。
+    </div>
+
+    <h2>四、正交多项式</h2>
+
+    <h3>三项递推（自己造一族）</h3>
+
+    <p>从 $p_0=1$ 出发：</p>
+
+    $$p_{n+1}(x)=(x-\alpha_n)p_n(x)-\beta_n p_{n-1}(x)$$
+
+    $$\alpha_n=\frac{(x\,p_n,p_n)}{(p_n,p_n)},\qquad
+      \beta_n=\frac{(p_n,p_n)}{(p_{n-1},p_{n-1})}\quad(n\ge1)$$
+
+    <h3>两个必须记住的族</h3>
+
+    <table>
+      <thead><tr><th style="width:110px">族</th><th>区间与权</th><th>前几个</th><th>用途</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Legendre</td><td>$[-1,1]$，$\rho=1$</td>
+          <td>$1,\;x,\;\frac{3x^2-1}{2},\;\frac{5x^3-3x}{2}$</td>
+          <td>最佳平方逼近</td>
+        </tr>
+        <tr>
+          <td>Chebyshev</td><td>$[-1,1]$，$\rho=\frac{1}{\sqrt{1-x^2}}$</td>
+          <td>$1,\;x,\;2x^2-1,\;4x^3-3x$</td>
+          <td>最佳一致逼近、选插值节点</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>正交性：</p>
+
+    $$\int_{-1}^{1}P_mP_n\,\mathrm{d} x=\frac{2}{2n+1}\,\delta_{mn},
+      \qquad T_n(x)=\cos\bigl(n\arccos x\bigr)$$
+
+    <p>Chebyshev 的关键性质：在 $[-1,1]$ 上 $|T_n(x)|\le1$，且 $n+1$ 个极值点<strong>等幅交替</strong>。所以拿它的零点当插值节点，能把余项压到最小。</p>
+
+    <h3>区间不是 $[-1,1]$ 怎么办</h3>
+
+    <p>先换元搬过去：</p>
+
+    $$x\in[a,b]\;\longrightarrow\;t=\frac{2x-a-b}{b-a}\in[-1,1]$$
+
+    <p>考试给了 $[0,1]$ 之类的区间，先用这个换元，题就不难了。</p>
+
+    <h2>五、最佳平方逼近</h2>
+
+    <p>在 $\operatorname{span}\{\varphi_0,\dots,\varphi_n\}$ 里找一个 $p=\sum a_j\varphi_j$，使</p>
+
+    $$\|f-p\|_2^2=\int\rho\,(f-p)^2\,\mathrm{d} x\;\longrightarrow\;\min$$
+
+    <p>对每个 $a_i$ 求偏导令零，得到法方程组：</p>
+
+    $$\sum_{j=0}^{n}(\varphi_i,\varphi_j)\,a_j=(f,\varphi_i),\qquad i=0,\dots,n$$
+
+    <p>系数矩阵是 Gram 矩阵，对称正定，必然可解。</p>
+
+    <h3>例题</h3>
+
+    <p>用 $\{1,x\}$ 在 $[-1,1]$ 上最佳平方逼近 $f(x)=x^2$。</p>
+
+    $$(1,1)=2,\quad (1,x)=0,\quad (x,x)=\frac23,\quad (f,1)=\int_{-1}^{1}x^2\,\mathrm{d} x=\frac23,\quad (f,x)=0$$
+
+    $$\begin{cases}2a_0+0\cdot a_1=\dfrac23\\[4pt] 0\cdot a_0+\dfrac23a_1=0\end{cases}
+      \;\Longrightarrow\; a_0=\frac13,\;a_1=0$$
+
+    $$p(x)=\frac13$$
+
+    <p>这就是「用常数逼近 $x^2$ 时的最佳选择是 $\tfrac13$」。注意不是 $\tfrac12$ —— 平方误差是带权积分的，和「取平均」不是一回事。</p>
+
+    <h2>六、最小二乘曲线拟合</h2>
+
+    <h3>问题</h3>
+
+    <p>给 $m+1$ 个数据点 $(x_i,y_i)$，选一组基 $\varphi_0,\dots,\varphi_n$（$n&lt;m$），求</p>
+
+    $$p(x)=a_0\varphi_0(x)+a_1\varphi_1(x)+\cdots+a_n\varphi_n(x)$$
+
+    <p>使平方误差和最小：</p>
+
+    $$Q=\sum_i\bigl[p(x_i)-y_i\bigr]^2\;\longrightarrow\;\min$$
+
+    <h3>法方程组（直接背这个形式）</h3>
+
+    $$\sum_{j=0}^{n}a_j\Bigl[\sum_i\varphi_j(x_i)\varphi_k(x_i)\Bigr]=\sum_i y_i\varphi_k(x_i),
+      \qquad k=0,1,\dots,n$$
+
+    <h3>法方程组是怎么推出来的</h3>
+
+    <p>把 $Q(a_0,\dots,a_n)=\sum_i\bigl[p(x_i)-y_i\bigr]^2$ 看成 $a_j$ 的函数，令它对每个 $a_j$ 的偏导为零：</p>
+
+    $$\frac{\partial Q}{\partial a_k}=2\sum_i\bigl[p(x_i)-y_i\bigr]\varphi_k(x_i)=0,
+      \qquad k=0,1,\dots,n$$
+
+    <p>把 $p(x_i)=\sum_j a_j\varphi_j(x_i)$ 代进去，按 $a_j$ 整理：</p>
+
+    $$\sum_{j=0}^{n}a_j\Bigl[\sum_i\varphi_j(x_i)\varphi_k(x_i)\Bigr]
+      =\sum_i y_i\varphi_k(x_i)$$
+
+    <p>这就是法方程组。<strong>每个 $a_k$ 对应一个方程</strong>，所以 $n+1$ 个未知数正好 $n+1$ 个方程。</p>
+
+    <div class="note">
+      <span class="h">「法方程」这个名字的来历</span>
+      残差向量 $(p(x_i)-y_i)$ 和每个基函数的内积都为零 —— 也就是说残差与整个拟合空间「正交」。正交在几何上叫「法向」，所以叫法方程。
+    </div>
+
+    <p>多项式拟合（$\varphi_k=x^k$）时最常用的两个形式：</p>
+
+    $$\text{直线 } y=a_0+a_1x:\qquad
+      \begin{cases}(m+1)a_0+(\sum x_i)a_1=\sum y_i\\[3pt](\sum x_i)a_0+(\sum x_i^2)a_1=\sum x_iy_i\end{cases}$$
+
+    $$\text{抛物线 } y=a_0+a_1x+a_2x^2:\qquad
+      \begin{cases}(m+1)a_0+(\sum x)a_1+(\sum x^2)a_2=\sum y\\
+        (\sum x)a_0+(\sum x^2)a_1+(\sum x^3)a_2=\sum xy\\
+        (\sum x^2)a_0+(\sum x^3)a_1+(\sum x^4)a_2=\sum x^2y\end{cases}$$
+
+    <div class="note">
+      <span class="h">手算口诀</span>
+      先列一张「求和表」（$\sum x$、$\sum x^2$、$\sum y$、$\sum xy$……），再照抄进方程，最后解一个小方程组。表算错了后面全错，所以这张表值得算两遍。
+    </div>
+
+    <h3>带权最小二乘：数据点的可信程度不一样</h3>
+
+    <p>测量数据常常有「轻重之分」：重复测量过的点更可信，粗略记录的点更可疑。这时给每个点配一个权重 $w_i&gt;0$，让不可信的点少说话：</p>
+
+    $$Q_w=\sum_{i=1}^{m}w_i\bigl[p(x_i)-y_i\bigr]^2\;\longrightarrow\;\min,
+      \qquad w_i&gt;0.$$
+
+    <p>推导和前面一模一样，只是每一项多乘一个 $w_i$。对每个 $a_k$ 求偏导并令其为零，得到<strong>加权法方程组</strong>：</p>
+
+    $$\sum_{j=0}^{n}a_j\Bigl[\sum_i w_i\varphi_j(x_i)\varphi_k(x_i)\Bigr]
+      =\sum_i w_i y_i\varphi_k(x_i),\qquad k=0,1,\dots,n.$$
+
+    <p>直线 $y=a+bx$ 时展开成最常见的样子：</p>
+
+    $$\begin{cases}
+      \Bigl(\sum w_i\Bigr)a+\Bigl(\sum w_ix_i\Bigr)b=\sum w_iy_i,\\[3pt]
+      \Bigl(\sum w_ix_i\Bigr)a+\Bigl(\sum w_ix_i^2\Bigr)b=\sum w_ix_iy_i.
+    \end{cases}$$
+
+    <div class="note warn">
+      <span class="h">权重必须乘进每一个和</span>
+      最常见的错法：只在右端乘 $w_i$，左边照抄无权重的 $\sum x_i$、$\sum x_i^2$。记住「<strong>每个 $\sum$ 里都有一个 $w_i$</strong>」。当所有 $w_i=1$ 时，它自动退化成普通法方程组 —— 可以用这一点自检。
+    </div>
+
+    <p><strong>例题：</strong>用 $y=a+bx$ 拟合 $(0,1)$、$(1,2)$、$(2,2)$，权重依次为 $2,1,2$。</p>
+
+    <table>
+      <thead>
+        <tr><th>$x$</th><th class="num">$y$</th><th class="num">$w$</th><th class="num">$wx$</th><th class="num">$wx^2$</th><th class="num">$wy$</th><th class="num">$wxy$</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>$0$</td><td class="num">$1$</td><td class="num">$2$</td><td class="num">$0$</td><td class="num">$0$</td><td class="num">$2$</td><td class="num">$0$</td></tr>
+        <tr><td>$1$</td><td class="num">$2$</td><td class="num">$1$</td><td class="num">$1$</td><td class="num">$1$</td><td class="num">$2$</td><td class="num">$2$</td></tr>
+        <tr><td>$2$</td><td class="num">$2$</td><td class="num">$2$</td><td class="num">$4$</td><td class="num">$8$</td><td class="num">$4$</td><td class="num">$8$</td></tr>
+        <tr><td><strong>$\sum$</strong></td><td class="num"></td><td class="num"><strong>$5$</strong></td><td class="num"><strong>$5$</strong></td><td class="num"><strong>$9$</strong></td><td class="num"><strong>$8$</strong></td><td class="num"><strong>$10$</strong></td></tr>
+      </tbody>
+    </table>
+
+    $$\begin{cases}5a+5b=8\\[3pt]5a+9b=10\end{cases}
+      \;\Longrightarrow\;
+      \begin{cases}b=\dfrac12\\[4pt]a=\dfrac{11}{10}\end{cases}$$
+
+    <p>所以 $p(x)=1.1+0.5x$。代回看残差：$x=0$ 处 $+0.1$（权重 $2$），$x=1$ 处 $-0.4$（权重 $1$），$x=2$ 处 $+0.1$（权重 $2$）。中间那个点的偏差最大，但它的权重最小，这正是「加权」想要的效果。</p>
+
+    <p>换成等权 $w=(1,1,1)$ 再算一遍，会得到 $a=\dfrac76\approx1.1667$、$b=\dfrac12$：斜率没变，截距变了。所以<strong>权重动的是整条线，不是某一个点</strong>。</p>
+
+    <h3>残差平方和 $S$ 怎么算得快</h3>
+
+    <p>题目常常最后还要 $S=\sum\bigl[p(x_i)-y_i\bigr]^2$。逐点代进去算当然可以，但既然 $a,b$ 已经由法方程定出来，就可以用一个恒等式省掉一半乘法：</p>
+
+    $$\boxed{\,S=\sum_i y_i^2-\sum_{j=0}^{n}a_j\Bigl(\sum_i y_i\varphi_j(x_i)\Bigr)\,}$$
+
+    <p>直线时就是 $S=\sum y_i^2-a\sum y_i-b\sum x_iy_i$，加权时把每个和都换成带 $w_i$ 的版本。它的来历很直接：在最优点，残差与拟合空间正交，于是 $\sum p^2=\sum py$，代回 $S=\sum p^2-2\sum py+\sum y^2$ 就得到上式。</p>
+
+    <p>用上面的加权例子验证：$\sum w_iy_i^2=2\cdot1+1\cdot4+2\cdot4=14$，$a\sum w_iy_i=1.1\times8=8.8$，$b\sum w_ix_iy_i=0.5\times10=5$，于是</p>
+
+    $$S_w=14-8.8-5=0.2,$$
+
+    <p>与逐点算的 $2(0.1)^2+1(0.4)^2+2(0.1)^2=0.2$ 一致 ✓。这个恒等式还有一层用处：它说明 $S\ge0$ 自动成立，算出来是负数一定是前面某个和算错了。</p>
+
+    <h3>例题一：直线拟合</h3>
+
+    <p>用 $y=a_0+a_1x$ 拟合 $(-1,1)$、$(0,0)$、$(1,2)$、$(2,3)$。</p>
+
+    <table>
+      <thead><tr><th>$x$</th><th class="num">$y$</th><th class="num">$x^2$</th><th class="num">$xy$</th></tr></thead>
+      <tbody>
+        <tr><td>$-1$</td><td class="num">1</td><td class="num">1</td><td class="num">$-1$</td></tr>
+        <tr><td>$0$</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>$1$</td><td class="num">2</td><td class="num">1</td><td class="num">2</td></tr>
+        <tr><td>$2$</td><td class="num">3</td><td class="num">4</td><td class="num">6</td></tr>
+        <tr><td><strong>$\sum$</strong></td><td class="num"><strong>2</strong></td><td class="num"><strong>6</strong></td><td class="num"><strong>7</strong></td></tr>
+      </tbody>
+    </table>
+
+    <p>注意 $m+1=4$（点数），$\sum y=6$。</p>
+
+    $$\begin{cases}4a_0+2a_1=6\\[3pt]2a_0+6a_1=7\end{cases}$$
+
+    <p>第一式除以 2：$2a_0+a_1=3$，即 $a_1=3-2a_0$。代入第二式：</p>
+
+    $$2a_0+6(3-2a_0)=7\;\Longrightarrow\;2a_0+18-12a_0=7\;\Longrightarrow\;10a_0=11$$
+
+    $$a_0=\frac{11}{10}=1.1,\qquad a_1=\frac45=0.8$$
+
+    $$\boxed{\,y=1.1+0.8x\,}$$
+
+    <p>自检：把 $x=-1,0,1,2$ 代回得 $0.3$、$1.1$、$1.9$、$2.7$，和实际 $1$、$0$、$2$、$3$ 大致贴合 ✓</p>
+
+    <h3>例题二：抛物线拟合</h3>
+
+    <p>用 $y=a_0+a_1x+a_2x^2$ 拟合 $(-1,2)$、$(0,1)$、$(1,2)$、$(2,5)$。</p>
+
+    <table>
+      <thead><tr><th>$x$</th><th class="num">$y$</th><th class="num">$x^2$</th><th class="num">$x^3$</th><th class="num">$x^4$</th><th class="num">$xy$</th><th class="num">$x^2y$</th></tr></thead>
+      <tbody>
+        <tr><td>$-1$</td><td class="num">2</td><td class="num">1</td><td class="num">$-1$</td><td class="num">1</td><td class="num">$-2$</td><td class="num">2</td></tr>
+        <tr><td>$0$</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+        <tr><td>$1$</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">2</td><td class="num">2</td></tr>
+        <tr><td>$2$</td><td class="num">5</td><td class="num">4</td><td class="num">8</td><td class="num">16</td><td class="num">10</td><td class="num">20</td></tr>
+        <tr><td><strong>$\sum$</strong></td><td class="num"><strong>10</strong></td><td class="num"><strong>6</strong></td><td class="num"><strong>8</strong></td><td class="num"><strong>18</strong></td><td class="num"><strong>10</strong></td><td class="num"><strong>24</strong></td></tr>
+      </tbody>
+    </table>
+
+    $$\begin{cases}4a_0+2a_1+6a_2=10\\[2pt]2a_0+6a_1+8a_2=10\\[2pt]6a_0+8a_1+18a_2=24\end{cases}$$
+
+    <p>解：</p>
+
+    <ol class="steps">
+      <li>第一式除以 2：$2a_0+a_1+3a_2=5$</li>
+      <li>第二式减第一式：$5a_1+5a_2=5$，即 $a_1+a_2=1$</li>
+      <li>第一式乘 3 减第三式：$2.5a_1+4.5a_2=4.5$，即 $5a_1+9a_2=9$</li>
+      <li>联立：$5(1-a_2)+9a_2=9\Rightarrow4a_2=4\Rightarrow a_2=1$</li>
+      <li>回代：$a_1=0$，$a_0=1$</li>
+    </ol>
+
+    $$\boxed{\,y=1+x^2\,}$$
+
+    <p>这批数据恰好落在抛物线上，所以残差为 $0$。代回验证：$(-1,2)\to2$ ✓，$(2,5)\to5$ ✓</p>
+
+    <h3>例题三：对称数据，先用对称性省一半</h3>
+
+    <p>用 $y=a+bx+cx^2$ 拟合 $(-2,4)$、$(-1,2)$、$(0,3)$、$(1,2)$、$(2,4)$。题目特意点出「利用数据的对称性」，这是在提示你：<strong>别闷头算 $\sum x$、$\sum x^3$</strong>。</p>
+
+    <p>五个节点关于 $0$ 对称，每个 $x_i$ 都配了一个 $-x_i$，所以奇次幂的和互相抵消：</p>
+
+    $$\sum x_i=0,\qquad \sum x_i^3=0.$$
+
+    <p>于是三个法方程里所有含 $\sum x$、$\sum x^3$ 的项全部消失，三元方程组当场解耦成「一元 + 二元」：</p>
+
+    <table>
+      <thead>
+        <tr><th>$x$</th><th class="num">$y$</th><th class="num">$x^2$</th><th class="num">$x^3$</th><th class="num">$x^4$</th><th class="num">$x^2y$</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>$-2$</td><td class="num">$4$</td><td class="num">$4$</td><td class="num">$-8$</td><td class="num">$16$</td><td class="num">$16$</td></tr>
+        <tr><td>$-1$</td><td class="num">$2$</td><td class="num">$1$</td><td class="num">$-1$</td><td class="num">$1$</td><td class="num">$2$</td></tr>
+        <tr><td>$0$</td><td class="num">$3$</td><td class="num">$0$</td><td class="num">$0$</td><td class="num">$0$</td><td class="num">$0$</td></tr>
+        <tr><td>$1$</td><td class="num">$2$</td><td class="num">$1$</td><td class="num">$1$</td><td class="num">$1$</td><td class="num">$2$</td></tr>
+        <tr><td>$2$</td><td class="num">$4$</td><td class="num">$4$</td><td class="num">$8$</td><td class="num">$16$</td><td class="num">$16$</td></tr>
+        <tr><td><strong>$\sum$</strong></td><td class="num"><strong>$15$</strong></td><td class="num"><strong>$10$</strong></td><td class="num"><strong>$0$</strong></td><td class="num"><strong>$34$</strong></td><td class="num"><strong>$36$</strong></td></tr>
+      </tbody>
+    </table>
+
+    <p>另外 $\sum x_iy_i=0$（同样因为奇次幂成对抵消）。法方程组是</p>
+
+    $$\begin{cases}
+      5a+0\cdot b+10c=15,\\
+      0\cdot a+10b+0\cdot c=0,\\
+      10a+0\cdot b+34c=36.
+    \end{cases}$$
+
+    <p>第二式直接给出 $b=0$ —— 对称数据拟合出来的抛物线，顶点一定在 $y$ 轴上。剩下的二元方程组：</p>
+
+    $$a+2c=3,\qquad 10a+34c=36
+      \;\Longrightarrow\;10(3-2c)+34c=36
+      \;\Longrightarrow\;14c=6.$$
+
+    $$c=\frac37,\qquad a=3-2\cdot\frac37=\frac{15}{7}.$$
+
+    $$\boxed{\,y=\frac{15}{7}+\frac37x^2\,}$$
+
+    <p>残差平方和：$\sum y_i^2=49$，$a\sum y=\dfrac{15}{7}\cdot15=\dfrac{225}{7}$，$c\sum x^2y=\dfrac37\cdot36=\dfrac{108}{7}$，故</p>
+
+    $$S=49-\frac{225}{7}-\frac{108}{7}=\frac{343-333}{7}=\frac{10}{7}\approx1.428571.$$
+
+    <p>逐点验证：$x=\pm2$ 处 $27/7\approx3.857$（实际 $4$），$x=\pm1$ 处 $18/7\approx2.571$（实际 $2$），$x=0$ 处 $15/7\approx2.143$（实际 $3$）；残差平方和 $2\cdot\frac1{49}+2\cdot\frac{16}{49}+\frac{36}{49}=\frac{70}{49}=\frac{10}{7}$ ✓</p>
+
+    <div class="note key">
+      <span class="h">区间不对称怎么办：先平移</span>
+      如果题目给的是 $[0,4]$ 上的五个点，可以令 $t=x-2$，先对 $t$ 做对称拟合，得到 $y=\alpha+\gamma t^2$，再换回 $x$：$y=\alpha+\gamma(x-2)^2$。多项式拟合不关心你用哪组基，换元只是让求和变小。<strong>但换元后要把系数换回原变量</strong>，答案要写成 $x$ 的多项式。
+    </div>
+
+    <h2>七、可线性化的非线性拟合</h2>
+
+    <p>题目给 $y=ae^{bx}$ 这种，<strong>不要硬拟合</strong>，先取对数变成线性问题：</p>
+
+    <table>
+      <thead><tr><th>原模型</th><th>变换</th><th>对谁做直线拟合</th></tr></thead>
+      <tbody>
+        <tr><td>$y=ae^{bx}$</td><td>$\ln y=\ln a+bx$</td><td>$(x,\ln y)$</td></tr>
+        <tr><td>$y=ax^b$</td><td>$\ln y=\ln a+b\ln x$</td><td>$(\ln x,\ln y)$</td></tr>
+        <tr><td>$y=a+\dfrac bx$</td><td>令 $X=\dfrac1x$</td><td>$(X,y)$</td></tr>
+        <tr><td>$y=\dfrac{1}{a+bx}$</td><td>$\dfrac1y=a+bx$</td><td>$\bigl(x,\tfrac1y\bigr)$</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note warn">
+      <span class="h">最后必须换回去</span>
+      拟合出 $\ln a=1.2$，答案要写 $a=e^{1.2}\approx3.32$，不能停在 $\ln a$。这一步是给分点。
+    </div>
+
+    <h2>八、常见坑</h2>
+
+    <ul>
+      <li><strong>法方程组的行和列搞反。</strong>第 $k$ 个方程右端是 $\sum y_i\varphi_k(x_i)$，左端第 $j$ 项系数是 $\sum\varphi_j\varphi_k$。</li>
+      <li><strong>$m+1$ 写成 $m$。</strong>数据点个数是 $m+1$，落在法方程第一行。</li>
+      <li><strong>抛物线拟合少算 $\sum x^3$、$\sum x^4$。</strong>要四个和，少一个就列不出三个方程。</li>
+      <li><strong>把「拟合」做成「插值」。</strong>四个点拟合二次曲线，不能要求曲线过全部四个点。</li>
+      <li><strong>线性化后忘了换回原参数。</strong></li>
+      <li><strong>加权的 $w_i$ 只乘了右端。</strong>左端的 $\sum w_i$、$\sum w_ix_i$、$\sum w_ix_i^2$ 一个都不能漏。</li>
+      <li><strong>对称数据硬算。</strong>先确认节点确实关于某点对称（$x_i$ 与 $-x_i$ 成对），再直接写 $\sum x=\sum x^3=0$；不对称时这么写就是白丢分。</li>
+      <li><strong>系数算完就收笔，忘了 $S$。</strong>题目要「残差平方和」时，用 $S=\sum y^2-a\sum y-b\sum xy$ 三十秒就能交卷。</li>
+    </ul>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>用 $y=a+bx$ 拟合 $(0,1)$、$(1,2)$、$(2,4)$、$(3,5)$，写出拟合直线。</li>
+      <li>写出 Legendre 多项式 $P_2$、$P_3$，并验证 $\displaystyle\int_{-1}^{1}P_2^2\,\mathrm{d} x=\frac25$。</li>
+      <li>在 $[0,1]$ 上用 $\{1,x\}$ 最佳平方逼近 $f(x)=x^2$，求 $p(x)$。</li>
+      <li>数据符合 $y=ae^{bx}$，应该对什么做直线拟合？若拟合得 $\ln a=0.5$，$b=2$，写出原函数。</li>
+      <li>用 $y=a+bx$ 拟合 $(0,1)$、$(1,3)$、$(2,2)$，权重依次为 $1,2,1$，写出加权法方程组并求 $a,b$。</li>
+      <li>接上题，用恒等式求加权残差平方和 $S_w$。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> $\sum x=6$，$\sum x^2=14$，$\sum y=12$，$\sum xy=0+2+8+15=25$，点数 $4$。</p>
+      $$\begin{cases}4a+6b=12\\6a+14b=25\end{cases}
+        \;\Longrightarrow\;a=3-\tfrac32b,\quad 6\bigl(3-\tfrac32b\bigr)+14b=25$$
+      $$18-9b+14b=25\;\Longrightarrow\;5b=7\;\Longrightarrow\;b=1.4,\quad a=0.9$$
+      $$\boxed{y=0.9+1.4x}$$
+
+      <p><strong>2.</strong> $P_2=\dfrac{3x^2-1}{2}$，$P_3=\dfrac{5x^3-3x}{2}$。</p>
+      $$\int_{-1}^{1}P_2^2\,\mathrm{d} x=\frac14\int_{-1}^{1}(9x^4-6x^2+1)\,\mathrm{d} x
+        =\frac14\Bigl(9\cdot\frac25-6\cdot\frac23+2\Bigr)=\frac14\cdot\frac85=\frac25\;\checkmark$$
+
+      <p><strong>3.</strong> 区间 $[0,1]$：$(1,1)=1$，$(1,x)=\tfrac12$，$(x,x)=\tfrac13$；$(f,1)=\tfrac13$，$(f,x)=\tfrac14$。</p>
+      $$\begin{cases}a_0+\tfrac12a_1=\tfrac13\\[3pt]\tfrac12a_0+\tfrac13a_1=\tfrac14\end{cases}$$
+      <p>由第一式 $a_0=\tfrac13-\tfrac12a_1$，代入：$\tfrac16-\tfrac14a_1+\tfrac13a_1=\tfrac14$，得 $\tfrac1{12}a_1=\tfrac1{12}$，故 $a_1=1$，$a_0=-\tfrac16$。</p>
+      $$\boxed{p(x)=x-\frac16}$$
+
+      <p><strong>4.</strong> 对 $(x,\ln y)$ 做直线拟合，因为 $\ln y=\ln a+bx$。$\ln a=0.5\Rightarrow a=e^{0.5}\approx1.6487$。</p>
+      $$\boxed{y=e^{0.5+2x}\approx1.6487\,e^{2x}}$$
+
+      <p><strong>5.</strong> $\sum w=4$，$\sum wx=0+2+2=4$，$\sum wx^2=0+2+4=6$，$\sum wy=1+6+2=9$，$\sum wxy=0+6+4=10$。法方程组</p>
+      $$\begin{cases}4a+4b=9\\4a+6b=10\end{cases}
+        \;\Longrightarrow\;2b=1,\;b=\tfrac12,\;a=\tfrac{7}{4}.$$
+      $$\boxed{y=1.75+0.5x}$$
+
+      <p><strong>6.</strong> $\sum wy^2=1\cdot1+2\cdot9+1\cdot4=23$，于是</p>
+      $$S_w=23-\frac74\cdot9-\frac12\cdot10=23-15.75-5=2.25.$$
+      <p>逐点核算：$0.75^2+2(0.75)^2+0.75^2=4\times0.5625=2.25$ ✓</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

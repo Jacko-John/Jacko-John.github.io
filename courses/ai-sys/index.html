@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人工智能系统（System for AI）· 讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content">
+    <div class="cover">
+      <h1>人工智能系统<br>课堂讲义</h1>
+      <p class="sub">从一行张量求导、单卡片上分块，到千卡 5D 并行训练与大规模解耦推理服务</p>
+    </div>
+
+    <div class="meta">
+      <span class="badge">依据 2026 秋课件 Lect.00–12（共 818 页）</span>
+      <span class="badge new">已同步更新第 12 讲 Serving I</span>
+      <span class="badge must">支持顶栏「完整精学 / 重点速通」一键切换</span>
+      <span class="badge mid">内嵌 71 幅原版高清课件架构图精解</span>
+    </div>
+
+    <p>这门 <em>System for Artificial Intelligence</em> 横跨自动微分、GPU/NPU 芯片微架构、机器学习编译器、大模型注意力变体、千卡并行训练到分布式推理服务，体量庞大；但抓住那根牵一发而动全身的主线就全通了：<strong>现代芯片矩阵算力的增长远远甩开了显存容量与数据搬运带宽的增长</strong>。你在 Python 里写下短短一百行模型代码，底下十万行 C++、CUDA、Ascend C 与分布式运行时干的所有事，本质上都浓缩在十二个字里：<strong>少搬数据、藏住延迟、切开状态、池化复用</strong>。</p>
+
+    <div class="fast-track">
+      <div class="ft-head">
+        <span>双轨使用指南：有时间学完整版，没时间挑重点学</span>
+        <span class="ft-badge">双轨设计</span>
+      </div>
+      <ul>
+        <li><strong>时间充裕（默认「完整精学」模式）：</strong>完整保留 818 页课件的全部推导链条、代码逐行走读、16 块/多步状态追踪，并直接高清提取了课件中最精华的 <strong>71 幅原版架构图</strong>，每张图下方都配有<strong>「架构图看图指南」</strong>带你逐框看懂模块、箭头与隐藏瓶颈。</li>
+        <li><strong>时间紧迫（点击右上角切换「重点速通」模式）：</strong>一键自动折叠所有深潜细节块，每讲只看开头的 <strong>「3 分钟重点速通卡」</strong>、核心定理公式框、关键架构对比图与页尾「一页结论 + 闭卷自测」，两天即可把闭卷 50% 笔试必拿分全部吃透。</li>
+      </ul>
+    </div>
+
+    <p><strong>请注意当前课件边界：</strong>本地已包含 <code>00</code> 至 <code>12</code> 共 <strong>13 份 PDF 课件（818 页）</strong>，完整覆盖前 13 周教学（含最新入库的 <code>12-llm-serving-1.pdf</code>：连续批处理、PD 分离、AF 分离与 EaaS、前缀缓存与 Mooncake）；仅大纲最后三次课（12 月 17/24 日 <em>Serving Techniques II–III</em> 与 12 月 31 日 <em>Post-Training Techniques</em>）尚未发布课件，本讲义在总纲中如实标明边界，绝不凭印象杜撰。</p>
+
+    <h2>课程地图</h2>
+
+    <div class="cards">
+      <a class="card" href="00-overview.html">
+        <div class="n">00</div>
+        <div class="t">总纲</div>
+        <div class="d">闭卷规则、13 份已发课件与未发部分的精确边界、四条主线与双轨复习路线</div>
+      </a>
+      <a class="card" href="0A-hardware-math.html">
+        <div class="n">0A</div>
+        <div class="t">前置补丁</div>
+        <div class="d">FP32/BF16/FP8 非结合律、十进制/二进制容量、GEMM 2MNK 与张量步长</div>
+      </a>
+      <a class="card" href="01-mlsys-intro.html">
+        <div class="n">01</div>
+        <div class="t">系统全景与导论</div>
+        <div class="d">算力成本账、架构演进图谱、四层系统栈、torch.compile 流水线与回本线</div>
+      </a>
+      <a class="card" href="02-autodiff.html">
+        <div class="n">02</div>
+        <div class="t">计算图与自动微分</div>
+        <div class="d">JVP 与 VJP、多路径伴随扩展图、PyTorch 动态求导引擎、Attention 反向推导</div>
+      </a>
+      <a class="card" href="03-hardware-accel.html">
+        <div class="n">03</div>
+        <div class="t">硬件加速与分块</div>
+        <div class="d">Amdahl、Xeon 存储与缓存行、Roofline 脊点、双缓冲、两级分块 GEMM</div>
+      </a>
+      <a class="card" href="04-cuda.html">
+        <div class="n">04</div>
+        <div class="t">GPU 与 CUDA 编程</div>
+        <div class="d">H100 SM 解剖、Warp 延迟隐藏、32B 合并、32-Bank 填充、双屏障 GEMM 与归约</div>
+      </a>
+      <a class="card" href="05-ascend.html">
+        <div class="n">05</div>
+        <div class="t">昇腾 NPU 与 Ascend C</div>
+        <div class="d">910B 核分离与 950 片上直连、三级队列流水、EnQue/AllocTensor 防 RAW/WAR</div>
+      </a>
+      <a class="card" href="06-compilation.html">
+        <div class="n">06</div>
+        <div class="t">机器学习编译</div>
+        <div class="d">IRModule 降级、融合与内存规划、Tensorization、DSL、PyPTO Megakernel 与 CAKE</div>
+      </a>
+      <a class="card" href="07-llm-arch.html">
+        <div class="n">07</div>
+        <div class="t">大模型架构与 KV 账本</div>
+        <div class="d">打包三对齐、LSE 状态代数、MLA/DSA/CSA/HCA/KDA、YOCO/CED 与 1M KV 账本</div>
+      </a>
+      <a class="card" href="08-attention-opt.html">
+        <div class="n">08</div>
+        <div class="t">注意力内核优化</div>
+        <div class="d">FlashAttention 1–4 演进、Chunked FLA、FlashInfer Split-KV 与 PagedAttention</div>
+      </a>
+      <a class="card" href="09-collectives.html">
+        <div class="n">09</div>
+        <div class="t">分布式与集合通信</div>
+        <div class="d">NVSwitch 与 RDMA、α-β 模型、流水广播、4 种 All-Reduce 交叉点与分层规约</div>
+      </a>
+      <a class="card" href="10-dp-zero-pp.html">
+        <div class="n">10</div>
+        <div class="t">DP、ZeRO/FSDP 与 PP</div>
+        <div class="d">DDP 分桶、16M 状态、ZeRO 1–3、FSDP2 DTensor 峰值账本、1F1B 与 Zero-Bubble</div>
+      </a>
+      <a class="card" href="11-tp-cp-ep.html">
+        <div class="n">11</div>
+        <div class="t">TP/SP、CP 与专家并行</div>
+        <div class="d">Megatron 列+行切与 SP 激活地图、Ring 对决 Ulysses、MoE EP 阈值 fk &lt; p−1</div>
+      </a>
+      <a class="card" href="12-serving-1.html">
+        <div class="n">12 · 新</div>
+        <div class="t">大模型推理服务（一）</div>
+        <div class="d">连续批处理、PD 分离与专家脊点账本、AF 分离与 EaaS、前缀缓存与 Mooncake</div>
+      </a>
+      <a class="card" href="99-cheatsheet.html">
+        <div class="n">99</div>
+        <div class="t">考前速查卡</div>
+        <div class="d">全部 13 份课件闭卷必背公式、显存账本、通信阈值与架构要点总表</div>
+      </a>
+    </div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

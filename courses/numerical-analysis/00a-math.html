@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0A 数学补丁</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">前置 · 0A</span>
+    <h1>数学补丁：这门课只用这五样</h1>
+    <p class="subtitle">高数线代都虚也不用重学。整门数值计算真正调用到的，只有下面五件工具。</p>
+
+    <div class="lead">
+      <b>每一件都写清三件事：</b>长什么样、在哪一讲出现、够用到什么程度。看完十五分钟，后面每讲就不会卡在「这个公式哪来的」。
+    </div>
+
+    <h2>一、导数：只需要会估上界</h2>
+
+    <p>这些基本求导你应该还有印象：</p>
+
+    $$(x^n)'=nx^{n-1},\qquad (e^x)'=e^x,\qquad (\ln x)'=\frac1x,\qquad (\sin x)'=\cos x,\qquad (\cos x)'=-\sin x$$
+
+    <p>但考试<strong>不会让你求导函数</strong>。数值分析里导数的用法只有两种。</p>
+
+    <h3>用法一：估上界</h3>
+
+    <p>误差公式里会出现 $f^{(k)}(\xi)$ 这种写不出具体值的东西。考试从不要你求出 $\xi$，只要你说</p>
+
+    $$\bigl|f^{(k)}(\xi)\bigr|\le M,\qquad M=\max_{x\in[a,b]}\bigl|f^{(k)}(x)\bigr|$$
+
+    <p>例如 $f(x)=\ln x$，则 $f''(x)=-1/x^2$，在 $[1,2]$ 上 $\bigl|f''(x)\bigr|\le 1$，于是取 $M=1$。这就够了，后面直接代入误差界。</p>
+
+    <h3>用法二：用差商代替导数</h3>
+
+    <p>第七讲的 $\dfrac{f(x+h)-f(x)}{h}$ 就是导数的近似。所以「导数」在数值计算里最终变成一次减法加一次除法，没有任何技巧。</p>
+
+    <div class="note">
+      <span class="h">出现位置</span>
+      02 插值余项 · 04 积分余项 · 06 Taylor 推差分格式 · 07 截断误差
+    </div>
+
+    <h2>二、泰勒展开：整本书的发动机</h2>
+
+    <h3>必背四个</h3>
+
+    $$e^x=1+x+\frac{x^2}{2!}+\frac{x^3}{3!}+\cdots$$
+
+    $$\sin x=x-\frac{x^3}{3!}+\frac{x^5}{5!}-\cdots$$
+
+    $$\ln(1+x)=x-\frac{x^2}{2}+\frac{x^3}{3}-\cdots$$
+
+    $$\frac{1}{1-x}=1+x+x^2+x^3+\cdots$$
+
+    <h3>为什么它这么重要</h3>
+
+    <p>一句话：<strong>所有「截断误差」都是泰勒展开被砍掉的第一项。</strong></p>
+
+    <p>比如把 $e^h$ 近似成 $1+h$：</p>
+
+    $$e^h=1+h+\frac{h^2}{2}+O(h^3)$$
+
+    <p>被砍掉的 $\dfrac{h^2}{2}$ 就是误差，量级是 $h^2$ —— 这就是「一阶方法」的含义。</p>
+
+    <p>再看第七讲的显式 Euler 法，它其实就是把 $y(x+h)$ 的展开砍到一次项：</p>
+
+    $$y(x+h)=y+h\,y'+\frac{h^2}{2}y''+\cdots\;\approx\;y+h\,f(x,y)$$
+
+    <p>砍掉的那一截，就是局部截断误差。整门课的「几阶精度」，全部是在数「砍掉的是 $h$ 的几次方」。</p>
+
+    <figure>
+      <img src="figs/taylor.svg" alt="泰勒展开的逐阶逼近">
+      <figcaption>同一个 $e^x$，用 1 次、2 次、3 次泰勒多项式逼近。离展开点越远、阶数越低，误差越大 —— 差分格式的阶数是同一回事。</figcaption>
+    </figure>
+
+    <div class="note">
+      <span class="h">出现位置</span>
+      04 求积公式的代数精度 · 06 五点格式推导 · 07 格式阶数与稳定性 · 01 函数值的误差传播
+    </div>
+
+    <h2>三、定积分：只要三件事</h2>
+
+    $$\text{线性：}\;\int_a^b(\alpha f+\beta g)=\alpha\!\int_a^b f+\beta\!\int_a^b g$$
+
+    $$\text{常数：}\;\int_a^b 1\,\mathrm{d} x=b-a$$
+
+    $$\text{幂函数：}\;\int_a^b x^n\,\mathrm{d} x=\frac{b^{n+1}-a^{n+1}}{n+1}$$
+
+    <p>外加积分中值定理，整门课只用一次：</p>
+
+    $$\int_a^b f(x)\,\mathrm{d} x=f(\xi)\,(b-a),\qquad \xi\in(a,b)$$
+
+    <p>第三讲算最佳平方逼近的系数时，实际用到的只有</p>
+
+    $$\int_{-1}^{1}1\,\mathrm{d} x=2,\qquad \int_{-1}^{1}x\,\mathrm{d} x=0,\qquad \int_{-1}^{1}x^2\,\mathrm{d} x=\frac23$$
+
+    <p>不需要会积任何复杂函数。</p>
+
+    <h2>四、矩阵：会乘法、会判断、会解方程</h2>
+
+    <h3>乘法：行乘列</h3>
+
+    $$\begin{pmatrix}1&amp;2\\3&amp;4\end{pmatrix}
+      \begin{pmatrix}5&amp;6\\7&amp;8\end{pmatrix}
+      =\begin{pmatrix}1\cdot5+2\cdot7 &amp; 1\cdot6+2\cdot8\\ 3\cdot5+4\cdot7 &amp; 3\cdot6+4\cdot8\end{pmatrix}
+      =\begin{pmatrix}19&amp;22\\43&amp;50\end{pmatrix}$$
+
+    <h3>转置</h3>
+
+    <p>$A^{\mathsf T}$ 的第 $i$ 行就是 $A$ 的第 $i$ 列。对称矩阵满足 $A=A^{\mathsf T}$。</p>
+
+    <h3>行列式：$2\times2$ 和 $3\times3$ 就够</h3>
+
+    $$\begin{vmatrix}a&amp;b\\c&amp;d\end{vmatrix}=ad-bc$$
+
+    $$\begin{vmatrix}a&amp;b&amp;c\\d&amp;e&amp;f\\g&amp;h&amp;i\end{vmatrix}
+      =a(ei-fh)-b(di-fg)+c(dh-eg)$$
+
+    <h3>三个必须认识的词</h3>
+
+    <table>
+      <thead><tr><th style="width:120px">名词</th><th>含义</th><th>在这门课里</th></tr></thead>
+      <tbody>
+        <tr><td>上三角</td><td>对角线以下全是 $0$</td><td>解方程只需回代（$U$）</td></tr>
+        <tr><td>下三角</td><td>对角线以上全是 $0$</td><td>解方程只需前代（$L$）</td></tr>
+        <tr><td>对称正定</td><td>$A=A^{\mathsf T}$，且对一切 $x\neq0$ 有 $x^{\mathsf T}Ax&gt;0$</td><td>能用平方根法；差分方程组一定是这样</td></tr>
+      </tbody>
+    </table>
+
+    <p>对称正定怎么快速判断：<strong>所有顺序主子式都大于零</strong>（左上角 $1\times1$、$2\times2$、$3\times3$ 的行列式依次为正）。</p>
+
+    <h3>特征值只要知道定义</h3>
+
+    <p>$Ax=\lambda x$（$x\neq0$），$\lambda$ 就是特征值。本课只需要「谱半径」这一个概念：</p>
+
+    $$\rho(A)=\max_i|\lambda_i|$$
+
+    <p>不要求你手算 $3\times3$ 的特征值 —— 考到也是给现成的。</p>
+
+    <h2>五、绝对值不等式：写误差限全靠它</h2>
+
+    $$|a+b|\le|a|+|b|,\qquad |ab|=|a||b|,\qquad \Bigl|\frac{a}{b}\Bigr|=\frac{|a|}{|b|}$$
+
+    <p>所有误差估计的推导都是同一套动作：</p>
+
+    <ol class="steps">
+      <li>把误差写成若干项的和</li>
+      <li>每一项取绝对值</li>
+      <li>用三角不等式拆开</li>
+      <li>每项放大到它的上界</li>
+      <li>加起来</li>
+    </ol>
+
+    <p>例如第四讲复合梯形的误差，只有一步：</p>
+
+    $$|R|=\Bigl|\frac{(b-a)h^2}{12}f''(\xi)\Bigr|
+        =\frac{(b-a)h^2}{12}\bigl|f''(\xi)\bigr|
+        \le\frac{(b-a)h^2}{12}M$$
+
+    <p>技术含量全在那个「$\le$」上。</p>
+
+    <h2>六、五分钟自测</h2>
+
+    <p>不看上面，直接回答。</p>
+
+    <ol class="steps">
+      <li>$\ln x$ 在 $[1,e]$ 上，$|(\ln x)''|$ 的最大值是多少？</li>
+      <li>$e^h$ 展开到 $h^2$ 项是什么？砍掉 $h^3$ 及以后，误差量级是多少？</li>
+      <li>$\displaystyle\int_0^1 x^3\,\mathrm{d} x$ 等于多少？</li>
+      <li>$\begin{pmatrix}2&amp;1\\1&amp;3\end{pmatrix}$ 是不是对称正定？</li>
+      <li>$|x-y|\le|x|+|y|$ 对不对？</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+      <p><strong>1.</strong> $(\ln x)''=-1/x^2$，故 $|(\ln x)''|=1/x^2\le1$，最大值在 $x=1$ 取到，为 $1$。</p>
+      <p><strong>2.</strong> $e^h=1+h+\dfrac{h^2}{2}+O(h^3)$，误差量级 $O(h^3)$。</p>
+      <p><strong>3.</strong> $\dfrac14$。</p>
+      <p><strong>4.</strong> 对称成立。一阶主子式 $|2|=2&gt;0$；二阶行列式 $6-1=5&gt;0$。所以是对称正定。</p>
+      <p><strong>5.</strong> 对。取 $a=x$、$b=-y$ 代入三角不等式即可。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

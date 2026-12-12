@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 散度与不等式工具箱</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 03 讲</span>
+    <h1>散度与不等式工具箱</h1>
+    <p class="subtitle">全课所有不等式，源头只有一个：$\ln x\le x-1$。把这条线抓住，后面的定理都是它的推论。</p>
+
+    <div class="lead">
+      <b>课件定位：</b>Lect.02b（信息散度、基本不等式、数据处理、Fano 不等式）与 Lect.02c（最大熵分布）。
+      <b>要能写出：</b>$D(p\|q)\ge0$ 的证明、数据处理定理、Fano 不等式及其推论、给定约束下的最大熵分布形式。
+      <b>为什么重要：</b>第 <a href="04-channel.html">04</a> 讲的逆定理、第 <a href="05-compression.html">05</a> 讲的码长下界，都直接调用这一讲的结论。
+    </div>
+
+    <h2>一、KL 散度：两个分布差多远</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 信息散度（相对熵）</span>
+      $$D(p\|q)=\sum_{x}p(x)\log\frac{p(x)}{q(x)}$$
+      <p>约定：$0\log\frac00=0$；若存在 $x$ 使 $p(x)>0$ 而 $q(x)=0$，则 $D(p\|q)=+\infty$。</p>
+    </div>
+
+    <p>三条必须记住的性质：</p>
+
+    <ul>
+      <li><strong>非负</strong>：$D(p\|q)\ge0$，等号当且仅当 $p=q$。这是本讲的主定理。</li>
+      <li><strong>不对称</strong>：$D(p\|q)\ne D(q\|p)$，所以它<em>不是</em>距离。例如 $p=(0.9,0.1)$、$q=(0.5,0.5)$ 时，$D(p\|q)=0.9\log_2 1.8+0.1\log_2 0.2\approx0.531$，而 $D(q\|p)=0.5\log_2\frac{5}{9}+0.5\log_2 5=\log_2\frac{5}{3}\approx0.737$。</li>
+      <li><strong>可以无穷大</strong>：$q$ 在某处为 0 而 $p$ 不为 0，说明「$q$ 认为不可能的事发生了」，代价无穷。</li>
+    </ul>
+
+    <p>把 KL 散度理解成「用 $q$ 去编码来自 $p$ 的数据，平均每个符号多花的 bit 数」，是第 <a href="05-compression.html">05</a> 讲的内容。现在只需要记住它衡量「分布差异」。</p>
+
+    <h2>二、基本不等式</h2>
+
+    <div class="prop">
+      <span class="h">引理 · 基本不等式</span>
+      <p>对任意 $x>0$，</p>
+      $$\ln x\le x-1$$
+      <p>等号当且仅当 $x=1$。</p>
+    </div>
+
+    <p>它的几何意义：$\ln x$ 是凹函数，在 $x=1$ 处的切线是 $y=x-1$，曲线永远在切线下方。整本信息论的不等式，几乎都是把某个比值代进这个不等式。</p>
+
+    <div class="deriv">
+      <span class="h">推导 · $D(p\|q)\ge0$</span>
+      <p>以自然对数计算（换底只差正常数，不影响符号），令 $\mathcal S=\{x:p(x)>0\}$ 为 $p$ 的支撑集：</p>
+      $$-D(p\|q)=\sum_{x\in\mathcal S} p(x)\ln\frac{q(x)}{p(x)}
+        \overset{(a)}{\le}\sum_{x\in\mathcal S} p(x)\left(\frac{q(x)}{p(x)}-1\right)
+        =\sum_{x\in\mathcal S} q(x)-1\le 0$$
+      <p>其中 (a) 对每个 $x\in\mathcal S$ 用了 $\ln t\le t-1$（$t=q(x)/p(x)$）。等号成立要求 $\forall x\in\mathcal S,\ q(x)=p(x)$ 且 $\sum_{x\in\mathcal S}q(x)=1$，也就是 $p=q$。</p>
+    </div>
+
+    <p>用底 2 时相差因子 $1/\ln 2$，结论不变：$D_2(p\|q)=\frac{1}{\ln2}D_{\ln}(p\|q)\ge0$。</p>
+
+    <h3>推论：对数求和不等式</h3>
+
+    <p>把上面的证明里的求和重新分组，能得到一个更常用的形式。设 $a_i,b_i\ge0$，$\sum a_i=A$，$\sum b_i=B$，则</p>
+
+    $$\sum_i a_i\log\frac{a_i}{b_i}\ \ge\ A\log\frac{A}{B}$$
+
+    <p>它和散度不等式<strong>互相等价</strong>：取 $a_i=p_i$、$b_i=q_i$ 就直接得到 $D(p\|q)\ge0$；反过来，把 $a_i,b_i$ 归一化也能从散度不等式推出它。考场上一句话点出「等价」即可。</p>
+
+    <h2>三、基本不等式组：非负性</h2>
+
+    <p>香农信息度量有一套「基本不等式」，其余不等式都是它们的线性组合。</p>
+
+    <div class="prop">
+      <span class="h">定理 · 基本不等式</span>
+      <p>对任意随机变量 $X,Y,Z$：</p>
+      $$I(X;Y|Z)\ge0,\qquad H(X|Y)\ge0,\qquad I(X;Y)\ge0$$
+      <p>由它们可以推出（每条都值得单独记住）：</p>
+      $$H(X)\ge H(X|Y),\qquad H(X,Y)\le H(X)+H(Y)$$
+      $$I(X;Y)\le\min\{H(X),H(Y)\},\qquad H(X_1,\dots,X_n)\le\sum_{i=1}^{n}H(X_i)$$
+    </div>
+
+    <div class="deriv">
+      <span class="h">为什么一条 $I(X;Y|Z)\ge0$ 能推出其余全部</span>
+      <p>由散度非负立得 $I(X;Y|Z)=\sum_z p(z)\,D(p_{XY|z}\|p_{X|z}p_{Y|z})\ge0$。所有香农度量都是条件互信息的特例（$H(X)=I(X;X)$、$H(X|Y)=I(X;X|Y)$），所以它们全部非负，它们的任意<strong>非负线性组合</strong>也必然非负 —— 例如 $H(X)-H(X|Y)=I(X;Y)\ge0$。</p>
+    </div>
+
+    <p>注意区分：带<strong>负号</strong>的组合并不一定非负。例如 $I(X;Y|Z)-I(X;Y)$ 可正可负：条件既可能「消歧」让互信息变大（如异或例子里 $I(X;Y)=0$，但 $I(X;Y|Z)=1$），也可能「屏蔽」让互信息变小（如马尔可夫链）。也正因如此，三变量信息图中心的 $I(X;Y;Z)=I(X;Y)-I(X;Y|Z)$ 可以为负，不能照搬两圆面积的直觉。</p>
+
+    <h2>四、数据处理定理</h2>
+
+    <div class="prop">
+      <span class="h">定理 · 数据处理不等式</span>
+      <p>若 $X\to Y\to Z$ 构成马尔可夫链，则</p>
+      $$I(X;Z)\le I(X;Y)$$
+      <p>直觉：<strong>对数据做任何处理，都不会让信息变多</strong>。$Y$ 是原始数据，$Z=f(Y)$ 是加工后的特征，加工只会丢信息。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">证明</span>
+      <p>把 $I(X;YZ)$ 按两种顺序用链式法则展开：</p>
+      $$I(X;YZ)=I(X;Y)+I(X;Z|Y)=I(X;Z)+I(X;Y|Z)$$
+      <p>由马尔可夫性，给定 $Y$ 时 $X\perp Z$，故 $I(X;Z|Y)=0$。于是</p>
+      $$I(X;Y)=I(X;Z)+I(X;Y|Z)\ \ge\ I(X;Z)$$
+      <p>最后一步用了 $I(X;Y|Z)\ge0$。</p>
+    </div>
+
+    <p>这条定理有三个常用推论：</p>
+
+    <ul>
+      <li>$Z=f(Y)$ 时 $I(X;f(Y))\le I(X;Y)$：特征工程不可能创造信息。</li>
+      <li>如果 $I(X;Y)=0$，那么任何处理后仍然 $I(X;Z)=0$：独立的数据加工再多也还是独立。</li>
+      <li>等号成立当且仅当 $X\to Z\to Y$ 也成立（处理是无损的）。</li>
+    </ul>
+
+    <h2>五、Fano 不等式</h2>
+
+    <p>这是全课最有用的一条不等式：它把「猜错的概率」和「条件熵」绑在一起。第 04 讲的逆定理就靠它。</p>
+
+    <div class="prop">
+      <span class="h">定理 · Fano 不等式</span>
+      <p>设 $X$ 取值于 $\mathcal X$，由 $Y$ 估计 $X$，错误概率 $P_e=P(\hat X(Y)\ne X)$。则</p>
+      $$H(X|Y)\le h(P_e)+P_e\log\bigl(|\mathcal X|-1\bigr)$$
+      <p>弱化形式（考试更常用）：</p>
+      $$H(X|Y)\le 1+P_e\log|\mathcal X|
+        \qquad\Longleftrightarrow\qquad
+        P_e\ \ge\ \frac{H(X|Y)-1}{\log|\mathcal X|}$$
+    </div>
+
+    <div class="deriv">
+      <span class="h">证明思路（三步）</span>
+      <p>令 $E=\mathbf 1\{\hat X\ne X\}$ 为错误指示变量。</p>
+      <p><strong>第一步</strong>，因为 $E$ 由 $(X,Y)$ 唯一决定（$H(E|X,Y)=0$），按两种顺序做链式展开得 $H(X|Y)=H(X,E|Y)=H(E|Y)+H(X|E,Y)$。</p>
+      <p><strong>第二步</strong>，$H(E|Y)\le H(E)=h(P_e)$：给定 $Y$ 不会增加 $E$ 的不确定性。</p>
+      <p><strong>第三步</strong>，分情况：$E=0$ 时 $\hat X=X$ 已知，$X$ 没有不确定性，$H(X|E=0,Y)=0$；$E=1$ 时 $X\ne\hat X$，$X$ 只剩 $|\mathcal X|-1$ 种可能，故 $H(X|E=1,Y)\le\log(|\mathcal X|-1)$。合起来 $H(X|E,Y)\le P_e\log(|\mathcal X|-1)$。</p>
+      <p>三步相加即得。再用 $h(P_e)\le1$ 和 $\log(|\mathcal X|-1)\le\log|\mathcal X|$ 就得到弱化形式。</p>
+    </div>
+
+    <h3>例：用 Fano 反推错误率</h3>
+
+    <p>某信源 $X$ 均匀取 8 个符号，$H(X)=3$ bit。若接收端猜错的概率是 $P_e=0.1$，问 $H(X|Y)$ 最大能是多少？</p>
+
+    $$H(X|Y)\le h(0.1)+0.1\log_2 7=0.469+0.281=0.750\ \text{bit}$$
+
+    <p>也就是说，即使错得不多，剩下的不确定性也只有 0.75 bit，信息增益至少 $3-0.75=2.25$ bit。反过来，如果已知 $H(X|Y)=2$ bit，则</p>
+
+    $$P_e\ \ge\ \frac{2-1}{\log_2 8}=\frac13$$
+
+    <p>这个「至少错三分之一」的结论，就是信道编码逆定理的雏形。</p>
+
+    <h2>六、最大熵分布</h2>
+
+    <p>熵的上界问题：在所有满足约束的分布里，哪一个熵最大？答案永远是「在约束允许的范围内最均匀的那个」。</p>
+
+    <div class="prop">
+      <span class="h">定理 · 无约束</span>
+      <p>若 $X$ 取值于 $\mathcal X$，则 $H(X)\le\log|\mathcal X|$，等号当且仅当 $p$ 是均匀分布。</p>
+    </div>
+
+    <div class="prop">
+      <span class="h">定理 · 带约束（指数族）</span>
+      <p>在约束 $\sum_x p(x)r_j(x)=c_j$（$j=1,\dots,k$）与 $\sum_x p(x)=1$ 下，最大熵分布为</p>
+      $$p(x)=\frac{1}{Z(\lambda)}\exp\Bigl(-\sum_{j=1}^{k}\lambda_j r_j(x)\Bigr),
+        \qquad Z(\lambda)=\sum_x\exp\Bigl(-\sum_j\lambda_j r_j(x)\Bigr)$$
+      <p>其中 $\lambda_j$ 由约束确定。形式上是「吉布斯分布 / softmax」。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">推导：拉格朗日乘子</span>
+      <p>目标 $\max\,-\sum_x p(x)\ln p(x)$，约束 $\sum p=1$、$\sum p r_j=c_j$。拉格朗日函数</p>
+      $$\mathcal L=-\sum_x p\ln p-\lambda_0\Bigl(\sum_x p-1\Bigr)-\sum_j\lambda_j\Bigl(\sum_x p\,r_j-c_j\Bigr)$$
+      <p>对每个 $p(x)$ 求偏导并令其为 0：$-\ln p(x)-1-\lambda_0-\sum_j\lambda_j r_j(x)=0$，解出 $p(x)\propto e^{-\sum_j\lambda_j r_j(x)}$。剩下的事就是定常数、解 $\lambda$。</p>
+      <p>为什么是最大而不是最小：熵是凹函数，约束是线性的，所以驻点唯一且是全局最大。</p>
+    </div>
+
+    <h3>例：给定均值，最大熵是几何分布</h3>
+
+    <p>设 $X$ 取值于 $\{1,2,3,\dots\}$，约束 $\mathbb E[X]=\mu>1$。按上面的形式，$p(k)\propto e^{-\lambda k}=q^{k}$，归一化得几何分布</p>
+
+    $$p(k)=(1-q)q^{k-1},\qquad k=1,2,\dots$$
+
+    <p>其均值为 $1/(1-q)$，令其等于 $\mu$ 得 $q=(\mu-1)/\mu$。这就是「只知道平均值，其余一概不知」时最诚实的分布 —— 最大熵原则在机器学习里对应的就是「不要引入没有依据的假设」。</p>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>把 $D(p\|q)$ 当距离。</strong>它不满足对称性和三角不等式，只是「方向性的差异」。</li>
+      <li><strong>对数底不统一。</strong>$D$ 的数值随底变化，写答案时要么注明底，要么全程统一。</li>
+      <li><strong>Fano 里把 $|\mathcal X|$ 写成 $|\mathcal Y|$。</strong>界里出现的是<em>被估计量</em>的字母表大小。</li>
+      <li><strong>最大熵漏掉归一化约束。</strong>没有 $\sum p=1$，拉格朗日乘子解不出来，答案也不是分布。</li>
+      <li><strong>以为「条件不增熵」对条件互信息也成立。</strong>$I(X;Y|Z)\le I(X;Y)$ 一般不成立。</li>
+      <li><strong>用数据处理定理时忘了马尔可夫条件。</strong>没有 $X\to Y\to Z$，$I(X;Z)\le I(X;Y)$ 不一定成立。</li>
+    </ul>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>计算 $D(p\|q)$，其中 $p=(1/2,1/4,1/4)$，$q=(1/3,1/3,1/3)$（底 2，保留三位小数）。</p>
+        <details class="answer"><summary>查看答案</summary>
+          $$D=\tfrac12\log_2\frac{1/2}{1/3}+\tfrac14\log_2\frac{1/4}{1/3}+\tfrac14\log_2\frac{1/4}{1/3}
+            =0.5\log_2 1.5+0.5\log_2 0.75=0.5\log_2\tfrac98\approx0.085\ \text{bit}$$
+          <p>数值很小，因为两个分布很接近。</p>
+        </details>
+      </li>
+      <li>
+        <p>用基本不等式证明：若 $p(x)>0$ 时 $q(x)>0$，则 $D(p\|q)\ge0$ 的等号只在 $p=q$ 时成立。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>在支撑集 $\mathcal S=\{x:p(x)>0\}$ 上，$-D=\sum_{x\in\mathcal S} p\ln(q/p)\le\sum_{x\in\mathcal S} p(q/p-1)=\sum_{x\in\mathcal S} q-1\le0$。等号要求 $\forall x\in\mathcal S,\ q(x)=p(x)$ 且 $\sum_{x\in\mathcal S} q(x)=1$，故 $p=q$。</p>
+        </details>
+      </li>
+      <li>
+        <p>设 $X$ 均匀取 4 个值，由观测 $Y$ 构造估计 $\hat X(Y)$ 的错误率为 $P_e=0.05$。用 Fano 不等式给出 $H(X|Y)$ 的上界。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$|\mathcal X|=4$，$H(X)=2$ bit。
+          $$H(X|Y)\le h(0.05)+0.05\log_2 3\approx0.2864+0.0792\approx0.366\ \text{bit}$$
+          所以观测 $Y$ 至少提供了 $2-0.366=1.634$ bit 的信息。</p>
+        </details>
+      </li>
+      <li>
+        <p>求在约束 $\mathbb E[X]=2$、$X\in\{1,2,3,\dots\}$ 下的最大熵分布，并算出它的熵。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>几何分布 $p(k)=(1-q)q^{k-1}$，均值 $1/(1-q)=2$ 得 $q=1/2$，即 $p(k)=2^{-k}$。其熵为
+          $$H=\sum_{k\ge1}2^{-k}\log_2 2^{k}=\sum_{k\ge1}k\,2^{-k}=2\ \text{bit}$$
+          （用 $\sum_{k\ge1} k/2^k=2$）。注意到 $\log|\mathcal X|=\infty$，无约束上界在这里没有意义，均值约束把熵压到了 2 bit。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

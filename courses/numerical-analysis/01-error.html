@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 误差与有效数字</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 01 讲</span>
+    <h1>误差与有效数字</h1>
+    <p class="subtitle">大纲里没单列这一章，但没有一张卷子绕得开。5 到 10 分，二十分钟能拿满。</p>
+
+    <div class="lead">
+      <b>考法：</b>填空或第一道小题。给一个近似值问「有几位有效数字」，或者给有效数字位数反求误差限，或者问「怎么避免误差」。
+      <b>投入：</b>二十分钟。这是全课唯一一块零基础当天就能拿满的分。
+    </div>
+
+    <h2>一、要背的东西</h2>
+
+    <div class="recall">
+      <p>设真值 $x$，近似值 $x^*$。</p>
+      $$\text{绝对误差}\quad e=x^*-x,\qquad \text{误差限}\quad |e|\le\varepsilon$$
+      $$\text{相对误差}\quad e_r=\frac{e}{x}\approx\frac{e}{x^*},\qquad
+        \text{相对误差限}\quad \varepsilon_r=\frac{\varepsilon}{|x^*|}$$
+      <p style="margin-top:-.2em">若 $x^*=\pm\,0.a_1a_2\cdots\times10^{m}$（$a_1\neq0$），且</p>
+      $$\bigl|x-x^*\bigr|\le\frac12\times10^{m-n}$$
+      <p style="margin-top:-.2em">则称 $x^*$ 有 <strong>$n$ 位有效数字</strong>。</p>
+      $$\text{函数值误差}\quad \varepsilon\bigl(f(x^*)\bigr)\approx\bigl|f'(x^*)\bigr|\cdot\varepsilon(x^*)$$
+    </div>
+
+    <h2>二、为什么整门课从误差开始</h2>
+
+    <p>数值分析里所有算法都在回答同一个问题：</p>
+
+    <blockquote style="margin:1.2em 0;padding:2px 0 2px 16px;border-left:3px solid var(--line);color:#5a5142;font-family:var(--serif);font-size:17px">
+      我用一个近似方法算出来的数，离真值差多远？这个差会不会被算法放大？
+    </blockquote>
+
+    <p>所以「误差」是这门课的通用货币。后面每一讲里的余项、截断误差、收敛阶，本质上都是同一个东西换了名字。</p>
+
+    <h2>三、绝对误差与相对误差</h2>
+
+    <p><strong>绝对误差</strong> $e=x^*-x$ 有量纲。说「差了 $0.01$」时你无法判断好坏：桥梁差一厘米没问题，芯片差一厘米是灾难。</p>
+
+    <p><strong>相对误差</strong> $e_r=e/x$ 无量纲，衡量的是「差的比例」。真值 $x$ 未知，实际用 $e_r\approx e/x^*$ 代替。</p>
+
+    <p><strong>误差限</strong>是真实误差的上界。注意它是<strong>往上取</strong>的：算出 $0.00037$，误差限写 $0.0004$ 或 $0.0005$，不能写 $0.0003$。</p>
+
+    <h2>四、有效数字</h2>
+
+    <h3>定义怎么读</h3>
+
+    <p>先把近似值写成科学计数法，小数点紧跟在第一位非零数字之后：</p>
+
+    $$3.1416=0.31416\times10^{1}\;\Rightarrow\;m=1,\qquad
+      0.0314=0.314\times10^{-1}\;\Rightarrow\;m=-1$$
+
+    <p>然后看误差有没有超过「半个末位」：</p>
+
+    $$\bigl|x-x^*\bigr|\le\frac12\times10^{m-n}$$
+
+    <p>满足就说明 $x^*$ 至少有 $n$ 位有效数字。</p>
+
+    <h3>那个 $\tfrac12$ 是哪来的</h3>
+
+    <p>第 $n$ 位是「最后一位还信得过的数字」。四舍五入保留到这一位时，它最多差半个末位单位，也就是 $\tfrac12\times10^{m-n}$。所以这个判据的意思是：<strong>误差还没大到能把第 $n$ 位改掉</strong>。</p>
+
+    <h3>判定四步</h3>
+
+    <ol class="steps">
+      <li>算 $\bigl|x-x^*\bigr|$，真值减近似值取绝对值</li>
+      <li>把 $x^*$ 写成 $0.a_1a_2\cdots\times10^m$，读出 $m$</li>
+      <li>让 $n$ 从 $1$ 往上试，找<strong>最大</strong>的 $n$ 使 $\tfrac12\times10^{m-n}\ge\bigl|x-x^*\bigr|$</li>
+      <li>这个 $n$ 就是有效数字位数</li>
+    </ol>
+
+    <h3>例题：$\pi\approx3.1416$ 有几位有效数字</h3>
+
+    $$\bigl|\pi-3.1416\bigr|=\bigl|3.14159265\cdots-3.1416\bigr|=0.00000734\cdots$$
+
+    <p>又 $3.1416=0.31416\times10^{1}$，故 $m=1$。逐个试 $n$：</p>
+
+    <table>
+      <thead><tr><th>$n$</th><th>$\tfrac12\times10^{1-n}$</th><th>与 $0.00000734$ 比较</th></tr></thead>
+      <tbody>
+        <tr><td class="num">5</td><td class="num">$0.5\times10^{-4}=0.00005$</td><td>不小于，成立 ✓</td></tr>
+        <tr><td class="num">6</td><td class="num">$0.5\times10^{-5}=0.000005$</td><td>小于，不成立 ✗</td></tr>
+      </tbody>
+    </table>
+
+    <p>所以 $3.1416$ 有 <strong>5 位有效数字</strong>：$3$、$1$、$4$、$1$、$6$ 全都可信。</p>
+
+    <h3>考试更常见的反向问法</h3>
+
+    <p>题目说「$x^*$ 有 4 位有效数字」，这句话<strong>就是</strong>一个已知条件：</p>
+
+    $$\bigl|x-x^*\bigr|\le\frac12\times10^{m-4}$$
+
+    <p>直接当不等式用，不用再推。</p>
+
+    <h2>五、有效数字与相对误差限</h2>
+
+    <p>常考结论：若 $x^*$ 有 $n$ 位有效数字，则</p>
+
+    $$\varepsilon_r\le\frac{0.5\times10^{1-n}}{a_1}$$
+
+    <p>其中 $a_1$ 是首位非零数字。验证上题：$n=5$，$a_1=3$，</p>
+
+    $$\varepsilon_r\le\frac{0.5\times10^{-4}}{3}\approx1.67\times10^{-5},
+      \qquad\text{实际 }\varepsilon_r=\frac{0.00000734}{3.1416}\approx2.34\times10^{-6}\;\checkmark$$
+
+    <p>记法只有一个：<strong>有效数字每多一位，相对误差限缩小十倍。</strong></p>
+
+    <h2>六、误差的传播</h2>
+
+    <p><strong>加减法，误差限相加：</strong></p>
+
+    $$\varepsilon(x\pm y)=\varepsilon(x)+\varepsilon(y)$$
+
+    <p><strong>乘除法，相对误差限相加：</strong></p>
+
+    $$\varepsilon_r(xy)\approx\varepsilon_r(x)+\varepsilon_r(y),\qquad
+      \varepsilon_r\!\left(\frac xy\right)\approx\varepsilon_r(x)+\varepsilon_r(y)$$
+
+    <p><strong>函数值：</strong></p>
+
+    $$\varepsilon\bigl(f(x^*)\bigr)\approx\bigl|f'(x^*)\bigr|\cdot\varepsilon(x^*)$$
+
+    <p>这就是「函数值问题的条件数」的来源：$|f'|$ 越大，输入的小误差被放大得越厉害。</p>
+
+    <h2>七、条件数与病态问题</h2>
+
+    $$\text{函数条件数}\quad \operatorname{cond}=\Bigl|\frac{x\,f'(x)}{f(x)}\Bigr|,
+      \qquad \text{矩阵条件数}\quad \operatorname{cond}(A)=\|A\|\cdot\|A^{-1}\|$$
+
+    <ul>
+      <li>条件数<strong>小</strong>：良态，输入的相对误差和输出的相对误差差不多</li>
+      <li>条件数<strong>大</strong>：病态，输入错一点点，结果错得离谱</li>
+    </ul>
+
+    <p>经典病态例子是 Hilbert 矩阵：$\operatorname{cond}(H_3)\approx748$，$\operatorname{cond}(H_{10})\approx10^{13}$ —— 十阶就基本没法算了。考试一般只考「什么是病态、怎么判断」，不会让你算 Hilbert 的条件数。</p>
+
+    <div class="note key">
+      <span class="h">一句话答法</span>
+      条件数刻画的是<strong>问题本身</strong>对扰动有多敏感，它反映问题难不难，不反映算法好不好。病态问题换什么算法都算不准。
+    </div>
+
+    <h2>八、避免误差危害的四条原则</h2>
+
+    <p>这是第 1 章唯一会考简答的地方，背下来：</p>
+
+    <ol class="steps">
+      <li>避免两个相近数相减 —— 有效数字会被大量抵消</li>
+      <li>避免绝对值很小的数作除数 —— 误差被放大</li>
+      <li>防止大数「吃掉」小数 —— 小量加到大量上就没了</li>
+      <li>减少运算次数 —— 用秦九韶算法</li>
+    </ol>
+
+    <h3>相近数相减的例子</h3>
+
+    <p>$\sqrt{x+1}-\sqrt{x}$ 在 $x$ 很大时几乎为 $0$，直接算会丢光有效数字。分子分母同乘共轭，把减法变成加法：</p>
+
+    $$\sqrt{x+1}-\sqrt{x}=\frac{1}{\sqrt{x+1}+\sqrt{x}}$$
+
+    <p>分母是两个同号大数相加，不抵消，稳定性立刻恢复。</p>
+
+    <h3>秦九韶（Horner）算法</h3>
+
+    <p>对多项式 $P(x)=a_nx^n+a_{n-1}x^{n-1}+\cdots+a_1x+a_0$，从最高次开始层层「乘 $x$ 加下一个系数」：</p>
+
+    $$b_n=a_n,\qquad b_k=b_{k+1}\,x+a_k\;\;(k=n-1,\dots,0),\qquad P(x)=b_0$$
+
+    <p>乘法次数从 $\tfrac{n(n+1)}2$ 降到 $n$。</p>
+
+    <p><strong>例：</strong>$P(x)=2x^3-3x^2+x-5$，求 $P(2)$。</p>
+
+    <table>
+      <thead><tr><th>步骤</th><th>计算</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>$b_3$</td><td>$2$</td><td class="num">2</td></tr>
+        <tr><td>$b_2$</td><td>$2\times2+(-3)$</td><td class="num">1</td></tr>
+        <tr><td>$b_1$</td><td>$1\times2+1$</td><td class="num">3</td></tr>
+        <tr><td>$b_0$</td><td>$3\times2+(-5)$</td><td class="num">1</td></tr>
+      </tbody>
+    </table>
+
+    <p>$P(2)=1$。直接代入验算：$2\cdot8-3\cdot4+2-5=16-12+2-5=1$ ✓</p>
+
+    <h2>九、常见坑</h2>
+
+    <ul>
+      <li><strong>$m$ 读错。</strong>$0.0314$ 的 $m$ 是 $-1$ 不是 $0$。判断依据：化成 $0.a_1a_2\cdots\times10^m$ 后，小数点紧跟在第一位非零数字之后。</li>
+      <li><strong>只试了一个 $n$。</strong>要找「满足条件的最大 $n$」，试到不满足为止。</li>
+      <li><strong>误差限往下取。</strong>$0.00037$ 的误差限写 $0.0004$，不是 $0.0003$。</li>
+      <li><strong>相对误差除以 $x$。</strong>真值不知道，只能除以 $|x^*|$。</li>
+      <li><strong>把「有效数字」当成「小数点后几位」。</strong>$3.1416$ 有 5 位有效数字，小数点后只有 4 位。</li>
+    </ul>
+
+    <h2>十、自测</h2>
+
+    <ol class="steps">
+      <li>$e=2.718281828\cdots$，取 $x^*=2.72$，问有几位有效数字？相对误差限是多少？</li>
+      <li>用 $0.333$ 近似 $\tfrac13$，问有几位有效数字？</li>
+      <li>用秦九韶算法计算 $P(x)=x^4-2x^3+3x-1$ 在 $x=2$ 处的值，写出每一步的 $b_k$。</li>
+      <li>解释为什么 $\sqrt{x+1}-\sqrt{x}$ 在 $x=10^6$ 时直接计算不可靠，并给出改进公式。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> $\bigl|2.718281828-2.72\bigr|=0.001718$；又 $2.72=0.272\times10^{1}$，$m=1$。</p>
+      <p>$n=3$ 时 $\tfrac12\times10^{1-3}=0.005\ge0.001718$ ✓；$n=4$ 时 $\tfrac12\times10^{-3}=0.0005&lt;0.001718$ ✗。</p>
+      <p>所以有 <strong>3 位有效数字</strong>。相对误差限 $\varepsilon_r\le\dfrac{0.5\times10^{-2}}{2}=0.0025$，实际 $\varepsilon_r=\dfrac{0.005}{2.72}\approx1.84\times10^{-3}$ ✓</p>
+
+      <p><strong>2.</strong> $\bigl|\tfrac13-0.333\bigr|=0.000333\cdots$；$0.333=0.333\times10^{0}$，$m=0$。</p>
+      <p>$n=3$ 时 $\tfrac12\times10^{-3}=0.0005\ge0.000333$ ✓；$n=4$ 时 $0.00005&lt;0.000333$ ✗。所以 <strong>3 位有效数字</strong>。</p>
+
+      <p><strong>3.</strong> $P(x)=x^4-2x^3+0\cdot x^2+3x-1$，系数依次为 $1,-2,0,3,-1$。</p>
+      <table>
+        <thead><tr><th>$k$</th><th>计算</th><th>$b_k$</th></tr></thead>
+        <tbody>
+          <tr><td>4</td><td>$1$</td><td class="num">1</td></tr>
+          <tr><td>3</td><td>$1\times2+(-2)$</td><td class="num">0</td></tr>
+          <tr><td>2</td><td>$0\times2+0$</td><td class="num">0</td></tr>
+          <tr><td>1</td><td>$0\times2+3$</td><td class="num">3</td></tr>
+          <tr><td>0</td><td>$3\times2+(-1)$</td><td class="num">5</td></tr>
+        </tbody>
+      </table>
+      <p>$P(2)=5$。验算：$16-16+0+6-1=5$ ✓</p>
+
+      <p><strong>4.</strong> $x=10^6$ 时 $\sqrt{x+1}\approx1000.0005$，$\sqrt{x}=1000$，两者相减只剩 $0.0005$，而两个数本身要占七八位有效数字，相减后有效数字几乎全部抵消（灾难性抵消）。改用</p>
+      $$\sqrt{x+1}-\sqrt{x}=\frac{1}{\sqrt{x+1}+\sqrt{x}}\approx\frac{1}{2000}=0.0005$$
+      <p>分母是同号大数相加，不抵消，结果稳定。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

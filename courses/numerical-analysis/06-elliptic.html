@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 椭圆型方程差分法</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 06 讲</span>
+    <h1>椭圆型方程的五点差分法</h1>
+    <p class="subtitle">核心思路极清晰：把区域切成网格，用第 04 讲的二阶中心差分把偏微分方程变成线性方程组，再交给第 05 讲的迭代法求解。</p>
+
+    <div class="lead">
+      <b>考法：</b>推导五点差分格式并求截断误差阶；给一个 Poisson / Laplace 方程和边界条件，列内点差分方程组（或进一步用 G-S 迭代求解）；用虚拟节点法处理第二类（Neumann）边界条件；说明差分矩阵的性质及为何用迭代法。<br>
+      <b>怎么读这一讲：</b>这讲正好把前两讲串起来——用第 04 讲的差分公式离散方程，用第 05 讲的迭代法解矩阵方程。
+    </div>
+
+    <h2>一、椭圆型方程描述什么问题</h2>
+
+    <p>偏微分方程（PDE）算的是一个<strong>场</strong>：区域 $\Omega$ 里每个点 $(x,y)$ 都有一个未知量 $u(x,y)$。以一块二维金属板的<strong>稳态温度分布</strong>为例：四条边界保持给定温度，经过足够长时间后板内温度不再随时间变化，此时 $u(x,y)$ 满足：</p>
+
+    $$-\Bigl(\frac{\partial^2 u}{\partial x^2}+\frac{\partial^2 u}{\partial y^2}\Bigr)=f(x,y),\qquad (x,y)\in\Omega$$
+
+    <p>当板内没有热源（$f=0$）时称为 <strong>Laplace 方程</strong>；有热源（$f\neq 0$）时称为 <strong>Poisson 方程</strong>。静电势、弹性薄膜平衡等稳态问题都归结到这个方程。</p>
+
+    <p>先把三类常见二阶偏微分方程分清——它们需要的定解条件直接决定了求解方式：</p>
+
+    <table>
+      <thead><tr><th style="width:90px">类型</th><th>代表方程</th><th>物理背景</th><th>需要的条件</th><th>数值求解方式</th></tr></thead>
+      <tbody>
+        <tr><td><strong>椭圆型</strong></td><td>$-\Delta u=f$</td><td>稳态平衡（无时间）</td><td>仅需<strong>整条边界</strong>条件</td><td>所有内点联立成线性方程组 $Ax=b$</td></tr>
+        <tr><td><strong>抛物型</strong></td><td>$u_t=a u_{xx}$</td><td>热传导、扩散</td><td>初值 + 边界条件</td><td>沿时间层一步步往前推</td></tr>
+        <tr><td><strong>双曲型</strong></td><td>$u_{tt}=c^2 u_{xx}$</td><td>波动、振动</td><td>初值 + 边界条件</td><td>沿时间层一步步往前推</td></tr>
+      </tbody>
+    </table>
+
+    <p>因为椭圆型方程描述的是「已经达到平衡的状态」，没有时间方向可推进，任何一点的值都同时受整条边界影响，所以只能把所有内点的方程<strong>联立起来一起解</strong>。</p>
+
+    <h2>二、五点差分格式：从直觉到 Taylor 推导</h2>
+
+    <h3>1. 物理直觉：每一点约等于四个邻居的平均</h3>
+
+    <p>满足 Laplace 方程 $u_{xx}+u_{yy}=0$ 的函数（调和函数）有一条经典性质：区域内任意一点的值，等于以它为圆心的圆周上所有点值的平均。搬到正方形网格上，最自然的离散版本就是：</p>
+
+    $$u_{i,j} \approx \frac{u_{i+1,j}+u_{i-1,j}+u_{i,j+1}+u_{i,j-1}}{4}$$
+
+    <p>两边乘 $4$ 移项，立刻得到 $4u_{i,j}-u_{i+1,j}-u_{i-1,j}-u_{i,j+1}-u_{i,j-1}=0$。有热源 $f$ 时，右端多出本地热源贡献 $h^2 f_{i,j}$。</p>
+
+    <h3>2. 严格推导与截断误差阶（考试推导题模板）</h3>
+
+    <p>固定点 $(x,y)$，在 $x$ 方向写出第 04 讲用过的两式 Taylor 展开：</p>
+
+    $$u(x+h,y) = u + h u_x + \frac{h^2}{2}u_{xx} + \frac{h^3}{6}u_{xxx} + \frac{h^4}{24}u_{xxxx} + \cdots$$
+
+    $$u(x-h,y) = u - h u_x + \frac{h^2}{2}u_{xx} - \frac{h^3}{6}u_{xxx} + \frac{h^4}{24}u_{xxxx} + \cdots$$
+
+    <p>两式相加，奇次项全部抵消：</p>
+
+    $$u(x+h,y)+u(x-h,y) = 2u + h^2 u_{xx} + \frac{h^4}{12}u_{xxxx} + O(h^6)$$
+
+    <p>解出二阶偏导数：</p>
+
+    $$u_{xx}(x,y) = \frac{u(x+h,y)-2u(x,y)+u(x-h,y)}{h^2} - \frac{h^2}{12}u_{xxxx} + O(h^4)$$
+
+    <p>对 $y$ 方向做完全相同的展开得到 $u_{yy}$。两式相加并取负号，代入 $-(u_{xx}+u_{yy})=f$：</p>
+
+    $$\frac{4u_{i,j}-u_{i+1,j}-u_{i-1,j}-u_{i,j+1}-u_{i,j-1}}{h^2} = f_{i,j} + O(h^2)$$
+
+    <p>两边同乘 $h^2$，就是手算时最常用的<strong>五点差分格式</strong>：</p>
+
+    $$4u_{i,j} - u_{i+1,j} - u_{i-1,j} - u_{i,j+1} - u_{i,j-1} = h^2 f_{i,j}$$
+
+    <p><strong>局部截断误差为 $O(h^2)$</strong>（具体主项为 $-\dfrac{h^2}{12}(u_{xxxx}+u_{yyyy})$）。</p>
+
+    <figure>
+      <svg viewBox="0 0 480 385" width="480" role="img" aria-label="五点差分模板">
+        <g stroke="#ded4c5" stroke-width="1">
+          <line x1="240" y1="150" x2="240" y2="100"/>
+          <line x1="240" y1="230" x2="240" y2="280"/>
+          <line x1="110" y1="190" x2="190" y2="190"/>
+          <line x1="290" y1="190" x2="370" y2="190"/>
+        </g>
+        <g fill="#fff" stroke="#c9bfae" stroke-width="1.4">
+          <rect x="205" y="40"  width="70" height="60" rx="7"/>
+          <rect x="205" y="280" width="70" height="60" rx="7"/>
+          <rect x="40"  y="160" width="70" height="60" rx="7"/>
+          <rect x="370" y="160" width="70" height="60" rx="7"/>
+        </g>
+        <rect x="190" y="150" width="100" height="80" rx="10" fill="#f6e1d8" stroke="#9c3f25" stroke-width="1.8"/>
+        <text x="240" y="200" text-anchor="middle" font-size="26" fill="#9c3f25" font-family="Songti SC, serif">4</text>
+        <text x="240" y="78"  text-anchor="middle" font-size="19" fill="#2b4a6f">−1</text>
+        <text x="240" y="318" text-anchor="middle" font-size="19" fill="#2b4a6f">−1</text>
+        <text x="75"  y="198" text-anchor="middle" font-size="19" fill="#2b4a6f">−1</text>
+        <text x="405" y="198" text-anchor="middle" font-size="19" fill="#2b4a6f">−1</text>
+        <g font-size="12.5" fill="#6f6659" text-anchor="middle">
+          <text x="240" y="26">上  u(i+1, j)</text>
+          <text x="240" y="366">下  u(i−1, j)</text>
+          <text x="75"  y="244">左  u(i, j−1)</text>
+          <text x="405" y="244">右  u(i, j+1)</text>
+        </g>
+      </svg>
+      <figcaption>五点差分模板（下标约定：第 1 个下标 $i$ 沿 $y$ 轴向上递增，第 2 个下标 $j$ 沿 $x$ 轴向右递增）。中心系数为 $4$，上下左右四个邻居系数均为 $-1$。</figcaption>
+    </figure>
+
+    <div class="note key">
+      <span class="h">推导题踩分点（5 步写全）</span>
+      ① 写 $x$ 方向 $u(x\pm h,y)$ 的 Taylor 展开到四阶项；② 两式相加消去奇次项；③ 解出 $u_{xx}$ 并写明 $O(h^2)$；④ 同理写出 $u_{yy}$；⑤ 代入 $-(u_{xx}+u_{yy})=f$ 整理得五点格式，指出截断误差阶为 $O(h^2)$。
+    </div>
+
+    <h2>三、完整手算例题：从网格到方程组再到求解</h2>
+
+    <p>求解单位正方形 $\Omega=(0,1)^2$ 上的 Laplace 边值问题（取步长 $h=\dfrac13$）：</p>
+
+    $$-u_{xx}-u_{yy}=0,\qquad (x,y)\in(0,1)^2$$
+    $$u(0,y)=u(1,y)=u(x,0)=0,\qquad u(x,1)=x$$
+
+    <figure>
+      <img src="figs/pde-setup.svg" alt="例题的网格与内点编号">
+      <figcaption>步长 $h=\tfrac13$ 将 $[0,1]^2$ 划分为 $3\times 3$ 网格，产生 $2\times 2=4$ 个待求内点。顶边 $y=1$ 上 $u=x$，其余三边均为 $0$。</figcaption>
+    </figure>
+
+    <h3>第 1 步：统一网格编号与边界值</h3>
+
+    <p>按图中编号约定，<strong>第 1 个下标 $i$ 对应 $y_i=ih$（自下而上），第 2 个下标 $j$ 对应 $x_j=jh$（自左而右）</strong>：</p>
+
+    $$u_{11}=u\Bigl(\frac13,\frac13\Bigr),\quad u_{12}=u\Bigl(\frac23,\frac13\Bigr),\quad
+      u_{21}=u\Bigl(\frac13,\frac23\Bigr),\quad u_{22}=u\Bigl(\frac23,\frac23\Bigr)$$
+
+    <p><em>提示：</em>无论考试习惯把 $x$ 写前还是 $y$ 写前，列方程前一定先画草图标好 4 个点的位置和下标，整题前后一致就不会乱。</p>
+
+    <p>边界上已知值：底边（$i=0$）、左边（$j=0$）、右边（$j=3$）全为 $0$；顶边（$i=3$）按 $u=x$ 取值：</p>
+
+    $$u_{31}=\frac13,\qquad u_{32}=\frac23$$
+
+    <h3>第 2 步：对每个内点套五点格式</h3>
+
+    <p>这里 $f=0$，每个内点写「$4\times\text{自己}-\text{上}-\text{下}-\text{左}-\text{右}=0$」，把已知的边界值代入并移到等号右边（<strong>注意变号</strong>）：</p>
+
+    $$\text{点 }(1,1):\quad 4u_{11}-u_{21}-u_{01}-u_{10}-u_{12}=0 \;\Longrightarrow\; 4u_{11}-u_{12}-u_{21}=0 \tag{1}$$
+    $$\text{点 }(1,2):\quad 4u_{12}-u_{22}-u_{02}-u_{11}-u_{13}=0 \;\Longrightarrow\; 4u_{12}-u_{11}-u_{22}=0 \tag{2}$$
+    $$\text{点 }(2,1):\quad 4u_{21}-u_{31}-u_{11}-u_{20}-u_{22}=0 \;\Longrightarrow\; 4u_{21}-u_{11}-u_{22}=\frac13 \tag{3}$$
+    $$\text{点 }(2,2):\quad 4u_{22}-u_{32}-u_{12}-u_{21}-u_{23}=0 \;\Longrightarrow\; 4u_{22}-u_{12}-u_{21}=\frac23 \tag{4}$$
+
+    <h3>第 3 步：写成矩阵形式 $Ax=b$</h3>
+
+    <p>把四个内点按行排成向量 $x=(u_{11},u_{12},u_{21},u_{22})^{\mathsf T}$，方程组就是：</p>
+
+    $$\begin{pmatrix}
+       4 &amp; -1 &amp; -1 &amp;  0 \\
+      -1 &amp;  4 &amp;  0 &amp; -1 \\
+      -1 &amp;  0 &amp;  4 &amp; -1 \\
+       0 &amp; -1 &amp; -1 &amp;  4
+    \end{pmatrix}
+    \begin{pmatrix}u_{11}\\u_{12}\\u_{21}\\u_{22}\end{pmatrix}
+    =
+    \begin{pmatrix}0\\0\\\frac13\\\frac23\end{pmatrix}$$
+
+    <p>看一眼这个矩阵 $A$，立刻就能验证后面要考的全部性质：<strong>对称</strong>（$A=A^{\mathsf T}$）、<strong>正定</strong>、<strong>稀疏</strong>（即使扩展到 $100\times 100$ 网格，每行也最多只有 5 个非零元）。</p>
+
+    <h3>第 4 步：精确求解与自检</h3>
+
+    <p>利用方程结构的对称性，记 $S=u_{11}+u_{22}$、$T=u_{12}+u_{21}$，由 (1)–(4) 可写为：</p>
+
+    $$4u_{11}=T,\qquad 4u_{12}=S,\qquad 4u_{21}=S+\frac13,\qquad 4u_{22}=T+\frac23$$
+
+    <p>分别把 (1)+(4) 与 (2)+(3) 相加：</p>
+
+    $$\begin{cases}
+      4S = 2T + \tfrac23 \;\Longrightarrow\; T = 2S - \tfrac13 \\
+      4T = 2S + \tfrac13
+    \end{cases}$$
+
+    <p>代入消去 $T$：$4(2S-\tfrac13)=2S+\tfrac13 \Rightarrow 6S=\tfrac53 \Rightarrow S=\dfrac{5}{18}$，进而 $T=\dfrac{2}{9}$。回代立得：</p>
+
+    $$u_{11}=\frac{1}{18},\qquad u_{12}=\frac{5}{72},\qquad u_{21}=\frac{11}{72},\qquad u_{22}=\frac{2}{9}$$
+
+    <p><strong>双重自检：</strong>① 代数自检：代回 (3) 式，$4\cdot\tfrac{11}{72}-\tfrac{1}{18}-\tfrac29=\tfrac{44-4-16}{72}=\tfrac13$ ✓。② 物理自检：顶边 $u=x$ 越往右越高、越靠顶边越高，结果满足 $u_{12}&gt;u_{11}$、$u_{22}&gt;u_{21}$、$u_{21}&gt;u_{11}$、$u_{22}&gt;u_{12}$，完全符合热平衡直觉。</p>
+
+    <h2>四、差分矩阵的性质与迭代求解</h2>
+
+    <p>当步长加密到 $h=1/100$ 时，内点总数有 $(n-1)^2=99^2\approx 10^4$ 个，系数矩阵 $A$ 是约 $10^4\times 10^4$ 阶的大型稀疏矩阵。若用高斯消去，会产生大量填充、计算量 $O(N^3)$ 根本算不动；必须用第 05 讲的<strong>迭代法</strong>。</p>
+
+    <p>而且五点差分矩阵 $A$ 总是<strong>对称正定</strong>且不可约弱对角占优的，由第 05 讲的收敛定理可知：<strong>Jacobi、G-S 和 SOR（$0&lt;\omega&lt;2$）全部保证收敛</strong>。</p>
+
+    <p>仍以上题为例，把每个方程解出自己，写出 <strong>Gauss-Seidel 迭代式</strong>（初值全取 $0$）：</p>
+
+    $$u_{11}^{(k+1)}=\frac{u_{12}^{(k)}+u_{21}^{(k)}}{4},\qquad
+      u_{12}^{(k+1)}=\frac{u_{11}^{(k+1)}+u_{22}^{(k)}}{4}$$
+    $$u_{21}^{(k+1)}=\frac{u_{11}^{(k+1)}+u_{22}^{(k)}+\tfrac13}{4},\qquad
+      u_{22}^{(k+1)}=\frac{u_{12}^{(k+1)}+u_{21}^{(k+1)}+\tfrac23}{4}$$
+
+    <table>
+      <thead><tr><th>轮次</th><th class="num">$u_{11}$</th><th class="num">$u_{12}$</th><th class="num">$u_{21}$</th><th class="num">$u_{22}$</th></tr></thead>
+      <tbody>
+        <tr><td>第 1 轮</td><td class="num">$0$</td><td class="num">$0$</td><td class="num">$\tfrac{1}{12}\approx 0.0833$</td><td class="num">$\tfrac{3}{16}=0.1875$</td></tr>
+        <tr><td>第 2 轮</td><td class="num">$\tfrac{1}{48}\approx 0.0208$</td><td class="num">$\tfrac{5}{96}\approx 0.0521$</td><td class="num">$\tfrac{13}{96}\approx 0.1354$</td><td class="num">$\tfrac{41}{192}\approx 0.2135$</td></tr>
+        <tr><td>第 3 轮</td><td class="num">$\tfrac{3}{64}\approx 0.0469$</td><td class="num">$\tfrac{25}{384}\approx 0.0651$</td><td class="num">$\tfrac{19}{128}\approx 0.1484$</td><td class="num">$\tfrac{169}{768}\approx 0.2201$</td></tr>
+        <tr><td>精确解</td><td class="num">$\tfrac{1}{18}\approx 0.0556$</td><td class="num">$\tfrac{5}{72}\approx 0.0694$</td><td class="num">$\tfrac{11}{72}\approx 0.1528$</td><td class="num">$\tfrac{2}{9}\approx 0.2222$</td></tr>
+      </tbody>
+    </table>
+
+    <h2>五、其他边界条件：虚拟节点法</h2>
+
+    <p>前面处理的都是第一类（Dirichlet）边界：边界上直接给出函数值 $u=g$。考试常考的变形是<strong>第二类（Neumann）边界</strong>，即边界上给出法向导数，此时边界点本身也是未知量。</p>
+
+    <h3>怎么用虚拟节点保持 $O(h^2)$ 精度</h3>
+
+    <p>以左边界 $x=0$（即列号 $j=0$）给出条件 $\dfrac{\partial u}{\partial x}(0,y)=\varphi(y)$ 为例：</p>
+
+    <ol class="steps">
+      <li><strong>在网格外引入虚拟点 $(i,-1)$</strong>，用中心差分近似边界处的导数（保持 $O(h^2)$ 精度，不用低阶的向前差分）：
+        $$\frac{u_{i,1}-u_{i,-1}}{2h} = \varphi_i \;\Longrightarrow\; u_{i,-1} = u_{i,1} - 2h\varphi_i$$
+      </li>
+      <li><strong>把五点格式写到边界点 $(i,0)$ 上：</strong>
+        $$4u_{i,0} - u_{i+1,0} - u_{i-1,0} - u_{i,1} - u_{i,-1} = h^2 f_{i,0}$$
+      </li>
+      <li><strong>代入消去虚拟点 $u_{i,-1}$</strong>，得到不含虚拟点的边界点差分方程：
+        $$4u_{i,0} - u_{i+1,0} - u_{i-1,0} - 2u_{i,1} = h^2 f_{i,0} - 2h\varphi_i$$
+      </li>
+    </ol>
+
+    <p>特别地，当左边界是绝热边界（$\varphi_i=0$，即 $u_x=0$）时，$u_{i,-1}=u_{i,1}$ 相当于把内部第一列镜像翻折出去，方程简化为 $4u_{i,0}-u_{i+1,0}-u_{i-1,0}-2u_{i,1}=h^2 f_{i,0}$。</p>
+
+    <p><strong>第三类（Robin）边界</strong> $\alpha u+\beta\dfrac{\partial u}{\partial n}=c$ 完全同理：用中心差分把法向导数写成虚拟点，解出虚拟点后代回边界点的五点格式消去即可。</p>
+
+    <h2>六、收敛性一句话（Lax 等价定理）</h2>
+
+    <p>对适定的线性偏微分方程，差分格式满足 <strong>相容 + 稳定 $\Longleftrightarrow$ 收敛</strong>（Lax 等价定理）。五点格式的局部截断误差为 $O(h^2)$（相容），且满足离散极值原理（稳定），因此数值解以 $O(h^2)$ 阶收敛到真解。简答题把这三句话写清楚即可拿满分。</p>
+
+    <h2>七、本讲公式总览</h2>
+
+    <div class="recall">
+      <h4>Poisson 模型与五点格式</h4>
+      $$-u_{xx}-u_{yy}=f(x,y),\;\;(x,y)\in\Omega;\qquad u=g,\;\;(x,y)\in\partial\Omega$$
+      $$\frac{4u_{i,j}-u_{i+1,j}-u_{i-1,j}-u_{i,j+1}-u_{i,j-1}}{h^2}=f_{i,j}\qquad\bigl(\text{截断误差 }O(h^2)\bigr)$$
+      $$\text{手算整理形式：}\quad 4u_{i,j}-u_{i+1,j}-u_{i-1,j}-u_{i,j+1}-u_{i,j-1}=h^2 f_{i,j}$$
+
+      <h4>左边界 Neumann 条件（$u_x(0,y)=\varphi(y)$，虚拟节点消元后）</h4>
+      $$u_{i,-1}=u_{i,1}-2h\varphi_i \;\Longrightarrow\; 4u_{i,0}-u_{i+1,0}-u_{i-1,0}-2u_{i,1}=h^2 f_{i,0}-2h\varphi_i$$
+    </div>
+
+    <h2>八、常见坑</h2>
+
+    <ul>
+      <li><strong>边界值移到等号右边忘了变号</strong>：五点格式左端是「减四个邻居」，边界值移到右端变成「加」。</li>
+      <li><strong>右端漏乘 $h^2$</strong>：写成 $4u_{i,j}-\sum u_{\text{邻}}=h^2 f_{i,j}$，不是 $f_{i,j}$。</li>
+      <li><strong>行列下标和 $(x,y)$ 坐标混用</strong>：动笔前先写明「第 1 个下标代表 $y$ 还是 $x$」，配草图逐点对照四个邻居。</li>
+      <li><strong>数错未知数个数</strong>：$n\times n$ 网格（步长 $h=1/n$）的内点数是 $(n-1)^2$ 个；第一类边界点是已知量，但第二类边界点也是未知量。</li>
+      <li><strong>Neumann 边界用了一阶向前差分</strong>：除非题目明确要求，否则必须用中心差分加虚拟节点，才能保持整体 $O(h^2)$ 精度。</li>
+    </ul>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>求解 $-u_{xx}-u_{yy}=4$（$(x,y)\in(0,1)^2$），底边、左边、右边 $u=0$，顶边 $u(x,1)=x$。取 $h=\tfrac12$，求唯一内点 $(\tfrac12,\tfrac12)$ 的数值解。</li>
+      <li>推导一维二阶中心差分公式并说明二维五点格式的截断误差为何是 $O(h^2)$ 而不是 $O(h)$。</li>
+      <li>若方程 $-u_{xx}-u_{yy}=0$ 在左边界 $x=0$ 上满足 $u_x(0,y)=1$，网格步长为 $h$，用虚拟节点法写出左边界点 $(i,0)$ 处的差分方程。</li>
+      <li>简述五点差分格式生成的线性方程组 $Ax=b$ 具有哪三个关键矩阵性质，以及为什么不能用高斯消去法求解大规模网格问题。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> $h=\tfrac12$ 时只有一个内点 $u_{11}=u(\tfrac12,\tfrac12)$。四个边界邻居：下 $0$、左 $0$、右 $0$、上 $u(\tfrac12,1)=\tfrac12$；右端 $h^2 f=\tfrac14\times 4=1$。</p>
+      $$4u_{11}-0-0-0-\frac12 = 1 \;\Longrightarrow\; 4u_{11}=\frac32 \;\Longrightarrow\; u_{11}=\frac38=0.375$$
+
+      <p><strong>2.</strong> 将 $u(x+h)$ 与 $u(x-h)$ 分别做 Taylor 展开并相加，一阶、三阶等所有奇次导数项精确抵消，余下的首个误差项是 $\dfrac{h^4}{12}u_{xxxx}$，除以 $h^2$ 后得 $-\dfrac{h^2}{12}u_{xxxx}=O(h^2)$。二维五点格式由 $x,y$ 两个方向的二阶中心差分叠加而成，因此整体截断误差为 $O(h^2)$。</p>
+
+      <p><strong>3.</strong> 在 $(i,0)$ 处引入左外侧虚拟点 $u_{i,-1}$，用中心差分近似 $u_x(0,y_i)=1$：</p>
+      $$\frac{u_{i,1}-u_{i,-1}}{2h}=1 \;\Longrightarrow\; u_{i,-1}=u_{i,1}-2h$$
+      <p>代入点 $(i,0)$ 的五点格式 $4u_{i,0}-u_{i+1,0}-u_{i-1,0}-u_{i,1}-u_{i,-1}=0$，消去 $u_{i,-1}$ 得：</p>
+      $$4u_{i,0}-u_{i+1,0}-u_{i-1,0}-2u_{i,1}=-2h$$
+
+      <p><strong>4.</strong> 矩阵 $A$ 具有三个性质：① <strong>对称正定</strong>；② <strong>高度稀疏</strong>（每行最多 5 个非零元）；③ <strong>规模巨大</strong>（$h=1/100$ 时内点数近 $10^4$）。高斯消去复杂度为 $O(N^3)$ 且会在消元中产生大量非零填充破坏稀疏性，时间和内存都不可承受；而 G-S / SOR 迭代每步只需 $O(N)$ 运算且保持稀疏性，并由 $A$ 对称正定保证收敛。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@
     <a class="topbar-brand" href="./">Jacko John</a>
     <nav class="topbar-nav" aria-label="主导航">
       <a class="btn" href="research/">论文调研</a>
+      <a class="btn" href="courses/">课程讲义</a>
       <a class="btn" href="https://github.com/Jacko-John" target="_blank" rel="noopener noreferrer">GitHub</a>
       <button id="theme-toggle" class="btn" type="button">☾ 深色</button>
     </nav>
@@ -47,17 +48,18 @@
           </div>
         </article>
 
-        <article class="section-card section-card-planned">
+        <article class="section-card section-card-interactive">
           <div class="card-top">
-            <span class="badge badge-muted">规划中</span>
-            <span class="card-path">/more/</span>
+            <span class="badge badge-teal">持续更新</span>
+            <span class="card-path">/courses/</span>
           </div>
-          <h3>更多分类栏目</h3>
+          <h3>课程讲义与核心推导</h3>
           <p>
-            后续将陆续挂载工程笔记、工具实践与专题项目文档，各栏目独立更新、互不干扰。
+            按学科主线整理的课堂精学讲义、架构图逐框拆解与公式推导笔记，支持章节直达、双轨速通与考前速查。
           </p>
           <div class="card-footer">
-            <span class="stat-text">即将上线</span>
+            <span id="courses-stats" class="stat-text">课堂讲义 · 架构精解</span>
+            <a class="btn btn-primary" href="courses/">进入栏目 →</a>
           </div>
         </article>
       </div>
@@ -80,6 +82,18 @@
           </h3>
           <p class="recent-item-summary">
             点击进入专题综述与单篇精读索引页，支持按关键词、专题与标签检索。
+          </p>
+        </article>
+        <article class="recent-item">
+          <div class="recent-item-head">
+            <span class="badge">课程讲义</span>
+            <span class="card-path">courses/</span>
+          </div>
+          <h3 class="recent-item-title">
+            <a href="courses/">浏览课程讲义与核心推导栏目全部内容 →</a>
+          </h3>
+          <p class="recent-item-summary">
+            点击进入课程讲义总入口，支持章节直达、关键词检索与重点速通切换。
           </p>
         </article>
       </div>
@@ -144,49 +158,93 @@
           .replace(/"/g, "&quot;");
       }
 
-      /* Progressive enhancement: load live stats & recent items from research/manifest.json */
+      /* Progressive enhancement: load live stats & recent items from section manifests */
       if (window.location.protocol !== "file:" && typeof window.fetch === "function") {
-        window.fetch("research/manifest.json")
-          .then(function (resp) {
-            if (!resp.ok) throw new Error("manifest unavailable");
+        var fetchJson = function (url) {
+          return window.fetch(url).then(function (resp) {
+            if (!resp.ok) throw new Error("manifest unavailable: " + url);
             return resp.json();
-          })
-          .then(function (manifest) {
-            var statsEl = document.getElementById("research-stats");
-            if (statsEl && manifest.stats) {
-              var parts = [];
-              parts.push(manifest.stats.topics + " 个专题");
-              parts.push(manifest.stats.papers + " 篇论文");
-              statsEl.textContent = parts.join(" · ");
-            }
-
-            var updatedEl = document.getElementById("recent-updated");
-            if (updatedEl && manifest.updated_at) {
-              updatedEl.textContent = "最近更新于 " + manifest.updated_at;
-            }
-
-            var listEl = document.getElementById("recent-list");
-            if (listEl && Array.isArray(manifest.recent) && manifest.recent.length > 0) {
-              listEl.innerHTML = manifest.recent.map(function (item) {
-                var kindLabel = item.kind === "topic" ? "论文调研 · 专题" : "论文调研 · 精读";
-                var tagsHtml = (item.tags || []).map(function (tag) {
-                  return '<span class="tag">#' + esc(tag) + '</span>';
-                }).join("");
-                return '<article class="recent-item">' +
-                  '<div class="recent-item-head">' +
-                    '<span class="badge badge-teal">' + esc(kindLabel) + '</span>' +
-                    '<span class="card-path">' + esc(item.updated_at || "") + '</span>' +
-                  '</div>' +
-                  '<h3 class="recent-item-title"><a href="research/' + esc(item.href) + '">' + esc(item.title) + '</a></h3>' +
-                  (item.summary ? '<p class="recent-item-summary">' + esc(item.summary) + '</p>' : '') +
-                  (tagsHtml ? '<div class="tag-row">' + tagsHtml + '</div>' : '') +
-                '</article>';
-              }).join("");
-            }
-          })
-          .catch(function () {
-            /* Keep static fallback cleanly */
           });
+        };
+
+        Promise.allSettled([
+          fetchJson("research/manifest.json"),
+          fetchJson("courses/manifest.json")
+        ]).then(function (results) {
+          var combined = [];
+          var latestDate = "";
+
+          if (results[0].status === "fulfilled" && results[0].value) {
+            var resMan = results[0].value;
+            var resStatsEl = document.getElementById("research-stats");
+            if (resStatsEl && resMan.stats) {
+              resStatsEl.textContent = resMan.stats.topics + " 个专题 · " + resMan.stats.papers + " 篇论文";
+            }
+            if (resMan.updated_at && resMan.updated_at > latestDate) {
+              latestDate = resMan.updated_at;
+            }
+            (resMan.recent || []).forEach(function (item) {
+              combined.push({
+                badge: item.kind === "topic" ? "论文调研 · 专题" : "论文调研 · 精读",
+                badgeCls: "badge badge-teal",
+                href: "research/" + item.href,
+                title: item.title,
+                summary: item.summary,
+                updated_at: item.updated_at || "",
+                tags: item.tags || []
+              });
+            });
+          }
+
+          if (results[1].status === "fulfilled" && results[1].value) {
+            var crsMan = results[1].value;
+            var crsStatsEl = document.getElementById("courses-stats");
+            if (crsStatsEl && crsMan.stats) {
+              crsStatsEl.textContent = crsMan.stats.courses + " 门课程 · " + crsMan.stats.lectures + " 篇讲义";
+            }
+            if (crsMan.updated_at && crsMan.updated_at > latestDate) {
+              latestDate = crsMan.updated_at;
+            }
+            (crsMan.recent || []).forEach(function (item) {
+              var extra = item.lectures ? "（共 " + item.lectures + " 讲）" : "";
+              combined.push({
+                badge: "课程讲义",
+                badgeCls: "badge",
+                href: "courses/" + item.href,
+                title: item.title + extra,
+                summary: item.summary,
+                updated_at: item.updated_at || "",
+                tags: item.tags || []
+              });
+            });
+          }
+
+          var updatedEl = document.getElementById("recent-updated");
+          if (updatedEl && latestDate) {
+            updatedEl.textContent = "最近更新于 " + latestDate;
+          }
+
+          var listEl = document.getElementById("recent-list");
+          if (listEl && combined.length > 0) {
+            combined.sort(function (a, b) {
+              return b.updated_at.localeCompare(a.updated_at);
+            });
+            listEl.innerHTML = combined.slice(0, 8).map(function (item) {
+              var tagsHtml = item.tags.map(function (tag) {
+                return '<span class="tag">#' + esc(tag) + '</span>';
+              }).join("");
+              return '<article class="recent-item">' +
+                '<div class="recent-item-head">' +
+                  '<span class="' + item.badgeCls + '">' + esc(item.badge) + '</span>' +
+                  '<span class="card-path">' + esc(item.updated_at) + '</span>' +
+                '</div>' +
+                '<h3 class="recent-item-title"><a href="' + esc(item.href) + '">' + esc(item.title) + '</a></h3>' +
+                (item.summary ? '<p class="recent-item-summary">' + esc(item.summary) + '</p>' : '') +
+                (tagsHtml ? '<div class="tag-row">' + tagsHtml + '</div>' : '') +
+              '</article>';
+            }).join("");
+          }
+        });
       }
     })();
   </script>

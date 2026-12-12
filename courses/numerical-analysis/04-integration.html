@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 数值积分与数值微分</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 04 讲</span>
+    <h1>数值积分与数值微分</h1>
+    <p class="subtitle">整章围绕一件事：只用有限个函数值，怎么把定积分和导数算得又快又准。</p>
+
+    <div class="lead">
+      <b>考法：</b>判断公式的代数精度；用复合梯形 / 复合 Simpson 算积分或反求分段数 $n$；填 Romberg 外推表；用 2 点 Gauss 公式换元求积；用差商估导数并判断误差阶。<br>
+      <b>怎么读这一讲：</b>后面所有积分方法都会拿同一个基准例子 $\displaystyle\int_0^1\frac{\mathrm{d}x}{1+x}=\ln 2\approx0.693147$ 实算一遍，你可以直接看到误差如何从 $10^{-2}$ 一路压到 $10^{-5}$。
+    </div>
+
+    <h2>一、数值积分的基本想法与「代数精度」</h2>
+
+    <h3>1. 为什么不能总靠牛顿–莱布尼茨</h3>
+
+    <p>微积分里算定积分的标准做法是找原函数 $F$，再算 $F(b)-F(a)$。但在工程与科学计算中，这条路经常走不通：</p>
+
+    <ul>
+      <li><strong>原函数没有初等表达式</strong>：例如 $e^{-x^2}$、$\dfrac{\sin x}{x}$、$\sqrt{1+x^3}$，写不出闭式原函数。</li>
+      <li><strong>被积函数只有离散采样表</strong>：实验测得若干组 $(x_k, y_k)$，根本没有解析式。</li>
+      <li><strong>积分次数极多</strong>：有限元等算法要在成千上万个单元上反复积分，必须有统一的数值模板。</li>
+    </ul>
+
+    <p>这三种情况面对的是同一个约束：<strong>手里只有有限个节点 $x_0,x_1,\dots,x_n$ 上的函数值 $f(x_k)$</strong>。于是数值积分的基本想法非常直接——用这些函数值的加权和去近似积分：</p>
+
+    $$\int_a^b f(x)\,\mathrm{d}x \;\approx\; \sum_{k=0}^{n} A_k\,f(x_k)$$
+
+    <p>整章所有求积公式，区别只在于两个选择：<strong>节点 $x_k$ 取在哪</strong>，以及<strong>权重 $A_k$ 怎么配</strong>。</p>
+
+    <div class="note">
+      <span class="h">本讲符号约定</span>
+      $[a,b]$ 为积分区间，中点记作 $m=\dfrac{a+b}{2}$。<br>
+      把 $[a,b]$ 等分成 $n$ 小段时，步长 $h=\dfrac{b-a}{n}$，节点 $x_k=a+kh$（共 $n+1$ 个点），简记 $f_k=f(x_k)$。
+    </div>
+
+    <h3>2. 怎么衡量一个公式好不好：代数精度</h3>
+
+    <p>在比较各种公式之前，先立一把统一的尺子。光滑函数在局部都可以用多项式逼近，所以自然会问：<strong>一个求积公式最高能让几次多项式的积分完全算准？</strong></p>
+
+    <p><strong>定义：</strong>如果求积公式对所有次数不超过 $m$ 的多项式都精确成立（误差为 $0$），而对某个 $m+1$ 次多项式不精确，就称它的<strong>代数精度为 $m$</strong>。</p>
+
+    <p>由于定积分和加权求和都是线性的，检验代数精度不需要试遍所有多项式，只需依次代入单项式 $f(x)=1,\,x,\,x^2,\,x^3,\dots$，对比「真实积分」与「公式右端」，看从哪一次开始不相等即可。</p>
+
+    <p>同时，求积公式的误差项里往往带有高阶导数 $f^{(r)}(\xi)$。因为次数低于 $r$ 的多项式其 $r$ 阶导恒为 $0$，所以<strong>误差项含 $f^{(r)}$ 就直接意味着代数精度是 $r-1$</strong>。后面每学一个公式，我们都用这把尺子量一遍。</p>
+
+    <h2>二、三个基本单段公式：中点、梯形与 Simpson</h2>
+
+    <p>定积分的几何意义是曲线下的面积。把未知曲线换成一条经过给定节点、且容易积分的插值多项式 $P(x)$，再对 $P(x)$ 积分，就得到插值型求积公式（等距节点时称 <strong>Newton–Cotes 公式</strong>）：</p>
+
+    <ul>
+      <li>用 <strong>1 个点</strong>（中点）的函数值当作整段的高度 $\longrightarrow$ <strong>中点公式</strong></li>
+      <li>用 <strong>2 个点</strong>（两端）连成直线 $\longrightarrow$ <strong>梯形公式</strong></li>
+      <li>用 <strong>3 个点</strong>（两端 + 中点）连成抛物线 $\longrightarrow$ <strong>Simpson 公式</strong></li>
+    </ul>
+
+    <figure>
+      <img src="figs/trapezoid-bow.svg" alt="梯形公式与 Simpson 抛物线近似">
+      <figcaption>以 $f(x)=\dfrac{1}{1+x}$ 在 $[0,1]$ 上为例。左：用直线（弦）近似，面积就是一块梯形；右：改用过三点的抛物线，贴合度大幅提高，它比梯形多出的正是中间那片抛物线弓形。</figcaption>
+    </figure>
+
+    <h3>1. 中点公式（1 个点）</h3>
+
+    <p>最简单的一个公式：只取中点的高度，乘上底边长。</p>
+
+    $$M=(b-a)\,f\Bigl(\frac{a+b}{2}\Bigr)$$
+
+    <p><strong>代数精度检验</strong>（区间取 $[-1,1]$，中点 $m=0$）：</p>
+    <ul>
+      <li>$f=1$：真值 $2$，公式 $2\cdot1=2$ ✓</li>
+      <li>$f=x$：真值 $0$，公式 $2\cdot0=0$ ✓</li>
+      <li>$f=x^2$：真值 $\dfrac23$，公式 $2\cdot0^2=0$ ✗</li>
+    </ul>
+    <p>所以<strong>中点公式的代数精度也是 $1$</strong> —— 和梯形公式一样。</p>
+
+    <p><strong>误差公式：</strong>把 $f$ 在中点展开，$f(x)=f(m)+f'(m)(x-m)+\dfrac{f''(\xi_x)}{2}(x-m)^2$。两边积分，一次项因为区间对称而积掉：</p>
+
+    $$\int_a^b f(x)\,\mathrm{d}x=(b-a)f(m)+\frac{f''(\eta)}{2}\int_a^b(x-m)^2\,\mathrm{d}x
+      =(b-a)f(m)+\frac{(b-a)^3}{24}f''(\eta).$$
+
+    $$R_M=\int_a^b f\,\mathrm{d}x-M=\frac{(b-a)^3}{24}f''(\eta).$$
+
+    <p>与梯形公式的 $-\dfrac{(b-a)^3}{12}f''(\xi)$ 相比，<strong>误差只有一半，符号还相反</strong>：凸函数用梯形会高估，用中点会低估。这就是为什么「代数精度都是 1」的两个公式，实际效果差一截。</p>
+
+    <h3>2. 梯形公式（2 个点）</h3>
+
+    <p>连接端点 $(a,f(a))$ 和 $(b,f(b))$ 的直线下面积，就是上底 $f(a)$、下底 $f(b)$、高 $b-a$ 的梯形：</p>
+
+    $$T = \frac{b-a}{2}\bigl[f(a)+f(b)\bigr]$$
+
+    <p><strong>代数精度检验：</strong></p>
+    <ul>
+      <li>$f(x)=1$：真值 $b-a$，公式 $\dfrac{b-a}{2}(1+1)=b-a$ ✓</li>
+      <li>$f(x)=x$：真值 $\dfrac{b^2-a^2}{2}$，公式 $\dfrac{b-a}{2}(a+b)=\dfrac{b^2-a^2}{2}$ ✓</li>
+      <li>$f(x)=x^2$（取 $[0,1]$）：真值 $\dfrac13$，公式 $\dfrac12(0+1)=\dfrac12\neq\dfrac13$ ✗</li>
+    </ul>
+    <p>因此<strong>梯形公式的代数精度为 $1$</strong>。</p>
+
+    <p><strong>误差公式怎么来：</strong>由第 02 讲的线性插值余项，$f(x)-L_1(x)=\dfrac{f''(\xi_x)}{2}(x-a)(x-b)$。两边在 $[a,b]$ 上积分，因为 $(x-a)(x-b)$ 在区间内始终小于等于 $0$（不变号），由积分中值定理可以把 $f''$ 提到积分号外面，取区间内某一点 $\xi$：</p>
+
+    $$R_T = \int_a^b \frac{f''(\xi_x)}{2}(x-a)(x-b)\,\mathrm{d}x
+          = \frac{f''(\xi)}{2}\int_a^b (x-a)(x-b)\,\mathrm{d}x
+          = -\frac{(b-a)^3}{12}f''(\xi)$$
+
+    <p>其中用到了一个常用积分 $\displaystyle\int_a^b (x-a)(x-b)\,\mathrm{d}x=-\frac{(b-a)^3}{6}$（令 $t=x-a$，即 $\int_0^{L}(t^2-Lt)\,\mathrm{d}t=\frac{L^3}{3}-\frac{L^3}{2}=-\frac{L^3}{6}$）。误差含 $f''$，与代数精度为 $1$ 完全吻合。</p>
+
+    <h3>3. Simpson 公式（3 个点）</h3>
+
+    <p>在两端之外再加中点 $m=\dfrac{a+b}{2}$，设求积公式为 $A_0 f(a)+A_1 f(m)+A_2 f(b)$。为了算起来最省事，把区间平移到关于原点对称的 $[-H,H]$（其中半宽 $H=\dfrac{b-a}{2}$），要求公式对 $1,\,t,\,t^2$ 都精确：</p>
+
+    $$\begin{cases}
+      f=1:   &amp; A_0 + A_1 + A_2 = 2H \\[2pt]
+      f=t:   &amp; -A_0 H + A_2 H = 0 \\[2pt]
+      f=t^2: &amp; A_0 H^2 + A_2 H^2 = \dfrac{2}{3}H^3
+    \end{cases}$$
+
+    <p>由第二式得 $A_0=A_2$，代入第三式得 $A_0=A_2=\dfrac{H}{3}$，再代回第一式得 $A_1=\dfrac{4H}{3}$。把 $H=\dfrac{b-a}{2}$ 换回原区间，就得到 <strong>Simpson 公式</strong>：</p>
+
+    $$S = \frac{b-a}{6}\bigl[f(a)+4f(m)+f(b)\bigr]$$
+
+    <p>权重比例是 <strong>$1:4:1$</strong>，系数和为 $6$，恰好与分母约掉。从几何上看（对照上面的右图），它也可以拆写成「梯形面积 + $\dfrac23\times\text{底}\times\text{拱高}$」：</p>
+
+    $$S = \frac{b-a}{2}\bigl[f(a)+f(b)\bigr] + \frac{2}{3}(b-a)\Bigl[f(m)-\frac{f(a)+f(b)}{2}\Bigr]$$
+
+    <p>整理后依然是 $\dfrac{b-a}{6}\bigl[f(a)+4f(m)+f(b)\bigr]$。</p>
+
+    <div class="note key">
+      <span class="h">为什么 3 个点能达到 3 阶精度（白捡 1 阶）</span>
+      按三个条件定出的抛物线，本来只保证对二次多项式精确。但代 $f(t)=t^3$ 到对称区间 $[-H,H]$ 上：真实积分 $\int_{-H}^{H}t^3\,\mathrm{d}t=0$，而 Simpson 公式的权重左右对称，算出 $\frac{H}{3}[(-H)^3+4\cdot0+H^3]=0$，同样精确！<br>
+      推广到任意 $[a,b]$，只需把 $x^3$ 按 $(x-m)$ 展开：偶次项最高二次（已精确），奇次项积分与公式值同为 $0$。因此 <strong>Simpson 公式的代数精度是 $3$</strong>（只有 $x^4$ 才开始有误差）。
+    </div>
+
+    <p>严格积分插值余项可得 Simpson 的误差公式：</p>
+
+    $$R_S = -\frac{(b-a)^5}{2880}f^{(4)}(\eta),\qquad \eta\in(a,b)$$
+
+    <p>再把 $x^4$ 代进去确认精度停在哪一档：在 $[-1,1]$ 上真实积分是 $\dfrac25$，而公式给出
+      $\dfrac13\cdot1+\dfrac43\cdot0+\dfrac13\cdot1=\dfrac23$，不相等。所以 Simpson 精确到三次，四次就不行了，<strong>代数精度恰为 $3$</strong>。</p>
+
+    <p>误差含 $f^{(4)}$，正好对应代数精度为 $3$。</p>
+
+    <h3>4. 基准例题：中点、梯形与 Simpson 实算对比</h3>
+
+    <p>计算 $\displaystyle I=\int_0^1 \frac{\mathrm{d}x}{1+x}$（真值 $\ln 2 \approx 0.693147$）。</p>
+
+    <p>这里 $a=0,\,b=1,\,m=\tfrac12$，函数值 $f(0)=1,\,f(\tfrac12)=\tfrac23,\,f(1)=\tfrac12$：</p>
+
+    $$M = (1-0)\cdot\frac23 = \frac23 \approx 0.666667 \qquad(\text{误差 } 2.65\times10^{-2})$$
+
+    $$T = \frac{1}{2}\Bigl(1+\frac{1}{2}\Bigr) = \frac{3}{4} = 0.750000 \qquad(\text{误差 } 5.69\times10^{-2})$$
+
+    $$S = \frac{1}{6}\Bigl(1 + 4\cdot\frac{2}{3} + \frac{1}{2}\Bigr)
+        = \frac{1}{6}\cdot\frac{25}{6} = \frac{25}{36} \approx 0.694444
+        \qquad(\text{误差 } 1.30\times10^{-3})$$
+
+    <p>注意中点公式<strong>只用了 1 个点</strong>，就比用 2 个点的梯形公式准一倍 —— 差距全在那两个误差常数（$\tfrac1{24}$ 与 $\tfrac1{12}$）上。而 Simpson 仅仅多算了一个中点，误差就缩小了 40 多倍。注意手算时<strong>全程保留分数，最后一步再化小数</strong>，既快又不容易引入舍入误差。</p>
+
+    <h2>三、精度不够怎么办：三条升级路线</h2>
+
+    <p>单段公式只在区间很短或函数很平缓时够用。如果区间较长、精度要求高，不能靠把单段等距插值的次数无限拉高（会产生类似龙格现象的负权重与数值不稳定）。数值积分有三条清晰的升级路线，也是本讲后面三节的主体：</p>
+
+    <table>
+      <thead>
+        <tr><th style="width:120px">升级路线</th><th>核心想法</th><th>代表方法</th><th>精度提升方式</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>路线一：切细区间</strong></td>
+          <td>把 $[a,b]$ 等分成 $n$ 小段，每段套低次公式再相加</td>
+          <td>复合梯形、复合 Simpson</td>
+          <td>减小步长 $h$，误差分别按 $O(h^2)$、$O(h^4)$ 衰减</td>
+        </tr>
+        <tr>
+          <td><strong>路线二：外推消误差</strong></td>
+          <td>步长反复减半，把粗细两次梯形结果线性组合，消去误差主项</td>
+          <td>Romberg 求积</td>
+          <td>无需新采样即可逐列把误差从 $O(h^2)\to O(h^4)\to O(h^6)$ 消掉</td>
+        </tr>
+        <tr>
+          <td><strong>路线三：优化节点位置</strong></td>
+          <td>不再钉死等距节点，把节点坐标也作为自由参数来解</td>
+          <td>Gauss 求积</td>
+          <td>$n$ 个点有 $2n$ 个自由度，代数精度直接达到理论上限 $2n-1$</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>四、路线一：复合求积公式</h2>
+
+    <p>把 $[a,b]$ 等分成 $n$ 小段，步长 $h=\dfrac{b-a}{n}$，节点 $x_k=a+kh$（$k=0,1,\dots,n$）。</p>
+
+    <h3>1. 复合梯形公式</h3>
+
+    <p>把 $n$ 个小区间上的梯形面积相加：</p>
+
+    $$T_n = \sum_{k=0}^{n-1}\frac{h}{2}\bigl(f_k+f_{k+1}\bigr)
+          = \frac{h}{2}\Bigl[f_0 + 2\sum_{k=1}^{n-1}f_k + f_n\Bigr]$$
+
+    <p>两端点 $f_0, f_n$ 只出现 1 次，中间每个内点被左右两个相邻小区间各用 1 次，所以系数是 $2$。</p>
+
+    <p><strong>误差怎么累积：</strong>每段误差是 $-\dfrac{h^3}{12}f''(\xi_k)$，全部加起来后，由连续函数介值定理，平均值 $\dfrac1n\sum f''(\xi_k)$ 等于区间内某点 $\eta$ 处的 $f''(\eta)$：</p>
+
+    $$R_{T_n} = -\frac{h^3}{12}\sum_{k=0}^{n-1}f''(\xi_k)
+              = -\frac{h^3}{12}\cdot n\,f''(\eta)
+              = -\frac{(b-a)h^2}{12}f''(\eta) = O(h^2)$$
+
+    <p>其中 $nh=b-a$ 消掉了一个 $h$。所以复合梯形是<strong>二阶收敛</strong>：步长减半，误差约缩小到 $\dfrac14$。</p>
+
+    <h3>2. 复合 Simpson 公式（$n$ 必须为偶数）</h3>
+
+    <p>单段 Simpson 一次要跨 <strong>2 个小区间</strong>（3 个节点），所以总段数 $n$ 必须是偶数，共配成 $n/2$ 个宽度为 $2h$ 的双区间：</p>
+
+    $$S_n = \sum_{j=0}^{n/2-1}\frac{2h}{6}\bigl(f_{2j}+4f_{2j+1}+f_{2j+2}\bigr)
+          = \frac{h}{3}\Bigl[f_0 + 4\sum_{\text{奇}}f_k + 2\sum_{\text{偶}}f_k + f_n\Bigr]$$
+
+    <p>展开后一目了然：奇数下标的点是各双区间的中点，权重为 $4$；内部偶数下标的点是相邻双区间的公共端点，被算两次，权重为 $2$；首尾端点权重为 $1$，整体乘以 $\dfrac{h}{3}$。</p>
+
+    <p><strong>误差公式与分母 180 的来历：</strong>每个宽为 $2h$ 的双区间误差为 $-\dfrac{(2h)^5}{2880}f^{(4)}(\eta_j)=-\dfrac{h^5}{90}f^{(4)}(\eta_j)$，共有 $\dfrac{n}{2}=\dfrac{b-a}{2h}$ 个双区间，合并得</p>
+
+    $$R_{S_n} = -\frac{(b-a)h^4}{180}f^{(4)}(\eta) = O(h^4)$$
+
+    <p>步长减半，复合 Simpson 的误差缩小到 $\dfrac{1}{16}$。</p>
+
+    <div class="note warn">
+      <span class="h">注意区分「点数」和「段数 $n$」</span>
+      $n$ 是<strong>区间段数</strong>，不是节点个数。题目给 5 个等距点，对应 $n=4$（偶数），可以直接用复合 Simpson；给 4 个等距点则是 $n=3$（奇数），不能整段直接套复合 Simpson。
+    </div>
+
+    <h3>3. 例题一（基准对比）：$n=4$ 算 $\displaystyle\int_0^1\frac{\mathrm{d}x}{1+x}$</h3>
+
+    <p>$n=4$，步长 $h=\dfrac{1}{4}=0.25$，列出 5 个节点的函数值：</p>
+
+    <table>
+      <thead><tr><th>下标 $k$</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th></tr></thead>
+      <tbody>
+        <tr><td>$x_k$</td><td class="num">$0$</td><td class="num">$0.25$</td><td class="num">$0.5$</td><td class="num">$0.75$</td><td class="num">$1$</td></tr>
+        <tr><td>$f_k$</td><td class="num">$1$</td><td class="num">$\tfrac45$</td><td class="num">$\tfrac23$</td><td class="num">$\tfrac47$</td><td class="num">$\tfrac12$</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>复合梯形：</strong>内点 $k=1,2,3$ 乘 2：</p>
+
+    $$T_4 = \frac{1/4}{2}\Bigl[1 + 2\Bigl(\frac45+\frac23+\frac47\Bigr) + \frac12\Bigr]
+          = \frac{1}{8}\cdot\frac{1171}{210} = \frac{1171}{1680} \approx 0.697024$$
+
+    <p><strong>复合 Simpson：</strong>奇下标 $k=1,3$ 乘 4，偶下标内点 $k=2$ 乘 2：</p>
+
+    $$S_4 = \frac{1/4}{3}\Bigl[1 + 4\Bigl(\frac45+\frac47\Bigr) + 2\cdot\frac23 + \frac12\Bigr]
+          = \frac{1}{12}\cdot\frac{1747}{210} = \frac{1747}{2520} \approx 0.693254$$
+
+    <p>对照真值 $0.693147$：$T_4$ 误差 $3.88\times10^{-3}$，$S_4$ 误差只有 $1.07\times10^{-4}$。</p>
+
+    <h3>4. 例题二（反求段数 $n$）：控制误差不超过 $10^{-4}$</h3>
+
+    <p>分别用复合梯形和复合 Simpson 计算 $\displaystyle\int_0^1 e^{-x}\,\mathrm{d}x$，要求截断误差绝对值不超过 $10^{-4}$，各至少应将区间分成多少段？</p>
+
+    <p><strong>准备：</strong>$b-a=1$，$h=\dfrac1n$。对 $f(x)=e^{-x}$ 求导，有 $f''(x)=e^{-x}$、$f^{(4)}(x)=e^{-x}$，在 $[0,1]$ 上最大值均在 $x=0$ 处取到，即 $M_2=M_4=1$。</p>
+
+    <p><strong>（1）复合梯形：</strong></p>
+
+    $$|R_{T_n}| \le \frac{1\cdot (1/n)^2}{12}\cdot 1 \le 10^{-4}
+      \;\Longrightarrow\; n^2 \ge \frac{10000}{12} \approx 833.3$$
+
+    <p>因为 $28^2=784 &lt; 833.3$、$29^2=841 \ge 833.3$，所以至少取 <strong>$n=29$</strong>。</p>
+
+    <p><strong>（2）复合 Simpson：</strong></p>
+
+    $$|R_{S_n}| \le \frac{1\cdot (1/n)^4}{180}\cdot 1 \le 10^{-4}
+      \;\Longrightarrow\; n^4 \ge \frac{10000}{180} \approx 55.6$$
+
+    <p>在无计算器考场上直接试偶数幂：$2^4=16 &lt; 55.6$，$4^4=256 \ge 55.6$，且 $n$ 必须为偶数，故至少取 <strong>$n=4$</strong>。同样达到 $10^{-4}$ 精度，复合 Simpson 只需 4 段，复合梯形要 29 段。</p>
+
+    <h3>5. 例题三：$x^3$ 在 $[0,2]$ 上，为什么 Simpson 一点不差</h3>
+
+    <p>节点取 $0,\tfrac12,1,\tfrac32,2$（即 $n=4$，$h=\tfrac12$），分别用复合梯形与复合 Simpson 算 $\displaystyle I=\int_0^2 x^3\,\mathrm{d}x$。</p>
+
+    <table>
+      <thead><tr><th class="num">$k$</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th></tr></thead>
+      <tbody>
+        <tr><td>$x_k$</td><td class="num">$0$</td><td class="num">$\tfrac12$</td><td class="num">$1$</td><td class="num">$\tfrac32$</td><td class="num">$2$</td></tr>
+        <tr><td>$f_k=x_k^3$</td><td class="num">$0$</td><td class="num">$\tfrac18$</td><td class="num">$1$</td><td class="num">$\tfrac{27}{8}$</td><td class="num">$8$</td></tr>
+      </tbody>
+    </table>
+
+    $$T_4=\frac{h}{2}\Bigl[f_0+2(f_1+f_2+f_3)+f_4\Bigr]
+      =\frac14\Bigl[0+2\Bigl(\frac18+1+\frac{27}{8}\Bigr)+8\Bigr]
+      =\frac14\bigl[0+9+8\bigr]=\frac{17}{4}=4.25$$
+
+    $$S_4=\frac{h}{3}\Bigl[f_0+4(f_1+f_3)+2f_2+f_4\Bigr]
+      =\frac16\Bigl[0+4\Bigl(\frac18+\frac{27}{8}\Bigr)+2+8\Bigr]
+      =\frac16\bigl[0+14+10\bigr]=4$$
+
+    <p>精确值 $I=\left.\dfrac{x^4}{4}\right|_0^2=4$。复合梯形差 $0.25$，复合 Simpson <strong>完全相等</strong>。</p>
+
+    <p>原因一句话：$x^3$ 是三次多项式，而 Simpson 的代数精度是 $3$，所以它在<strong>每一个双区间上</strong>都精确；把 $n/2$ 个零误差加起来当然还是零。复合梯形只有一阶代数精度，每段都多算一点，累起来就是 $T-I=(b-a)h^2f''(\eta)/12=2\cdot\tfrac14\cdot6\eta/12=0.25\eta$，取 $\eta=1$ 正好得到 $0.25$ ✓</p>
+
+    <div class="note key">
+      <span class="h">看到「为什么恰好精确」就这么答</span>
+      先看被积函数的次数 $\le$ 公式的代数精度，再指出复合公式是「逐段精确、相加仍精确」。反过来，如果题目给的是 $x^4$，Simpson 就不再精确，只差在每段的 $f^{(4)}$ 项上。
+    </div>
+
+    <h2>五、路线二：Romberg 求积</h2>
+
+    <p>如果一开始不知道要分多少段，通常做法是不断把步长减半（$n=1,2,4,8,\dots$），直到相邻两次结果足够接近。Romberg 算法同时做了两件聪明事：<strong>步长减半时复用老节点的值</strong>，以及<strong>把粗细两次结果组合起来消去误差主项</strong>。</p>
+
+    <h3>1. 变步长梯形递推（不重复算老点）</h3>
+
+    <p>把 $n$ 等分加密成 $2n$ 等分时，新节点由两部分组成：原有的 $n+1$ 个老节点，以及新插入的 $n$ 个小区间中点 $x_{k+1/2}=a+(k+\tfrac12)h$。把 $T_{2n}$ 的求和按老点、新点拆开：</p>
+
+    $$T_{2n} = \frac{1}{2}T_n + \frac{h}{2}\sum_{k=0}^{n-1}f\bigl(x_{k+1/2}\bigr),
+      \qquad h=\frac{b-a}{n}$$
+
+    <div class="note warn">
+      <span class="h">这里的 $h$ 是细分之前的旧步长</span>
+      算 $T_2$ 时用 $T_1$ 的步长 $h=b-a$（乘 $\frac{b-a}{2}$）；算 $T_4$ 时用 $T_2$ 的步长 $h=\frac{b-a}{2}$（乘 $\frac{b-a}{4}$）。步长代错会让新增中点项差出一倍。
+    </div>
+
+    <h3>2. Richardson 外推：怎么把误差项消掉</h3>
+
+    <p>由 Euler–Maclaurin 展开可以证明，光滑函数的复合梯形误差只含 $h$ 的偶次幂：</p>
+
+    $$\begin{aligned}
+      T(h)   &amp;= I + c_1 h^2 + c_2 h^4 + c_3 h^6 + \cdots \qquad\text{（①）}\\
+      T(h/2) &amp;= I + c_1 \frac{h^2}{4} + c_2 \frac{h^4}{16} + c_3 \frac{h^6}{64} + \cdots \qquad\text{（②）}
+    \end{aligned}$$
+
+    <p>把<strong>第二式乘 $4$ 再减去第一式</strong>，$c_1 h^2$ 项正好抵消：</p>
+
+    $$4T(h/2)-T(h) = 3I + O(h^4)
+      \;\Longrightarrow\;
+      S_n = \frac{4T_{2n}-T_n}{3} = I + O(h^4)$$
+
+    <p>这里有一个非常漂亮且容易被忽略的事实：把 $T_n$ 和 $T_{2n}$ 展开代入 $\dfrac{4T_{2n}-T_n}{3}$，你会发现它<strong>在代数上严格等于 $2n$ 等分的复合 Simpson 公式</strong>（只是在 Romberg 记号里用下标 $n$ 表示做了 $n$ 组双区间，即 $S_n^{\text{Romberg}}=S_{2n}^{\text{复合}}$）。</p>
+
+    <p>沿着完全相同的思路继续消去 $h^4$ 项（配 $2^4=16$）和 $h^6$ 项（配 $2^6=64$）：</p>
+
+    $$C_n = \frac{16S_{2n}-S_n}{15} = I + O(h^6),\qquad
+      R_n = \frac{64C_{2n}-C_n}{63} = I + O(h^8)$$
+
+    <p>规律极好记：第 $m$ 次外推消去 $h^{2m}$ 项，系数就是 $\dfrac{4^m\cdot\text{下} - \text{上}}{4^m-1}$（即 $4/3,\,16/15,\,64/63$）。</p>
+
+    <h3>3. 基准例题：用 Romberg 表算 $\displaystyle\int_0^1\frac{\mathrm{d}x}{1+x}$</h3>
+
+    <p>依次计算 $T_1, T_2, T_4$，再向右外推出 $S$ 列和 $C$ 列（中间保留 6 位小数）：</p>
+
+    <ol class="steps">
+      <li>$T_1 = \dfrac{1}{2}\bigl[f(0)+f(1)\bigr] = \dfrac{1}{2}\bigl(1+\tfrac12\bigr) = 0.750000$</li>
+      <li>$T_2 = \dfrac{1}{2}T_1 + \dfrac{1}{2}f(\tfrac12) = 0.375000 + \dfrac{1}{2}\cdot\dfrac{2}{3} = \dfrac{17}{24} \approx 0.708333$</li>
+      <li>外推第一列：$S_1 = \dfrac{4T_2-T_1}{3} = \dfrac{4\times0.708333-0.750000}{3} \approx 0.694444$（正是前面单段 Simpson 的 $25/36$）</li>
+      <li>$T_4 = \dfrac{1}{2}T_2 + \dfrac{1}{4}\bigl[f(\tfrac14)+f(\tfrac34)\bigr] = 0.354167 + \dfrac{1}{4}\bigl(\tfrac45+\tfrac47\bigr) \approx 0.697024$</li>
+      <li>外推：$S_2 = \dfrac{4T_4-T_2}{3} \approx 0.693254$（正是前面 $n=4$ 复合 Simpson 的结果）</li>
+      <li>再外推：$C_1 = \dfrac{16S_2-S_1}{15} = \dfrac{16\times0.693254-0.694444}{15} \approx 0.693175$</li>
+    </ol>
+
+    <table>
+      <thead>
+        <tr>
+          <th class="num">段数 $n$</th>
+          <th class="num">$T$（梯形，$O(h^2)$）</th>
+          <th class="num">$S$（Simpson，$O(h^4)$）</th>
+          <th class="num">$C$（Cotes，$O(h^6)$）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="num">1</td><td class="num">$T_1 = 0.750000$</td><td></td><td></td></tr>
+        <tr><td class="num">2</td><td class="num">$T_2 = 0.708333$</td><td class="num">$S_1 = 0.694444$</td><td></td></tr>
+        <tr><td class="num">4</td><td class="num">$T_4 = 0.697024$</td><td class="num">$S_2 = 0.693254$</td><td class="num">$C_1 = 0.693175$</td></tr>
+      </tbody>
+    </table>
+
+    <p>真值为 $0.693147$。用的仍然是那 5 个节点，但多做一次加减外推得到的 $C_1$，误差已经降到 $2.74\times10^{-5}$，比同样点数的 $T_4$ 精确了 140 多倍。实际计算时若题目给了精度要求 $\varepsilon$，就按行往下算，直到对角线最新两项之差小于 $\varepsilon$ 为止。</p>
+
+    <h2>六、路线三：Gauss 求积</h2>
+
+    <h3>1. 为什么同样 2 个点，Gauss 能做到 3 阶精度</h3>
+
+    <p>梯形公式用了 2 个点，因为节点被钉死在端点 $a,b$ 上，只剩 2 个权重 $A_0,A_1$ 可调，最多满足 2 个方程（代数精度 1）。</p>
+
+    <p><strong>Gauss 的想法：把节点位置也当成未知数一起解。</strong>$n$ 个节点对应 $n$ 个位置 $x_1,\dots,x_n$ 和 $n$ 个权重 $A_1,\dots,A_n$，一共 $2n$ 个自由参数，刚好可以满足 $1,x,\dots,x^{2n-1}$ 这 $2n$ 个方程，达到最高代数精度 <strong>$2n-1$</strong>（理论上限）。</p>
+
+    <p>在标准区间 $[-1,1]$ 上推一遍 <strong>2 点 Gauss 公式</strong>：设 $\displaystyle\int_{-1}^{1}f(t)\,\mathrm{d}t \approx A_1 f(t_1) + A_2 f(t_2)$，令它对 $1,\,t,\,t^2,\,t^3$ 精确：</p>
+
+    $$\begin{cases}
+      A_1 + A_2 = 2 \\[2pt]
+      A_1 t_1 + A_2 t_2 = 0 \\[2pt]
+      A_1 t_1^2 + A_2 t_2^2 = \dfrac23 \\[4pt]
+      A_1 t_1^3 + A_2 t_2^3 = 0
+    \end{cases}$$
+
+    <p>由对称性（或联立第 2、4 式推出 $t_1^2=t_2^2$ 且 $t_1\neq t_2$），得 $t_2=-t_1$、$A_1=A_2$。代入第 1、3 式立得 $A_1=A_2=1$、$t_1=-\dfrac{1}{\sqrt3}$、$t_2=\dfrac{1}{\sqrt3}$。于是有考试最常用的两个 Gauss–Legendre 公式：</p>
+
+    $$\text{2 点（精度 3）：}\quad \int_{-1}^{1}f(t)\,\mathrm{d}t \;\approx\; f\Bigl(-\frac{1}{\sqrt3}\Bigr)+f\Bigl(\frac{1}{\sqrt3}\Bigr),\qquad \frac{1}{\sqrt3}\approx0.5774$$
+
+    $$\text{3 点（精度 5）：}\quad \int_{-1}^{1}f(t)\,\mathrm{d}t \;\approx\; \frac59 f\Bigl(-\sqrt{\tfrac35}\Bigr)+\frac89 f(0)+\frac59 f\Bigl(\sqrt{\tfrac35}\Bigr),\qquad \sqrt{\tfrac35}\approx0.7746$$
+
+    <div class="note">
+      <span class="h">与第 03 讲的联系</span>
+      $n$ 点 Gauss–Legendre 求积的节点，恰好就是第 03 讲的 $n$ 次 Legendre 多项式 $P_n(t)$ 的零点：例如 $P_2(t)=\tfrac{3t^2-1}{2}$ 的根是 $\pm\frac{1}{\sqrt3}$，$P_3(t)=\tfrac{5t^3-3t}{2}$ 的根是 $0,\,\pm\sqrt{\tfrac35}$。
+    </div>
+
+    <h3>2. 区间不是 $[-1,1]$ 时必须先换元</h3>
+
+    <p>用线性变换把 $t\in[-1,1]$ 映射到 $x\in[a,b]$：</p>
+
+    $$x = \frac{a+b}{2} + \frac{b-a}{2}t,\qquad \mathrm{d}x = \frac{b-a}{2}\,\mathrm{d}t$$
+
+    $$\int_a^b f(x)\,\mathrm{d}x = \frac{b-a}{2}\int_{-1}^{1}f\Bigl(\frac{a+b}{2}+\frac{b-a}{2}t\Bigr)\,\mathrm{d}t$$
+
+    <h3>3. 基准例题：2 点 Gauss 算 $\displaystyle\int_0^1\frac{\mathrm{d}x}{1+x}$</h3>
+
+    <p>先换元：$a=0,\,b=1$，所以 $x=\dfrac{1+t}{2}$，$\mathrm{d}x=\dfrac12\mathrm{d}t$，代入被积函数：</p>
+
+    $$\int_0^1 \frac{\mathrm{d}x}{1+x}
+      = \frac12\int_{-1}^{1}\frac{1}{1+\frac{1+t}{2}}\,\mathrm{d}t
+      = \int_{-1}^{1}\frac{1}{3+t}\,\mathrm{d}t$$
+
+    <p>直接套 2 点 Gauss 公式，用通分消掉根号（无计算器也能精确手算）：</p>
+
+    $$G_2 = \frac{1}{3-\frac{1}{\sqrt3}} + \frac{1}{3+\frac{1}{\sqrt3}}
+          = \frac{6}{9-\frac13}
+          = \frac{18}{26} = \frac{9}{13} \approx 0.692308$$
+
+    <p>误差仅 $8.39\times10^{-4}$——<strong>只算了 2 个函数值</strong>，精度就超过了 3 个点的单段 Simpson（误差 $1.30\times10^{-3}$）和 5 个点的复合梯形 $T_4$（误差 $3.88\times10^{-3}$）。</p>
+
+    <h3>4. 证明题模板：验证 2 点 Gauss 的代数精度为 3</h3>
+
+    <p>按第一节的检验流程，在 $[-1,1]$ 上逐次代入单项式：</p>
+
+    <table>
+      <thead><tr><th class="num">$f(t)$</th><th class="num">真实积分 $\int_{-1}^{1}f\,\mathrm{d}t$</th><th class="num">公式值 $f(-\frac{1}{\sqrt3})+f(\frac{1}{\sqrt3})$</th><th class="num">是否相等</th></tr></thead>
+      <tbody>
+        <tr><td class="num">$1$</td><td class="num">$2$</td><td class="num">$1+1=2$</td><td class="num">✓</td></tr>
+        <tr><td class="num">$t$</td><td class="num">$0$</td><td class="num">$-\tfrac{1}{\sqrt3}+\tfrac{1}{\sqrt3}=0$</td><td class="num">✓</td></tr>
+        <tr><td class="num">$t^2$</td><td class="num">$\tfrac23$</td><td class="num">$\tfrac13+\tfrac13=\tfrac23$</td><td class="num">✓</td></tr>
+        <tr><td class="num">$t^3$</td><td class="num">$0$</td><td class="num">$-\tfrac{1}{3\sqrt3}+\tfrac{1}{3\sqrt3}=0$</td><td class="num">✓</td></tr>
+        <tr><td class="num">$t^4$</td><td class="num">$\tfrac25$</td><td class="num">$\tfrac19+\tfrac19=\tfrac29\neq\tfrac25$</td><td class="num">✗</td></tr>
+      </tbody>
+    </table>
+
+    <p>对 $1,t,t^2,t^3$ 精确、对 $t^4$ 不精确，故代数精度为 <strong>$3$</strong>。</p>
+
+    <h3>5. 考题变体：节点只差一个符号</h3>
+
+    <p>有的题不让节点自由取，而是指定成对称形式，只留下两个未知数：</p>
+
+    $$\int_{-1}^{1}f(x)\,\mathrm{d}x\approx A\bigl[f(-t)+f(t)\bigr],\qquad 0&lt;t&lt;1.$$
+
+    <p>未知数只有 $A,t$ 两个，就代两条单项式定出来：</p>
+
+    $$f=1:\quad 2A=2\;\Longrightarrow\;A=1;\qquad
+      f=x^2:\quad 2A t^2=\frac23\;\Longrightarrow\;t^2=\frac13\;\Longrightarrow\;t=\frac{1}{\sqrt3}.$$
+
+    <p>再往下验两条：$f=x^3$ 时两边都是 $0$ ✓；$f=x^4$ 时真值 $\dfrac25$，而公式给 $2t^4=\dfrac{2}{9}$ ✗。所以代数精度为 <strong>$3$</strong>，与 2 点 Gauss 完全一致 —— 对称形式已经把另外两条方程自动满足了。</p>
+
+    <p>这套动作就是<strong>待定系数法</strong>：未知数有几个，就代几个单项式；定出系数后再多代一条，第一次不相等的那条决定精度上限。</p>
+
+    <h3>6. 全章求积公式精度总对照</h3>
+
+    <table>
+      <thead>
+        <tr><th>公式</th><th class="num">节点数</th><th class="num">代数精度</th><th>误差主项</th><th>基准例题误差</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>中点</td><td class="num">1</td><td class="num">1</td><td>$\dfrac{(b-a)^3}{24}f''(\eta)$</td><td class="num">$2.65\times10^{-2}$</td></tr>
+        <tr><td>梯形</td><td class="num">2</td><td class="num">1</td><td>$-\dfrac{(b-a)^3}{12}f''(\xi)$</td><td class="num">$5.69\times10^{-2}$</td></tr>
+        <tr><td>Simpson</td><td class="num">3</td><td class="num">3</td><td>$-\dfrac{(b-a)^5}{2880}f^{(4)}(\eta)$</td><td class="num">$1.30\times10^{-3}$</td></tr>
+        <tr><td>复合梯形（$n=4$）</td><td class="num">$n+1$（5）</td><td class="num">1</td><td>$-\dfrac{(b-a)h^2}{12}f''(\eta)$</td><td class="num">$3.88\times10^{-3}$</td></tr>
+        <tr><td>复合 Simpson（$n=4$）</td><td class="num">$n+1$（5）</td><td class="num">3</td><td>$-\dfrac{(b-a)h^4}{180}f^{(4)}(\eta)$</td><td class="num">$1.07\times10^{-4}$</td></tr>
+        <tr><td>Romberg $C_1$（$n=4$）</td><td class="num">5</td><td class="num">5</td><td>$O(h^6)$</td><td class="num">$2.74\times10^{-5}$</td></tr>
+        <tr><td>Gauss 2 点</td><td class="num">2</td><td class="num">3</td><td>$-\dfrac{(b-a)^5}{4320}f^{(4)}(\eta)$</td><td class="num">$8.39\times10^{-4}$</td></tr>
+        <tr><td>Gauss 3 点</td><td class="num">3</td><td class="num">5</td><td>$O\bigl((b-a)^7\bigr)$</td><td class="num">$2.55\times10^{-5}$</td></tr>
+      </tbody>
+    </table>
+
+    <h2>七、数值微分</h2>
+
+    <p>只有离散点值时，怎么近似 $f'(x)$ 和 $f''(x)$？所有差分公式都来自同一套工具：<strong>在 $x$ 处写 $f(x+h)$ 与 $f(x-h)$ 的 Taylor 展开，通过加减消掉不需要的导数项</strong>。</p>
+
+    <h3>1. 四个基本差分公式（一套展开全推出）</h3>
+
+    $$f(x+h) = f(x) + h f'(x) + \frac{h^2}{2}f''(x) + \frac{h^3}{6}f'''(x) + \frac{h^4}{24}f^{(4)}(x) + \cdots \tag{1}$$
+
+    $$f(x-h) = f(x) - h f'(x) + \frac{h^2}{2}f''(x) - \frac{h^3}{6}f'''(x) + \frac{h^4}{24}f^{(4)}(x) - \cdots \tag{2}$$
+
+    <ul>
+      <li><strong>向前差分（直接由 (1) 解出 $f'$）：</strong>
+        $$f'(x) = \frac{f(x+h)-f(x)}{h} - \frac{h}{2}f''(x) + \cdots \;\Longrightarrow\; O(h)$$
+      </li>
+      <li><strong>向后差分（直接由 (2) 解出 $f'$）：</strong>
+        $$f'(x) = \frac{f(x)-f(x-h)}{h} + \frac{h}{2}f''(x) + \cdots \;\Longrightarrow\; O(h)$$
+      </li>
+      <li><strong>一阶中心差分（(1) 减 (2)，偶次项全消）：</strong>
+        $$f'(x) = \frac{f(x+h)-f(x-h)}{2h} - \frac{h^2}{6}f'''(x) + \cdots \;\Longrightarrow\; O(h^2)$$
+      </li>
+      <li><strong>二阶中心差分（(1) 加 (2)，奇次项全消）：</strong>
+        $$f''(x) = \frac{f(x+h)-2f(x)+f(x-h)}{h^2} - \frac{h^2}{12}f^{(4)}(x) + \cdots \;\Longrightarrow\; O(h^2)$$
+      </li>
+    </ul>
+
+    <p>第 06 讲椭圆型方程的五点差分格式，就是把这里的二阶中心差分在 $x, y$ 两个方向各用一次。</p>
+
+    <h3>2. 边界点怎么办：三点单侧差分</h3>
+
+    <p>在区间左端点 $a$ 处，没有 $a-h$ 处的函数值，用不了中心差分；但两点向前差分只有 $O(h)$ 精度。要想在端点也达到 $O(h^2)$，就多借一个右侧点 $a+2h$，用待定系数法配出<strong>三点向前差分</strong>：</p>
+
+    $$f'(a) \approx \frac{1}{h}\bigl[A f(a) + B f(a+h) + C f(a+2h)\bigr]$$
+
+    <p>要求它对 $1,\,x,\,x^2$ 在 $a=0,\,h=1$ 处精确（导数分别为 $0,\,1,\,0$）：</p>
+
+    $$\begin{cases}
+      f=1:   &amp; A + B + C = 0 \\[2pt]
+      f=x:   &amp; B + 2C = 1 \\[2pt]
+      f=x^2: &amp; B + 4C = 0
+    \end{cases}
+      \;\Longrightarrow\; C=-\frac12,\; B=2,\; A=-\frac32$$
+
+    <p>整理得（用 Taylor 展开检验可知截断误差为 $+\dfrac{h^2}{3}f'''(\xi)=O(h^2)$）：</p>
+
+    $$f'(a) \approx \frac{-3f(a)+4f(a+h)-f(a+2h)}{2h} \qquad O(h^2)$$
+
+    <p>右端点 $b$ 把 $h$ 换成 $-h$ 即可得到三点向后差分：$\dfrac{3f(b)-4f(b-h)+f(b-2h)}{2h}$。</p>
+
+    <h3>3. 例题：对比不同差分格式的精度</h3>
+
+    <p>已知 $f(x)=e^x$ 的三点函数值表（步长 $h=0.1$）：</p>
+
+    <table>
+      <thead><tr><th>$x$</th><th class="num">0.0</th><th class="num">0.1</th><th class="num">0.2</th></tr></thead>
+      <tbody><tr><td>$f(x)$</td><td class="num">1.00000</td><td class="num">1.10517</td><td class="num">1.22140</td></tr></tbody>
+    </table>
+
+    <p>（1）估计内点 $x=0.1$ 的一阶导与二阶导（真值均为 $e^{0.1}\approx 1.10517$）：</p>
+
+    $$\text{向前差分：}\; f'(0.1)\approx\frac{1.22140-1.10517}{0.1}=1.1623 \qquad(\text{误差 }0.0571)$$
+
+    $$\text{中心差分：}\; f'(0.1)\approx\frac{1.22140-1.00000}{2\times0.1}=1.1070 \qquad(\text{误差 }0.0018)$$
+
+    $$\text{二阶差分：}\; f''(0.1)\approx\frac{1.22140-2\times1.10517+1.00000}{0.1^2}=1.1060 \qquad(\text{误差 }0.0008)$$
+
+    <p>（2）估计左端点 $x=0.0$ 的导数（真值 $e^0=1.00000$）：</p>
+
+    $$\text{三点向前：}\; f'(0.0)\approx\frac{-3\times1.00000+4\times1.10517-1.22140}{0.2}=0.9964 \qquad(\text{误差 }0.0036)$$
+
+    <p>可以看到，$O(h^2)$ 格式（中心差分与三点向前）的误差都比 $O(h)$ 的两点向前差分（$1.0517$，误差 $0.0517$）小了一个多数量级。</p>
+
+    <h2>八、本讲公式总览</h2>
+
+    <div class="recall">
+      <h4>单段求积</h4>
+      $$\text{中点（精度 1）}\quad M=(b-a)f\Bigl(\frac{a+b}{2}\Bigr),\qquad
+        R_M=\frac{(b-a)^3}{24}f''(\eta)$$
+      $$\text{梯形（精度 1）}\quad T=\frac{b-a}{2}\bigl[f(a)+f(b)\bigr],\qquad
+        R_T=-\frac{(b-a)^3}{12}f''(\xi)$$
+      $$\text{Simpson（精度 3）}\quad S=\frac{b-a}{6}\Bigl[f(a)+4f\Bigl(\frac{a+b}{2}\Bigr)+f(b)\Bigr],\qquad
+        R_S=-\frac{(b-a)^5}{2880}f^{(4)}(\eta)$$
+
+      <h4>复合求积（$h=\dfrac{b-a}{n}$）</h4>
+      $$\text{复合梯形}\quad T_n=\frac h2\Bigl[f_0+2\sum_{k=1}^{n-1}f_k+f_n\Bigr],\qquad
+        R=-\frac{(b-a)h^2}{12}f''(\eta)$$
+      $$\text{复合 Simpson（}n\text{ 为偶数）}\quad
+        S_n=\frac h3\Bigl[f_0+4\sum_{\text{奇}}f_k+2\sum_{\text{偶}}f_k+f_n\Bigr],\qquad
+        R=-\frac{(b-a)h^4}{180}f^{(4)}(\eta)$$
+
+      <h4>Romberg 外推（$h=\dfrac{b-a}{n}$ 为细分前步长）</h4>
+      $$T_{2n}=\frac12T_n+\frac h2\sum_{k=0}^{n-1}f(x_{k+1/2}),\qquad
+        S_n=\frac{4T_{2n}-T_n}{3},\qquad
+        C_n=\frac{16S_{2n}-S_n}{15},\qquad
+        R_n=\frac{64C_{2n}-C_n}{63}$$
+
+      <h4>Gauss–Legendre 与换元</h4>
+      $$\text{2 点（精度 3）}\quad \int_{-1}^{1}f(t)\,\mathrm{d}t\approx f\Bigl(-\frac{1}{\sqrt3}\Bigr)+f\Bigl(\frac{1}{\sqrt3}\Bigr)$$
+      $$\text{3 点（精度 5）}\quad \int_{-1}^{1}f(t)\,\mathrm{d}t\approx\frac59f\Bigl(-\sqrt{\tfrac35}\Bigr)
+        +\frac89f(0)+\frac59f\Bigl(\sqrt{\tfrac35}\Bigr)$$
+      $$\text{换元}\quad \int_a^b f(x)\,\mathrm{d}x=\frac{b-a}{2}\int_{-1}^{1}
+        f\Bigl(\frac{a+b}{2}+\frac{b-a}{2}t\Bigr)\mathrm{d}t$$
+
+      <h4>数值微分</h4>
+      $$f'(x)\approx\frac{f(x+h)-f(x-h)}{2h}\;\;O(h^2),\qquad
+        f''(x)\approx\frac{f(x+h)-2f(x)+f(x-h)}{h^2}\;\;O(h^2)$$
+      $$f'(a)\approx\frac{-3f(a)+4f(a+h)-f(a+2h)}{2h}\;\;O(h^2)$$
+    </div>
+
+    <h2>九、常见坑</h2>
+
+    <ul>
+      <li><strong>把「点数」当成「段数 $n$」</strong>：表里给 5 个节点是 $n=4$，不是 $n=5$；$h=\dfrac{b-a}{n}$。</li>
+      <li><strong>复合 Simpson 用了奇数 $n$</strong>：反求段数时，若不等式解出 $n\ge 2.73$，最小可用值必须是偶数 $4$，不能取 $3$。</li>
+      <li><strong>复合 Simpson 权重标反</strong>：记住首尾为 1，中间点「奇 4 偶 2」，整体乘 $\dfrac{h}{3}$（不是 $\dfrac{h}{6}$）。</li>
+      <li><strong>Romberg 递推把步长代成新步长</strong>：$T_{2n}=\frac12T_n+\frac h2\sum f(\text{中点})$ 中的 $h$ 是 $T_n$ 的旧步长 $\frac{b-a}{n}$；而且行索引是 $T_1,T_2,T_4,T_8$，不是 $T_1,T_2,T_3$。</li>
+      <li><strong>Gauss 求积忘了换元或忘了乘雅可比系数 $\dfrac{b-a}{2}$</strong>：只要积分区间不是 $[-1,1]$，第一步一定是换元。</li>
+      <li><strong>混淆「代数精度」与「误差阶」</strong>：梯形的代数精度是 $1$，复合梯形的误差阶是 $O(h^2)$；Simpson 代数精度是 $3$，复合 Simpson 误差阶是 $O(h^4)$。</li>
+      <li><strong>中点与梯形的误差常数记混</strong>：两者代数精度都是 $1$，但 $R_M=\dfrac{(b-a)^3}{24}f''(\eta)$、$R_T=-\dfrac{(b-a)^3}{12}f''(\xi)$。中点的误差只有梯形的一半，符号还相反。</li>
+      <li><strong>待定系数法定完系数就停手</strong>：有几个未知数就代几条单项式，但精度要到「第一次不相等」的那条才看得出来，必须再多代一条。</li>
+    </ul>
+
+    <h2>十、自测</h2>
+
+    <ol class="steps">
+      <li>求求积公式 $\displaystyle\int_0^1 f(x)\,\mathrm{d}x \approx \frac14 f(0)+\frac34 f\Bigl(\frac23\Bigr)$ 的代数精度。</li>
+      <li>已知离散函数表：$x=0,\,0.5,\,1.0,\,1.5,\,2.0$ 对应的 $f(x)$ 依次为 $1.0,\,1.2,\,1.6,\,2.2,\,3.0$，分别用复合梯形和复合 Simpson 估计 $\displaystyle\int_0^2 f(x)\,\mathrm{d}x$。</li>
+      <li>用复合 Simpson 公式计算 $\displaystyle\int_0^2 \cos x\,\mathrm{d}x$，要保证截断误差绝对值不超过 $10^{-4}$，至少需要将区间等分成多少段？</li>
+      <li>用 Romberg 算法计算 $\displaystyle\int_0^1 x^4\,\mathrm{d}x$，依次算出 $T_1,T_2,T_4$，并填出 $S_1,S_2,C_1$（全程用分数）。</li>
+      <li>用 2 点 Gauss 公式计算 $\displaystyle\int_0^2 x^3\,\mathrm{d}x$（先换元到 $[-1,1]$），并说明为什么结果精确。</li>
+      <li>已知 $\ln(1.0)=0.00000$、$\ln(1.1)=0.09531$、$\ln(1.2)=0.18232$，分别用中心差分估 $f'(1.1)$、用二阶中心差分估 $f''(1.1)$、用三点向前差分估 $f'(1.0)$。</li>
+      <li>确定中点公式 $\displaystyle\int_{-1}^{1}f(x)\,\mathrm{d}x\approx2f(0)$ 的代数精度，并比较它与梯形公式的误差大小。</li>
+      <li>求 $A,t$（$0&lt;t&lt;1$），使 $\displaystyle\int_{-1}^{1}f(x)\,\mathrm{d}x\approx A\bigl[f(-t)+f(t)\bigr]$ 的代数精度尽可能高，并指出精度。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> 依次检验 $f(x)=1,\,x,\,x^2,\,x^3$：</p>
+      <ul>
+        <li>$f=1$：真值 $1$，公式 $\frac14+\frac34=1$ ✓</li>
+        <li>$f=x$：真值 $\frac12$，公式 $0+\frac34\cdot\frac23=\frac12$ ✓</li>
+        <li>$f=x^2$：真值 $\frac13$，公式 $0+\frac34\cdot\frac49=\frac13$ ✓</li>
+        <li>$f=x^3$：真值 $\frac14$，公式 $0+\frac34\cdot\frac{8}{27}=\frac29\neq\frac14$ ✗</li>
+      </ul>
+      <p>因此代数精度为 <strong>$2$</strong>。</p>
+
+      <p><strong>2.</strong> 共 5 个节点，故 $n=4$，$h=\dfrac{2-0}{4}=0.5$。</p>
+      $$T_4 = \frac{0.5}{2}\bigl[1.0 + 2(1.2+1.6+2.2) + 3.0\bigr] = 0.25\times 14 = 3.5$$
+      $$S_4 = \frac{0.5}{3}\bigl[1.0 + 4(1.2+2.2) + 2\times1.6 + 3.0\bigr] = \frac{1}{6}\times 20.8 = \frac{52}{15} \approx 3.4667$$
+      <p>（注：这组表值来自二次函数 $1+0.2x+0.4x^2$，所以 $S_4=\tfrac{52}{15}$ 恰好是精确值。）</p>
+
+      <p><strong>3.</strong> $b-a=2$，$h=\dfrac{2}{n}$，$f^{(4)}(x)=\cos x$，在 $[0,2]$ 上 $\max|f^{(4)}(x)|=1$（在 $x=0$ 处取到）。代入误差界：</p>
+      $$|R_{S_n}| \le \frac{2\cdot (2/n)^4}{180}\cdot 1 = \frac{32}{180 n^4} = \frac{8}{45 n^4} \le 10^{-4}
+        \;\Longrightarrow\; n^4 \ge \frac{80000}{45} \approx 1777.8$$
+      <p>试偶数：$6^4=1296 &lt; 1777.8$，$8^4=4096 \ge 1777.8$，故至少分成 <strong>$n=8$ 段</strong>。</p>
+
+      <p><strong>4.</strong> $f(x)=x^4$，真值 $\dfrac15=0.2$。</p>
+      $$T_1 = \frac12(0+1)=\frac12,\qquad
+        T_2 = \frac12\cdot\frac12 + \frac12\Bigl(\frac12\Bigr)^4 = \frac14+\frac{1}{32}=\frac{9}{32}$$
+      $$T_4 = \frac12\cdot\frac{9}{32} + \frac14\Bigl[\Bigl(\frac14\Bigr)^4+\Bigl(\frac34\Bigr)^4\Bigr]
+            = \frac{9}{64}+\frac{82}{1024}=\frac{113}{512}$$
+      $$S_1 = \frac{4\cdot\frac{9}{32}-\frac12}{3} = \frac{5}{24},\qquad
+        S_2 = \frac{4\cdot\frac{113}{512}-\frac{9}{32}}{3} = \frac{77}{384}$$
+      $$C_1 = \frac{16\cdot\frac{77}{384}-\frac{5}{24}}{15} = \frac{\frac{77}{24}-\frac{5}{24}}{15} = \frac{3}{15} = \frac{1}{5}$$
+      <p>因为 $C$ 列对应的 Cotes 公式代数精度为 $5$，而 $x^4$ 是四次多项式，所以到 $C_1$ 恰好精确命中 $\dfrac15$。</p>
+
+      <p><strong>5.</strong> 换元：$x=1+t$，$\mathrm{d}x=\mathrm{d}t$，积分化为 $\displaystyle\int_{-1}^{1}(1+t)^3\,\mathrm{d}t$。代入 2 点 Gauss：</p>
+      $$G_2 = \Bigl(1-\frac{1}{\sqrt3}\Bigr)^3 + \Bigl(1+\frac{1}{\sqrt3}\Bigr)^3
+            = 2\Bigl(1 + 3\cdot\frac13\Bigr) = 4$$
+      <p>真值为 $\left.\dfrac{x^4}{4}\right|_0^2 = 4$。结果精确是因为 2 点 Gauss 的代数精度为 $3$，而 $x^3$ 正好是三次多项式。</p>
+
+      <p><strong>6.</strong> $h=0.1$：</p>
+      $$f'(1.1) \approx \frac{0.18232-0.00000}{0.2} = 0.9116 \qquad\Bigl(\text{真值 }\frac{1}{1.1}\approx 0.9091\Bigr)$$
+      $$f''(1.1) \approx \frac{0.18232-2\times0.09531+0.00000}{0.01} = -0.8300 \qquad\Bigl(\text{真值 }-\frac{1}{1.21}\approx -0.8264\Bigr)$$
+      $$f'(1.0) \approx \frac{-3\times0.00000+4\times0.09531-0.18232}{0.2} = 0.9946 \qquad\bigl(\text{真值 }1.0000\bigr)$$
+      <p><strong>7.</strong> 依次代 $1,\,x,\,x^2$：</p>
+      <ul>
+        <li>$f=1$：真值 $2$，公式 $2\cdot1=2$ ✓</li>
+        <li>$f=x$：真值 $0$，公式 $2\cdot0=0$ ✓</li>
+        <li>$f=x^2$：真值 $\dfrac23$，公式 $2\cdot0=0$ ✗</li>
+      </ul>
+      <p>故代数精度为 <strong>$1$</strong>，与梯形相同。但中点的误差常数是 $\dfrac{(b-a)^3}{24}$，梯形是 $\dfrac{(b-a)^3}{12}$，中点误差只有梯形的一半：对凸函数，梯形高估、中点低估。</p>
+
+      <p><strong>8.</strong> 两条方程定两个未知数：</p>
+      $$f=1:\;2A=2\Rightarrow A=1;\qquad f=x^2:\;2t^2=\frac23\Rightarrow t=\frac{1}{\sqrt3}.$$
+      <p>再验 $f=x^3$：两边都是 $0$ ✓；$f=x^4$：真值 $\dfrac25$，公式 $2t^4=\dfrac{2}{9}$ ✗。故代数精度为 <strong>$3$</strong>。</p>
+
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

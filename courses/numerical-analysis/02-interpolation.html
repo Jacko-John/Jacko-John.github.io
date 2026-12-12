@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 插值</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 02 讲</span>
+    <h1>插值</h1>
+    <p class="subtitle">几乎年年出大题，纯手算，套路固定。这一讲必须练到不假思索。</p>
+
+    <div class="lead">
+      <b>考法：</b>给一张表，让你求插值多项式、求某点的值、写余项、或者用牛顿公式「再加一个节点」。
+      <b>投入：</b>三小时。先保证拉格朗日和牛顿这两种手算流程完全不出错，Hermite 与样条看时间。
+    </div>
+
+    
+
+    
+
+    <h2>一、一句话说清插值在干什么</h2>
+
+    <p>给你一张表：</p>
+
+    <table>
+      <thead><tr><th>$x$</th><th class="num">$x_0$</th><th class="num">$x_1$</th><th class="num">$\cdots$</th><th class="num">$x_n$</th></tr></thead>
+      <tbody><tr><td>$y$</td><td class="num">$y_0$</td><td class="num">$y_1$</td><td class="num">$\cdots$</td><td class="num">$y_n$</td></tr></tbody>
+    </table>
+
+    <p>要求找一个<strong>尽量简单</strong>的函数 $P(x)$，让它在这些点上<strong>完全等于</strong>表里的值：$P(x_i)=y_i$。</p>
+
+    <p>「简单」在数值分析里特指<strong>多项式</strong> —— 它能算、能求导、能积分，计算机擅长。所以整章就一件事：<strong>用多项式穿过给定点</strong>。</p>
+
+    <p>$n+1$ 个点唯一确定一个次数不超过 $n$ 的多项式。后面的拉格朗日、牛顿、Hermite 算的是<strong>同一个多项式</strong>，只是算法不同：拉格朗日好理解，牛顿好加节点，Hermite 能管导数。</p>
+
+    <h2>二、要背的东西</h2>
+
+<div class="recall">
+      $$\text{拉格朗日}\qquad L_n(x)=\sum_{i=0}^{n}y_i\,l_i(x),\qquad
+        l_i(x)=\prod_{j\neq i}\frac{x-x_j}{x_i-x_j}$$
+      $$\text{插值余项}\qquad R_n(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\,\omega_{n+1}(x),\qquad
+        \omega_{n+1}(x)=\prod_{i=0}^{n}(x-x_i)$$
+      $$\text{牛顿}\qquad N_n(x)=f(x_0)+f[x_0,x_1](x-x_0)+f[x_0,x_1,x_2](x-x_0)(x-x_1)+\cdots$$
+      $$\text{差商}\qquad f[x_i,x_j]=\frac{f(x_j)-f(x_i)}{x_j-x_i}$$
+      $$\text{等距前插}\qquad N_n(x_0+th)=f_0+t\,\Delta f_0+\frac{t(t-1)}{2!}\Delta^2f_0
+        +\frac{t(t-1)(t-2)}{3!}\Delta^3f_0+\cdots$$
+      $$\text{两点三次 Hermite}\qquad
+        H(x)=y_0\alpha_0+y_1\alpha_1+m_0\beta_0+m_1\beta_1$$
+      $$\alpha_0=(1+2t)(1-t)^2,\quad \alpha_1=t^2(3-2t),\quad
+        \beta_0=t(1-t)^2h,\quad \beta_1=t^2(t-1)h,\quad t=\frac{x-x_0}{h}$$
+      $$\text{Hermite 余项}\qquad R_3(x)=\frac{f^{(4)}(\xi)}{4!}(x-x_0)^2(x-x_1)^2$$
+    </div>
+
+<h2>三、拉格朗日插值</h2>
+
+    <h3>思路：拼积木</h3>
+
+    <p>不直接解方程组，而是先造 $n+1$ 个<strong>基函数</strong> $l_i(x)$，每个满足</p>
+
+    $$l_i(x_i)=1,\qquad l_i(x_j)=0\ \ (j\neq i)$$
+
+    <p>也就是「在自己那个点上是 1，在别人那儿全是 0」。然后乘上系数直接加起来：</p>
+
+    $$L_n(x)=y_0l_0(x)+y_1l_1(x)+\cdots+y_nl_n(x)$$
+
+    <p>在 $x=x_i$ 处，只有第 $i$ 项活着，值正好是 $y_i$。插值条件自动满足。</p>
+
+    <figure>
+      <img src="figs/interp-basis.svg" alt="三个拉格朗日基函数">
+      <figcaption>节点 $0,1,2$ 上的三个基函数。每个都在自己的节点取 $1$，在另外两个节点取 $0$ —— 这就是「拼积木」能成立的原因。</figcaption>
+    </figure>
+
+    <p>基函数怎么造：分子是「除 $x_i$ 外所有 $(x-x_j)$」，分母是同样的东西在 $x=x_i$ 处的值（保证 $x_i$ 处得 $1$）：</p>
+
+    $$l_i(x)=\frac{(x-x_0)\cdots(x-x_{i-1})(x-x_{i+1})\cdots(x-x_n)}
+                   {(x_i-x_0)\cdots(x_i-x_{i-1})(x_i-x_{i+1})\cdots(x_i-x_n)}$$
+
+    <h3>手算流程</h3>
+
+    <ol class="steps">
+      <li>写出每个 $l_i(x)$ 的分子（连乘，跳过自己）</li>
+      <li>代 $x=x_i$ 算出分母（是个具体的数）</li>
+      <li>把 $y_i\cdot\dfrac{\text{分子}}{\text{分母}}$ 加起来</li>
+      <li>展开、按降幂整理</li>
+      <li>代回节点自检</li>
+    </ol>
+
+    <h3>例题</h3>
+
+    <p>已知 $(0,1)$、$(1,2)$、$(2,4)$，求二次插值多项式，并求 $x=0.5$ 处的值。</p>
+
+    $$l_0(x)=\frac{(x-1)(x-2)}{(0-1)(0-2)}=\frac{(x-1)(x-2)}{2}$$
+
+    $$l_1(x)=\frac{(x-0)(x-2)}{(1-0)(1-2)}=\frac{x(x-2)}{-1}=-x(x-2)$$
+
+    $$l_2(x)=\frac{(x-0)(x-1)}{(2-0)(2-1)}=\frac{x(x-1)}{2}$$
+
+    <p>于是</p>
+
+    $$L_2(x)=1\cdot\frac{(x-1)(x-2)}{2}+2\cdot\bigl[-x(x-2)\bigr]+4\cdot\frac{x(x-1)}{2}$$
+
+    $$=\frac{x^2-3x+2}{2}-2x^2+4x+2x^2-2x
+      =\frac{x^2}{2}+\frac{x}{2}+1$$
+
+    <p>自检：$x=0\to1$ ✓；$x=1\to\tfrac12+\tfrac12+1=2$ ✓；$x=2\to2+1+1=4$ ✓</p>
+
+    $$L_2(0.5)=\frac{0.25}{2}+\frac{0.5}{2}+1=0.125+0.25+1=1.375=\frac{11}{8}$$
+
+    <div class="note">
+      <span class="h">答题格式</span>
+      先写基函数，再写组合，最后展开。中间过程就是给分点，不要只写答案。
+    </div>
+
+    <h2>四、插值余项：误差从哪来</h2>
+
+    <p>插值多项式只在节点上等于 $f$，中间会偏。偏差是</p>
+
+    $$R_n(x)=f(x)-L_n(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\,\omega_{n+1}(x)$$
+
+    <p>其中 $\xi$ 是区间内某个<strong>不知道</strong>的点。$\xi$ 不知道不要紧，考试只要误差界，把 $|f^{(n+1)}|$ 放大到上界 $M$ 就行：</p>
+
+    $$\bigl|R_n(x)\bigr|\le\frac{M}{(n+1)!}\,\bigl|\omega_{n+1}(x)\bigr|,
+      \qquad M=\max_{[a,b]}\bigl|f^{(n+1)}(x)\bigr|$$
+
+    <p>记住三件事：</p>
+
+    <ul>
+      <li>节点处余项为 $0$（因为 $\omega$ 含 $x-x_i$）</li>
+      <li>$f$ 是次数不超过 $n$ 的多项式时，余项恒为 $0$</li>
+      <li>要求「精确到多少位」，就是拿这个不等式反解 $h$</li>
+    </ul>
+
+    <h3>这个余项公式是怎么来的</h3>
+
+    <p>思路是「造一个有很多零点的函数，再用 Rolle 定理」。</p>
+
+    <p>固定一个要求值的点 $x$（注意：$x$ 一般不是节点），构造</p>
+
+    $$F(t)=f(t)-L_n(t)-K\,\omega_{n+1}(t),\qquad
+      K=\frac{f(x)-L_n(x)}{\omega_{n+1}(x)}$$
+
+    <p>$K$ 这样取，是为了让 $F(x)=0$。于是 $F$ 在 $x_0,x_1,\dots,x_n$ 和 $x$ 这 <strong>$n+2$ 个点</strong>上全都为零。</p>
+
+    <p>对这 $n+2$ 个零点反复用 Rolle 定理：$F'$ 至少有 $n+1$ 个零点，$F''$ 至少有 $n$ 个……一路下去，$F^{(n+1)}$ 至少有 $1$ 个零点，记作 $\xi$。</p>
+
+    <p>而 $L_n$ 是 $n$ 次多项式，$n+1$ 阶导为零；$\omega_{n+1}$ 是首项系数为 $1$ 的 $n+1$ 次多项式，$n+1$ 阶导等于 $(n+1)!$。代入：</p>
+
+    $$0=F^{(n+1)}(\xi)=f^{(n+1)}(\xi)-(n+1)!\,K$$
+
+    <p>解出 $K$，再乘回 $\omega_{n+1}(x)$，就是余项公式。所以那个 $(n+1)!$ 不是凭空出现的，是 $\omega$ 求 $n+1$ 阶导剩下的系数。</p>
+
+    <h3>例题：线性插值的误差界</h3>
+
+    <p>$f(x)=\ln x$，用节点 $1$、$2$ 做线性插值，估 $x=1.5$ 处的误差。</p>
+
+    $$f'(x)=\frac1x,\qquad f''(x)=-\frac{1}{x^2},\qquad
+      \max_{[1,2]}\bigl|f''\bigr|=1\;\Rightarrow\;M=1$$
+
+    $$\bigl|R_1(1.5)\bigr|\le\frac{1}{2!}\cdot\bigl|(1.5-1)(1.5-2)\bigr|
+      =\frac12\cdot0.25=0.125$$
+
+    <p>核对实际误差：</p>
+
+    $$L_1(1.5)=0+(0.693147)\times0.5=0.346574,\qquad \ln1.5=0.405465$$
+
+    <p>实际误差 $0.0589\le0.125$ ✓。估计值比实际误差大一倍多，这是正常的 —— 误差界只保证「不超过」，不保证「正好等于」。<strong>答题写的是上界，不是实际误差。</strong></p>
+
+    <h2>五、差商与牛顿插值</h2>
+
+    <h3>为什么还要牛顿公式</h3>
+
+    <p>拉格朗日每加一个节点，所有基函数都要重算，全部推倒重来。牛顿公式是<strong>递推</strong>的：新节点只加一项，老的表还能用。</p>
+
+    $$N_n(x)=f(x_0)+f[x_0,x_1](x-x_0)+f[x_0,x_1,x_2](x-x_0)(x-x_1)+\cdots$$
+
+    <h3>差商表怎么填</h3>
+
+    <p>一阶差商就是相邻两点的斜率：</p>
+
+    $$f[x_i,x_{i+1}]=\frac{y_{i+1}-y_i}{x_{i+1}-x_i}$$
+
+    <p>高阶差商拿左边一阶的结果再「取斜率」：</p>
+
+    $$f[x_i,\dots,x_{i+k}]=\frac{f[x_{i+1},\dots,x_{i+k}]-f[x_i,\dots,x_{i+k-1}]}{x_{i+k}-x_i}$$
+
+    <p>表格斜着读，就是牛顿公式的系数。</p>
+
+    <table>
+      <thead><tr><th>$x_i$</th><th class="num">$f(x_i)$</th><th class="num">一阶</th><th class="num">二阶</th><th class="num">三阶</th></tr></thead>
+      <tbody>
+        <tr><td>$x_0$</td><td class="num">$f_0$</td><td></td><td></td><td></td></tr>
+        <tr><td></td><td></td><td class="num">$f[x_0,x_1]$</td><td></td><td></td></tr>
+        <tr><td>$x_1$</td><td class="num">$f_1$</td><td></td><td class="num">$f[x_0,x_1,x_2]$</td><td></td></tr>
+        <tr><td></td><td></td><td class="num">$f[x_1,x_2]$</td><td></td><td class="num">$f[x_0,x_1,x_2,x_3]$</td></tr>
+        <tr><td>$x_2$</td><td class="num">$f_2$</td><td></td><td class="num">$f[x_1,x_2,x_3]$</td><td></td></tr>
+        <tr><td></td><td></td><td class="num">$f[x_2,x_3]$</td><td></td><td></td></tr>
+        <tr><td>$x_3$</td><td class="num">$f_3$</td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+
+    <p>三个必须记住的性质：</p>
+
+    <ul>
+      <li>差商与节点顺序无关（对称）</li>
+      <li>$n$ 次多项式的 $n$ 阶差商是常数，$n+1$ 阶差商为 $0$</li>
+      <li>$f[x_0,\dots,x_n]=\dfrac{f^{(n)}(\xi)}{n!}$</li>
+    </ul>
+
+    <h3>例题</h3>
+
+    <p>已知 $f(1)=1$，$f(2)=\tfrac12$，$f(3)=\tfrac13$（就是 $f(x)=1/x$），求二次牛顿插值多项式，并算 $f(1.5)$。</p>
+
+    <table>
+      <thead><tr><th>$x$</th><th class="num">$f(x)$</th><th class="num">一阶</th><th class="num">二阶</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td class="num">$1$</td><td></td><td></td></tr>
+        <tr><td></td><td></td><td class="num">$\dfrac{1/2-1}{2-1}=-\dfrac12$</td><td></td></tr>
+        <tr><td>2</td><td class="num">$\tfrac12$</td><td></td><td class="num">$\dfrac{-1/6-(-1/2)}{3-1}=\dfrac{1}{6}$</td></tr>
+        <tr><td></td><td></td><td class="num">$\dfrac{1/3-1/2}{3-2}=-\dfrac16$</td><td></td></tr>
+        <tr><td>3</td><td class="num">$\tfrac13$</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+
+    $$N_2(x)=1-\frac12(x-1)+\frac16(x-1)(x-2)
+      =\frac{x^2}{6}-x+\frac{11}{6}$$
+
+    <p>自检：$x=1\to\tfrac16-1+\tfrac{11}{6}=1$ ✓；$x=3\to1.5-3+1.8333=0.3333$ ✓</p>
+
+    $$N_2(1.5)=\frac{2.25}{6}-1.5+\frac{11}{6}=0.375-1.5+1.8333=0.7083=\frac{17}{24}$$
+
+    <p>真值 $f(1.5)=\tfrac23\approx0.6667$，误差 $0.0417$。</p>
+
+    <div class="note key">
+      <span class="h">「再加一个节点」怎么答</span>
+      题目常这样问：已经用 $x_0,x_1,x_2$ 求出 $N_2$，现在又给了 $x_3$ 处的值。不要重算，直接在末尾加一项：
+      $$N_3(x)=N_2(x)+f[x_0,x_1,x_2,x_3](x-x_0)(x-x_1)(x-x_2)$$
+      差商表也只是在右边多填一列。这就是牛顿公式存在的理由。
+    </div>
+
+    <h2>六、等距节点：差分与前插公式</h2>
+
+    <p>节点等间距 $h$ 时，差商换成更省事的<strong>差分</strong>：</p>
+
+    $$\Delta f_i=f_{i+1}-f_i,\qquad \Delta^k f_i=\Delta^{k-1}f_{i+1}-\Delta^{k-1}f_i$$
+
+    <p>令 $x=x_0+th$，牛顿<strong>前插</strong>公式为</p>
+
+    $$N_n(x_0+th)=f_0+t\,\Delta f_0+\frac{t(t-1)}{2!}\Delta^2f_0
+      +\frac{t(t-1)(t-2)}{3!}\Delta^3f_0+\cdots$$
+
+    <h3>例题</h3>
+
+    <p>$f(x)=x^3$ 在 $x=0,1,2,3$ 处（$h=1$），求 $N_3$ 并用它算 $f(1.5)$。</p>
+
+    <table>
+      <thead><tr><th>$x$</th><th class="num">$f$</th><th class="num">$\Delta f$</th><th class="num">$\Delta^2 f$</th><th class="num">$\Delta^3 f$</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td class="num">0</td><td></td><td></td><td></td></tr>
+        <tr><td></td><td></td><td class="num">1</td><td></td><td></td></tr>
+        <tr><td>1</td><td class="num">1</td><td></td><td class="num">6</td><td></td></tr>
+        <tr><td></td><td></td><td class="num">7</td><td></td><td class="num">6</td></tr>
+        <tr><td>2</td><td class="num">8</td><td></td><td class="num">12</td><td></td></tr>
+        <tr><td></td><td></td><td class="num">19</td><td></td><td></td></tr>
+        <tr><td>3</td><td class="num">27</td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+
+    <p>取 $x_0=0$、$h=1$、$t=1.5$：</p>
+
+    $$N_3=0+1.5\times1+\frac{1.5\times0.5}{2}\times6+\frac{1.5\times0.5\times(-0.5)}{6}\times6$$
+
+    $$=1.5+2.25-0.375=3.375=\frac{27}{8}$$
+
+    <p>真值 $1.5^3=3.375$ ✓ —— 因为 $f$ 本身就是三次多项式，三阶插值必然精确。</p>
+
+    <h2>七、埃尔米特插值</h2>
+
+    <h3>什么时候用</h3>
+
+    <p>如果题目不但给了函数值，还给了<strong>导数值</strong>，普通插值就用不上了 —— 它没法控制斜率。最常考的是<strong>两点三次</strong>：给 $x_0,x_1$ 两点的 $y_0,y_1$ 和 $m_0=f'(x_0)$、$m_1=f'(x_1)$，共四个条件，定一个三次多项式。</p>
+
+    <h3>手算：待定系数法最稳</h3>
+
+    <p>设 $H(x)=ax^3+bx^2+cx+d$，把四个条件代进去解方程组。</p>
+
+    <h3>例题</h3>
+
+    <p>求满足 $H(0)=0$、$H'(0)=0$、$H(1)=1$、$H'(1)=1$ 的三次 Hermite 插值多项式。</p>
+
+    $$H(x)=ax^3+bx^2+cx+d,\qquad H'(x)=3ax^2+2bx+c$$
+
+    $$\begin{aligned}
+      H(0)=0 &amp;\;\Rightarrow\; d=0\\
+      H'(0)=0 &amp;\;\Rightarrow\; c=0\\
+      H(1)=1 &amp;\;\Rightarrow\; a+b=1\\
+      H'(1)=1 &amp;\;\Rightarrow\; 3a+2b=1
+    \end{aligned}$$
+
+    <p>由 $b=1-a$ 代入第四式：$3a+2-2a=1$，得 $a=-1$，$b=2$。所以</p>
+
+    $$H(x)=-x^3+2x^2$$
+
+    <p>自检：$H(0)=0$ ✓，$H'(0)=0$ ✓，$H(1)=1$ ✓，$H'(1)=-3+4=1$ ✓</p>
+
+    $$H(0.5)=-0.125+0.5=0.375=\frac38$$
+
+    <h3>基函数写法（题目要求时）</h3>
+
+    <p>令 $t=\dfrac{x-x_0}{h}$，$h=x_1-x_0$，则</p>
+
+    $$\begin{aligned}
+      \alpha_0(t)&amp;=(1+2t)(1-t)^2, &amp; \alpha_1(t)&amp;=t^2(3-2t),\\
+      \beta_0(t)&amp;=t(1-t)^2h,      &amp; \beta_1(t)&amp;=t^2(t-1)h,
+    \end{aligned}$$
+
+    $$H(x)=y_0\alpha_0+y_1\alpha_1+m_0\beta_0+m_1\beta_1$$
+
+    <p>余项里是<strong>平方</strong>，说明 Hermite 的精度比普通三次插值高：</p>
+
+    $$R_3(x)=\frac{f^{(4)}(\xi)}{4!}(x-x_0)^2(x-x_1)^2$$
+
+    <h2>八、高次插值的病态：龙格现象</h2>
+
+    <p>节点越多、次数越高，插值多项式在区间<strong>中间</strong>越准，但在<strong>两端</strong>可能剧烈振荡。</p>
+
+    <figure>
+      <img src="figs/interp-runge.svg" alt="龙格现象">
+      <figcaption>$f(x)=\dfrac{1}{1+25x^2}$ 在 $[-1,1]$ 上取 11 个等距节点做 10 次插值。中间很准，两端发散 —— 这就是龙格现象。</figcaption>
+    </figure>
+
+    <div class="note warn">
+      <span class="h">结论（简答题标准答案）</span>
+      不能用提高次数来保证精度。工程上用两种办法：一是<strong>分段低次插值</strong>（分段线性、分段三次 Hermite）；二是<strong>换节点位置</strong>，用切比雪夫节点。
+    </div>
+
+    <p>切比雪夫节点在两端加密：</p>
+
+    $$x_k=\cos\frac{(2k+1)\pi}{2(n+1)},\qquad k=0,1,\dots,n$$
+
+    <p>它能把 $\bigl|\omega_{n+1}(x)\bigr|$ 的最大值压到最小，这正是「最小零偏差多项式」的结论。</p>
+
+    <h2>九、三次样条插值</h2>
+
+    <h3>9.1 先说它要解决什么问题</h3>
+
+    <p>前面学的两条路，都有毛病。</p>
+
+    <table>
+      <thead><tr><th style="width:150px">做法</th><th>好处</th><th>毛病</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>一个高次多项式</td>
+          <td>一条式子穿过所有点，形式漂亮</td>
+          <td>两端剧烈振荡（龙格现象）；改一个数据点，整条曲线全变</td>
+        </tr>
+        <tr>
+          <td>分段线性</td>
+          <td>不振荡，简单直观</td>
+          <td>每个节点都是尖角，一阶导数跳变，看着像折线</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="figs/spline-three-ways.svg" alt="三种插值方法对比">
+      <figcaption>同一组点、同一组数据。左：一个 10 次多项式，两端直接飞出去。中：分段线性，过点但全是折角。右：三次样条，过点且光滑。工程上要的是右图。</figcaption>
+    </figure>
+
+    <p>所以目标是第三条路：<strong>既穿过所有点，又处处光滑</strong>。</p>
+
+    <h3>9.2 名字的来历：一根有弹性的木条</h3>
+
+    <p>「样条」这个词，英文是 spline，原本是造船和绘图用的一根<strong>有弹性的细木条</strong>。</p>
+
+    <p>老一辈绘图员的办法是：把木条压在图纸上的钉子旁边（钉子就是数据点），松开手，木条自己就弯成一条光滑曲线，沿着它描下来就是所需的曲线。这就是最早的样条插值，比计算机早了两百年。</p>
+
+    <p>木条为什么会弯成那个形状？因为弹性体总要让自己<strong>最不费劲</strong>，也就是弯曲能量最小。一根细梁的弯曲能量正比于</p>
+
+    $$\int_a^b\bigl[S''(x)\bigr]^2\,\mathrm{d}x$$
+
+    <p>对这个泛函求极小，得到的解正好是：<strong>分段三次多项式，且在接头处二阶导连续</strong>。</p>
+
+    <div class="note key">
+      <span class="h">这句话是理解全节的钥匙</span>
+      三次样条不是谁拍脑袋规定出来的。它是「最省力的弯曲」这个物理要求算出来的结果。<br>
+      <strong>分段三次 + 二阶导连续 = 能量最小。</strong><br>
+      后面所有公式，都只是在解这个条件。
+    </div>
+
+    <h3>9.3 定义</h3>
+
+    <p>给定节点 $x_0&lt;x_1&lt;\cdots&lt;x_n$ 和对应的值 $y_i$，如果函数 $S(x)$ 满足</p>
+
+    <ol class="steps">
+      <li>在<strong>每个</strong>小区间 $[x_i,x_{i+1}]$ 上，$S$ 都是一个三次多项式</li>
+      <li>过所有点：$S(x_i)=y_i$</li>
+      <li>$S$、$S'$、$S''$ 在整个区间上<strong>连续</strong></li>
+    </ol>
+
+    <p>就叫三次样条插值函数。</p>
+
+    <p>第 3 条是关键。分段线性只做到 $S$ 连续（线连着）；分段二次能做到 $S'$ 连续（没有折角）；只有三次及以上才做得到 $S''$ 也连续。而 $S''$ 就是曲率 —— <strong>曲率连续，意味着看不出接头，摸上去是光滑的</strong>。这就是木条的样子。</p>
+
+    <h3>9.4 为什么偏偏是三次：数一数自由度</h3>
+
+    <p>这是最实在的解释，也是理解「边界条件为什么必须有两个」的唯一途径。就是数未知数和方程。</p>
+
+    <p><strong>未知数：</strong>$n$ 个小区间，每段一个三次多项式（4 个系数），一共 $4n$ 个。</p>
+
+    <p><strong>方程：</strong></p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>要求</th><th>能写出几个</th></tr></thead>
+      <tbody>
+        <tr><td>过所有节点（每段两个端点）</td><td class="num">$2n$</td></tr>
+        <tr><td>一阶导在内部节点连续</td><td class="num">$n-1$</td></tr>
+        <tr><td>二阶导在内部节点连续</td><td class="num">$n-1$</td></tr>
+        <tr><td><strong>合计</strong></td><td class="num"><strong>$4n-2$</strong></td></tr>
+      </tbody>
+    </table>
+
+    $$4n\ \text{个未知数}\;-\;(4n-2)\ \text{个方程}\;=\;2\ \text{个自由度}$$
+
+    <p>所以<strong>还差两个条件</strong>。这两个条件就是边界条件 —— 它不是数学上的漏洞，而是必须由你补充的信息。</p>
+
+    <p>再看次数为什么是三次：</p>
+
+    <ul>
+      <li><strong>一次（折线）</strong>：$n$ 段、每段 2 个系数，$2n$ 个未知数，刚好够过点，但 $S'$ 在节点跳变 —— 尖角。</li>
+      <li><strong>二次</strong>：$3n$ 个未知数，能写的方程是 $2n+(n-1)=3n-1$ 个，多出一个自由度；更要命的是 $S''$ 在节点必然跳变，曲率不连续，还是不光滑。</li>
+      <li><strong>三次</strong>：$4n$ 个未知数，能写 $4n-2$ 个方程，差两个正好用边界条件补齐，解唯一。而且它恰好能让 $S''$ 连续。</li>
+      <li><strong>四次以上</strong>：不是做不到，是没必要。次数越高越容易摆动，这是龙格现象给的教训。</li>
+    </ul>
+
+    <div class="note">
+      <span class="h">一句话记住</span>
+      三次是「刚好能做到二阶导连续」的最低次数。再低就不够光滑，再高就是浪费。
+    </div>
+
+    <h3>9.5 怎么算：为什么拿 $M$ 当未知数</h3>
+
+    <p>按定义直接解，是 $4n$ 个未知数的方程组，太大。有个巧办法：<strong>只把每个节点处的二阶导</strong></p>
+
+    $$M_i \;=\; S''(x_i)$$
+
+    <p>当未知数，一共只有 $n+1$ 个。</p>
+
+    <p>为什么可以这样？因为每一段上 $S$ 是三次的，所以 $S''$ 是<strong>一次函数</strong>（一条直线）。既然知道两个端点的值 $M_i$ 和 $M_{i+1}$，这一段上的 $S''$ 就唯一确定了：</p>
+
+    $$S''(x)=M_i\,\frac{x_{i+1}-x}{h_i}+M_{i+1}\,\frac{x-x_i}{h_i},\qquad h_i=x_{i+1}-x_i$$
+
+    <p>换句话说：<strong>整条曲线的二阶导，就是把 $M_0,M_1,\dots,M_n$ 这些点用折线连起来。</strong></p>
+
+    <figure>
+      <img src="figs/spline-M.svg" alt="二阶导是折线">
+      <figcaption>右边：二阶导 $S''$ 在节点上取值 $M_i$，段内是直线 —— 这就是「只要定下 $M$，整条曲线就定了」。左边：由这三个 $M$ 还原出来的 $S(x)$。</figcaption>
+    </figure>
+
+    <p>这也解释了「三弯矩方程」这个名字：弯矩是 $S''$ 的俗称，<strong>相邻三个节点的弯矩，决定中间那一个</strong>。</p>
+
+    <h3>9.6 从 $M$ 还原 $S$</h3>
+
+    <p>对上面的 $S''$ 积分两次，就得到 $S'$ 和 $S$：</p>
+
+    $$S'(x)=-M_i\,\frac{(x_{i+1}-x)^2}{2h_i}+M_{i+1}\,\frac{(x-x_i)^2}{2h_i}+C$$
+
+    $$S(x)=M_i\,\frac{(x_{i+1}-x)^3}{6h_i}+M_{i+1}\,\frac{(x-x_i)^3}{6h_i}+C\,(x-x_i)+D$$
+
+    <p>$C$、$D$ 是两个积分常数。用这一段的两个端点条件 $S(x_i)=y_i$、$S(x_{i+1})=y_{i+1}$ 就能定出来：</p>
+
+    $$D=y_i-\frac{M_ih_i^2}{6},\qquad
+      C=\frac{y_{i+1}-y_i}{h_i}-\frac{(M_{i+1}-M_i)\,h_i}{6}$$
+
+    <p>把 $C$、$D$ 代回去，就是书上那条长公式：</p>
+
+    $$S(x)=\frac{M_i(x_{i+1}-x)^3+M_{i+1}(x-x_i)^3}{6h_i}
+      +\Bigl(y_i-\frac{M_ih_i^2}{6}\Bigr)\frac{x_{i+1}-x}{h_i}
+      +\Bigl(y_{i+1}-\frac{M_{i+1}h_i^2}{6}\Bigr)\frac{x-x_i}{h_i}$$
+
+    <div class="note">
+      <span class="h">别被这条公式吓到</span>
+      它<strong>不是新的条件</strong>。它只是「已知 $M$ 之后，把这一段的三次多项式写出来」的表达式。考试里你的任务是先解出 $M$，再套这个式子。
+    </div>
+
+    <h3>9.7 三弯矩方程是怎么冒出来的</h3>
+
+    <p>到这里，$4n-2$ 个条件已经用掉了 $3n-1$ 个：$2n$ 个插值条件，加上 $n-1$ 个「二阶导在内部节点连续」（正是这一步让我们把 $4n$ 个系数压缩成 $n+1$ 个 $M_i$）。</p>
+
+    <p>还剩最后一类没用：<strong>$S'$ 在每个内部节点连续</strong>，一共 $n-1$ 个。用它，就能得到 $M$ 的方程。</p>
+
+    <p>在左边那段 $[x_{i-1},x_i]$ 上，把 $x=x_i$ 代进 $S'$，得到「从左边过来的导数」：</p>
+
+    $$S'(x_i^-)=\frac{y_i-y_{i-1}}{h_{i-1}}+\frac{h_{i-1}\,(M_{i-1}+2M_i)}{6}$$
+
+    <p>在右边那段 $[x_i,x_{i+1}]$ 上，把 $x=x_i$ 代进 $S'$，得到「从右边过去的导数」：</p>
+
+    $$S'(x_i^+)=\frac{y_{i+1}-y_i}{h_i}-\frac{h_i\,(2M_i+M_{i+1})}{6}$$
+
+    <p>光滑的要求就是两者相等。两边同乘 6：</p>
+
+    $$6\Bigl[\frac{y_i-y_{i-1}}{h_{i-1}}-\frac{y_{i+1}-y_i}{h_i}\Bigr]
+      =-h_{i-1}(M_{i-1}+2M_i)-h_i(2M_i+M_{i+1})$$
+
+    <p>整理，把含 $M$ 的项挪到左边：</p>
+
+    $$h_{i-1}M_{i-1}+2(h_{i-1}+h_i)M_i+h_iM_{i+1}
+      =6\Bigl[\frac{y_{i+1}-y_i}{h_i}-\frac{y_i-y_{i-1}}{h_{i-1}}\Bigr]$$
+
+    <p>两边除以 $(h_{i-1}+h_i)$，记 $\mu_i$、$\lambda_i$，右边正好是 6 倍差商，就得到考试要你默写的形式：</p>
+
+    $$\mu_iM_{i-1}+2M_i+\lambda_iM_{i+1}=6f[x_{i-1},x_i,x_{i+1}]$$
+
+    $$\mu_i=\frac{h_{i-1}}{h_{i-1}+h_i},\qquad
+      \lambda_i=\frac{h_i}{h_{i-1}+h_i},\qquad
+      \mu_i+\lambda_i=1$$
+
+    <p>对每个内部节点 $i=1,\dots,n-1$ 各写一个，共 $n-1$ 个方程，未知数 $n+1$ 个 —— 还差 2 个，正好由边界条件补上。</p>
+
+    <h3>9.8 三种边界条件</h3>
+
+    <p>边界条件不是数学自动给出的，而是三种不同的<strong>建模选择</strong>。选哪个，取决于你对两端的了解程度。</p>
+
+    <table>
+      <thead><tr><th style="width:90px">边界</th><th>含义</th><th>方程</th><th>什么时候用</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>自然</td>
+          <td>两端的曲率为零</td>
+          <td>$M_0=M_n=0$</td>
+          <td>两端没有额外信息，默认用它</td>
+        </tr>
+        <tr>
+          <td>固支</td>
+          <td>已知两端的斜率</td>
+          <td>$2M_0+M_1=\dfrac{6}{h_0}\bigl(f[x_0,x_1]-f'(x_0)\bigr)$<br>
+              右端同理</td>
+          <td>知道端点处曲线的方向</td>
+        </tr>
+        <tr>
+          <td>周期</td>
+          <td>首尾能接上</td>
+          <td>$M_0=M_n$，再加一阶导相等</td>
+          <td>封闭曲线，如凸轮轮廓</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="figs/spline-boundary.svg" alt="不同边界条件的样条">
+      <figcaption>同一组点、同样光滑，边界条件不同，曲线就不同。所以题目必须写明用哪种边界 —— 否则答案不唯一。</figcaption>
+    </figure>
+
+    <h3>9.9 手算流程</h3>
+
+    <ol class="steps">
+      <li>算 $h_i=x_{i+1}-x_i$，以及每个内部节点的二阶差商 $f[x_{i-1},x_i,x_{i+1}]$</li>
+      <li>对每个内部节点写一个三弯矩方程</li>
+      <li>把边界条件代进去，解这个 $n+1$ 阶线性方程组（用第五讲的消去法）</li>
+      <li>用 9.6 的公式，写出每一段的 $S(x)$</li>
+      <li>自检：节点值对不对；相邻两段在节点处的 $S'$、$S''$ 是否相等</li>
+    </ol>
+
+    <h3>9.10 完整例题（自然边界）</h3>
+
+    <p>节点 $(0,0)$、$(1,1)$、$(2,0)$，求自然三次样条。</p>
+
+    <p><strong>第 1 步：准备数据。</strong></p>
+
+    $$h_0=h_1=1,\qquad f[x_0,x_1]=\frac{1-0}{1}=1,\qquad f[x_1,x_2]=\frac{0-1}{1}=-1$$
+
+    <p>内部节点只有 $i=1$ 一个，它的二阶差商：</p>
+
+    $$f[x_0,x_1,x_2]=\frac{f[x_1,x_2]-f[x_0,x_1]}{x_2-x_0}=\frac{-1-1}{2}=-1$$
+
+    <p><strong>第 2 步：写方程。</strong></p>
+
+    $$\mu_1=\frac{h_0}{h_0+h_1}=\frac12,\qquad \lambda_1=\frac{h_1}{h_0+h_1}=\frac12$$
+
+    $$\frac12M_0+2M_1+\frac12M_2=6\times(-1)=-6$$
+
+    <p><strong>第 3 步：代边界条件。</strong>自然边界 $M_0=M_2=0$，于是</p>
+
+    $$2M_1=-6\;\Longrightarrow\;\boxed{M_1=-3}$$
+
+    <p><strong>第 4 步：还原每一段。</strong></p>
+
+    <p>在 $[0,1]$ 上：$h=1$，$M_0=0$，$M_1=-3$，$y_0=0$，$y_1=1$。代入 9.6 的公式：</p>
+
+    $$S(x)=\frac{0\cdot(1-x)^3+(-3)\cdot x^3}{6}
+      +(0-0)(1-x)+\Bigl(1-\frac{(-3)\cdot1}{6}\Bigr)x
+      =-\frac{x^3}{2}+\frac32x$$
+
+    <p>在 $[1,2]$ 上：$h=1$，$M_1=-3$，$M_2=0$，$y_1=1$，$y_2=0$：</p>
+
+    $$S(x)=\frac{(-3)(2-x)^3+0}{6}
+      +\Bigl(1+\frac{3}{6}\Bigr)(2-x)+0
+      =-\frac{(2-x)^3}{2}+\frac32(2-x)$$
+
+    <p><strong>第 5 步：自检。</strong></p>
+
+    $$S(1^-)=-\frac12+\frac32=1,\qquad S(1^+)=0+\frac32=1\quad\checkmark$$
+
+    $$S'(1^-)=-\frac{3}{2}+\frac32=0,\qquad S'(1^+)=\frac{3}{2}-\frac32=0\quad\checkmark$$
+
+    <p>函数值连上、导数连上，这就是一条合格的样条。</p>
+
+    <h2>十、常见坑</h2>
+
+    <ul>
+      <li><strong>基函数分母算反。</strong>分母是把分子里的 $x$ 全换成 $x_i$ 得到的数，先算出来再约分。</li>
+      <li><strong>差商表列错位。</strong>二阶差商的分母是 $x_{i+2}-x_i$，跨两个间隔，不是 $h$。</li>
+      <li><strong>前插公式的 $t$ 算错。</strong>$t=\dfrac{x-x_0}{h}$，不是 $x-x_0$。</li>
+      <li><strong>Hermite 求导丢系数。</strong>$ax^3$ 求导得 $3ax^2$，别把 $3$ 丢了。</li>
+      <li><strong>样条只解出 $M$ 就交卷。</strong>题目要的是 $S(x)$ 的表达式，必须回代。</li>
+      <li><strong>以为拉格朗日和牛顿算出的多项式不一样。</strong>它们展开后是同一个，别慌。</li>
+    </ul>
+
+    <h2>十一、自测</h2>
+
+    <ol class="steps">
+      <li>已知 $(0,0)$、$(1,1)$、$(2,0)$，用拉格朗日插值求二次多项式，并计算 $x=0.5$ 处的值。</li>
+      <li>已知 $f(0)=1$，$f(1)=2$，$f(2)=5$，$f(3)=10$，列差商表，写出牛顿三次插值多项式。</li>
+      <li>求满足 $H(0)=1$、$H'(0)=0$、$H(1)=0$、$H'(1)=-1$ 的三次 Hermite 插值多项式。</li>
+      <li>已知 $\Delta f_0=2$、$\Delta^2f_0=4$、$\Delta^3f_0=0$，$h=0.5$，求 $x=x_0+0.25$ 处的插值（用 $f_0$ 表示）。</li>
+      <li>为什么节点加到 11 个时，插值反而可能更差？怎么解决？</li>
+      <li>写出三次样条的三弯矩方程。为什么它一定需要两个边界条件？为什么次数不能是二次？</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong></p>
+      $$l_0=\frac{(x-1)(x-2)}{2},\qquad l_1=-x(x-2),\qquad l_2=\frac{x(x-1)}{2}$$
+      $$L_2=0+1\cdot\bigl(-x^2+2x\bigr)+0=-x^2+2x$$
+      $$L_2(0.5)=-0.25+1=0.75=\frac34$$
+      <p>自检：$x=0\to0$ ✓，$x=1\to1$ ✓，$x=2\to0$ ✓</p>
+
+      <p><strong>2.</strong></p>
+      <table>
+        <thead><tr><th>$x$</th><th class="num">$f$</th><th class="num">一阶</th><th class="num">二阶</th><th class="num">三阶</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td class="num">1</td><td></td><td></td><td></td></tr>
+          <tr><td></td><td></td><td class="num">1</td><td></td><td></td></tr>
+          <tr><td>1</td><td class="num">2</td><td></td><td class="num">1</td><td></td></tr>
+          <tr><td></td><td></td><td class="num">3</td><td></td><td class="num">0</td></tr>
+          <tr><td>2</td><td class="num">5</td><td></td><td class="num">1</td><td></td></tr>
+          <tr><td></td><td></td><td class="num">5</td><td></td><td></td></tr>
+          <tr><td>3</td><td class="num">10</td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      $$N_3(x)=1+x+x(x-1)=x^2+1$$
+      <p>（数据正好来自 $y=x^2+1$，所以三次项系数为 $0$。）</p>
+
+      <p><strong>3.</strong> 设 $H=ax^3+bx^2+cx+d$：$d=1$，$c=0$，$a+b+1=0$，$3a+2b=-1$。</p>
+      <p>由 $a+b=-1$ 得 $b=-1-a$，代入：$3a-2-2a=-1$，得 $a=1$，$b=-2$。</p>
+      $$H(x)=x^3-2x^2+1$$
+      <p>自检：$H(1)=1-2+1=0$ ✓，$H'(1)=3-4=-1$ ✓</p>
+
+      <p><strong>4.</strong> $t=\dfrac{0.25}{0.5}=0.5$</p>
+      $$N=f_0+0.5\times2+\frac{0.5\times(-0.5)}{2}\times4+0=f_0+1-0.5=f_0+0.5$$
+
+      <p><strong>5.</strong> 等距节点的高次插值会出现<strong>龙格现象</strong>：区间两端振荡发散，次数越高越糟。解决办法是分段低次插值（分段线性、三次样条），或改用<strong>切比雪夫节点</strong>（两端加密），把 $\bigl|\omega_{n+1}(x)\bigr|$ 的最大值压小。</p>
+    <p><strong>6.</strong> 三弯矩方程：</p>
+      $$\mu_iM_{i-1}+2M_i+\lambda_iM_{i+1}=6f[x_{i-1},x_i,x_{i+1}],\qquad
+        \mu_i=\frac{h_{i-1}}{h_{i-1}+h_i},\ \lambda_i=\frac{h_i}{h_{i-1}+h_i}$$
+      <p>它来自「$S'$ 在内部节点连续」。每个内部节点一个方程，$n-1$ 个方程解 $n+1$ 个未知数（$M_0,\dots,M_n$），
+      未知数比方程多 2 个，所以必须补两个边界条件。</p>
+      <p>二次不行：每段 3 个系数、共 $3n$ 个未知数，能写 $2n+(n-1)=3n-1$ 个方程，多出一个自由度；
+      而且三次以下无法让 $S''$ 连续，曲率会在节点跳变，仍然是折角。</p>
+      </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

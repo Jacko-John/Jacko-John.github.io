@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5A 方程求根：二分、不动点、牛顿</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 5A 讲</span>
+    <h1>方程求根：二分、不动点、牛顿</h1>
+    <p class="subtitle">没有求根公式的时候，一维方程只剩三条路：围住它、迭代它、用切线切它。</p>
+
+    <div class="lead">
+      <b>考法：</b>二分法算三次并给出误差上界；不动点迭代算前几项、说明极限为什么是根；证明某个 $\varphi$ 在区间上把区间映到自身且压缩；比较两个迭代格式在根处是否局部收敛；牛顿法算两步、判断单根还是重根、判断收敛阶；最后是按定义或按误差递推式确定收敛阶。<br>
+      <b>怎么读这一讲：</b>整讲只用三个方程当基准 —— $x^2-2=0$（二分）、$x^2+x-1=0$（不动点）、$x^2-3=0$ 与 $(x-1)^2=0$（牛顿）。把这三个走完，作业第七章那八道题就是同一套动作换数字。
+    </div>
+
+    <h2>一、先看清战场：三条路线与两个词</h2>
+
+    <p>方程求根，就是找 $\alpha$ 使 $f(\alpha)=0$。五次以上的多项式、带三角或指数的方程，一般写不出根式解，只能数值地逼近。所有方法都在回答同一个问题：<strong>怎样从一个粗糙的猜测出发，一步步把误差压到足够小？</strong></p>
+
+    <table>
+      <thead>
+        <tr><th style="width:104px">路线</th><th>需要的条件</th><th>核心动作</th><th style="width:112px">速度</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>二分法</strong></td>
+          <td>只需要 $f$ 连续，且 $f(a)f(b)&lt;0$</td>
+          <td>每次砍掉一半区间，只留符号相反的那半</td>
+          <td>慢而稳</td>
+        </tr>
+        <tr>
+          <td><strong>不动点迭代</strong></td>
+          <td>把 $f(x)=0$ 改写成 $x=\varphi(x)$，且 $|\varphi'|&lt;1$</td>
+          <td>反复代入 $x_{k+1}=\varphi(x_k)$</td>
+          <td>取决于 $|\varphi'(\alpha)|$</td>
+        </tr>
+        <tr>
+          <td><strong>牛顿法</strong></td>
+          <td>要 $f'$，初值离根不太远</td>
+          <td>在 $x_k$ 作切线，取切线的零点作下一个点</td>
+          <td>最快</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>三条路线共享两个词，考卷上一定会问，先把定义钉死。</p>
+
+    <h3>1. 收敛性：能不能走到根</h3>
+
+    <p>迭代产生的序列 $x_0,x_1,x_2,\dots$ 如果在 $k\to\infty$ 时趋于 $\alpha$，就说这个迭代<strong>收敛</strong>。收敛分两种问法：</p>
+
+    <ul>
+      <li><strong>全局收敛</strong>：任意初值都收敛。证明题里通常靠「把区间映到自己 + 压缩」这两条。</li>
+      <li><strong>局部收敛</strong>：只要初值取得离根足够近就收敛。比较两个格式时，看的都是这一个 —— 只算 $\varphi'(\alpha)$ 就够。</li>
+    </ul>
+
+    <h3>2. 收敛阶：走到根有多快</h3>
+
+    <p>设 $x_k\to\alpha$，记误差 $e_k=x_k-\alpha$。如果存在常数 $p\ge 1$ 和 $C&gt;0$，使</p>
+
+    $$\lim_{k\to\infty}\frac{|e_{k+1}|}{|e_k|^{p}}=C,$$
+
+    <p>就说这个迭代是 <strong>$p$ 阶收敛</strong>，$C$ 叫<strong>渐近误差常数</strong>。三种情形要分清：</p>
+
+    <table>
+      <thead><tr><th style="width:110px">$p$</th><th>名称</th><th>误差怎么变</th><th>典型来源</th></tr></thead>
+      <tbody>
+        <tr><td class="num">$1$</td><td>线性收敛</td><td>$|e_{k+1}|\approx C|e_k|$，每步只多几位</td><td>二分法、$\varphi'(\alpha)\ne0$、牛顿法遇重根</td></tr>
+        <tr><td class="num">$2$</td><td>平方收敛</td><td>$|e_{k+1}|\approx C|e_k|^2$，有效位数约翻倍</td><td>牛顿法遇单根、$\varphi'(\alpha)=0$ 且 $\varphi''\ne0$</td></tr>
+        <tr><td class="num">$p&gt;2$</td><td>高阶收敛</td><td>阶越高，误差掉得越快</td><td>特殊构造的迭代，考试少见，只在「按定义求阶」里出现</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note key">
+      <span class="h">一句话记住阶的含义</span>
+      $p=1$ 时误差按固定比例缩（$0.1,0.01,0.001$），但要收敛还必须 $C&lt;1$；$p=2$ 时误差自己乘自己（$10^{-2},10^{-4},10^{-8}$）。所以平方收敛每步大约把正确位数翻一倍，线性收敛每步只增加固定的那几位。
+    </div>
+
+    <h2>二、二分法：只会加减乘除，但绝不失手</h2>
+
+    <h3>1. 前提与流程</h3>
+
+    <p>连续函数在区间两端<strong>异号</strong>，区间内就至少有一个根 —— 这是介值定理。二分法做的事极其朴素：取中点，看中点函数值与哪一端异号，把同号的那半扔掉。</p>
+
+    <figure>
+      <img src="figs/bisection.svg" alt="二分法在 [1,2] 上函数值三次变号">
+      <figcaption>$f(x)=x^2-2$ 在 $[1,2]$ 上三次二分。左上的三条粗线就是每次保留下来的有根区间：长度从 $1$ 变成 $\tfrac12$、$\tfrac14$、$\tfrac18$，每次都只留下与根同侧的那一半。</figcaption>
+    </figure>
+
+    <ol class="steps">
+      <li><strong>验号</strong>：算 $f(a)$、$f(b)$，确认 $f(a)f(b)&lt;0$。不成立就别用二分法。</li>
+      <li><strong>取中点</strong>：$x_k=\dfrac{a_k+b_k}{2}$，算出 $f(x_k)$。</li>
+      <li><strong>换区间</strong>：若 $f(a_k)f(x_k)&lt;0$，根在左半，令 $a_{k+1}=a_k,\;b_{k+1}=x_k$；否则根在右半，令 $a_{k+1}=x_k,\;b_{k+1}=b_k$。</li>
+      <li><strong>收尾</strong>：题目要求做几次就做几次，最后取区间中点作近似根，误差界为区间半长。</li>
+    </ol>
+
+    <p>写成公式就是</p>
+
+    $$x_k=\frac{a_k+b_k}{2},\qquad
+      \begin{cases}
+        f(a_k)f(x_k)&lt;0 &amp;\Longrightarrow [a_{k+1},b_{k+1}]=[a_k,x_k],\\[2pt]
+        f(x_k)f(b_k)&lt;0 &amp;\Longrightarrow [a_{k+1},b_{k+1}]=[x_k,b_k].
+      \end{cases}$$
+
+    <h3>2. 例题：$x^2-2=0$ 在 $[1,2]$ 上二分三次</h3>
+
+    <p>先验号：$f(1)=-1&lt;0$，$f(2)=2&gt;0$，可以二分。又因为 $f'(x)=2x&gt;0$，函数在 $[1,2]$ 上单调递增，所以<strong>根是唯一的</strong>（这一句要写，它是「有根区间」四个字的前提）。</p>
+
+    <table>
+      <thead>
+        <tr><th style="width:56px">次数</th><th>有根区间 $[a_k,b_k]$</th><th class="num">中点 $x_k$</th><th class="num">$f(x_k)$</th><th>保留</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="num">$0$</td><td>$[1,\;2]$</td><td class="num">—</td><td class="num">$f(1)=-1,\;f(2)=2$</td><td>—</td></tr>
+        <tr><td class="num">$1$</td><td>$[1,\;2]$</td><td class="num">$1.5$</td><td class="num">$0.25&gt;0$</td><td>$[1,\;1.5]$</td></tr>
+        <tr><td class="num">$2$</td><td>$[1,\;1.5]$</td><td class="num">$1.25$</td><td class="num">$-0.4375&lt;0$</td><td>$[1.25,\;1.5]$</td></tr>
+        <tr><td class="num">$3$</td><td>$[1.25,\;1.5]$</td><td class="num">$1.375$</td><td class="num">$-0.109375&lt;0$</td><td>$[1.375,\;1.5]$</td></tr>
+      </tbody>
+    </table>
+
+    <p>三次之后根被关在 $[1.375,\;1.5]$ 里。取中点作近似根：</p>
+
+    $$\boxed{\,x^*=\frac{1.375+1.5}{2}=1.4375\,}$$
+
+    <p>误差上界就是这一段的一半：</p>
+
+    $$|x^*-\alpha|\le\frac{1.5-1.375}{2}=\frac{1}{16}=0.0625.$$
+
+    <p>真值 $\sqrt2\approx1.414214$，实际误差 $0.0233$，确实落在 $0.0625$ 以内 ✓。注意每个中点都要算到小数点后六七位再判符号，尤其当 $f(x_k)$ 很接近 $0$ 时，草率四舍五入会把区间判反。</p>
+
+    <h3>3. 误差上界是怎么来的</h3>
+
+    <p>初始区间长 $b-a$，每二分一次长度减半，第 $k$ 次之后长度为 $\dfrac{b-a}{2^k}$。根 $\alpha$ 与中点 $x_k$ 都在这个区间里，两者的距离不可能超过区间长度，更不可能超过一半：</p>
+
+    $$|x_k-\alpha|\le\frac{b-a}{2^{k+1}}.$$
+
+    <div class="note warn">
+      <span class="h">别把 $2^k$ 写成 $2^{k+1}$，也别把区间长度当成误差</span>
+      近似根取的是<strong>中点</strong>，误差是<strong>半长</strong> $\dfrac{b-a}{2^{k+1}}$；如果拿端点当近似根，才是全长 $\dfrac{b-a}{2^k}$。考卷上这两个答案差一倍，写法要对上你最后取的是哪个点。
+    </div>
+
+    <h3>4. 什么时候二分法会失手</h3>
+
+    <ul>
+      <li><strong>偶重根</strong>：$(x-1)^2=0$ 在根两侧都为正，$f(a)f(b)&lt;0$ 永远不成立，二分法找不到它。</li>
+      <li><strong>区间内有多个根</strong>：二分法只能锁定其中一个，另外的根要靠先划小区间。</li>
+      <li><strong>要求高精度</strong>：每步只多一位二进制，要 $10^{-6}$ 的精度得二分约 20 次，手算不现实 —— 所以它常用来给牛顿法「找初值」。</li>
+    </ul>
+
+    <h2>三、不动点迭代：同一个方程，写法决定生死</h2>
+
+    <h3>1. 从 $f(x)=0$ 到 $x=\varphi(x)$</h3>
+
+    <p>不动点迭代的全部内容，就一句话：<strong>把求根问题改写成「找一个点，迭代之后还是它自己」</strong>。</p>
+
+    <p>由 $f(x)=0$ 出发，移项、开方、取倒数，能造出无数个 $x=\varphi(x)$，然后反复代入：</p>
+
+    $$x_{k+1}=\varphi(x_k),\qquad k=0,1,2,\dots$$
+
+    <p>如果这个序列收敛到 $\alpha$，且 $\varphi$ 连续，两边取极限就得到 $\alpha=\varphi(\alpha)$ —— 也就是 $f(\alpha)=0$。这就是为什么<strong>不动点就是原方程的根</strong>。考卷问「说明极限为什么满足原方程」，答的就是这一步：极限存在 + $\varphi$ 连续 + 两边取极限。</p>
+
+    <div class="note warn">
+      <span class="h">同一个方程，不同的 $\varphi$，一个收敛一个发散</span>
+      以 $x^2+x-1=0$ 为例：写成 $x=1-x^2$，则 $\varphi'=-2x$，在根 $\alpha\approx0.618$ 处 $|\varphi'|\approx1.236&gt;1$，迭代<strong>发散</strong>；写成 $x=\dfrac{1}{1+x}$，则 $|\varphi'(\alpha)|\approx0.382&lt;1$，<strong>收敛</strong>。所以构造 $\varphi$ 不是随便移项，要挑导数小的那个。
+    </div>
+
+    <h3>2. 收敛定理：映内 + 压缩</h3>
+
+    <p>设 $\varphi$ 在 $[a,b]$ 上连续可导，且满足两条：</p>
+
+    <ol class="steps">
+      <li><strong>映内</strong>：对任意 $x\in[a,b]$，有 $a\le\varphi(x)\le b$（迭代不会跑出区间）；</li>
+      <li><strong>压缩</strong>：存在常数 $L&lt;1$，使对任意 $x\in[a,b]$ 有 $|\varphi'(x)|\le L$（迭代把距离按比例缩短）。</li>
+    </ol>
+
+    <p>则 $\varphi$ 在 $[a,b]$ 内存在<strong>唯一</strong>不动点 $\alpha$，且对任意初值 $x_0\in[a,b]$，迭代都收敛到它。两条误差估计也一起背下来：</p>
+
+    $$\text{先验：}\quad |x_k-\alpha|\le\frac{L^k}{1-L}|x_1-x_0|,\qquad
+      \text{后验：}\quad |x_k-\alpha|\le\frac{L}{1-L}|x_k-x_{k-1}|.$$
+
+    <p>先验估计在算之前就能告诉你第几步够用，后验估计用相邻两项的差直接卡误差 —— 考试里后者更常用，因为不用知道 $\alpha$。</p>
+
+    <p><strong>压缩这条为什么要 $\varphi'$ 有界：</strong>把 $x_{k+1}-\alpha=\varphi(x_k)-\varphi(\alpha)$ 用拉格朗日中值定理展开，</p>
+
+    $$|x_{k+1}-\alpha|=|\varphi'(\xi_k)|\,|x_k-\alpha|\le L|x_k-\alpha|,$$
+
+    <p>误差每步至少乘 $L$，于是几何级数求和就得到上面的估计。这条式子同时也说明：<strong>只要 $|\varphi'|$ 一直小于 $1$，误差就单调变小</strong>。</p>
+
+    <h3>3. 例题：$x^2+x-1=0$ 的正根</h3>
+
+    <p>改写：由 $x^2+x-1=0$ 得 $x(1+x)=1$，即</p>
+
+    $$x_{k+1}=\frac{1}{1+x_k},\qquad x_0=1.$$
+
+    <p>逐项算（全程分数，最后再化小数）：</p>
+
+    $$x_1=\frac{1}{1+1}=\frac12,\qquad
+      x_2=\frac{1}{1+\frac12}=\frac23,\qquad
+      x_3=\frac{1}{1+\frac23}=\frac35.$$
+
+    <p>继续下去是 $\dfrac58,\dfrac{8}{13},\dfrac{13}{21},\dots$ —— 分子分母正好是斐波那契数列，比值趋于 $0.618\ldots$，这个数不是巧合，正是黄金分割。</p>
+
+    <table>
+      <thead><tr><th class="num">$k$</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th></tr></thead>
+      <tbody>
+        <tr><td>$x_k$</td><td class="num">$1$</td><td class="num">$0.5$</td><td class="num">$0.666667$</td><td class="num">$0.6$</td><td class="num">$0.625$</td><td class="num">$0.615385$</td></tr>
+      </tbody>
+    </table>
+
+    <p>序列在 $0.618$ 两侧来回跳，一步左一步右，收敛得不算快 —— 因为 $|\varphi'(\alpha)|\approx0.382$，是线性收敛。</p>
+
+    <p><strong>（1）极限为什么满足原方程。</strong>设 $x_k\to\alpha$。因为 $\varphi(x)=\dfrac{1}{1+x}$ 在 $x&gt;0$ 上连续，两边取极限：</p>
+
+    $$\alpha=\lim_{k\to\infty}x_{k+1}=\lim_{k\to\infty}\varphi(x_k)=\varphi(\alpha)=\frac{1}{1+\alpha}.$$
+
+    <p>整理得 $\alpha^2+\alpha-1=0$，取正根 $\alpha=\dfrac{\sqrt5-1}{2}\approx0.618034$。这一步的给分点是「连续性」三个字，不能只写「显然」。</p>
+
+    <p><strong>（2）收敛速度。</strong>$\varphi'(x)=-\dfrac{1}{(1+x)^2}$，在根处</p>
+
+    $$\varphi'(\alpha)=-\frac{1}{(1+\alpha)^2}=-\alpha^2\approx-0.382,$$
+
+    <p>这里用了 $1+\alpha=\dfrac1\alpha$（不动点方程变形）。$|\varphi'(\alpha)|&lt;1$ 保证收敛，$\varphi'(\alpha)\ne0$ 说明只有<strong>线性收敛</strong>，误差常数 $C=|\varphi'(\alpha)|\approx0.382$。负号解释了两侧来回跳的现象。</p>
+
+    <h2>四、两个标准例题：证明收敛、比较收敛</h2>
+
+    <h3>1. 证明题模板：$\varphi(x)=\sqrt{x+2}$ 在 $[1,2]$ 上</h3>
+
+    <p>题目一般分三问：映内、求压缩常数、求极限。照着写即可。</p>
+
+    <p><strong>（1）映内。</strong>$\varphi$ 在 $[1,2]$ 上单调递增，所以值域就是两个端点值之间：</p>
+
+    $$\varphi(1)=\sqrt3\approx1.732,\qquad \varphi(2)=2
+      \quad\Longrightarrow\quad \varphi([1,2])=[\sqrt3,\,2]\subset[1,2].$$
+
+    <p><strong>（2）压缩常数。</strong>求导得</p>
+
+    $$\varphi'(x)=\frac{1}{2\sqrt{x+2}},$$
+
+    <p>它在 $[1,2]$ 上单调递减，最大值在左端点取到：</p>
+
+    $$|\varphi'(x)|\le\frac{1}{2\sqrt3}=\frac{\sqrt3}{6}\approx0.2887&lt;1
+      \quad\Longrightarrow\quad L=\frac{1}{2\sqrt3}.$$
+
+    <p>两条都成立，于是对任意 $x_0\in[1,2]$，迭代收敛到唯一不动点。</p>
+
+    <p><strong>（3）求极限。</strong>设极限为 $\alpha$，由 $\alpha=\sqrt{\alpha+2}$ 两边平方：</p>
+
+    $$\alpha^2=\alpha+2\;\Longrightarrow\;\alpha^2-\alpha-2=0
+      \;\Longrightarrow\;(\alpha-2)(\alpha+1)=0.$$
+
+    <p>舍去不在区间内的 $-1$，得 $\alpha=2$。又 $\varphi'(2)=\dfrac14\ne0$，所以是线性收敛，常数 $C=\dfrac14$。</p>
+
+    <div class="note key">
+      <span class="h">证明题的三句话，一句都不能少</span>
+      ① $\varphi$ 连续且把 $[a,b]$ 映到自身；② $|\varphi'(x)|\le L&lt;1$，并<strong>具体算出</strong> $L$；③ 由压缩映射原理，唯一不动点存在，任意初值收敛。最后再解 $\alpha=\varphi(\alpha)$ 把根写出来。只写「显然收敛」是零分。
+    </div>
+
+    <h3>2. 比较题模板：$x^2-3x+2=0$，$\alpha=1$</h3>
+
+    <p>方程因式分解为 $(x-1)(x-2)=0$，根是 $1$ 和 $2$。题目给了两个格式，问哪一个在 $\alpha=1$ 处局部收敛。</p>
+
+    <p><strong>格式一：</strong></p>
+
+    $$x_{k+1}=\frac{x_k^2+2}{3}
+      \quad\Longleftrightarrow\quad
+      \varphi_1(x)=\frac{x^2+2}{3},\qquad \varphi_1'(x)=\frac{2x}{3}.$$
+
+    <p>在 $\alpha=1$ 处 $\varphi_1'(1)=\dfrac23$，故 $|\varphi_1'(1)|&lt;1$，<strong>局部收敛</strong>；导数非零，所以只是线性收敛，$C=2/3$。</p>
+
+    <p><strong>格式二：</strong></p>
+
+    $$x_{k+1}=3x_k-2
+      \quad\Longleftrightarrow\quad
+      \varphi_2(x)=3x-2,\qquad \varphi_2'(x)=3.$$
+
+    <p>在 $\alpha=1$ 处 $|\varphi_2'(1)|=3&gt;1$，<strong>发散</strong> —— 只有初值恰好取 $1$ 时才会停在根上，稍有偏差误差就每步乘 $3$。</p>
+
+    <p>两个格式的不动点都是 $\alpha=1$：前者解 $\;x=\dfrac{x^2+2}{3}$ 得 $x^2-3x+2=0$；后者解 $x=3x-2$ 得 $x=1$。所以「收敛到同一个根」这句话两个格式都成立，区别只在<strong>导数</strong>。</p>
+
+    <p>$\varphi_2$ 的误差递推很直白：$e_{k+1}=3e_k$，误差每步放大三倍，几部就飞出去了。$\varphi_1$ 的误差是 $e_{k+1}\approx\dfrac23e_k$，每步缩到三分之二。同一道题，一个乘 $3$ 一个乘 $\tfrac23$，差别就在 $\varphi'$。</p>
+
+    <div class="note">
+      <span class="h">顺带一个陷阱：收敛性还看「在哪个根处」</span>
+      对 $\varphi_1(x)=\dfrac{x^2+2}{3}$，在 $\alpha=1$ 处 $|\varphi_1'|=\tfrac23&lt;1$ 收敛；但在另一个根 $\alpha=2$ 处 $|\varphi_1'(2)|=\tfrac43&gt;1$，<strong>发散</strong>。所以「这个格式收敛吗」这句话不完整，必须问「在哪个根附近」。考试若只给一个根，就答那个根；若两个都问，要分开写。
+    </div>
+
+    <h2>五、牛顿法：用切线代替曲线</h2>
+
+    <h3>1. 公式与几何</h3>
+
+    <p>牛顿法的想法只有一句：曲线在一点附近几乎就是它的切线，<strong>切线的零点比曲线的零点好求得多</strong>。在 $x_k$ 处作切线，令切线的 $y=0$：</p>
+
+    $$y=f(x_k)+f'(x_k)(x-x_k)=0
+      \;\Longrightarrow\; x=x_k-\frac{f(x_k)}{f'(x_k)}.$$
+
+    <p>把它作为下一个点，就得到<strong>牛顿迭代公式</strong>：</p>
+
+    $$\boxed{\,x_{k+1}=x_k-\frac{f(x_k)}{f'(x_k)}\,}$$
+
+    <figure>
+      <img src="figs/newton-tangent.svg" alt="牛顿法两步切线">
+      <figcaption>左：在 $x_0=2$ 处作 $f(x)=x^2-3$ 的切线，切线的零点落到 $x_1=\tfrac74=1.75$。右：局部放大，在 $x_1$ 处再作一次切线，零点已经到 $x_2\approx1.7321$，与 $\sqrt3$ 的差别在第五位小数。</figcaption>
+    </figure>
+
+    <p>它其实也是一个不动点迭代，只不过 $\varphi$ 是专门设计的：</p>
+
+    $$\varphi(x)=x-\frac{f(x)}{f'(x)},\qquad
+      \varphi'(x)=1-\frac{[f'(x)]^2-f(x)f''(x)}{[f'(x)]^2}
+      =\frac{f(x)f''(x)}{[f'(x)]^2}.$$
+
+    <p>在根处 $f(\alpha)=0$，于是 $\varphi'(\alpha)=0$ —— 导数为零，正好落进「平方收敛」的那一档。这就是牛顿法快的全部秘密。</p>
+
+    <div class="note">
+      <span class="h">牛顿法平方收敛的三个条件</span>
+      $f$ 在根附近二阶连续可导、$f'(\alpha)\ne0$（单根）、初值 $x_0$ 离 $\alpha$ 足够近 —— 三条缺一不可。满足时平方收敛；重根时第二条失效，退化为线性，见下一小节。
+    </div>
+
+    <h3>2. 例题：$x^2-3=0$，$x_0=2$</h3>
+
+    <p>$f(x)=x^2-3$，$f'(x)=2x$，迭代式为</p>
+
+    $$x_{k+1}=x_k-\frac{x_k^2-3}{2x_k}=\frac{x_k}{2}+\frac{3}{2x_k}.$$
+
+    <p>这个形式（$\dfrac12\bigl(x+\dfrac3x\bigr)$）手算最省事，也顺便解释了它为什么收敛快 —— 它是「算术平均」与「几何平均」的混合。代入：</p>
+
+    $$x_1=\frac12\Bigl(2+\frac32\Bigr)=\frac74=1.75,$$
+
+    $$x_2=\frac12\Bigl(\frac74+\frac{3}{7/4}\Bigr)
+        =\frac12\Bigl(\frac74+\frac{12}{7}\Bigr)
+        =\frac12\cdot\frac{49+48}{28}=\frac{97}{56}\approx1.732143.$$
+
+    <p>真值 $\sqrt3\approx1.732051$，$x_2$ 的误差已经是 $9.2\times10^{-5}$；从 $x_0$ 的 $0.268$ 到 $x_1$ 的 $0.0179$ 再到 $9.2\times10^{-5}$，误差的位数在翻倍，这就是平方收敛的样子。</p>
+
+    <p><strong>是不是单根？</strong>看 $f'$ 在根处是否为 $0$：$f'(\sqrt3)=2\sqrt3\ne0$，所以 $\sqrt3$ 是<strong>单根</strong>，牛顿法平方收敛。这一问要单独写，不能默认。</p>
+
+    <p>顺手验一下常数：$f''(x)=2$，理论值 $C=\dfrac{f''(\alpha)}{2f'(\alpha)}=\dfrac{2}{4\sqrt3}=\dfrac{1}{2\sqrt3}\approx0.2887$。实际 $\dfrac{e_2}{e_1^2}=\dfrac{9.2\times10^{-5}}{(1.79\times10^{-2})^2}\approx0.286$，几乎一样，说明「平方收敛」这个结论是实的，不是背口号。</p>
+
+    <h3>3. 重根：牛顿法会退化成线性</h3>
+
+    <p>若 $\alpha$ 是 $m$ 重根，$f(x)=(x-\alpha)^m g(x)$，$g(\alpha)\ne0$，则 $f'(\alpha)=0$，$\varphi'(\alpha)=1-\dfrac1m\ne0$，平方收敛<strong>退化为线性</strong>：</p>
+
+    $$e_{k+1}\approx\Bigl(1-\frac1m\Bigr)e_k.$$
+
+    <p>以 $(x-1)^2=0$ 为例，$\alpha=1$ 是二重根。此时 $f'(x)=2(x-1)$，牛顿公式化简为</p>
+
+    $$x_{k+1}=x_k-\frac{(x_k-1)^2}{2(x_k-1)}
+        =x_k-\frac{x_k-1}{2}=\frac{x_k+1}{2}.$$
+
+    <p>取 $x_0=2$，依次得到 $x_1=\dfrac32,\;x_2=\dfrac54,\;x_3=\dfrac98$；误差 $e_0=1,\;e_1=\dfrac12,\;e_2=\dfrac14$，正好 $e_{k+1}=\dfrac12e_k$。这就是线性收敛，常数 $C=\dfrac12$，与公式 $\bigl(1-\tfrac1m\bigr)=\tfrac12$ 完全对上。</p>
+
+    <div class="note key">
+      <span class="h">重根的补救：把 $m$ 乘回去</span>
+      如果知道重数 $m$，改用修正牛顿公式
+      $$x_{k+1}=x_k-m\,\frac{f(x_k)}{f'(x_k)}.$$
+      对 $(x-1)^2=0$ 就是 $x_{k+1}=x_k-2\cdot\dfrac{x_k-1}{2}=x_k-(x_k-1)=1$，一步到根。不知道 $m$ 时，也可以用 $f/f'$ 当作新的函数再牛顿，或者用两个相邻点的差去估 $m$。
+    </div>
+
+    <h3>4. 牛顿法什么时候会坏</h3>
+
+    <ul>
+      <li><strong>$f'(x_k)$ 接近 $0$</strong>：分母很小，$x_{k+1}$ 会飞得很远。重根正是这种情况。</li>
+      <li><strong>初值离根太远</strong>：切线可能把点带到另一个根，或者来回摆动不收敛。牛顿法只有局部收敛性，没有全局保证。</li>
+      <li><strong>根附近 $f'$ 不存在</strong>：比如 $f(x)=\sqrt[3]{x}$ 这类，公式根本用不了。</li>
+    </ul>
+
+    <h2>六、收敛阶：怎么算、怎么判</h2>
+
+    <h3>1. 两条判定路线</h3>
+
+    <p>考卷上问收敛阶，只有两种问法，对应两种做法。</p>
+
+    <table>
+      <thead><tr><th style="width:150px">题目给什么</th><th style="width:112px">用什么方法</th><th>动作</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>给迭代函数 $x_{k+1}=\varphi(x_k)$</td>
+          <td><strong>导数判据</strong></td>
+          <td>算出 $\varphi'(\alpha)$：不为零 → 线性，$C=|\varphi'(\alpha)|$；为零且 $\varphi''(\alpha)\ne0$ → 平方，$C=\dfrac{|\varphi''(\alpha)|}{2}$</td>
+        </tr>
+        <tr>
+          <td>给序列通项或误差递推式</td>
+          <td><strong>定义法</strong></td>
+          <td>写出 $e_k$，算 $\dfrac{|e_{k+1}|}{|e_k|^p}$，看哪个 $p$ 使极限为非零常数 $C$</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>导数判据的来历是一次泰勒展开：</p>
+
+    $$e_{k+1}=\varphi(x_k)-\varphi(\alpha)
+      =\varphi'(\alpha)e_k+\frac{\varphi''(\alpha)}{2}e_k^2+O(e_k^3).$$
+
+    <p>首项系数决定一切：$\varphi'(\alpha)\ne0$ 时首项是 $e_k$ 的一次方，线性；$\varphi'(\alpha)=0$ 时首项消失，剩下 $e_k^2$，平方。</p>
+
+    <h3>2. 定义法例题：两个序列</h3>
+
+    <p>设两序列都收敛到 $2$：</p>
+
+    $$x_k=2+2^{-k},\qquad y_k=2+2^{-2^{k}},\qquad k=0,1,2,\dots$$
+
+    <p><strong>第一个。</strong>误差 $e_k=x_k-2=2^{-k}$，于是</p>
+
+    $$\frac{|e_{k+1}|}{|e_k|^1}=\frac{2^{-(k+1)}}{2^{-k}}=\frac12
+      \;\Longrightarrow\; p=1,\quad C=\frac12.$$
+
+    <p>再验一下 $p=2$ 不成立：$\dfrac{e_{k+1}}{e_k^2}=\dfrac{2^{-(k+1)}}{2^{-2k}}=2^{k-1}\to\infty$，不是常数。所以是<strong>线性收敛</strong>。</p>
+
+    <p><strong>第二个。</strong>误差 $e_k=y_k-2=2^{-2^{k}}$，注意 $2^{k+1}=2\cdot 2^k$，于是</p>
+
+    $$|e_{k+1}|=2^{-2^{k+1}}=2^{-2\cdot2^k}=\bigl(2^{-2^k}\bigr)^2=|e_k|^2
+      \;\Longrightarrow\; p=2,\quad C=1.$$
+
+    <p>这是<strong>平方收敛</strong>。两个序列都收敛到 $2$，但第一个每步只把误差砍一半，第二个每步把误差平方 —— 走五六步之后，后者的小数位数远多于前者。</p>
+
+    <h3>3. 定义法例题：误差递推式</h3>
+
+    <p>迭代 $x_{k+1}=1+\dfrac{(x_k-1)^3}{4}$，$x_0=\dfrac32$。令 $e_k=x_k-1$，求收敛阶和渐近误差常数。</p>
+
+    <p>把 $x_k=1+e_k$ 代进去：</p>
+
+    $$x_{k+1}=1+\frac{e_k^3}{4}
+      \;\Longrightarrow\; e_{k+1}=x_{k+1}-1=\frac14e_k^3.$$
+
+    <p>与 $e_{k+1}=Ce_k^p$ 对照，立刻读出 $p=3$、$C=\dfrac14$，所以是<strong>三阶收敛</strong>。因为 $0&lt;e_0=\dfrac12&lt;1$，每步取三次方再乘 $\tfrac14$，误差单调减小：</p>
+
+    $$e_1=\frac14\cdot\frac18=\frac1{32}\approx0.031250,\qquad
+      e_2=\frac14\cdot\Bigl(\frac1{32}\Bigr)^3=\frac{1}{131072}\approx7.63\times10^{-6}.$$
+
+    <p>两步就从 $0.5$ 掉到 $10^{-5}$ 量级 —— 阶数越高，这种「断崖式」下降越明显。</p>
+
+    <div class="note">
+      <span class="h">不知道 $p$ 时怎么试</span>
+      先看误差缩小的比例：每步除以同一个数 → 线性；每步大约是前一步的平方 → 平方。实在看不出来，就取两对数算
+      $$p\approx\frac{\ln|e_{k+1}|-\ln|e_{k+2}|}{\ln|e_{k}|-\ln|e_{k+1}|},$$
+      也就是 $\ln|e_k|$ 对 $k$ 的「双对数斜率」。考试中一般给的都是整齐的序列，试 $p=1,2,3$ 即可。
+    </div>
+
+    <h2>七、本讲公式总览</h2>
+
+    <div class="recall">
+      <h4>二分法</h4>
+      $$x_k=\frac{a_k+b_k}{2},\qquad |x_k-\alpha|\le\frac{b-a}{2^{k+1}}$$
+      <p>前提：$f$ 连续且 $f(a)f(b)&lt;0$；只能求变号的单根，偶重根无效。</p>
+
+      <h4>不动点迭代</h4>
+      $$x_{k+1}=\varphi(x_k),\qquad |x_k-\alpha|\le\frac{L^k}{1-L}|x_1-x_0|,\qquad
+        |x_k-\alpha|\le\frac{L}{1-L}|x_k-x_{k-1}|$$
+      <p>全局收敛：$\varphi([a,b])\subset[a,b]$ 且 $|\varphi'|\le L&lt;1$。局部收敛：$|\varphi'(\alpha)|&lt;1$。</p>
+
+      <h4>牛顿法</h4>
+      $$x_{k+1}=x_k-\frac{f(x_k)}{f'(x_k)},\qquad
+        e_{k+1}\approx\frac{f''(\alpha)}{2f'(\alpha)}e_k^2\;\;(\text{单根})$$
+      $$e_{k+1}\approx\frac{m-1}{m}e_k\;\;(\text{\(m\) 重根}),\qquad
+        x_{k+1}=x_k-m\frac{f(x_k)}{f'(x_k)}\;\;(\text{已知重数时修正})$$
+
+      <h4>收敛阶</h4>
+      $$\lim_{k\to\infty}\frac{|e_{k+1}|}{|e_k|^p}=C&gt;0
+        \quad\Longrightarrow\quad p\text{ 阶收敛，}C\text{ 为渐近误差常数}$$
+      $$\varphi'(\alpha)\ne0:\;p=1,\;C=|\varphi'(\alpha)|;\qquad
+        \varphi'(\alpha)=0,\;\varphi''(\alpha)\ne0:\;p=2,\;C=\frac{|\varphi''(\alpha)|}{2}$$
+    </div>
+
+    <h2>八、常见坑</h2>
+
+    <ul>
+      <li><strong>二分法没写「根唯一」的理由。</strong>「有根区间」只保证有根，不保证唯一；补一句单调性（$f'$ 不变号）才完整。</li>
+      <li><strong>二分法误差界少乘 $\tfrac12$。</strong>取中点为近似根时误差是半长 $\dfrac{b-a}{2^{k+1}}$，不是全长。</li>
+      <li><strong>把 $f(x_k)$ 的符号写反。</strong>区间换错一次，后面全错。判号时先把中点保留到六位再代入。</li>
+      <li><strong>不动点迭代只算不验。</strong>必须写 $|\varphi'(x)|\le L&lt;1$，而且 $L$ 要具体算出来；只算序列前几项不能说明收敛。</li>
+      <li><strong>把局部收敛当成全局收敛。</strong>$|\varphi'(\alpha)|&lt;1$ 只保证根附近收敛，初值太远仍可能发散。</li>
+      <li><strong>比较两个格式时只算一个点的导数。</strong>要写在<strong>题目指定的根</strong>处的导数值；同一个 $\varphi$ 在另一个根处可能发散。</li>
+      <li><strong>牛顿法遇重根仍答平方收敛。</strong>先判 $f'(\alpha)$ 是否为 $0$：为 $0$ 就是重根，退化为线性。</li>
+      <li><strong>收敛阶判定忘了 $C\ne0$。</strong>若 $\lim\dfrac{e_{k+1}}{e_k^p}=0$，说明 $p$ 取小了，要继续往上试。</li>
+      <li><strong>把 $x_k$ 当误差。</strong>误差是 $e_k=x_k-\alpha$，收敛阶看的是 $e_k$，不是 $x_k$。</li>
+    </ul>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>用二分法求 $x^3-x-1=0$ 在 $[1,2]$ 内的根，二分三次，写出每次的中点和保留区间，并给出近似根的误差上界。</li>
+      <li>对方程 $x^2+x-1=0$，比较 $x_{k+1}=1-x_k^2$ 与 $x_{k+1}=\dfrac{1}{1+x_k}$ 在正根处的局部收敛性。</li>
+      <li>证明 $\varphi(x)=\sqrt{x+6}$ 在 $[2,3]$ 上满足压缩映射条件，并求迭代的极限。</li>
+      <li>对方程 $x^2-4x+3=0$ 的根 $\alpha=1$，比较 $x_{k+1}=\dfrac{x_k^2+3}{4}$ 与 $x_{k+1}=4x_k-3$ 的局部收敛性。</li>
+      <li>用牛顿法求 $x^2-5=0$ 的正根，取 $x_0=2$，计算 $x_1,x_2$（分数形式），并说明根是单根。</li>
+      <li>用牛顿法解 $(x-2)^3=0$，取 $x_0=3$，化简迭代公式，算 $x_1,x_2$，并判断收敛阶。</li>
+      <li>按定义求两个序列的收敛阶与渐近误差常数：$x_k=3+10^{-k}$，$y_k=3+10^{-2^{k}}$。</li>
+      <li>迭代 $x_{k+1}=2+\dfrac{(x_k-2)^2}{2}$，令 $e_k=x_k-2$，写出误差递推式并求收敛阶与常数。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> $f(1)=-1&lt;0$，$f(2)=5&gt;0$，且 $f'(x)=3x^2-1&gt;0$ 在 $[1,2]$ 上恒正，根唯一。</p>
+      <ul>
+        <li>第 1 次：$x_1=1.5$，$f(1.5)=0.875&gt;0$，保留 $[1,1.5]$；</li>
+        <li>第 2 次：$x_2=1.25$，$f(1.25)=-0.296875&lt;0$，保留 $[1.25,1.5]$；</li>
+        <li>第 3 次：$x_3=1.375$，$f(1.375)=0.224609&gt;0$，保留 $[1.25,1.375]$。</li>
+      </ul>
+      $$x^*=\frac{1.25+1.375}{2}=1.3125,\qquad |x^*-\alpha|\le\frac{1.375-1.25}{2}=\frac{1}{16}=0.0625.$$
+      <p>真实根约 $1.324718$，实际误差 $0.0122$，符合上界。</p>
+
+      <p><strong>2.</strong> 正根 $\alpha=\dfrac{\sqrt5-1}{2}\approx0.618$。</p>
+      <ul>
+        <li>$\varphi_1(x)=1-x^2$，$\varphi_1'(x)=-2x$，$|\varphi_1'(\alpha)|=2\alpha\approx1.236&gt;1$，<strong>发散</strong>；</li>
+        <li>$\varphi_2(x)=\dfrac{1}{1+x}$，$\varphi_2'(x)=-\dfrac{1}{(1+x)^2}$，$|\varphi_2'(\alpha)|=\alpha^2\approx0.382&lt;1$，<strong>局部收敛</strong>，线性，常数 $0.382$。</li>
+      </ul>
+
+      <p><strong>3.</strong> $\varphi$ 在 $[2,3]$ 上单调递增，$\varphi(2)=\sqrt8=2\sqrt2\approx2.828$，$\varphi(3)=3$，故</p>
+      $$\varphi([2,3])=[2\sqrt2,\,3]\subset[2,3].$$
+      <p>求导 $\varphi'(x)=\dfrac{1}{2\sqrt{x+6}}$ 递减，最大值在 $x=2$：</p>
+      $$|\varphi'(x)|\le\frac{1}{2\sqrt8}=\frac{\sqrt2}{8}\approx0.177&lt;1.$$
+      <p>极限满足 $\alpha=\sqrt{\alpha+6}$，即 $\alpha^2-\alpha-6=0$，得 $\alpha=3$（舍 $-2$）。$\varphi'(3)=\dfrac16\ne0$，线性收敛。</p>
+
+      <p><strong>4.</strong> 两个格式的不动点都是 $\alpha=1$（$x^2-4x+3=0$ 的根为 $1,3$）。</p>
+      <ul>
+        <li>$\varphi_1(x)=\dfrac{x^2+3}{4}$，$\varphi_1'(x)=\dfrac{x}{2}$，$\varphi_1'(1)=\dfrac12&lt;1$，<strong>局部收敛</strong>；</li>
+        <li>$\varphi_2(x)=4x-3$，$\varphi_2'(x)=4&gt;1$，<strong>发散</strong>，误差每步乘 $4$。</li>
+      </ul>
+      <p>注意 $\varphi_1'(3)=\dfrac32&gt;1$，所以同一个格式在根 $3$ 附近反而发散。</p>
+
+      <p><strong>5.</strong> $x_{k+1}=\dfrac{x_k}{2}+\dfrac{5}{2x_k}$，于是</p>
+      $$x_1=\frac12\Bigl(2+\frac52\Bigr)=\frac94=2.25,$$
+      $$x_2=\frac12\Bigl(\frac94+\frac{5}{9/4}\Bigr)
+        =\frac12\Bigl(\frac94+\frac{20}{9}\Bigr)
+        =\frac12\cdot\frac{81+80}{36}=\frac{161}{72}\approx2.236111.$$
+      <p>$\sqrt5\approx2.236068$。因为 $f'(\sqrt5)=2\sqrt5\ne0$，根是单根，牛顿法平方收敛，$C=\dfrac{f''(\alpha)}{2f'(\alpha)}=\dfrac{1}{2\sqrt5}\approx0.224$。</p>
+
+      <p><strong>6.</strong> $f'=3(x-2)^2$，故</p>
+      $$x_{k+1}=x_k-\frac{(x_k-2)^3}{3(x_k-2)^2}
+        =x_k-\frac{x_k-2}{3}=\frac{2x_k+2}{3}.$$
+      <p>$x_0=3\Rightarrow x_1=\dfrac83,\;x_2=\dfrac{22}{9}$；误差 $e_1=\dfrac23,\;e_2=\dfrac49$，满足 $e_{k+1}=\dfrac23e_k$，故为<strong>线性收敛</strong>，常数 $C=\dfrac23$（与 $\dfrac{m-1}{m}$，$m=3$ 一致）。</p>
+
+      <p><strong>7.</strong> 第一个：$e_k=10^{-k}$，$\dfrac{|e_{k+1}|}{|e_k|}=0.1$，故 $p=1$，$C=0.1$。</p>
+      <p>第二个：$e_k=10^{-2^{k}}$，$|e_{k+1}|=10^{-2^{k+1}}=(10^{-2^k})^2=|e_k|^2$，故 $p=2$，$C=1$。</p>
+
+      <p><strong>8.</strong> 由 $x_k=2+e_k$：</p>
+      $$x_{k+1}=2+\frac{e_k^2}{2}\;\Longrightarrow\;e_{k+1}=\frac12e_k^2,$$
+      <p>故 $p=2$、$C=\dfrac12$。<strong>平方收敛</strong>，误差每步大约平方后再减半。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

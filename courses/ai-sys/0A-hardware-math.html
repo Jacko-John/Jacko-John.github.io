@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0A 前置补丁：数值格式、算力与步长</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">前置 · 0A</span>
+    <h1>前置补丁：数值格式、算力与步长</h1>
+    <p class="subtitle">五件算账基本功。后面每一讲的显存账本、带宽效率、并行归约误差和地址计算，全都建立在这五件事上。</p>
+
+    <div class="lead">
+      <b>为什么要补这一页：</b>AI 系统课不需要高深的抽象代数，但需要极度诚实的「字节与周期算术」。很多同学原理全懂，一算显存差两倍、一写二维地址就越界、一并行求和就奇怪结果为什么变了——根子都在这五件基础工具。花十五分钟顺一遍，后面十一讲畅通无阻。
+    </div>
+
+    <h2>一、浮点数表示与「加法不满足结合律」</h2>
+
+    <p>计算机里的实数是有限位二进制科学计数法：$(-1)^{\text{sign}} \times 2^{\text{exponent} - \text{bias}} \times (1.\text{mantissa})_2$。决定<strong>动态范围（会不会溢出变成 Inf / 下溢变成 0）</strong>的是指数位（Exponent），决定<strong>相对精度（大数加小数会不会被吃掉）</strong>的是尾数位（Mantissa）。</p>
+
+    <table>
+      <thead><tr><th>类型</th><th>总位数 / 字节 $b$</th><th>符号 + 指数 + 尾数</th><th>有效二进制精度</th><th>在 AI 系统中的典型角色</th></tr></thead>
+      <tbody>
+        <tr><td><strong>FP32</strong></td><td class="num">32 bit / 4 B</td><td class="num">1 + 8 + 23</td><td class="num">24 bit（含隐含 1）</td><td>主权重（Master Weights）、Adam 一二阶矩 $m, v$、Softmax/LSE 累加器、线性注意力状态 $S_t$</td></tr>
+        <tr><td><strong>TF32</strong></td><td class="num">19 bit（存为 4 B）</td><td class="num">1 + 8 + 10</td><td class="num">11 bit</td><td>Tensor Core 内部矩阵乘快速输入格式（范围同 FP32，尾数同 FP16）</td></tr>
+        <tr><td><strong>FP16</strong></td><td class="num">16 bit / 2 B</td><td class="num">1 + 5 + 10</td><td class="num">11 bit</td><td>半精度前向/反向计算；指数仅 5 位（最大 65504），训练常需 Loss Scaling 防下溢/溢出</td></tr>
+        <tr><td><strong>BF16</strong></td><td class="num">16 bit / 2 B</td><td class="num">1 + 8 + 7</td><td class="num">8 bit</td><td>现代大模型训练与 KV Cache 主力！8 位指数与 FP32 动态范围完全一致，无需缩放</td></tr>
+        <tr><td><strong>FP8</strong> (E4M3 / E5M2)</td><td class="num">8 bit / 1 B</td><td class="num">1+4+3 / 1+5+2</td><td class="num">4 bit / 3 bit</td><td>H100 / B200 / DeepSeek-V3 低精度矩阵乘与量化 KV 缓存（配合分块缩放因子）</td></tr>
+      </tbody>
+    </table>
+
+    <div class="prop">
+      <span class="h">铁律 1 · 浮点加法不满足结合律 $(a + b) + c \ne a + (b + c)$</span>
+      <p>FP32 只有 $1 + 23 = 24$ 位有效二进制尾数，能精确分辨连续整数的上限是 $2^{24} = 16{,}777{,}216$。在这个数附近，相邻两个可表示浮点数的间距（ULP）刚好跳到 $2$。因此（第 <a href="04-cuda.html">04</a> 讲并行归约原题）：</p>
+      $$(16{,}777{,}216 + 1) + (-16{,}777{,}216) = 16{,}777{,}216 - 16{,}777{,}216 = 0$$
+      $$16{,}777{,}216 + (1 - 16{,}777{,}216) = 16{,}777{,}216 - 16{,}777{,}215 = 1$$
+      <p><strong>系统推论：</strong>GPU 并行树状归约、Ring All-Reduce 与张量并行改变了求和结合顺序，结果与串行 CPU 循环在末位上<strong>必然不逐比特相等（not bitwise identical）</strong>！测试内核正确性只能用相对/绝对容差，且混合精度训练<strong>必须保留 FP32 主权重</strong>（否则 BF16 权重 <code>1.0</code> 加上学习率乘梯度 <code>1e-4</code> 会直接被舍入成 <code>1.0</code>，参数彻底停更！）。</p>
+    </div>
+
+    <h2>二、矩阵乘的计算量（FLOPs）与访存量（Bytes）</h2>
+
+    <p>全课 80% 的性能分析都围绕矩阵乘 $C = A B$，其中 $A \in \R^{M\times K},\; B \in \R^{K\times N},\; C \in \R^{M\times N}$，每个元素占 $b$ 字节。</p>
+
+    <div class="prop">
+      <span class="h">铁律 2 · GEMM 计算量与理想最小访存量</span>
+      <p>输出矩阵共有 $MN$ 个元素，每个元素做长度为 $K$ 的内积（$K$ 次乘法 + $K$ 次累加 = $2K$ 次浮点运算）：</p>
+      $$F = 2 M N K \quad (\text{FLOPs})$$
+      <p>在最理想情况下（$A, B$ 只从主存读一次，$C$ 只往主存写一次，中间累加全在片上完成），主存总流量为：</p>
+      $$Q_{\min} = b\,(MK + KN + MN) \quad (\text{Bytes})$$
+      <p>于是该矩阵乘的理论最高算术强度为：</p>
+      $$I_{\max} = \frac{F}{Q_{\min}} = \frac{2MNK}{b\,(MK + KN + MN)}$$
+    </div>
+
+    <p>看一眼分母就能读懂为什么大模型推理的 Prefill 和 Decode 判若两人：当解码单个 Token 时 $M = 1$（矩阵乘退化为矩阵乘向量 GEMV），$MK$ 和 $MN$ 远小于权重项 $KN$，于是 $I_{\max} \approx \frac{2 \cdot 1 \cdot NK}{b \cdot KN} = \frac{2}{b}$（BF16 下仅 $1\text{ FLOP/Byte}$！），哪怕买再贵的 GPU 也完全卡在读权重的显存带宽上；一旦把 $M$ 凑大到 $64$ 或 $512$，同一份权重 $B$ 被 $M$ 个 Token 复用，$I_{\max}$ 立刻涨几十倍冲上算力屋顶。</p>
+
+    <h2>三、张量的物理内存与步长（Strides）</h2>
+
+    <p>逻辑上的多维张量，在物理内存（DRAM / HBM）里永远是一维连续或跨步排列的字节数组。一个张量视图（View）由四件事唯一决定：底层存储指针 <code>storage</code>、起始偏移 <code>offset</code>、形状 <code>shape</code> $=(d_0, d_1, \dots, d_{r-1})$ 以及步长 <code>strides</code> $=(s_0, s_1, \dots, s_{r-1})$。</p>
+
+    <div class="prop">
+      <span class="h">铁律 3 · 多维下标到一维物理地址的映射</span>
+      <p>若步长以「元素个数」为单位，元素占 $b$ 字节，则逻辑坐标 $(i_0, i_1)$ 在内存中的字节偏移为：</p>
+      $$\text{ByteOffset}(i_0, i_1) = b \times (\text{offset} + s_0 i_0 + s_1 i_1)$$
+      <ul>
+        <li><strong>行优先连续存储（Row-major / C &amp; PyTorch 默认）：</strong>形状 $(H, W)$ 的矩阵，同行相邻列紧挨着，故元素步长为 $(W, 1)$，字节步长为 $(bW, b)$。</li>
+        <li><strong>零拷贝转置 <code>A.T</code>：</strong>底层一字节都不搬，只把形状改为 $(W, H)$、元素步长翻转为 $(1, W)$！代价是此时按新矩阵的「行」遍历时，相邻元素在物理内存里相隔 $W$ 个元素（非连续 Strided 访存），直接毁掉缓存行与 GPU 合并访存。</li>
+      </ul>
+    </div>
+
+    <h2>四、向上取整（Ceiling Division）与边界掩码</h2>
+
+    <p>把长度为 $N$ 的数组交给大小固定为 $B$ 的线程块、分块 Tile 或物理 KV 页块处理时，需要的块数永远是向上取整：</p>
+
+    $$\left\lceil \frac{N}{B} \right\rceil = \frac{N + B - 1}{B} \quad (\text{C/CUDA 整数除法写法：}\texttt{(N + B - 1) / B})$$
+
+    <p>只要 $N$ 不能被 $B$ 整除，最后一个块就会多出 $B \lceil N/B \rceil - N$ 个越界槽位（内部碎片或越界线程）。在 CUDA 里用 <code>if (i &lt; n)</code> 保护，在 Triton 里用 <code>mask = offs &lt; n</code>，在昇腾 SIMD 向量里用 <code>UpdateMask</code>，在 PagedAttention 里则记录最后一块的 <code># Filled</code> 槽位数。</p>
+
+    <h2>五、安全對数求和：Log-Sum-Exp (LSE) 技巧</h2>
+
+    <p>注意力机制里的 $\mathrm{softmax}(s_i) = \frac{e^{s_i}}{\sum_j e^{s_j}}$ 若直接算 $e^{s_i}$，当 $s_i = 90$ 时在 FP32 下就会溢出（$e^{89} \gt 3.4\times 10^{38}$），在 FP16 下 $s_i = 12$ 就爆了。减去最大值 $m = \max_j s_j$ 后分子分母同乘 $e^{-m}$，数值恒等且指数参数永远 $\le 0$：</p>
+
+    $$\mathrm{softmax}(s_i) = \frac{\exp(s_i - m)}{\sum_j \exp(s_j - m)}, \qquad \mathrm{LSE}(s) = \log\sum_j e^{s_j} = m + \log\sum_j \exp(s_j - m)$$
+
+    <p>记住这个 $\mathrm{LSE}(s)$：第 <a href="07-llm-arch.html">07</a>、<a href="08-attention-opt.html">08</a>、<a href="11-tp-cp-ep.html">11</a> 讲的在线分块注意力、FlashAttention、FlashInfer Split-KV 和 Ring Attention，全靠传递这一个标量把切碎的 KV 块无损拼回来。</p>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

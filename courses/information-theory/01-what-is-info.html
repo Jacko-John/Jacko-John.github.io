@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 信息是什么</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 01 讲</span>
+    <h1>信息是什么</h1>
+    <p class="subtitle">这一讲真正的考点只有两个：信息与消息、信号、知识的区别；以及香农为什么用「不确定性的减少」来定义信息。</p>
+
+    <div class="lead">
+      <b>课件定位：</b>Lect.01《课程概述》共 81 页，其中约三分之二是学科介绍、发展史和战略规划，考试价值不高。真正要带走的是三样东西：<strong>信息不等于消息</strong>、<strong>通信系统模型</strong>、<strong>自信息与互信息的定义式</strong>。
+      <b>这一讲的作用：</b>给后面所有公式找动机 —— 为什么度量的是 $-\log p$，而不是别的。
+    </div>
+
+    <h2>一、信息不是消息，也不是信号</h2>
+
+    <p>日常说话里，「信息」「消息」「信号」经常混着用。信息论要把它们拆开，因为拆开之后才能问「一条消息里到底有多少信息」这种定量问题。</p>
+
+    <table>
+      <thead><tr><th>概念</th><th>是什么</th><th>例子</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>信息</strong></td>
+          <td>事物运动状态或存在方式的不确定性的描述。它不占空间、不占重量，可以被复制、共享而不减少。</td>
+          <td>「明天要下雨」这件事本身</td>
+        </tr>
+        <tr>
+          <td><strong>消息</strong></td>
+          <td>信息的表现形式与载体，由文字、符号、语音、图像等构成。</td>
+          <td>手机上的那条推送</td>
+        </tr>
+        <tr>
+          <td><strong>信号</strong></td>
+          <td>消息变换成的、适合信道传输的物理量。</td>
+          <td>推送对应的电磁波、光纤里的光强</td>
+        </tr>
+        <tr>
+          <td><strong>情报 / 知识</strong></td>
+          <td>信息里的子集。情报是特定对象的知识；知识是从数据中整理出的、有普遍性的高维信息。</td>
+          <td>「这个城市明天降雨概率 80%」</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>一句话区分：<strong>信息是内容，消息是包装，信号是运输工具。</strong>同一则信息可以换无数种消息形式来载荷（中文说、英文说、画个图），所以信息量与载体无关 —— 这一点后面会变成一条硬性要求：$H(X)$ 只依赖分布 $p(x)$，不依赖 $X$ 的具体取值是什么。</p>
+
+    <h2>二、通信系统模型</h2>
+
+    <p>香农把电报、电话、电视、雷达这些形态各异的系统，抽象成同一个框图。这个框图的每一块，都对应信息论里的一个子问题。</p>
+
+    <div class="recall">
+      <p style="text-align:center;margin:.9em 0;font-size:15.5px">
+        信源 → <strong>信源编码</strong> → <strong>信道编码</strong> → 信道（叠加噪声）→ <strong>信道译码</strong> → <strong>信源译码</strong> → 信宿
+      </p>
+      <p style="margin-top:-.2em">五块原件：</p>
+      <ul>
+        <li><strong>信源</strong>：产生消息的源。它决定了「信息有多少」→ 第 <a href="02-entropy.html">02</a> 讲的熵。</li>
+        <li><strong>编码器</strong>：把消息变成适合传输的信号，分两级。信源编码负责「压得短」，信道编码负责「抗得住」。</li>
+        <li><strong>信道</strong>：传输媒介。它决定了「能传多快」→ 第 <a href="04-channel.html">04</a> 讲的容量。</li>
+        <li><strong>译码器</strong>：编码的反变换。信道译码要纠错，信源译码要还原。</li>
+        <li><strong>信宿</strong>：消息的接收者。</li>
+      </ul>
+    </div>
+
+    <p>这个模型刻意丢掉了「语义」：它不关心你传的是情书还是报价单，只关心信源有多随机、信道有多吵、码有多长。正因为丢掉了这些，它才能变成数学。</p>
+
+    <div class="note key">
+      <span class="h">四个指标</span>
+      可靠性（传得准）、有效性（传得快）、保密性（别人看不懂）、认证性（没被篡改）。信息论主要管前两个，而且它指出这两者之间存在<strong>可以精确刻画的此消彼长</strong> —— 这就是后面所有定理的来源。
+    </div>
+
+    <h2>三、香农的定义：信息是不确定性的减少</h2>
+
+    <p>一个事件如果注定发生（$P=1$），它发生时不带来任何信息；一个几乎不可能的事件真的发生了，我们会非常惊讶。所以「惊讶程度」应该随概率单调下降。香农取对数，定义单个事件 $a_i$ 的<strong>自信息</strong>：</p>
+
+    $$I(a_i)=\log\frac{1}{P(a_i)}=-\log P(a_i)$$
+
+    <p>单位由对数的底决定：底 2 是 bit，底 $e$ 是 nat，底 $D$ 是 $D$-it。本讲义不特别说明时，用底 2。</p>
+
+    <h3>为什么是对数，不是倒数</h3>
+
+    <p>三个理由，考试常问「为什么用对数」：</p>
+
+    <ol class="steps">
+      <li><strong>可加性。</strong>两个独立事件同时发生，信息量应当相加；独立事件的概率相乘，取对数正好把乘法变加法：$-\log P(a)P(b)=-\log P(a)-\log P(b)$。用 $1/P$ 就做不到。</li>
+      <li><strong>单调性。</strong>概率越小，信息量越大。$-\log p$ 在 $(0,1]$ 上单调下降，满足要求。</li>
+      <li><strong>连续性。</strong>概率稍有变化，信息量只稍有变化；不会在某个点突然跳变。</li>
+    </ol>
+
+    <p>数学上可以证明：满足「可加 + 严格单调递减 + 连续」的函数，必然形如 $-C\log p$（$C>0$）。所以对数不是拍脑袋选的，是被这三条逼出来的。</p>
+
+    <h3>例：到底几个 bit</h3>
+
+    <table class="tbl-tight">
+      <thead><tr><th>事件</th><th>概率</th><th>自信息</th></tr></thead>
+      <tbody>
+        <tr><td>抛一枚均匀硬币，正面</td><td>$1/2$</td><td class="num">1 bit</td></tr>
+        <tr><td>掷一枚均匀骰子，出 6</td><td>$1/6$</td><td class="num">$\log_2 6\approx2.585$ bit</td></tr>
+        <tr><td>从 3500 个常用汉字里等概率抽一个</td><td>$1/3500$</td><td class="num">$\log_2 3500\approx11.77$ bit</td></tr>
+        <tr><td>太阳明天升起</td><td>$\approx1$</td><td class="num">$\approx0$ bit</td></tr>
+      </tbody>
+    </table>
+
+    <p>最后一行不要抬杠：在信息论的模型里，$P=1$ 的事件自信息为 0，这与「消息一定有内容」的日常直觉不冲突 —— 日常说的「有内容」混进了语义和用途，而香农只算不确定性。</p>
+
+    <div class="note warn">
+      <span class="h">11.77 bit 不是「一个汉字的信息量」</span>
+      它只是「在 3500 个字等概率出现的假设下，猜中一个字需要的 bit 数」。真实语言有大量冗余（上下文能预测下一个字），汉字的实际熵远低于这个数。这个区别在第 <a href="05-compression.html">05</a> 讲会变成「熵是压缩的下界，而自然语言离这个下界还很远」。
+    </div>
+
+    <h2>四、从自信息到互信息</h2>
+
+    <p>自信息衡量「一件事有多意外」。通信里更有用的是另一个问题：<strong>收到 $b_j$ 之后，关于发送的是不是 $a_i$，我少了几分不确定？</strong></p>
+
+    <p>收到 $b_j$ 之前，$a_i$ 的不确定性是 $-\log P(a_i)$；收到之后，变成后验的 $-\log P(a_i|b_j)$。两者相减，就是这一条消息带来的信息量：</p>
+
+    $$I(a_i;b_j)=-\log P(a_i)+\log P(a_i|b_j)=\log\frac{P(a_i|b_j)}{P(a_i)}$$
+
+    <p>这就是<strong>互信息</strong>的雏形。它有三个立刻能读懂的性质：</p>
+
+    <ul>
+      <li>若 $a_i$ 与 $b_j$ 独立，$P(a_i|b_j)=P(a_i)$，互信息为 0 —— 白听了一场。</li>
+      <li>若 $b_j$ 完全决定了 $a_i$，$P(a_i|b_j)=1$，互信息 $=-\log P(a_i)$ —— 把不确定性全部消除。</li>
+      <li>互信息可以为负：$P(a_i|b_j)\lt P(a_i)$ 时，这条消息反而让你更不信 $a_i$ 了。单个事件对可以负，但<strong>平均</strong>之后永远非负，这就是第 <a href="03-inequalities.html">03</a> 讲的基本不等式。</li>
+    </ul>
+
+    <p>把 $I(a_i;b_j)$ 按联合分布取期望，就得到 $I(X;Y)$。第 <a href="02-entropy.html">02</a> 讲会把它写成四种等价形式，并画成一张图。</p>
+
+    <h2>五、这个定义的优点与代价</h2>
+
+    <h3>优点</h3>
+
+    <ul>
+      <li><strong>可算。</strong>有明确的数学模型，能推出定理，而不只是哲学口号。</li>
+      <li><strong>与直觉一致。</strong>越意外的事信息量越大，符合日常用法。</li>
+      <li><strong>排除了主观性。</strong>不用问「这条消息对你有用吗」，只看概率。</li>
+    </ul>
+
+    <h3>代价</h3>
+
+    <ul>
+      <li><strong>只管语法，不管语义。</strong>「明天股票涨」和「明天股票跌」只要先验概率相同，在香农看来信息量就一样。信息的<em>含义</em>、<em>真假</em>、<em>价值</em>都被排除在外。</li>
+      <li><strong>依赖概率模型。</strong>必须先知道 $p(x)$ 才能算熵；而现实中很多场景根本给不出可靠的概率分布。</li>
+      <li><strong>只考虑概率带来的不确定性。</strong>模糊性（「很高」到底是多高）、博弈性、未知的未知，都不在这个框架里。</li>
+    </ul>
+
+    <p>这就是为什么会有「广义信息论」：把语法信息（香农管的）、语义信息（含义）、语用信息（效用）分开。理解这三层的分工，比背定义有用。</p>
+
+    <h2>六、信息科学这张地图</h2>
+
+    <p>课件把信息论放在一个更大的版图里。记住这张版图，你就知道为什么这门课后面会突然跳到机器学习、Fisher 信息和傅里叶变换。</p>
+
+    <table>
+      <thead><tr><th>层次</th><th>范围</th><th>代表问题</th></tr></thead>
+      <tbody>
+        <tr><td>狭义信息论<br>（经典信息论）</td><td>信息的度量、信道容量、信源与信道编码</td><td>熵、$C$、$R(D)$、Huffman</td></tr>
+        <tr><td>一般信息论<br>（工程信息论）</td><td>加上噪声理论、滤波与预测、检测与估计、调制</td><td>维纳滤波、卡尔曼滤波、Fisher 信息</td></tr>
+        <tr><td>广义信息论<br>（信息科学）</td><td>与计算机、AI、生物、语言、经济交叉</td><td>MDL、信息瓶颈、学习理论</td></tr>
+      </tbody>
+    </table>
+
+    <p>本课程的后半段（第 <a href="07-mdl.html">07</a>–<a href="09-dsp.html">09</a> 讲）就是在这张图上往右走：从「通信的极限」走到「学习的极限」和「采样的极限」。</p>
+
+    <h2>七、一条时间线</h2>
+
+    <p>不必背年份，但要记住谁解决了哪一步 —— 考试爱考「谁提出了什么」。</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>时间</th><th>人物</th><th>贡献</th></tr></thead>
+      <tbody>
+        <tr><td>1924</td><td>Nyquist</td><td>指出传输速率与带宽成正比</td></tr>
+        <tr><td>1928</td><td>Hartley</td><td>$H=N\log s$：信息量等于可能消息数的对数，但没有统计概念</td></tr>
+        <tr><td>1948</td><td><strong>Shannon</strong></td><td>《通信的数学理论》：熵、信道容量、信源/信道编码定理</td></tr>
+        <tr><td>1952</td><td>Fano / Huffman</td><td>Fano 不等式与 Fano 码；Huffman 码及其最优性</td></tr>
+        <tr><td>1956</td><td>McMillan</td><td>唯一可译变长码也满足 Kraft 不等式</td></tr>
+        <tr><td>1965</td><td>Gallager</td><td>信道编码定理的简明证明</td></tr>
+        <tr><td>1976–78</td><td>Rissanen / Ziv–Lempel</td><td>算术编码；LZ 字典压缩</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note key">
+      <span class="h">香农定理的性格</span>
+      它是<strong>存在性定理</strong>：告诉你「存在一种编码能达到容量」，但不告诉你怎么构造。工程界花了五十年才逼近这个界（Turbo 码 1993、LDPC 的复兴），这段历史本身就是「理论先行」的最好例子。
+    </div>
+
+    <h2>八、常见坑</h2>
+
+    <ul>
+      <li><strong>把 bit 当成「计算机里的一位」。</strong>信息论的 bit 是度量单位，不是存储单元。一个 bit 的信息量可以对应任意长的实际数据。</li>
+      <li><strong>把「信息量」当成「数据量」。</strong>一份 10 MB 的文件，如果内容完全可预测，信息量接近 0。</li>
+      <li><strong>把自信息当成熵。</strong>自信息是<em>单个事件</em>的惊讶度，熵是<em>整个分布</em>的平均惊讶度。$H(X)=\mathbb{E}[-\log p(X)]$。</li>
+      <li><strong>以为互信息必须非负。</strong>单个事件对 $I(a_i;b_j)$ 可正可负，平均值 $I(X;Y)$ 才非负。</li>
+      <li><strong>以为香农信息管语义。</strong>它明确不管。这一点在讨论「信息茧房」「虚假信息」时特别容易犯错。</li>
+    </ul>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>用一句话说明信息、消息、信号三者的区别，并各举一个例子。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>信息是内容（不确定性被消除的量），消息是信息的载体（文字、语音、图像），信号是消息变换成适合信道传输的物理量（电磁波、光）。例：一条「明天有雨」的推送是消息，它消除的天气不确定性是信息，手机接收到的无线电波是信号。</p>
+        </details>
+      </li>
+      <li>
+        <p>某事件发生的概率是 $1/32$，它发生时的自信息是多少 bit？如果概率变成 $1/1024$ 呢？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$-\log_2(1/32)=\log_2 32=5$ bit；$-\log_2(1/1024)=10$ bit。概率缩小 32 倍，信息量加 5 bit。</p>
+        </details>
+      </li>
+      <li>
+        <p>为什么自信息要用对数定义？至少给出两条理由。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>① 可加性：独立事件同时发生，信息量相加而概率相乘，对数正好把乘法变加法；② 单调性：概率越小信息量越大；③ 连续性。满足这三条的非平凡函数唯一确定为 $-C\log p$。</p>
+        </details>
+      </li>
+      <li>
+        <p>一枚硬币正面概率 $p=1/4$，抛一次得正面的自信息是多少？反面呢？两者的期望是多少？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>正面 $-\log_2(1/4)=2$ bit；反面 $-\log_2(3/4)\approx0.415$ bit。期望
+          $$H=\tfrac14\cdot2+\tfrac34\log_2\tfrac43=0.5+0.311=0.811\ \text{bit}$$
+          这就是伯努利分布的熵 $h(1/4)$，第 <a href="02-entropy.html">02</a> 讲会再见到它。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

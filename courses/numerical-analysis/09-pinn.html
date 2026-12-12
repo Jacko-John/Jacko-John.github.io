@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 深度学习求解 PDE</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 09 讲</span>
+    <h1>深度学习求解偏微分方程（PINN）</h1>
+    <p class="subtitle">这一讲把第 06 讲的偏微分方程与第 08 讲的无约束优化连成一体：用神经网络当候选解，把方程残差写进损失函数去训练。</p>
+
+    <div class="lead">
+      <b>考法：</b>给一个具体偏微分方程，写出对应的 PINN 损失函数；简答神经网络为什么能解 PDE；分析 PINN 的三项误差来源；对比 PINN 与传统有限差分 / 有限元的优缺点及适用场景。<br>
+      <b>怎么读这一讲：</b>这讲以概念理解、列损失函数和简答为主，不考复杂手算，重点是把「物理残差 → 损失函数 → 误差分解 → 优劣对比」这套逻辑背熟。
+    </div>
+
+    <h2>一、为什么需要 PINN：传统网格法的三个瓶颈</h2>
+
+    <p>第 06 讲的有限差分法（以及有限元法）把区域划成网格，求每个格点上的数值，最后解大型线性方程组。这套方法在低维、规则区域上精度极高、理论成熟，但在三类场景下会遇到瓶颈：</p>
+
+    <ul>
+      <li><strong>维度灾难：</strong>每维取 $100$ 个网格点，二维是 $10^4$、三维是 $10^6$，到十维就是 $10^{20}$ 个格点，远远超出任何计算机的存储与计算上限。</li>
+      <li><strong>复杂几何区域：</strong>遇到机翼、血管分叉等不规则外形时，高质量网格划分本身就非常耗时且容易出错。</li>
+      <li><strong>反问题与稀疏数据融合：</strong>当方程里的物理参数（如扩散系数）未知、手里只有零星实验观测点时，传统网格法需要反复正演试错，代价极高。</li>
+    </ul>
+
+    <p><strong>物理信息神经网络（PINN, Physics-Informed Neural Network）</strong>换了一条思路：不再把解离散成一张网格数表，而是直接用一个带参数 $\theta$ 的神经网络 $u_\theta(x)$ 表示连续的候选解，强迫它满足两件事——① 在区域内部尽量满足偏微分方程，② 在边界和初始时刻尽量满足定解条件。这样就把「解 PDE」转化成了第 08 讲的<strong>无约束优化问题</strong>：寻找最优参数 $\theta^*$ 使总残差最小。</p>
+
+    <figure>
+      <svg viewBox="0 0 700 225" width="700" role="img" aria-label="PINN 的训练闭环流程">
+        <defs>
+          <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+            <path d="M0,0 L7,3.2 L0,6.4 z" fill="#8a8175"/>
+          </marker>
+          <marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+            <path d="M0,0 L7,3.2 L0,6.4 z" fill="#9c3f25"/>
+          </marker>
+        </defs>
+        <rect x="14" y="62" width="104" height="58" rx="9" fill="#fffdf9" stroke="#c9bfae"/>
+        <text x="66" y="87" text-anchor="middle" font-size="13.5" fill="#3a352e">采样坐标</text>
+        <text x="66" y="106" text-anchor="middle" font-size="12.5" fill="#6f6659">(x, y) 或 (x, t)</text>
+
+        <text x="240" y="30" text-anchor="middle" font-size="12.5" fill="#6f6659">神经网络 uθ（参数 θ）</text>
+        <rect x="162" y="46" width="156" height="90" rx="11" fill="#f2ece1" stroke="#c9bfae"/>
+        <g fill="#fffdf9" stroke="#9c3f25" stroke-width="1.3">
+          <circle cx="192" cy="70" r="7"/><circle cx="192" cy="91" r="7"/><circle cx="192" cy="112" r="7"/>
+          <circle cx="222" cy="70" r="7"/><circle cx="222" cy="91" r="7"/><circle cx="222" cy="112" r="7"/>
+          <circle cx="252" cy="70" r="7"/><circle cx="252" cy="91" r="7"/><circle cx="252" cy="112" r="7"/>
+          <circle cx="282" cy="81" r="7"/><circle cx="282" cy="101" r="7"/>
+        </g>
+
+        <rect x="356" y="62" width="118" height="58" rx="9" fill="#fffdf9" stroke="#c9bfae"/>
+        <text x="415" y="86" text-anchor="middle" font-size="13.5" fill="#3a352e">候选解与导数</text>
+        <text x="415" y="105" text-anchor="middle" font-size="12" fill="#6f6659">uθ、自动微分求导</text>
+
+        <rect x="512" y="40" width="170" height="102" rx="11" fill="#f6e1d8" stroke="#9c3f25"/>
+        <text x="597" y="64" text-anchor="middle" font-size="12.5" fill="#9c3f25">物理信息损失 L(θ)</text>
+        <text x="597" y="86" text-anchor="middle" font-size="12" fill="#5a4032">PDE 方程残差</text>
+        <text x="597" y="106" text-anchor="middle" font-size="12" fill="#5a4032">＋ 边界 / 初值残差</text>
+        <text x="597" y="126" text-anchor="middle" font-size="12" fill="#5a4032">（＋ 可选观测数据项）</text>
+
+        <line x1="120" y1="91" x2="156" y2="91" stroke="#8a8175" stroke-width="1.3" marker-end="url(#ar)"/>
+        <line x1="320" y1="91" x2="350" y2="91" stroke="#8a8175" stroke-width="1.3" marker-end="url(#ar)"/>
+        <line x1="476" y1="91" x2="506" y2="91" stroke="#8a8175" stroke-width="1.3" marker-end="url(#ar)"/>
+
+        <path d="M597 144 L597 182 Q597 192 585 192 L252 192 Q240 192 240 180 L240 142"
+              fill="none" stroke="#9c3f25" stroke-dasharray="4 4" stroke-width="1.3" marker-end="url(#ar2)"/>
+        <text x="430" y="215" text-anchor="middle" font-size="12" fill="#9c3f25">反向传播与梯度优化（Adam / L-BFGS），更新参数 θ</text>
+      </svg>
+      <figcaption>PINN 的训练闭环：输入空间（与时间）坐标，网络输出候选解并通过自动微分精确计算各阶偏导，代入方程与定解条件构成损失函数，用梯度优化不断更新参数 $\theta$。</figcaption>
+    </figure>
+
+    <h2>二、神经网络为什么能解 PDE（三大支柱）</h2>
+
+    <p>考试问「为什么可以用神经网络求解偏微分方程」，核心答清下面三条：</p>
+
+    <ol class="steps">
+      <li><strong>表示能力——万能逼近定理（Universal Approximation Theorem）：</strong>只要使用光滑激活函数（如 $\tanh$、$\sin$，注意不用二阶导为零的 ReLU），含足够多神经元的神经网络可以以任意精度一致逼近紧区域 $\Omega$ 上的任意连续函数（及其导数）：对任意 $\varepsilon&gt;0$ 与 $f\in C(\Omega)$，存在网络 $u_\theta$ 使 $\sup_{x\in\Omega}|u_\theta(x)-f(x)|&lt;\varepsilon$。</li>
+      <li><strong>精确求导——自动微分（Automatic Differentiation）：</strong>神经网络本身是若干初等函数的复合，利用链式法则（反向传播）可以对输入坐标 $(x,y,t)$ <strong>解析精确地</strong>求出 $u_t,\,u_x,\,u_{xx},\,u_{yy}$ 等任意阶偏导数，<strong>没有有限差分的 $O(h^2)$ 截断误差</strong>，也不需要网格。</li>
+      <li><strong>方程转优化——物理约束损失函数：</strong>把 PDE 残差与边界/初值偏差写成平方和损失 $L(\theta)$，使「满足微分方程」等价于「最小化 $L(\theta)$」，从而用梯度下降等优化算法直接训练出近似解。</li>
+    </ol>
+
+    <div class="note">
+      <span class="h">与普通监督学习的本质区别</span>
+      普通深度学习需要大量带「真值标签」的数据；而纯物理驱动的 PINN <strong>不需要知道真实解</strong>，采样点只是坐标，真正充当「监督信号」的是物理方程本身。如果恰好还有少量实验观测点，只需在损失函数里再加一项数据拟合误差，即可实现物理与数据的无缝融合。
+    </div>
+
+    <h2>三、损失函数怎么写（最常考的列式题）</h2>
+
+    <h3>1. 通用模板</h3>
+
+    <p>设偏微分方程与定解条件一般地写成：</p>
+
+    $$\mathcal{N}[u](x) = f(x),\;\; x\in\Omega;\qquad \mathcal{B}[u](x) = g(x),\;\; x\in\partial\Omega$$
+
+    <p>在区域内部采样 $N_r$ 个<strong>配置点（collocation points）</strong> $\{x_i\}_{i=1}^{N_r}$，在边界采样 $N_b$ 个点 $\{x_j^b\}_{j=1}^{N_b}$，定义均方残差损失：</p>
+
+    $$L(\theta) = \underbrace{\frac{1}{N_r}\sum_{i=1}^{N_r}\bigl|\mathcal{N}[u_\theta](x_i)-f(x_i)\bigr|^2}_{L_{\text{PDE}}\text{（方程残差）}}
+                + \lambda_b \underbrace{\frac{1}{N_b}\sum_{j=1}^{N_b}\bigl|\mathcal{B}[u_\theta](x_j^b)-g(x_j^b)\bigr|^2}_{L_{\text{BC}}\text{（边界残差）}}$$
+
+    <p><strong>为什么用均方（平方和）：</strong>① 平方函数光滑可微且仅在残差恒为零处取最小值 $0$，便于梯度优化；② 在加性高斯噪声假设下，最小化平方和等价于极大似然估计。权重 $\lambda_b&gt;0$ 用来平衡方程项与边界项的量级，防止网络只顾压低内部残差而忽略边界条件（这类写进损失的惩罚项称为<strong>软约束</strong>）。</p>
+
+    <p>如果问题还包含时间维度（如抛物型、双曲型方程），再额外在 $t=0$ 时刻采 $N_0$ 个点，加上<strong>初值残差项</strong> $\lambda_0 L_{\text{IC}}$ 即可。</p>
+
+    <h3>2. 三个高频具体例子</h3>
+
+    <p><strong>例 1（一维 Poisson）：</strong>$-u''(x)=f(x)$（$0&lt;x&lt;1$），$u(0)=0,\,u(1)=0$。</p>
+
+    <p>移项得残差 $r_\theta(x)=-u_\theta''(x)-f(x)$，边界只有两个端点，损失函数为：</p>
+
+    $$L(\theta) = \frac{1}{N_r}\sum_{i=1}^{N_r}\bigl[u_\theta''(x_i)+f(x_i)\bigr]^2
+                + \lambda_b\Bigl[u_\theta(0)^2 + u_\theta(1)^2\Bigr]$$
+
+    <p><em>（注：该例也可用硬约束技巧——直接令 $\tilde{u}_\theta(x)=x(1-x)u_\theta(x)$，则边界条件自动严格满足，损失中只需保留方程残差项。）</em></p>
+
+    <p><strong>例 2（二维 Poisson）：</strong>$-(u_{xx}+u_{yy})=f(x,y)$（$(x,y)\in\Omega$），$u=g(x,y)$（$(x,y)\in\partial\Omega$）。</p>
+
+    $$L(\theta) = \frac{1}{N_r}\sum_{i=1}^{N_r}\Bigl[\frac{\partial^2 u_\theta}{\partial x^2}(x_i,y_i)
+                  +\frac{\partial^2 u_\theta}{\partial y^2}(x_i,y_i)+f(x_i,y_i)\Bigr]^2
+                + \lambda_b\frac{1}{N_b}\sum_{j=1}^{N_b}\bigl[u_\theta(x_j^b,y_j^b)-g(x_j^b,y_j^b)\bigr]^2$$
+
+    <p><strong>例 3（一维热传导方程，含初值与边界）：</strong>$u_t = a u_{xx}$（$0&lt;x&lt;1,\,t&gt;0$），边界 $u(0,t)=u(1,t)=0$，初值 $u(x,0)=\phi(x)$。</p>
+
+    $$L(\theta) = \frac{1}{N_r}\sum_{i=1}^{N_r}\Bigl[\frac{\partial u_\theta}{\partial t}(x_i,t_i)
+                  - a\frac{\partial^2 u_\theta}{\partial x^2}(x_i,t_i)\Bigr]^2
+                + \lambda_b\frac{1}{N_b}\sum_{j=1}^{N_b}\Bigl[u_\theta(0,t_j)^2+u_\theta(1,t_j)^2\Bigr]
+                + \lambda_0\frac{1}{N_0}\sum_{k=1}^{N_0}\bigl[u_\theta(x_k,0)-\phi(x_k)\bigr]^2$$
+
+    <h2>四、训练流程与三项误差分解</h2>
+
+    <h3>1. 标准训练流程</h3>
+
+    <ol class="steps">
+      <li>搭建多层感知机（MLP）$u_\theta(x)$，输入坐标、输出解的值，选用光滑激活函数（如 $\tanh$）。</li>
+      <li>在区域内部、边界和初始时刻采样配置点（均匀随机或拉丁超立方等低差异采样）。</li>
+      <li>前向传播得到 $u_\theta$，并用自动微分计算方程所需的各阶偏导，拼出总损失 $L(\theta)$。</li>
+      <li>用反向传播计算 $\nabla_\theta L(\theta)$，工程上通常<strong>先用 Adam 优化器快速下降，再用二阶拟牛顿法 L-BFGS 精细收敛</strong>。</li>
+    </ol>
+
+    <h3>2. 总误差的三项分解（简答必背）</h3>
+
+    <p>设真解为 $u^*$、网络函数空间内的最佳逼近为 $u_{\mathcal{F}}^*$、经验损失全局极小为 $u_{\hat{\theta}}$、实际训练得到的解为 $u_\theta$，总误差可拆解为三块：</p>
+
+    $$\text{总误差} \;\approx\; \text{逼近误差} + \text{泛化误差} + \text{优化误差}$$
+
+    <table>
+      <thead><tr><th style="width:105px">误差项</th><th>来源</th><th>典型量级 / 影响因素</th><th>如何减小</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>逼近误差</strong></td>
+          <td>神经网络容量有限，函数空间里压根装不下真解</td>
+          <td>对 $d$ 维 $s$ 阶光滑函数约为 $O(N^{-s/d})$（$N$ 为参数量）</td>
+          <td>加深或加宽网络，选择匹配物理特征的激活函数</td>
+        </tr>
+        <tr>
+          <td><strong>泛化误差</strong></td>
+          <td>只在有限个采样配置点上压低了残差，点与点之间仍有偏差</td>
+          <td>随机采样约 $O(1/\sqrt{N_r})$，受点分布影响大</td>
+          <td>增加配置点数 $N_r$，并在梯度剧烈区（边界层、激波）加密采样</td>
+        </tr>
+        <tr>
+          <td><strong>优化误差</strong></td>
+          <td>损失函数高度非凸，训练停在局部极小或鞍点、未充分收敛</td>
+          <td>取决于优化器、学习率与各项损失权重 $\lambda_b$ 平衡</td>
+          <td>采用 Adam + L-BFGS 组合、动态调整权重 $\lambda_b$、改进初始化</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>五、PINN 与传统有限差分 / 有限元对比</h2>
+
+    <table>
+      <thead><tr><th style="width:96px">对比维度</th><th>传统方法（有限差分 / 有限元）</th><th>深度学习方法（PINN）</th></tr></thead>
+      <tbody>
+        <tr><td>网格依赖</td><td>强依赖网格，复杂几何划网格成本高</td><td><strong>无网格</strong>，只需采点，天然适应复杂区域</td></tr>
+        <tr><td>高维问题</td><td>严重维度灾难（网格数随维度 $d$ 指数增长）</td><td><strong>高维友好</strong>，对高维 PDE（如金融 Black–Scholes）有优势</td></tr>
+        <tr><td>求导方式</td><td>离散差商，存在 $O(h^2)$ 等截断误差</td><td><strong>自动微分</strong>，解析求导无截断误差</td></tr>
+        <tr><td>数值精度</td><td><strong>高</strong>（可达 $10^{-8}\sim 10^{-12}$），且随加密可预测</td><td><strong>一般</strong>（通常 $10^{-3}\sim 10^{-6}$），受优化误差制约</td></tr>
+        <tr><td>计算效率</td><td>低维下<strong>极快</strong>，有成熟稀疏求解器</td><td><strong>训练慢</strong>，需大量迭代与调参</td></tr>
+        <tr><td>反问题与数据</td><td>需反复正演求解，融合实验数据困难</td><td><strong>天然支持</strong>：未知参数直接当可训练变量，损失中加数据项即可</td></tr>
+        <tr><td>理论保证</td><td><strong>完备</strong>（相容性、稳定性、收敛阶定理）</td><td><strong>薄弱</strong>，缺乏严格的先验收敛与误差界保证</td></tr>
+      </tbody>
+    </table>
+
+    <p>总结定位：PINN 不是用来取代有限差分或有限元的。在低维、规则区域、追求高精度和速度的正问题上，传统数值方法依然完胜；PINN 的主战场是<strong>高维 PDE、复杂几何、反问题以及物理方程与稀疏观测数据融合</strong>的场景。</p>
+
+    <h2>六、本讲核心框架总览</h2>
+
+    <div class="recall">
+      <h4>损失函数一般形式</h4>
+      $$L(\theta)=\frac{1}{N_r}\sum_{i=1}^{N_r}\bigl|\mathcal{N}[u_\theta](x_i)-f(x_i)\bigr|^2
+        +\lambda_b\frac{1}{N_b}\sum_{j=1}^{N_b}\bigl|\mathcal{B}[u_\theta](x_j^b)-g(x_j^b)\bigr|^2
+        +\lambda_0 L_{\text{IC}}\;\;(\text{若有初值})$$
+
+      <h4>简答题四组关键词</h4>
+      <p><strong>原理：</strong>万能逼近定理（表示能力）＋ 自动微分（精确求导、无网格）＋ 物理残差损失（转成无约束优化）。</p>
+      <p><strong>误差：</strong>总误差 $\approx$ 逼近误差（网络容量）＋ 泛化误差（配置点采样）＋ 优化误差（非凸训练）。</p>
+      <p><strong>优劣：</strong>优点看「无网格、高维、反问题、数据融合」；缺点看「精度一般、训练慢、缺理论收敛保证」。</p>
+    </div>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>把 PDE 残差写成「$u_\theta - u_{\text{真}}$」</strong>：训练时并不知道真解，残差必须是把 $u_\theta$ 代回原方程后的左右之差 $\mathcal{N}[u_\theta]-f$。</li>
+      <li><strong>写损失函数漏掉边界项或初值项</strong>：只写方程残差，网络可能学出一个满足微分方程但完全违背定解条件的伪解（如加任意常数）。</li>
+      <li><strong>混淆自动微分与有限差分</strong>：PINN 用的是基于链式法则的自动微分，不是用 $(u(x+h)-u(x-h))/2h$ 做差分。</li>
+      <li><strong>误以为 PINN 精度比有限差分更高</strong>：恰好相反，同维度规则正问题中传统方法精度通常高出数个数量级。</li>
+    </ul>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>写出热传导方程 $u_t=u_{xx}$（$0&lt;x&lt;1,\,t&gt;0$），边界条件 $u(0,t)=u(1,t)=0$，初始条件 $u(x,0)=\sin(\pi x)$ 的 PINN 损失函数，并说明各项含义。</li>
+      <li>简述 PINN 求解偏微分方程的基本原理（为什么神经网络可以充当 PDE 的解）。</li>
+      <li>PINN 的总误差可分解为哪三部分？分别受什么因素控制？</li>
+      <li>请举出两个 PINN 明显优于有限差分法的典型应用场景，并说明在什么场景下仍应优先选择有限差分法。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>查看答案</summary>
+
+      <p><strong>1.</strong> 令方程残差 $r_\theta(x,t)=\dfrac{\partial u_\theta}{\partial t}(x,t)-\dfrac{\partial^2 u_\theta}{\partial x^2}(x,t)$，在内部、边界、初始时刻分别采样 $N_r,N_b,N_0$ 个点：</p>
+      $$L(\theta)=\frac{1}{N_r}\sum_{i=1}^{N_r}r_\theta(x_i,t_i)^2
+        +\lambda_b\frac{1}{N_b}\sum_{j=1}^{N_b}\Bigl[u_\theta(0,t_j)^2+u_\theta(1,t_j)^2\Bigr]
+        +\lambda_0\frac{1}{N_0}\sum_{k=1}^{N_0}\bigl[u_\theta(x_k,0)-\sin(\pi x_k)\bigr]^2$$
+      <p>三项依次约束：① 区域内满足热传导方程；② 左右两端满足零边界条件；③ $t=0$ 时刻满足初始温度分布；$\lambda_b,\lambda_0$ 为平衡各项量级的权重。</p>
+
+      <p><strong>2.</strong> ① 万能逼近定理保证光滑神经网络具备以任意精度逼近连续解的表达能力；② 自动微分利用链式法则可解析精确计算网络对坐标的各阶偏导，无需划分网格；③ 将方程残差与定解条件偏差写成均方损失，把解 PDE 转化为对网络参数 $\theta$ 的无约束优化问题，通过梯度下降训练求得近似解。</p>
+
+      <p><strong>3.</strong> ① <strong>逼近误差</strong>：由网络容量（层数、宽度）和真解光滑度决定，约 $O(N^{-s/d})$；② <strong>泛化误差</strong>：由配置点数量 $N_r$ 及采样分布决定，约 $O(1/\sqrt{N_r})$；③ <strong>优化误差</strong>：由损失函数非凸性、优化器选择与训练是否充分决定。</p>
+
+      <p><strong>4.</strong> PINN 占优的场景：① <strong>高维 PDE</strong>（如 10 维以上的 Black–Scholes 方程），网格法因维度灾难无法划分，无网格采点可行；② <strong>反问题与数据融合</strong>（方程中含未知物理参数且仅有少量观测数据），可直接把未知参数与网络权重联合优化。而在<strong>低维、规则区域、需要高精度与高效率且要求严格收敛保证的正问题</strong>中，仍应优先使用有限差分或有限元法。</p>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

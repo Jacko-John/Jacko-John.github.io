@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00 总纲 · 怎么用这套讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 00 讲</span>
+    <h1>总纲：先定取舍，再谈用功</h1>
+    <p class="subtitle">四到七天，闭卷手算，不许用计算器。平均用力等于不用力。</p>
+
+    <div class="lead">
+      <b>这一讲不教知识，只做两件事：</b>把十章内容排出先后，把考场上最要命的手算习惯先立起来。读完它，你就知道哪几讲可以放弃细节、哪几讲必须练到条件反射。
+    </div>
+
+    <h2>一、按性价比分四个梯队</h2>
+
+    <p>排序依据不是教材顺序，而是「考频 × 拿分难度」。第一梯队的东西不熟，75 分没有可能；第四梯队的东西不会，最多丢几分。</p>
+
+    <table>
+      <thead>
+        <tr><th style="width:110px">梯队</th><th>内容</th><th>为什么是这个位置</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge must">第一梯队</span></td>
+          <td>02 插值 · 04 数值积分 · 05 矩阵分解与迭代</td>
+          <td>年年出大题，纯手算，套路固定。练熟就是白拿的三十多分</td>
+        </tr>
+        <tr>
+          <td><span class="badge must">第二梯队</span></td>
+          <td>07 常微分 · 03 最小二乘 · 5A 方程求根 · 01 误差</td>
+          <td>公式少、计算短，性价比最高，两小时能解决一讲</td>
+        </tr>
+        <tr>
+          <td><span class="badge mid">第三梯队</span></td>
+          <td>06 椭圆方程 · 08 最优化</td>
+          <td>概念不难但要会建模：能写出方程就有过程分</td>
+        </tr>
+        <tr>
+          <td><span class="badge read">第四梯队</span></td>
+          <td>09 深度学习解 PDE</td>
+          <td>基本只考简答。背框架，不要陷进去推公式</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <span class="h">明确不用碰的</span>
+      教材第 8 章（矩阵特征值计算）和第 3 章的 FFT —— 你的大纲里没有。三次样条的收敛性证明、最佳一致逼近的交错定理，也不用看。
+    </div>
+
+    <h2>二、七天日程</h2>
+
+    <p>按 7 天排；只有 5 天就把第 4、6 天各压成半天；只有 4 天就砍掉 06 和 08 的细节，只背公式。</p>
+
+    <table>
+      <thead>
+        <tr><th style="width:96px">时间</th><th>主做</th><th>当天验收</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>第 0 天<br><span style="color:var(--muted);font-size:12.5px">今晚 2 小时</span></td>
+            <td>0A 数学补丁（15 分钟）+ 01 误差 + 02 的拉格朗日部分</td>
+            <td>能独立算出插值多项式并在一点求值</td></tr>
+        <tr><td>第 1 天</td><td>02 插值剩余（差商、Hermite、样条）+ 03 最小二乘</td><td>差商表不填错；法方程组会列</td></tr>
+        <tr><td>第 2 天</td><td>04 数值积分</td><td>梯形、Simpson、Romberg 三套流程会走</td></tr>
+        <tr><td>第 3 天</td><td>05 矩阵分解 + 迭代法</td><td>$3\times3$ 的 LU 分解能一口气算完</td></tr>
+        <tr><td>第 4 天</td><td>5A 方程求根 + 06 椭圆方程</td><td>二分、牛顿各独立走一遍；能独立写出五点格式的方程组</td></tr>
+        <tr><td>第 5 天</td><td>07 常微分 + 08 最优化</td><td>Euler / 改进 / RK4 三步能算；乘子会设</td></tr>
+        <tr><td>第 6 天</td><td>09 深度学习（1 小时）+ 全真模拟</td><td>错题清零</td></tr>
+        <tr><td>第 7 天</td><td>机动、补漏</td><td>速查卡能默写</td></tr>
+      </tbody>
+    </table>
+
+    <h2>三、手算纪律（无计算器专用）</h2>
+
+    <p>这几条从今天起每一道题都照做。它们不是「好习惯」，是考场上的分数。</p>
+
+    <h3>1. 答案留成干净形式</h3>
+
+    <p>出题人一定把数字凑得很整齐。你算出 $0.3333$，它不是「约等于三分之一」，它<strong>就是</strong> $\tfrac13$。</p>
+
+    <table>
+      <thead><tr><th>你算出的</th><th>它其实是</th><th>你算出的</th><th>它其实是</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0.3333…</td><td>$\tfrac13$</td><td class="num">0.1429…</td><td>$\tfrac17$</td></tr>
+        <tr><td class="num">0.6667…</td><td>$\tfrac23$</td><td class="num">0.375</td><td>$\tfrac38$</td></tr>
+        <tr><td class="num">1.6667…</td><td>$\tfrac53$</td><td class="num">0.8333…</td><td>$\tfrac56$</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2. 中间步骤保留 5 到 6 位，最后才四舍五入</h3>
+
+    <p>中途每步都抹零，误差会滚雪球。填表题尤其如此：差商表、Romberg 表都是一层层往下算的，前一层错了后面全错。</p>
+
+    <h3>3. 背下这张小表</h3>
+
+    <table>
+      <thead><tr><th>量</th><th class="num">近似值</th><th>量</th><th class="num">近似值</th></tr></thead>
+      <tbody>
+        <tr><td>$\sqrt2$</td><td class="num">1.41421</td><td>$\ln 2$</td><td class="num">0.69315</td></tr>
+        <tr><td>$\sqrt3$</td><td class="num">1.73205</td><td>$\ln 3$</td><td class="num">1.09861</td></tr>
+        <tr><td>$\sqrt5$</td><td class="num">2.23607</td><td>$e$</td><td class="num">2.71828</td></tr>
+        <tr><td>$\pi$</td><td class="num">3.14159</td><td>$1/e$</td><td class="num">0.36788</td></tr>
+      </tbody>
+    </table>
+
+    <p>特殊角：$\sin30^\circ=\tfrac12$，$\sin45^\circ=\tfrac{\sqrt2}{2}$，$\sin60^\circ=\tfrac{\sqrt3}{2}$，$\cos60^\circ=\tfrac12$。</p>
+
+    <h3>4. 分式优先，别急着除</h3>
+
+    <p>$\tfrac{5}{18}$ 比 $0.27778$ 好用得多 —— 后面还要乘、还要约分。除到小数点后四位就够，留着分数能约掉。</p>
+
+    <h3>5. 每步自检</h3>
+
+    <ul>
+      <li><strong>插值</strong>：把节点代回多项式，看等不等于给的表值。三十秒，能抓住九成的错。</li>
+      <li><strong>积分</strong>：结果的数量级对吗？被积函数的最大最小值是几？</li>
+      <li><strong>线性方程组</strong>：把解代回原方程。</li>
+      <li><strong>迭代</strong>：第一步一定是「把右端除以对角元」，先看这一步对不对。</li>
+    </ul>
+
+    <h2>四、典型卷面结构</h2>
+
+    <table>
+      <thead><tr><th style="width:150px">题型</th><th style="width:96px">分值</th><th>通常考什么</th></tr></thead>
+      <tbody>
+        <tr><td>填空 / 选择</td><td>约 15 分</td><td>误差、有效数字、误差阶、代数精度、收敛性判断</td></tr>
+        <tr><td>计算大题</td><td>约 60 分</td><td>插值、积分、方程组、ODE、（PDE 或优化）各一道</td></tr>
+        <tr><td>证明 / 简答</td><td>约 15 分</td><td>收敛性、代数精度、截断误差阶、PINN 原理</td></tr>
+        <tr><td>综合</td><td>约 10 分</td><td>两个算法串起来（如差分后用 G-S 迭代求解）</td></tr>
+      </tbody>
+    </table>
+
+    <p>看到「综合题」不要慌：它就是把两个你已经背熟的流程接在一起。第五讲会做 LU 分解，第六讲会写五点格式，两者连起来就是一道综合题。</p>
+
+    <h2>五、每一讲的统一结构</h2>
+
+    <ol class="steps">
+      <li><strong>考什么</strong> —— 这一讲的题型和分值，先决定投入多少时间</li>
+      <li><strong>它要解决什么问题</strong> —— 没有它的时候，哪儿卡住了</li>
+      <li><strong>一个直觉</strong> —— 几何或物理上的画面，先看见，再算</li>
+      <li><strong>式子怎么来的</strong> —— 从那个画面推出公式，而不是宣布公式</li>
+      <li><strong>公式总览</strong> —— 推完之后再背，这时候背的是理解过的符号</li>
+      <li><strong>手算流程与完整例题</strong> —— 分步骤，照着走不会错</li>
+      <li><strong>常见坑</strong> —— 别人踩过的，你也会踩</li>
+      <li><strong>自测</strong> —— 先做，答案折叠在最后</li>
+    </ol>
+
+    <div class="note warn">
+      <span class="h">一句实话</span>
+      零基础速成能不能到 75，不取决于你懂多少原理，取决于你能不能在二十分钟内把一道插值题算对。所以每一讲的例题，至少要盖住答案自己重做一次。看懂不算数。
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

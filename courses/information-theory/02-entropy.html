@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 熵、条件熵、互信息</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 02 讲</span>
+    <h1>熵、条件熵、互信息</h1>
+    <p class="subtitle">四个度量、一张图、两条链式法则。这一讲是全课的语法，后面每一讲都在用它造句。</p>
+
+    <div class="lead">
+      <b>课件定位：</b>Lect.02a《信息度量》前半（独立性与马尔可夫链、熵、条件熵、互信息、信息图、链式法则）。
+      <b>要能写出：</b>四个定义式、它们之间的全部等式关系、链式法则；能对一张联合分布表算出 $H(X)$、$H(Y|X)$、$I(X;Y)$；能判断三个变量是不是马尔可夫链。
+    </div>
+
+    <h2>一、先把「独立」说清楚</h2>
+
+    <p>信息论里所有的等式和不等式，最后都归结为对「独立」这件事的判断。所以先把它写成可计算的式子。</p>
+
+    <div class="prop">
+      <span class="h">定义 · 独立</span>
+      <p>$X$ 与 $Y$ 独立，记作 $X\perp Y$，当且仅当对所有 $x,y$</p>
+      $$p(x,y)=p(x)p(y)$$
+      <p>等价说法：$p(x|y)=p(x)$（只要 $p(y)>0$）。</p>
+    </div>
+
+    <div class="prop">
+      <span class="h">定义 · 条件独立</span>
+      <p>给定 $Z$ 时 $X$ 与 $Y$ 条件独立，记作 $X\perp Y\,|\,Z$，当且仅当对所有满足 $p(z)>0$ 的 $x,y,z$</p>
+      $$p(x,y|z)=p(x|z)p(y|z)$$
+      <p>注意：<strong>两两独立推不出联合独立</strong>。经典反例是「异或」：$X,Y$ 独立且均匀取 $\{0,1\}$，$Z=X\oplus Y$，则任意两个独立，但三个一起不独立（知道两个就确定了第三个）。</p>
+    </div>
+
+    <p>条件独立在信息论里比普通独立更常用，因为信道的记忆性、处理的局部性，都是用「给定某个中间变量后独立」来描述的。</p>
+
+    <h2>二、马尔可夫链</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 马尔可夫链 $X\to Y\to Z$</span>
+      <p>若联合分布可以按顺序因子分解</p>
+      $$p(x,y,z)=p(x)\,p(y|x)\,p(z|y)$$
+      <p>就称 $X,Y,Z$ 构成马尔可夫链 $X\to Y\to Z$。等价条件有三个，考试常考「换一种说法」：</p>
+      $$X\to Y\to Z\iff X\perp Z\,|\,Y\iff p(x,z|y)=p(x|y)p(z|y)\iff p(z|x,y)=p(z|y)$$
+    </div>
+
+    <p>读法：<strong>给定 $Y$ 之后，$Z$ 与 $X$ 再无关系</strong>。$Y$ 是信息通道上的闸门，过去的事（$X$）对未来的事（$Z$）的影响，必须全部经过现在（$Y$）。</p>
+
+    <div class="deriv">
+      <span class="h">推导：三个条件为什么等价</span>
+      <p>由 $p(x,y,z)=p(x)p(y|x)p(z|y)$ 两边除以 $p(y)$，得 $p(x,z|y)=p(x|y)p(z|y)$。反过来，若 $p(x,z|y)=p(x|y)p(z|y)$，乘上 $p(y)$ 得 $p(x,y,z)=p(x,y)p(z|y)=p(x)p(y|x)p(z|y)$。第三个条件由 $p(z|x,y)=p(x,y,z)/p(x,y)=p(z|y)$ 得到。</p>
+    </div>
+
+    <h3>子链：能拆的与不能拆的</h3>
+
+    <p>若 $X\to Y\to Z$，则对任意函数 $f$，$f(X)\to Y\to Z$ 与 $X\to Y\to f(Z)$ 仍成立 —— 因为「函数」只是把取值合并，不会凭空造出新的依赖。这正是数据处理定理的雏形（第 <a href="03-inequalities.html">03</a> 讲）。</p>
+
+    <p>但把 $Z$ 换成二元组 $(Z,W)$ 一般不成立：$W$ 可能绕过 $Y$ 直接依赖 $X$。补充条件只需 $X\perp W\,|\,(Y,Z)$（例如 $W$ 只由 $Z$ 加工而来，构成 $X\to Y\to Z\to W$）；此时 $W$ 可以依赖 $Z$，但不能携带关于 $X$ 的额外信息。</p>
+
+    <h2>三、熵</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 熵（Yeung 书里是 Definition 2.13）</span>
+      $$H(X)=-\sum_{x\in\mathcal X}p(x)\log p(x)$$
+      <p>约定 $0\log 0=0$（连续延拓：$p\log p\to0$）。对数底决定单位：底 2 为 bit，底 $e$ 为 nat，底 $D$ 为 $D$-it。底不同只差一个常数因子。</p>
+    </div>
+
+    <p>三条性质，每一条都值得记住：</p>
+
+    <ul>
+      <li><strong>只依赖分布。</strong>$H(X)$ 只看 $p(x)$，与 $X$ 的取值本身无关，所以也写成 $H(p)$。把 $X$ 的标签换掉（0/1 换成 红/黑），熵不变。</li>
+      <li><strong>非负。</strong>每一项 $-p\log p\ge0$（因为 $0\lt p\le1$）。</li>
+      <li><strong>上界是 $\log|\mathcal X|$。</strong>均匀分布时取到，这是第 <a href="03-inequalities.html">03</a> 讲的最大熵结论的最简单情形。</li>
+    </ul>
+
+    <h3>熵是「平均惊讶度」</h3>
+
+    $$H(X)=\mathbb E\bigl[-\log p(X)\bigr]=\sum_x p(x)\cdot\underbrace{\bigl(-\log p(x)\bigr)}_{\text{该取值的自信息}}$$
+
+    <p>所以熵 = 自信息的期望。它衡量的是「平均而言，看到 $X$ 的一个取值，我会多意外」。这也解释了为什么单位是 bit：它等于「平均需要多少 bit 才能描述 $X$」的下界（第 <a href="05-compression.html">05</a> 讲严格证明）。</p>
+
+    <h3>二元熵函数</h3>
+
+    <p>只有两个取值、概率为 $(p,1-p)$ 时，熵记作</p>
+
+    $$h(p)=-p\log_2 p-(1-p)\log_2(1-p)$$
+
+    <figure>
+      <img src="figs/entropy-hb.svg" alt="二元熵函数曲线">
+      <figcaption>二元熵 $h(p)$：在 $p=0.5$ 取最大值 1 bit，两端趋于 0，整体是凹函数。注意 $h(0.1)=h(0.9)\approx0.469$。</figcaption>
+    </figure>
+
+    <p>几个必须记住的数：$h(0)=h(1)=0$，$h(0.5)=1$，$h(0.1)\approx0.469$，$h(0.25)\approx0.811$。做数值题时这些值反复出现。</p>
+
+    <h2>四、联合熵与条件熵</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 联合熵、条件熵</span>
+      $$H(X,Y)=-\sum_{x,y}p(x,y)\log p(x,y)$$
+      $$H(X|Y)=-\sum_{x,y}p(x,y)\log p(x|y)=\sum_y p(y)\,H(X|Y=y)$$
+      <p>第二个等号说明：条件熵是「对每个 $y$ 分别算熵，再按 $p(y)$ 加权平均」。它<strong>不是</strong> $H(X|Y=y)$ —— 后者是一个数，前者是一个期望。</p>
+    </div>
+
+    <p>基本恒等式（务必熟到条件反射）：</p>
+
+    $$H(X,Y)=H(X)+H(Y|X)=H(Y)+H(X|Y)$$
+
+    <p>读法：先描述 $X$，再在已知 $X$ 的情况下描述 $Y$，总长度等于直接描述 $(X,Y)$。</p>
+
+    <h2>五、互信息</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 互信息</span>
+      $$I(X;Y)=\sum_{x,y}p(x,y)\log\frac{p(x,y)}{p(x)p(y)}$$
+      <p>四种等价写法（考试最常考的就是这组换算）：</p>
+      $$I(X;Y)=H(X)-H(X|Y)=H(Y)-H(Y|X)=H(X)+H(Y)-H(X,Y)$$
+      $$I(X;Y)=D\bigl(p(x,y)\,\|\,p(x)p(y)\bigr)$$
+      <p>最后一行说明：互信息就是「联合分布」与「独立分布」之间的 KL 散度。所以 $I(X;Y)\ge0$，等号当且仅当独立。</p>
+    </div>
+
+    <p>还有两个特例要记住：$I(X;X)=H(X)$（自己身上的信息就是全部不确定性），$I(X;Y)=I(Y;X)$（对称）。</p>
+
+    <h3>信息图</h3>
+
+    <p>把 $H(X)$、$H(Y)$ 画成两个圆，所有度量就都变成了面积。这张图能救你一命：遇到不会推的等式，先在图上画出来。</p>
+
+    <figure>
+      <img src="figs/info-diagram.svg" alt="信息图：H(X)、H(Y)、互信息与条件熵的关系">
+      <figcaption>二元信息图。左月牙是 $H(X|Y)$，中间交集是 $I(X;Y)$，右月牙是 $H(Y|X)$，两圆并集是 $H(X,Y)$。两变量时各区域都非负；扩展到三变量时，中心三交区 $I(X;Y;Z)$ 可以为负，不能简单当成普通面积。</figcaption>
+    </figure>
+
+    <h3>条件互信息</h3>
+
+    $$I(X;Y|Z)=\sum_{x,y,z}p(x,y,z)\log\frac{p(x,y|z)}{p(x|z)p(y|z)}
+     =H(X|Z)-H(X|YZ)$$
+
+    <p>它衡量「已经知道 $Z$ 之后，$Y$ 还能额外告诉你多少关于 $X$ 的事」。注意 $I(X;Y|Z)$ 与 $I(X;Y)$ 没有固定的大小关系 —— 条件可以增加也可以减少互信息，这一点和第 <a href="03-inequalities.html">03</a> 讲的「条件不增熵」形成对照。</p>
+
+    <div class="note key">
+      <span class="h">一个统一的视角</span>
+      所有香农信息度量都是条件互信息的特例：$H(X)=I(X;X)$，$H(X|Y)=I(X;X|Y)$，$H(X,Y)=I(XY;XY)$。这就是为什么课件只用「基本不等式 $I(X;Y|Z)\ge0$」一条，就能推出全部不等式。
+    </div>
+
+    <div class="note">
+      <span class="h">一个技术细节：连续性</span>
+      字母表固定且有限时，所有香农信息度量对分布都是<strong>连续</strong>的：概率微调一点，熵、互信息只微调一点。所以可以做「扰动一下分布看熵怎么变」这类论证。换成可数无限字母表，这个性质就不成立了（处处不连续），这也是为什么课件里讨论最大熵、强典型集时都要强调「有限字母表」。
+    </div>
+
+    <h2>六、链式法则</h2>
+
+    <p>链式法则回答「多个变量拼起来，度量怎么拆」。两个版本，长得几乎一样。</p>
+
+    <div class="prop">
+      <span class="h">定理 · 链式法则</span>
+      $$H(X_1,X_2,\dots,X_n)=\sum_{i=1}^{n}H\bigl(X_i\,|\,X_1,\dots,X_{i-1}\bigr)$$
+      $$I(X;Y_1,\dots,Y_m)=\sum_{i=1}^{m}I\bigl(X;Y_i\,|\,Y_1,\dots,Y_{i-1}\bigr)$$
+    </div>
+
+    <div class="deriv">
+      <span class="h">推导（第一个式子，$n=3$）</span>
+      <p>反复用 $H(A,B)=H(A)+H(B|A)$：</p>
+      $$H(X_1,X_2,X_3)=H(X_1)+H(X_2,X_3|X_1)=H(X_1)+H(X_2|X_1)+H(X_3|X_1,X_2)$$
+      <p>一般情形用归纳法，每一步只拆最后一个变量。</p>
+    </div>
+
+    <p>链式法则的用处是「把复杂的东西拆成一项一项，再逐项用不等式控制」。第 04 讲证明信道编码逆定理时，第一句话就是链式法则。</p>
+
+    <h2>七、例题</h2>
+
+    <h3>例 1：一张联合分布表</h3>
+
+    <p>设 $(X,Y)$ 的联合分布为</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>$p(x,y)$</th><th>$y=0$</th><th>$y=1$</th><th>行和</th></tr></thead>
+      <tbody>
+        <tr><td>$x=0$</td><td class="num">$1/2$</td><td class="num">$1/4$</td><td class="num">$3/4$</td></tr>
+        <tr><td>$x=1$</td><td class="num">$0$</td><td class="num">$1/4$</td><td class="num">$1/4$</td></tr>
+        <tr><td>列和</td><td class="num">$1/2$</td><td class="num">$1/2$</td><td class="num">$1$</td></tr>
+      </tbody>
+    </table>
+
+    <p>求 $H(X)$、$H(Y)$、$H(Y|X)$、$I(X;Y)$。</p>
+
+    <p><strong>边缘与熵：</strong></p>
+
+    $$H(X)=h(3/4)=0.8113\ \text{bit},\qquad H(Y)=h(1/2)=1\ \text{bit}$$
+
+    <p><strong>条件熵逐行算：</strong>$p(y|x=0)=(2/3,1/3)$，$p(y|x=1)=(0,1)$，所以</p>
+
+    $$H(Y|X=0)=h(1/3)=0.9183,\qquad H(Y|X=1)=0$$
+    $$H(Y|X)=\tfrac34\times0.9183+\tfrac14\times0=0.6887\ \text{bit}$$
+
+    <p><strong>互信息：</strong></p>
+
+    $$I(X;Y)=H(Y)-H(Y|X)=1-0.6887=0.3113\ \text{bit}$$
+
+    <p>交叉验证：$H(X|Y=0)=0$，$H(X|Y=1)=h(1/2)=1$，故 $H(X|Y)=0.5$，$I(X;Y)=0.8113-0.5=0.3113$ ✓</p>
+
+    <h3>例 2：BSC 的互信息</h3>
+
+    <p>设 $X$ 均匀取 $\{0,1\}$，$Z\sim\mathrm{Bern}(\epsilon)$ 与 $X$ 独立，$Y=X\oplus Z$。求 $I(X;Y)$。</p>
+
+    <p>$Y$ 仍是均匀的（对称性），所以 $H(Y)=1$。已知 $X$ 后，$Y$ 的不确定性全部来自 $Z$，故 $H(Y|X)=h(\epsilon)$。于是</p>
+
+    $$I(X;Y)=H(Y)-H(Y|X)=1-h(\epsilon)$$
+
+    <p>取 $\epsilon=0.1$：$1-0.469=0.531$ bit。这个式子就是第 <a href="04-channel.html">04</a> 讲 BSC 容量的来源 —— 当输入均匀时它达到最大，所以 $C=1-h(\epsilon)$。</p>
+
+    <h3>例 3：判断马尔可夫链</h3>
+
+    <p>设 $X,Y$ 独立均匀取 $\{0,1\}$，$Z=X\oplus Y$。问 $X\to Y\to Z$ 是否成立？$X\to Z\to Y$ 呢？</p>
+
+    <p>都不成立。给定 $Y$ 后，$Z$ 完全由 $X$ 决定（$Z=X\oplus Y$），所以 $p(z|x,y)$ 强依赖 $x$，$Z$ 与 $X$ 绝非条件独立。这个例子最反直觉的地方在于：三个变量<strong>两两独立</strong>（$I(X;Y)=I(X;Z)=I(Y;Z)=0$），但<strong>只要给定其中一个，剩下两个就完全互相决定</strong>（$I(X;Z|Y)=1$），恰与马尔可夫链「给定中间就断开」的闸门结构相反。</p>
+
+    <h2>八、常见坑</h2>
+
+    <ul>
+      <li><strong>把 $H(X|Y)$ 写成 $H(X|Y=y)$。</strong>前者是期望，后者是一个具体的数。答题时先写 $=\sum_y p(y)H(X|Y=y)$ 就不容易错。</li>
+      <li><strong>对数底混用。</strong>$h(1/3)=0.9183$ 是底 2 的结果；换成自然对数就是 $0.6365$。同一题里必须统一。</li>
+      <li><strong>以为 $I(X;Y)$ 可以为负。</strong>平均值永远非负；只有「单个事件对」的互信息才可能为负。</li>
+      <li><strong>以为独立等价于「互信息为 0 的事件对多」。</strong>独立是「所有 $x,y$ 都满足 $p(x,y)=p(x)p(y)$」，不是「大部分满足」。</li>
+      <li><strong>把 $H(X,Y)$ 写成 $H(X)+H(Y)$。</strong>只有独立时才相等，一般情况下 $H(X,Y)\le H(X)+H(Y)$。</li>
+      <li><strong>条件互信息与互信息比大小。</strong>没有固定关系：条件可能让互信息变大（去掉混淆因素），也可能变小。</li>
+    </ul>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>设 $X$ 均匀取 $\{1,2,3,4\}$，求 $H(X)$。若把 $X$ 映射成 $f(X)=X\bmod 2$，$H(f(X))$ 是多少？为什么变小了？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$H(X)=\log_2 4=2$ bit。$f(X)$ 以 $1/2$ 概率取 0、$1/2$ 概率取 1，$H(f(X))=1$ bit。变小是因为映射把不同输入合并成了同一个输出，丢掉了区分它们的信息 —— 这就是数据处理不等式的最简单实例。</p>
+        </details>
+      </li>
+      <li>
+        <p>用信息图证明 $I(X;Y)+H(X,Y)=H(X)+H(Y)$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>在信息图上，$H(X)+H(Y)$ 把两个圆各算一次，交集 $I(X;Y)$ 被算了两次；并集 $H(X,Y)$ 只算一次。所以 $H(X)+H(Y)=H(X,Y)+I(X;Y)$。</p>
+        </details>
+      </li>
+      <li>
+        <p>设 $p(x,y)$ 为：$p(0,0)=p(0,1)=p(1,0)=p(1,1)=1/4$。求 $I(X;Y)$，并解释结果。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>联合分布等于边缘乘积，四格全为 $1/4$，故 $X\perp Y$，$I(X;Y)=0$。也可以算：$H(X)=H(Y)=1$，$H(X,Y)=2$，$I=1+1-2=0$。</p>
+        </details>
+      </li>
+      <li>
+        <p>若 $X\to Y\to Z$，证明 $I(X;Z)\le I(X;Y)$（提示：把 $I(X;YZ)$ 按两种顺序做链式展开，再用马尔可夫性把其中一项消掉）。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>用链式法则把 $I(X;YZ)$ 按两种顺序展开：
+          $$I(X;YZ)=I(X;Y)+I(X;Z|Y)=I(X;Z)+I(X;Y|Z)$$
+          由马尔可夫链的条件独立得 $I(X;Z|Y)=0$，且 $I(X;Y|Z)\ge0$，所以
+          $$I(X;Y)=I(X;Z)+I(X;Y|Z)\ \ge\ I(X;Z)$$
+          这就是数据处理不等式的核心一步。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

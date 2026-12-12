@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>99 考前速查卡</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell wide">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content wide">
+    <span class="lecture-tag">考前 · 99</span>
+    <h1>考前速查卡</h1>
+    <p class="subtitle">全部公式压成两页。进考场前十五分钟只翻这个。</p>
+
+    <div class="note key">
+      <span class="h">三条纪律</span>
+      ① 对数底写清楚：信息量用 2，微积分推导用 $e$，别混；② 熵、互信息、散度都是「期望」，单个事件/样本的值不是它们；③ 每个结论问一句「等号什么时候成立」，那是简答题的得分点。
+    </div>
+
+    <h2>公式总表</h2>
+
+    <div class="cheat-grid">
+
+      <div class="cheat">
+        <h3>熵与自信息</h3>
+        $$H(X)=-\sum_x p(x)\log p(x)=\mathbb E[-\log p(X)]$$
+        $$h(p)=-p\log_2 p-(1-p)\log_2(1-p),\quad h(0.5)=1$$
+        $$0\le H(X)\le\log|\mathcal X|$$
+        <p>均匀分布取到上界；$H$ 只依赖分布，与取值无关。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>联合、条件、互信息</h3>
+        $$H(X,Y)=H(X)+H(Y|X)$$
+        $$I(X;Y)=H(X)-H(X|Y)=H(Y)-H(Y|X)$$
+        $$I(X;Y)=H(X)+H(Y)-H(X,Y)$$
+        $$I(X;Y)=D\bigl(p(x,y)\,\|\,p(x)p(y)\bigr)\ge0$$
+        $$I(X;X)=H(X),\quad H(X|Y)\le H(X)$$
+      </div>
+
+      <div class="cheat">
+        <h3>链式法则</h3>
+        $$H(X_1,\dots,X_n)=\sum_{i=1}^n H(X_i|X_1,\dots,X_{i-1})$$
+        $$I(X;Y_1,\dots,Y_m)=\sum_{i=1}^m I(X;Y_i|Y_1,\dots,Y_{i-1})$$
+        <p>马尔可夫链 $X\to Y\to Z$：$p(x,y,z)=p(x)p(y|x)p(z|y)$，等价于 $X\perp Z\,|\,Y$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>散度与基本不等式</h3>
+        $$D(p\|q)=\sum_x p(x)\log\frac{p(x)}{q(x)}\ \ge\ 0$$
+        $$\ln x\le x-1\ \Longrightarrow\ D(p\|q)\ge0$$
+        $$\sum_i a_i\log\frac{a_i}{b_i}\ \ge\ \Bigl(\sum_i a_i\Bigr)\log\frac{\sum_i a_i}{\sum_i b_i}$$
+        <p>三件套：$I(X;Y|Z)\ge0$、$H(X|Y)\ge0$、$I(X;Y)\ge0$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>数据处理与 Fano</h3>
+        $$X\to Y\to Z\ \Longrightarrow\ I(X;Z)\le I(X;Y)$$
+        $$H(X|Y)\le h(P_e)+P_e\log(|\mathcal X|-1)$$
+        $$P_e\ \ge\ \frac{H(X|Y)-1}{\log|\mathcal X|}$$
+        <p>Fano 用来证明信道编码逆定理；处理不增加信息。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>最大熵</h3>
+        $$H(X)\le\log|\mathcal X|$$
+        <p>约束 $\mathbb E[r_j(X)]=c_j$ 下：</p>
+        $$p(x)=\frac{1}{Z}\exp\Bigl(-\sum_j\lambda_j r_j(x)\Bigr)$$
+        <p>离散正整数+均值 → 几何分布；连续全轴+方差 → 高斯分布。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>信道容量</h3>
+        $$C=\max_{p(x)}I(X;Y)$$
+        $$\text{BSC}:\ C=1-h(\epsilon)$$
+        $$\text{BEC}:\ C=1-\gamma$$
+        $$R&lt;C\ \text{可达};\quad R&gt;C\ \text{不可达}$$
+      </div>
+
+      <div class="cheat">
+        <h3>编码定理三步</h3>
+        $$nR=H(W)\le 1+nRP_e+I(W;Y^n)\le 1+nRP_e+nC$$
+        $$\Longrightarrow\ P_e\ge1-\frac{C}{R}-\frac1{nR}$$
+        <p>正定理：随机编码 + 联合典型译码，$P_e\le\epsilon+2^{-n(I-R-\delta)}$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>Kraft 与最优码长</h3>
+        $$\sum_{i=1}^m D^{-\ell_i}\le1\iff \text{存在 }D\text{ 元前缀码}$$
+        $$\ell_i^*=-\log_D p_i,\qquad H_D(X)\le L^*&lt;H_D(X)+1$$
+        $$L=\sum_i p_i\ell_i$$
+      </div>
+
+      <div class="cheat">
+        <h3>Huffman 与用错分布</h3>
+        <p>每次合并最小的 $D$ 个概率（$D$ 元需 $(m-1)$ 被 $D-1$ 整除，不够补 0）。</p>
+        $$H(p)+D(p\|q)\le\mathbb E_p[L]&lt;H(p)+D(p\|q)+1$$
+        <p>上界针对 Shannon 码 $\lceil-\log q_i\rceil$；$L=H$ 仅当各 $p_i=D^{-k}$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>率失真</h3>
+        $$R(D)=\min_{p(\hat x|x):\ \mathbb E d\le D} I(X;\hat X)$$
+        <p>非增、凸、可达区在曲线上方（$R\ge R(D)$），超 $D_{\max}$ 归零。</p>
+        $$\text{二元}:\ H(p)-h(D)\ (D\le\min(p,1-p))$$
+        $$\text{高斯}:\ \tfrac12\log_2\frac{\sigma^2}{D}\ (0&lt;D\le\sigma^2)$$
+      </div>
+
+      <div class="cheat">
+        <h3>信息瓶颈与幻觉</h3>
+        $$\min\ I(X;T)-\beta I(T;Y)$$
+        $$p(t|x)=\frac{p(t)}{Z(x,\beta)}e^{-\beta D_{\mathrm{KL}}[p(y|x)\|p(y|t)]}$$
+        <p>成员测试率失真下界：$|K|\min D_{\mathrm{KL}}(\mu_K\|\mu_N)+o(|K|)$ bit。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>MDL（课件记号）</h3>
+        $$L(D)=L(H)+L(D|H),\quad \mathrm{COMP}_n(\mathcal M)=\log\sum_{y^n}P(y^n|\hat\theta)$$
+        $$-\log\bar P_{\mathrm{NML}}(x^n)=-\log P(x^n|\hat\theta)+\mathrm{COMP}_n(\mathcal M)$$
+        $$\mathrm{COMP}_n(\mathcal M)=\tfrac d2\log\frac{n}{2\pi}+\log\int_\Theta\sqrt{\det I(\theta)}\,\dd\theta+o(1)$$
+      </div>
+
+      <div class="cheat">
+        <h3>Fisher 信息与 CRB</h3>
+        $$s_\theta(x)=\partial_\theta\log p_\theta(x),\qquad \mathbb E[s_\theta]=0$$
+        $$I(\theta)=\mathbb E[s_\theta^2]=-\mathbb E[\partial_\theta^2\log p_\theta]=\nabla_{\theta'}^2 D_{\mathrm{KL}}(p_\theta\|p_{\theta'})|_{\theta}$$
+        $$I_n(\theta)=nI(\theta),\qquad \mathrm{Var}(\hat\theta)\ge\frac{1}{nI(\theta)}$$
+        $$D_{\mathrm{KL}}(p_\theta\|p_{\theta+\delta})\approx\tfrac12\delta^\top I(\theta)\delta$$
+      </div>
+
+      <div class="cheat">
+        <h3>频谱性质与采样</h3>
+        $$x(t-t_0)\leftrightarrow e^{-j2\pi ft_0}X(f),\quad x(at)\leftrightarrow\tfrac1{|a|}X(f/a)$$
+        $$X_\Delta(f)=\sum_m X\Bigl(f+\frac m\Delta\Bigr),\quad f_s=\frac1\Delta &gt; 2f_c$$
+        $$x(t)=\sum_n x(n\Delta)\,\mathrm{sinc}\Bigl(\frac{t-n\Delta}{\Delta}\Bigr)$$
+      </div>
+
+      <div class="cheat">
+        <h3>重抽样与滤波</h3>
+        $$\text{抽稀 }m\text{ 倍：}X_{m\Delta}(f)=\sum_{l=0}^{m-1}X_\Delta\Bigl(f+\frac{l}{m\Delta}\Bigr)$$
+        $$y=x*h\ \Longleftrightarrow\ Y(f)=X(f)H(f)$$
+        <p>加密 $m$ 倍高频补零；抗混叠低通必须在采样/抽稀之前。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>DFT / IDFT 与 FFT</h3>
+        $$X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N},\quad x[n]=\frac1N\sum_{k=0}^{N-1}X[k]e^{j2\pi kn/N}$$
+        $$f_k=\frac{k f_s}{N},\qquad N^2\ \longrightarrow\ \frac N2\log_2 N$$
+        <p>$N=1024$：$1{,}048{,}576\to5{,}120$（约 205 倍）；拓展 $\mathrm{SQNR}\approx 6.02b+1.76$ dB。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>常用数值</h3>
+        $$h(0.05)=0.286,\quad h(0.1)=0.469,\quad h(0.11)=0.500$$
+        $$h(0.2)=0.722,\quad h(0.25)=0.811,\quad h(1/3)=0.918$$
+        $$\log_2 3=1.585,\ \log_2 5=2.322,\ \log_2 7=2.807,\ \log_2 10=3.322$$
+        <p>BSC(0.11) 容量约为 $0.500$ bit —— 常考巧合。</p>
+      </div>
+
+    </div>
+
+    <h2>考场上先问自己五句话</h2>
+
+    <ol class="steps">
+      <li>这道题里的随机变量是谁？字母表多大？—— 决定 $|\mathcal X|$ 和 $\log|\mathcal X|$。</li>
+      <li>要的是单个事件的信息量，还是整个分布的熵？—— 一个用 $-\log p$，一个用期望。</li>
+      <li>独立/马尔可夫条件成立吗？—— 成立才能用 $I(X;Z)\le I(X;Y)$。</li>
+      <li>是「可达」还是「不可达」？—— 正定理给存在性，逆定理给上界。</li>
+      <li>码长满足 Kraft 吗？—— 不满足的码直接判不可能，不用算。</li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

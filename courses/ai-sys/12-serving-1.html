@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 推理服务（一）：连续批处理、PD/AF 分离与前缀缓存</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 12 讲 · 新增课件</span>
+    <h1>推理服务（一）：连续批处理、PD/AF 分离与前缀缓存</h1>
+    <p class="subtitle">从单机迭代级插空调度，到 DeepSeek-V3「32 卡 Prefill + 320 卡 Decode」的跨集群解耦，再到以 KV Cache 为中心的 Mooncake 分布式池化。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>12-llm-serving-1.pdf</code>（44 页，12 月 10 日新发布课件）。<br>
+      <b>这一讲解决什么：</b>第 08 讲解决了单张 GPU 内部的注意力内核与分页显存（PagedAttention），而这一讲正式升维到<strong>多请求、多机集群的在线推理服务系统（LLM Serving Systems）</strong>。全讲围绕四个递进的系统手术展开：① <strong>Continuous Batching</strong>（消灭静态批处理的短请求陪等空泡）；② <strong>PD Disaggregation</strong>（把算力受限的 Prefill 与带宽受限的 Decode 拆到两套独立集群，保住 TTFT 与 TPOT 双 SLO）；③ <strong>AF Disaggregation &amp; EaaS</strong>（在 MoE 解码内部进一步把携 KV 的 Attention 与携权重的 Expert FFN 拆开凑大专家批次）；④ <strong>Prefix Cache &amp; Mooncake</strong>（跨请求、跨节点零重复计算复用公共前缀 KV 块）。
+    </div>
+
+    <div class="fast-track">
+      <div class="ft-head">
+        <span>3 分钟重点速通路线（没时间先抓这五条）</span>
+        <span class="ft-badge">重点速通</span>
+      </div>
+      <ul>
+        <li><strong>权重保底卡数与两大延迟指标：</strong>DeepSeek-V3 总参数 $671\text{B}$（每 Token 激活约 $37\text{B}$），仅装权重在 FP8（$1\text{ B}$）下需 $671\text{ GB} \implies \lceil 671/80 \rceil = \mathbf{9}$ 张 80GB 卡，BF16（$2\text{ B}$）下需 $1342\text{ GB} \implies \mathbf{17}$ 张卡。首字延迟 <strong>TTFT</strong> 衡量 Prefill，吐字间隔 <strong>TPOT</strong> 衡量 Decode（例：$0\text{ ms}$ 到达，$40, 52, 70\text{ ms}$ 吐字 $\implies \mathrm{TTFT}=40\text{ ms}$，平均 $\mathrm{TPOT}=\frac{12+18}{2}=15\text{ ms}$）。</li>
+        <li><strong>Continuous Batching（迭代级调度）：</strong>静态批处理必须等整批最慢请求吐出 <code>&lt;EOS&gt;</code> 才放行下一批；连续批处理在<strong>每一个生成步（Iteration）边界</strong>立即释放已完成槽位并准入等待队列请求。</li>
+        <li><strong>PD 分离与 MoE 专家脊点账本（必考计算！）：</strong>同卡混跑时，长 Prefill 会卡住正在 Decode 的请求造成 TPOT 尖峰。拆成独立 Prefill 实例与 Decode 实例后需付一次 <strong>KV 传输税</strong>（如 $256\text{ MB} / 32\text{ GB/s} = 8\text{ ms}$）。DeepSeek-V3 在 H800 上用 <strong>32 卡 Prefill（EP32）、320 卡 Decode（EP320）</strong>：因为单个 FP8 专家 GEMM（$N=7168, K=2048$）在脊点 $591\text{ FLOP/B}$ 的高算力芯片上需要<strong>每专家至少凑够 $M = 363$ 个 Token</strong> 才能吃满算力，而在脊点 $74\text{ FLOP/B}$ 的高带宽芯片上仅需 <strong>$M = 38$ 个 Token</strong>！</li>
+        <li><strong>AF 分离与 EaaS：</strong>Attention 盯的是各请求私有 KV Cache，Expert FFN 盯的是跨请求凑齐同专家的激活做 Grouped GEMM。PD 边界只在阶段交接传一次 Prompt KV；AF 边界则在<strong>每一步、每一层 MoE</strong> 都要传路由激活与结果（靠微批次乒乓流水线掩盖延迟，或用 EaaS 无通信组异步 P2P 动态聚合相同 <code>(Layer ID, Expert ID)</code> 的请求）。</li>
+        <li><strong>前缀缓存严格左对齐铁律：</strong>物理块大小 $B=4$ 时，已缓存 <code>[abcd][efgh][ijkl]</code>，新请求 <code>[abcd][efgX][ijkl]</code> <strong>只能复用前 4 个 Token（第 1 块 <code>abcd</code>）</strong>！第 3 块虽然文字也是 <code>ijkl</code>，但因因果注意力依赖前面改动的 <code>X</code>，其 KV 值已完全改变，<strong>绝不可复用</strong>！</li>
+      </ul>
+    </div>
+
+    <h2>一、大模型在线服务的起点：权重门槛与双延迟 SLO</h2>
+
+    <p>在训练系统里，我们只关心一个指标：<strong>总吞吐（Tokens/s）</strong>——只要显卡日夜不停把语料吃完就行。但在线推理服务面对的是屏幕前实时等待的真人与 Agent，系统一上来就被三道物理枷锁捆住：</p>
+
+    <ol class="steps">
+      <li><strong>庞大的静态权重门槛（连单机都装不下）：</strong>课件第 2 页拿 <strong>DeepSeek-V3</strong> 开篇算账——总参数量 $671\text{B}$（虽然每个 Token 只激活约 $37\text{B}$，但推理不知道下一个请求会路由到哪几个专家，<strong>全部 $671\text{B}$ 权重必须常驻显存</strong>！）：
+        <ul>
+          <li>按 <code>1 Byte/param</code>（FP8 / INT8 量化）存储：仅权重就占 $671\text{ GB}$（十进制），在 80 GB 显卡上至少需要 $\lceil 671 / 80 \rceil = \mathbf{9}$ 张卡（实际还得给 KV Cache 和运行时激活留空间，往往至少 16 张起）；</li>
+          <li>按 <code>2 Bytes/param</code>（BF16 / FP16）存储：仅权重高达 $1{,}342\text{ GB}$，至少需要 $\lceil 1342 / 80 \rceil = \mathbf{17}$ 张 80 GB 显卡！</li>
+        </ul>
+      </li>
+      <li><strong>单请求内部的严格串行依赖：</strong>自回归生成第 $t+1$ 个词必须把第 $t$ 个词喂回第 1 层一路穿过 96 层 Transformer 才能拿到输出分布。单请求无法在生成步之间并行，一旦并发批大小（Batch Size）不够大，每一步的时间几乎全花在从 HBM 空读那几百 GB 的模型权重与 KV Cache 上。</li>
+      <li><strong>两条互相拉扯的服务等级目标（SLO）：</strong>
+        <ul>
+          <li><strong>TTFT（Time To First Token，首字延迟）：</strong>请求从到达服务器到吐出第 1 个输出 Token 的耗时，主要由排队等待 + <strong>Prefill 预填充阶段</strong>（并行扫过整段输入 Prompt）决定。用户点下回车后超 <code>200 ms–500 ms</code> 没反应就会明显觉得卡顿。</li>
+          <li><strong>TPOT（Time Per Output Token，每输出词间隔 / 亦称 TBT）：</strong>第 1 个字出来后，后续相邻两个输出 Token 之间的平均时间间隔，完全由 <strong>Decode 解码阶段</strong>每步迭代耗时决定。人类顺畅阅读速度约每秒 15–20 个词，通常要求 $\mathrm{TPOT} \le 50\text{ ms}$。</li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="deriv">
+      <span class="h">课件手算小例（第 4 页）：怎么从时间戳算 TTFT 与 Mean TPOT？</span>
+      <p>某请求在 $t = 0\text{ ms}$ 到达，依次在 $t_1 = 40\text{ ms}$、$t_2 = 52\text{ ms}$、$t_3 = 70\text{ ms}$ 吐出 3 个输出 Token：<br>
+      • <strong>首字延迟：</strong>$\mathrm{TTFT} = t_1 - 0 = \mathbf{40\text{ ms}}$；<br>
+      • <strong>后续吐字间隔：</strong>第 1 到第 2 个词隔了 $52 - 40 = 12\text{ ms}$，第 2 到第 3 个词隔了 $70 - 52 = 18\text{ ms}$，故平均吐字间隔 $\mathrm{Mean\ TPOT} = \frac{12 + 18}{2} = \mathbf{15\text{ ms}}$（等价于 $\frac{t_K - t_1}{K - 1} = \frac{70 - 40}{3 - 1} = 15\text{ ms}$，注意分母是间隔数 $K-1$ 而不是总词数 $K$！）。</p>
+    </div>
+
+    <h2>二、连续批处理（Continuous Batching）：在每一步迭代边界“插空”</h2>
+
+    <p>传统深度学习推理（如图像分类或早期静态批处理 Static Batching）把同时到达的 4 条请求 $\{S_1, S_2, S_3, S_4\}$ 捆成一个固定形状的 Tensor 送进 GPU。但在大模型生成里，每条请求的输入长度和<strong>生成到第几步吐出结束符 <code>&lt;EOS&gt;</code></strong> 完全不可预知！</p>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_static_vs_cont_1.png" alt="静态批处理：已完成槽位空转等待整批最慢请求">
+        <figcaption><b>原版课件图（12 讲 p.8 · Static Batching）：</b>成员固定锁死，$S_3$ 在第 5 步结束、$S_1$ 在第 6 步结束，但它们的槽位只能干等最长的 $S_4$ 跑完才释放。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_static_vs_cont_2.png" alt="连续批处理：每个迭代步立即回收槽位并塞入新请求">
+        <figcaption><b>原版课件图（12 讲 p.9 · Continuous Batching）：</b>以单步迭代为调度粒度，$S_3$ 一吐 <code>END</code>，下一步立刻在原槽位塞进新请求 $S_5$！</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 静态批处理 vs 连续批处理（源于 Orca 迭代级调度）</span>
+      <ul>
+        <li><strong>看颜色区分阶段：</strong>浅青色格是输入 Prompt（Prefill），深蓝色格是每步自回归生成的 Token（Decode），紫色 <code>END</code> 是生成终止符。</li>
+        <li><strong>看左图的算力黑洞：</strong>在静态批次里，$S_3$ 仅生成 2 个词就结束了，而 $S_4$ 生成了 7 个词。后半程整批有效活跃请求从 4 条掉到 1 条，GPU 却还在按整批运转，大量槽位空置，同时门外新来的请求 $S_5, S_6, S_7$ 被死死堵在队列里进不来（既毁吞吐又拉爆排队延迟）。</li>
+        <li><strong>看右图的迭代级（Iteration-level）手术：</strong>调度器不再按“整批请求全部完结”做边界，而是<strong>每跑完 1 步前向（吐出 1 个 Token）就介入一次</strong>：① 凡是吐出 <code>&lt;EOS&gt;</code> 或达到最大长度的请求（如 $S_3, S_1, S_2$），当场归还其占用的并发槽位与 PagedAttention 物理 KV 块；② 只要活跃序列数未达上限且剩余物理 KV 块充足，当场从 CPU 请求池（Request Pool）把等待的 $S_5, S_6, S_7$ 拉进 GPU 执行引擎！</li>
+      </ul>
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度走读：CPU 请求池到 GPU 执行引擎的三轮调度追踪与闭卷算例（课件 p.10–15）</span><span class="dd-tag">完整精学</span></summary>
+      <p>课件第 10–14 页用一套极其清晰的「左 CPU Request Pool、右 GPU Execution Engine（设最大活跃并发上限 <code>Maximum active sequences = 3</code>）」状态机完整追踪了 5 条请求的进出：</p>
+      <ol>
+        <li><strong>初始入队（p.10–11）：</strong><code>R1: "optimizing ML systems"</code> 与 <code>R2: "LLM serving is"</code> 进入等待队列；因活跃槽位空着（$2 \le 3$），<strong>Round 1</strong> 两者同时进入 GPU 活跃批次开始执行。</li>
+        <li><strong>运行中动态到达（p.12）：</strong>当 GPU 正在跑 Round 1（<code>R1</code> 吐出 <code>requires</code>，<code>R2</code> 吐出 <code>critical.</code>）时，新请求 <code>R3: "A man"</code> 到达 CPU 队列暂存。</li>
+        <li><strong>插空准入与槽位交接（p.13–14）：</strong>进入 <strong>Round 2</strong> 时，由于当前活跃数只有 2（未满 3），<code>R3</code> 不必等 <code>R1, R2</code> 结束，直接补进第 3 个槽位同跑！本轮结束时：<code>R3</code> 吐出 <code>is</code>，<code>R1</code> 吐出 <code>ML</code>，而 <strong><code>R2</code> 吐出 <code>&lt;EOS&gt;</code> 完结</strong>；与此同时门外又来了 <code>R4: "A dog is"</code> 和 <code>R5: "How are"</code>。到了 <strong>Round 3</strong> 开头，引擎立刻把完结的 <code>R2</code> 踢出，将其空出的第 3 个槽位无缝交给先排队的 <strong><code>R4</code></strong>（此时 GPU 满载跑 <code>{R3, R1, R4}</code>，而 <code>R5</code> 因槽位已满 3 个继续在 CPU 池等待）。</li>
+      </ol>
+      <p><strong>课件第 15 页随堂必考题核对：</strong>系统最多容纳 <strong>2 个活跃槽位</strong>。请求 <code>A</code>（需跑 2 轮，第 1 轮起可跑）与 <code>B</code>（需跑 4 轮，第 1 轮起可跑）在第 1 轮同时启动；请求 <code>C</code>（需跑 1 轮）在第 2 轮开始前就已准备就绪（最早第 2 轮可跑）。问 <code>C</code> 在第几轮能开始跑？<br>
+      • <strong>Static Batching：</strong>第 1 轮发车后整批锁死 <code>{A, B}</code>，第 2 轮结束时虽然 <code>A</code> 跑完了，但必须陪等 <code>B</code> 跑完第 3、4 轮，直到<strong>第 5 轮</strong> <code>C</code> 才能上车！<br>
+      • <strong>Continuous Batching：</strong>第 2 轮开始时 <code>{A, B}</code> 仍占满 2 槽，故 <code>C</code> 在第 2 轮等待 1 轮；第 2 轮一结束，<code>A</code> 完成并释放槽位，<code>C</code> 在<strong>第 3 轮</strong>立刻替补上车！（排队延迟直接砍掉两轮！）</p>
+    </details>
+
+    <h2>三、PD 分离（Prefill-Decode Disaggregation）：打破同卡干扰与双 SLO 绑架</h2>
+
+    <p>有了 Continuous Batching 和 PagedAttention，把新来的 Prefill 请求和正在跑的 Decode 请求塞进同一张 GPU 里混跑（Colocated Serving），是不是就完美了？<strong>恰恰相反——一旦遇到长 Prompt，在线体验会立刻崩盘！</strong></p>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_pd_interference.png" alt="Prefill 与 Decode 同卡混跑造成严重吐字卡顿">
+        <figcaption><b>原版课件图（12 讲 p.18 · 同卡混跑干扰）：</b>正在平稳吐字的 <code>R1</code>（蓝块）一撞上新插入的 <code>R2, R3, R4</code> 长 Prefill（青色宽块），吐字间隔被硬生生拉出巨大鸿沟。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_pd_arch.png" alt="PD 分离架构：独立 Prefill 实例算完将 KV Cache 传给 Decode 实例">
+        <figcaption><b>原版课件图（12 讲 p.22 · PD 分离架构）：</b>Controller 先把请求派给专用 Prefill 集群，算完首字后经高速网络将 Prompt KV Cache 移交给专用 Decode 集群。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 为什么要把 Prefill 和 Decode 拆到两拨物理显卡上？</span>
+      <ul>
+        <li><strong>看左图的双向互相伤害（p.17–19）：</strong>① <strong>长 Prefill 毁掉 Decode 的 TPOT</strong>：单步 Decode 原本只需 <code>15 ms</code>，突然插进来一条 8k 长度的 <code>R3</code> Prefill，霸占 GPU 算力长达 <code>300 ms</code>，跟它同批或者排在它后面的 <code>R1</code> 屏幕直接卡死 300 ms 吐不出下一个字（图中红括号 <em>Longer token gaps</em>）！② <strong>反过来 Decode 也会拖慢 Prefill 的 TTFT</strong>（课件 p.19）：如果调度器为了保住 TPOT 不敢随便插队、或把长 Prompt 拆碎（Chunked Prefill），新到的 <code>R3, R4</code> 就得在后面干等好几轮 Decode，首字延迟拉长。</li>
+        <li><strong>看容量过度配给陷阱（p.21）：</strong>两阶段吃的是完全不同的硬件资源（Prefill 吃峰值 FLOP/s，Decode 吃 HBM 带宽与容量）。把它们绑在同一个 GPU 池子里同时卡 <code>TTFT ≤ 200 ms</code> 和 <code>TPOT ≤ 50 ms</code> 两条红线时，往往其中一个指标早就达标了，为了救另一个不达标的指标被迫把整个池子从 <code>1× GPU</code> 堆到 <code>4× GPU</code>，造成某一半阶段的严重算力浪费！</li>
+        <li><strong>看右图的 PD 分离解耦与唯一代价（p.22–23）：</strong>拆成<strong>Prefill Instance</strong> 与 <strong>Decode Instance</strong> 两套独立池子后，两边各自独立扩缩容、各自选最优并行策略，彻底根除跨阶段干扰！付出的代价是在阶段交接处多了一次跨机 <strong>KV Cache Transfer</strong>（课件算例：传 <code>256 MB</code> 的 Prompt KV，走实测 <code>32 GB/s</code> 的 RDMA 链路，至少需要 $256\text{ MB} / (32\times 10^3\text{ MB/s}) = \mathbf{8\text{ ms}}$——对于整段回答而言，花一次 8 ms 换后面几百步丝滑稳定的 TPOT 极度划算！）。</li>
+      </ul>
+    </div>
+
+    <h3>硬核必算：为什么 DeepSeek-V3 部署用「32 卡 Prefill」配「320 卡 Decode」？</h3>
+
+    <p>课件第 24–28 页给出了一组震撼的工业界真机配置（DeepSeek-V3 在 H800 集群上的最小汇报部署单元，机内 NVLink、机间 InfiniBand），并用整整 4 页 Roofline 算术揭示了背后的数学真相：</p>
+
+    <table>
+      <thead><tr><th>部署池</th><th>H800 总卡数</th><th>Attention 并行配置</th><th>MoE FFN 并行配置</th><th>为什么这样配？</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Prefill 单元</strong></td>
+          <td class="num"><strong>32 张</strong></td>
+          <td><code>TP = 4 (with SP)</code>, <code>DP = 8</code></td>
+          <td><code>EP = 32</code></td>
+          <td>单条长 Prompt 自带几千个 Token，32 卡分摊 256 个专家，每个专家轻松分到几百个 Token 喂饱算力</td>
+        </tr>
+        <tr>
+          <td><strong>Decode 单元</strong></td>
+          <td class="num"><strong>320 张（10 倍！）</strong></td>
+          <td><code>TP = 4 (with SP)</code>, <code>DP = 80</code></td>
+          <td><code>EP = 320</code></td>
+          <td><strong>单用户每步只出 1 个 Token！</strong>必须用 80 路 DP 汇聚海量并发请求，再靠 EP320 把每个专家的权重分散到单卡上同时压低延迟并凑够每专家 Token 数！</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="prop">
+      <span class="h">核心推导 · MoE 单专家 FP8 GEMM 跨过 Roofline 脊点所需的最少 Token 数 $M^\ast$（课件 p.26–28）</span>
+      <p>考察 DeepSeek-V3 中<strong>单个专家</strong>的一次 FP8 矩阵乘（输入、权重、输出皆按 <code>1 Byte/elem</code> 计，且各从 HBM 读写一次）：设本步被路由到该专家的 Token 数为 $M$，隐藏维 $N = 7168$，专家中间维 $K = 2048$。其算术强度（Computation-to-Memory Ratio）精确为：</p>
+      $$\mathrm{Ratio}(M) = \frac{2 M N K}{1\cdot(M K + N K + M N)} = \frac{2 \times 7168 \times 2048 \, M}{(2048 + 7168)M + 7168 \times 2048} = \frac{29{,}360{,}128\, M}{9{,}216\, M + 14{,}680{,}064}$$
+      <p>对比两款不同脾气的加速器，求跨过脊点 $\mathrm{Ratio}(M) \ge I^\ast$ 的<strong>最小整数 Token 数 $M^\ast$</strong>：</p>
+      <ul>
+        <li><strong>Device A（高算力脊点型，对应 H800/H100 FP8 峰值：$P = 1979\text{ TFLOP/s},\; B = 3.35\text{ TB/s}$）：</strong><br>
+        脊点 $I_A^\ast = \frac{1979}{3.35} \approx \mathbf{591\text{ FLOP/Byte}}$。解 $\frac{29{,}360{,}128\, M}{9{,}216\, M + 14{,}680{,}064} \ge \frac{1979}{3.35}$：<br>
+        左边系数减右边斜率：$(29{,}360{,}128 - 590.746 \times 9216)M \ge 590.746 \times 14{,}680{,}064 \implies 23{,}915{,}811\, M \ge 8.672\times 10^9 \implies M \ge 362.6$，取整得 <strong>$M_A^\ast = \mathbf{363}$ 个 Token / 专家</strong>！<br>
+        <em>想一想这有多恐怖：</em>DeepSeek-V3 有 256 个路由专家，每个解码用户每步激活 Top-8 个专家（平均给每个专家只贡献 $8/256 = 1/32$ 个 Token）。想让<strong>每个专家</strong>每步都吃到 363 个 Token，全局并发活跃解码请求数必须高达 $363 \times 32 \approx \mathbf{11{,}616}$ 条！单机 8 卡的显存根本装不下上万条请求的 KV Cache——所以 Decode 集群必须横向铺开到 <strong>80 个 DP 组（共 320 张 H800）</strong>，把上万并发请求的 KV 分散装在 80 组机器里，到了 MoE 层再通过 <code>EP = 320</code> 全池汇聚路由，才能在满足 TPOT 延迟的同时把每颗专家的 GEMM 推上算力屋顶！</li>
+        <li><strong>Device B（高带宽低脊点型，如大带宽推理专用卡：$P = 296\text{ TFLOP/s},\; B = 4\text{ TB/s}$）：</strong><br>
+        脊点 $I_B^\ast = \frac{296}{4} = \mathbf{74\text{ FLOP/Byte}}$。同理代入 $(29{,}360{,}128 - 74 \times 9216)M \ge 74 \times 14{,}680{,}064 \implies 28{,}678{,}144\, M \ge 1.0863\times 10^9 \implies M \ge 37.88$，取整仅需 <strong>$M_B^\ast = \mathbf{38}$ 个 Token / 专家</strong>（所需并发门槛直降近 <strong>10 倍</strong>！这也完美呼应了第 05 讲昇腾 950DT 为什么专门做 <code>4 TB/s</code> 超大带宽来打 Decode）。</li>
+      </ul>
+    </div>
+
+    <h2>四、AF 分离（Attention–FFN Disaggregation）与 EaaS 专家即服务</h2>
+
+    <p>顺着刚才 DeepSeek-V3 Decode 的痛点再往深挖一步：即便在 Decode 阶段内部，每一层的 <strong>Attention 子层</strong>和 <strong>MoE Expert FFN 子层</strong>其实也在打架（课件第 30–31 页）：</p>
+
+    <ul>
+      <li><strong>Attention 子层重访的是「每个请求私有的历史 KV Cache」：</strong>它的显存和带宽压力取决于该实例上挂了多少条长上下文请求，<strong>完全不需要跨机器跟别的请求凑热闹</strong>（甚至可以用小并发或高带宽卡独立跑）；</li>
+      <li><strong>Expert FFN 子层重访的是「被选中的专家权重」：</strong>它根本不在乎 KV 有多长，只在乎<strong>全集群这一步总共凑出了多少个发往同一个专家的 Token</strong>！</li>
+    </ul>
+
+    <p>那能不能在 Decode 集群内部再做一次外科手术——把<strong>管 KV 的 Attention 设备（复制 $M$ 份）</strong>和<strong>管专家权重的 Expert FFN 设备（专家并行 $N$ 份）</strong>彻底拆到两拨机器上？这就是最前沿的 <strong>AF 分离（Attention-FFN Disaggregation）</strong>！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l12_af_arch.png" alt="AF 分离架构：M 组 Attention 实例与 N 组 Expert FFN 实例通过 M2N 低延迟通信连接">
+      <figcaption><b>原版课件图（12 讲 p.32 · AF 分离 M2N 架构）：</b>左侧 $M$ 组 Attention 实例只驻留注意力权重与各请求 KV Cache；右侧 $N$ 组 Expert Workers 只驻留分片专家权重，两者经超低延迟 M2N 网络每层往返。</figcaption>
+    </figure>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_af_pingpong.png" alt="Attention 与 Expert 之间的微批次乒乓流水线">
+        <figcaption><b>原版课件图（12 讲 p.33 · 乒乓微批次流水线）：</b>将活跃批次切成 $m=4$ 个微批次，让 Attention、A2E 传输、Expert、E2A 传输在时间轴上交错满载。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_eaas.png" alt="标准共享通信组 EP vs 解耦式 EaaS 无通信组异步 P2P">
+        <figcaption><b>原版课件图（12 讲 p.34 · EaaS 专家服务化）：</b>打破僵硬的全局同步 <code>All-to-All</code> 通信组，改为无通信组的异步 P2P 客户端-专家服务器架构。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 乒乓流水掩盖每层通信 + EaaS 异步拼批机制（课件 p.32–36）</span>
+      <ul>
+        <li><strong>怎么藏住每层两次的网络往返（左图 p.33）：</strong>AF 分离最大的挑战在于——PD 分离只在整个 Prompt 算完时传 1 次 KV，而 AF 分离在<strong>每一步生成的每一层（如 61 层）都要走一次 <code>Attention →(A2E)→ Expert →(E2A)→ Attention</code></strong>！如果不做流水，两组卡交替空等，网络延迟 $T_c$ 会把 TPOT 彻底拖垮。把解码批次切成 $m=4$ 个微批次（图中 $1_1, 2_1, 3_1, 4_1$ 代表第 1 层的 4 个微批次）做<strong>乒乓流水（Ping-Pong Pipeline）</strong>：当 Expert 正在算微批次 $1_1$ 时，网络同时在传 $2_1$，Attention 同时在算 $3_1$——稳态耗时完全由较慢的计算单元 $\max\{T_a, T_e\}$ 主导，通信耗时 $T_c$ 被严严实实藏在底下！</li>
+        <li><strong>为什么要做 EaaS 解耦（右图 p.34 &amp; p.35 状态机）：</strong>传统 EP（右图 a）把所有 Attention 和 Expert 绑死在同一个刚性通信组（Shared Comm. Group）里做同步 <code>All-to-All</code>，任何一台机器抖动或扩缩容都会卡住全组。<strong>EaaS（Expert-as-a-Service，右图 b）</strong>把左侧变成独立的 <strong>Attention Clients</strong>，右侧变成可弹性扩缩、甚至为热门专家动态多开副本（图中虚线框 <code>Expert f ... Expert c</code>）的 <strong>Scalable MoE Servers</strong>，通过<strong>无通信组异步 P2P（Group-free Async P2P，如单边 RDMA Write）</strong>直连！</li>
+      </ul>
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度走读：EaaS 专家服务器缓冲区状态机与 PD / AF 边界对比表（课件 p.35–36）</span><span class="dd-tag">完整精学</span></summary>
+      <p>在课件第 35 页的 EaaS 专家服务器内部，服务端为每个客户端维护一块零拷贝接收槽位（含状态位 <code>State</code>、包头 <code>Header: [Data Size, Layer ID, Expert ID/Token, Router Score]</code> 与激活负载 <code>Activation</code>），状态在四个值间流转：<br>
+      <code>0: Empty（空槽可写） → 1: Client Write Done（客户端 RDMA 写入完毕，待算） → 2: Server Computation Done（专家算完，待客户端读回/取走） → 3: Offline（客户端下线）</code>。</p>
+      <p><strong>课件第 35 页核心提问：专家服务器可以把哪些请求合进同一个 Grouped GEMM 里一起算？</strong><br>
+      答：扫描所有当前处于状态 <strong><code>1 (Client Write Done)</code></strong> 的客户端槽位，凡是包头里请求的是<strong>本服务器上驻留的同一个专家权重（即相同的 <code>(Layer ID, Local Expert ID)</code>，因为不同层的专家权重不同，同一层不同专家权重也不同！）</strong>的所有 Token 激活，无论它们来自哪个 Attention Client，都可以被当场打包进同一个大矩阵乘（Grouped GEMM）里一次性算完，并将各槽位翻转为状态 <code>2</code>！</p>
+      <p><strong>闭卷必背对比表——PD 分离 vs AF 分离（课件第 36 页原表）：</strong></p>
+      <table>
+        <thead><tr><th>对比维度</th><th>PD 分离（Prefill / Decode 边界）</th><th>AF 分离（Attention / Expert FFN 边界）</th></tr></thead>
+        <tbody>
+          <tr><td><strong>跨网传输的数据</strong></td><td>整段输入 Prompt 的 <strong>KV Cache 状态</strong></td><td>被路由选中的<strong>单步 Token 激活向量与专家输出结果</strong></td></tr>
+          <tr><td><strong>传输发生频率</strong></td><td>每个请求生命周期<strong>仅在阶段交接时传 1 次</strong></td><td><strong>每个解码步、每一个拆分的 MoE 层</strong>都要往返一次</td></tr>
+          <tr><td><strong>核心系统权衡</strong></td><td>两阶段独立容量/SLO 隔离 <strong>vs.</strong> 单次大体积 KV 搬运耗时</td><td>跨全集群汇聚专家批次提高算力利用率 <strong>vs.</strong> 高频微秒级网络延迟</td></tr>
+        </tbody>
+      </table>
+    </details>
+
+    <h2>五、前缀缓存（Prefix Cache）与 Mooncake 分布式 KV 池</h2>
+
+    <p>在真实生产流量里，成千上万次请求往往带着<strong>一模一样的开头</strong>：长达几千字的共享 System Prompt、Few-shot 示例、企业知识库长文档问答（对着同一份财报连问 10 个问题）、多轮对话历史，或是 Agent 树状采样（同一个 Prompt 采样 $N$ 条不同推理路径）。</p>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_prefix_blocks.png" alt="前缀缓存块共享与输出分叉后的私有物理块分配">
+        <figcaption><b>原版课件图（12 讲 p.40 · 共享前缀块与私有分叉块）：</b>两个请求共享 <code>block 7</code> 与 <code>block 1</code>（8 个 Prompt 词）；一旦采样出不同的 <code>1</code> 和 <code>4</code>，各自申请私有物理块 <code>block 2</code> 与 <code>block 4</code>。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l12_mooncake.png" alt="Mooncake 以 KV Cache 为中心的分布式推理架构">
+        <figcaption><b>原版课件图（12 讲 p.42 · Mooncake 架构）：</b>Conductor 全局感知缓存位置，利用全集群 CPU/DRAM/SSD 组成分布式 KV 池，经 RDMA 跨机拉取命中前缀块，仅计算缺失后缀。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · PagedAttention 如何零拷贝支撑前缀复用与 Mooncake 全局池化</span>
+      <ul>
+        <li><strong>看左图的块级写时复制思想（p.38–40）：</strong>Prompt 为 <code>"Choose an integer value between 1 and 6"</code>（8 个词，物理块大小 <code>block_size = 4</code>）。Request 1 预填充后将前 4 词存在物理 <code>block 7</code>、后 4 词存在物理 <code>block 1</code>。当 Request 2 带着相同 Prompt 到来时，<strong>连 1 次 Prefill 矩阵乘都不用重算，直接把自己的逻辑块 0 和 1 指向上面那两个现成的物理块 <code>block 7</code> 和 <code>block 1</code></strong>（引用计数加 1）！随后 Request 1 随机采样吐出 <code>"1"</code>、Request 2 采样吐出 <code>"4"</code>——从分叉这一刻起，两者各自从空闲池申请独立的私有物理块（<code>block 2</code> 和 <code>block 4</code>）继续往后写，互不干扰！</li>
+        <li><strong>看右图 Mooncake 的「以 KV Cache 为中心（KVCache-centric）」全局调度（p.42）：</strong>单机显存（VRAM）太金贵，存不下几万条历史会话的前缀 KV。<strong>Mooncake</strong> 把所有机器闲置的大容量 <strong>CPU 内存（DRAM）与本地 SSD</strong> 联合池化成中间层的 <strong>Mooncake Store（分布式 KV 缓存池）</strong>，由左侧全局大脑 <strong>Conductor</strong> 统一指挥：新请求一到，<code>Cache-aware Prefill Scheduler</code> 先查哪台机器上有最多匹配的前缀 KV 块 $\to$ 通过 <code>RDMA KVCache Transfer Engine</code> 把命中的现成 KV 块直接拉进目标 Prefill 实例显存 $\to$ <code>Local Chunked Prefill</code> <strong>只计算未命中的末尾后缀</strong>（同时满足 <code>TTFT SLO</code>、算力利用率下界 <code>MFU Lower Bound</code> 与 <code>KVCache &lt; DRAM</code>）$\to$ 再交由 <code>Load-balance Decoding Scheduler</code> 调度到显存充裕的 Decoding 实例追求最大吞吐（满足 <code>TBT/TPOT SLO</code> 与 <code>KVCache &lt; VRAM</code>）！</li>
+      </ul>
+    </div>
+
+    <div class="prop">
+      <span class="h">闭卷必抓铁律 · 前缀缓存的「严格从头连续匹配」边界（课件第 41 页原题）</span>
+      <p>设每个物理块存 <code>4</code> 个 Token，仅缓存填满的完整块（Full blocks only）。缓存池中已有请求 A 的三个块：<br>
+      <code>A (cached):  Block 1 = [a b c d]  |  Block 2 = [e f g h]  |  Block 3 = [i j k l]</code><br>
+      现在新来一条请求 B：<br>
+      <code>B (new):     Block 1 = [a b c d]  |  Block 2 = [e f g X]  |  Block 3 = [i j k l]</code></p>
+      <p><strong>问：B 最多能复用多少个 Token 的 KV？第 3 块一模一样的文字 <code>ijkl</code> 能复用吗？</strong><br>
+      <strong>答：只能复用 4 个 Token（仅 <code>Block 1: abcd</code>）！第 3 块的 <code>ijkl</code> 绝对不能复用！</strong><br>
+      <em>机制原因：</em>在多层因果自注意力中，第 2 层及更高层在位置 <code>i, j, k, l</code> 处算出的 Key 和 Value，是<strong>对前面所有历史位置（包含第 8 个位置！）做完注意力加权混合后的隐状态</strong>再投影出来的。只要第 8 个词从 <code>h</code> 变成了 <code>X</code>，后面 <code>ijkl</code> 在第 2..96 层里的真实 KV 数值就已经全部变了！因此在系统实现上，每个物理 KV 块的哈希键都是<strong>链式前缀哈希</strong> $\mathrm{Hash}_k = \mathrm{Hash}(\mathrm{Hash}_{k-1},\; \text{tokens}_k)$——一旦 <code>Block 2</code> 哈希断链，后面所有块自动失配，必须从 <code>Block 2</code> 起全部重算！</p>
+    </div>
+
+    <h2>六、常见坑</h2>
+
+    <ul>
+      <li><strong>算 DeepSeek-V3 等 MoE 模型的推理部署卡数时按激活参数 <code>37B</code> 算显存。</strong>大错特错！<code>37B</code> 只决定单个 Token 做了多少次乘加运算；在线服务面对任意输入都可能触发任意专家，<strong>全部 <code>671B</code> 参数一字节不少都得躺在集群 HBM 里</strong>。</li>
+      <li><strong>算 Mean TPOT 时把首字时间 TTFT 混进去或分母写成总输出词数 $K$。</strong>吐出 $K$ 个词共有 $K - 1$ 段词间间隔：$\mathrm{Mean\ TPOT} = \frac{t_{\text{last}} - t_{\text{first}}}{K - 1}$，首字耗时单列为 $\mathrm{TTFT} = t_{\text{first}} - t_{\text{arrival}}$，两者各司其职。</li>
+      <li><strong>混淆 PD 分离和 AF 分离的通信频率与瓶颈。</strong>PD 分离是“大包低频”（每条请求只传 1 次几十到几百 MB 的 Prompt KV，吃带宽 $B$）；AF 分离是“小包超高频”（每吐 1 个词要跨网走 $2L$ 次——60 层就是 120 次微秒级传输，生死全看网络延迟 $\alpha$ 与微批次乒乓流水隐藏！）。</li>
+    </ul>
+
+    <h2>七、一页结论</h2>
+
+    <div class="recall">
+      <h4>第 12 讲必记清单</h4>
+      <ul>
+        <li><strong>指标与底线：</strong>$\mathrm{TTFT} = t_1 - t_0$（Prefill 主导），$\mathrm{TPOT} = \frac{t_K - t_1}{K-1}$（Decode 主导）；权重最少卡数 $= \lceil M_{\text{total}}\cdot b / C_{\text{GPU}} \rceil$。</li>
+        <li><strong>Continuous Batching：</strong>在每步迭代边界回收 <code>&lt;EOS&gt;</code> 槽位并准入新请求，消除静态批次短请求陪等空泡。</li>
+        <li><strong>PD 分离与专家脊点：</strong>隔离长 Prefill 对 TPOT 的干扰及双 SLO 过度配给，付一次 KV 传输税 $M_{KV}/B_{\text{net}}$；单专家 FP8 GEMM 强度 $\frac{2MNK}{MK+NK+MN} \ge \frac{P}{B}$ 决定每专家最少 Token 数（H800 级需 $363$，高带宽卡仅需 $38$），解释了 DeepSeek-V3 <code>32 卡 Prefill vs 320 卡 Decode (EP320)</code> 的悬殊配比。</li>
+        <li><strong>AF 分离与前缀缓存：</strong>AF 拆开 Attention（守 KV）与 Expert（凑大 GEMM），靠微批次乒乓流水与 EaaS 无组异步 P2P 运转；Prefix Cache 依赖链式前缀哈希，<strong>中间改一字则后续块全部失效不可复用</strong>；Mooncake 以 CPU/DRAM/SSD 分布式 KV 池为中心跨机调度。</li>
+      </ul>
+    </div>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>某推理系统最多支持 <code>2</code> 个并发活跃序列。现有三条请求：<code>A</code>（需 3 轮，第 1 轮起可跑）、<code>B</code>（需 5 轮，第 1 轮起可跑）、<code>C</code>（需 2 轮，第 2 轮起可跑）。<code>A</code> 和 <code>B</code> 在第 1 轮同时启动。分别求在 <strong>Static Batching</strong> 与 <strong>Continuous Batching</strong> 下，请求 <code>C</code> 在第几轮开始执行、在第几轮结束？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>• <strong>Static Batching：</strong>必须等 <code>{A, B}</code> 中较慢的 <code>B</code> 在第 5 轮跑完整批才释放，故 <code>C</code> 在<strong>第 6 轮</strong>开始，跑 2 轮后在<strong>第 7 轮末</strong>结束。<br>
+          • <strong>Continuous Batching：</strong><code>A</code> 在第 3 轮末跑完当场释放 1 个槽位，早已就绪的 <code>C</code> 在<strong>第 4 轮</strong>立刻替补进入（与 <code>B</code> 的第 4、5 轮并跑），在<strong>第 5 轮末</strong>与 <code>B</code> 同时结束！整批总完工时间从 7 轮缩短到 5 轮。</p>
+        </details>
+      </li>
+      <li>
+        <p>在 PD 分离集群中，某条长上下文请求经过 Prefill 实例处理后产生了 <code>512 MB</code>（十进制）的 Prompt KV Cache，跨机 RDMA 有效传输带宽为 <code>40 GB/s</code>，Prefill 计算本身耗时 <code>140 ms</code>（忽略排队与控制信令微小开销）。若首字由 Prefill 实例直接算完返回，而第 2 个词需等 KV 全部传到 Decode 实例并跑完一步 <code>17.2 ms</code> 的 Decode 才能吐出，求该请求的 <code>TTFT</code> 以及第 1 个词到第 2 个词之间的间隔（若未与计算重叠）。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>首字在 Prefill 结束时直接产出，故 $\mathrm{TTFT} = \mathbf{140\text{ ms}}$。KV 传输耗时 $= \frac{512\text{ MB}}{40{,}000\text{ MB/s}} = \mathbf{12.8\text{ ms}}$。若传输未与 Prefill 逐层重叠，则第 1 个词到第 2 个词之间需经历 <code>12.8 ms（传 KV）+ 17.2 ms（首步 Decode）= 30.0 ms</code>（工程中常在 Prefill 每算完一层就异步流式把该层 KV 传往 Decode 实例，从而把这 <code>12.8 ms</code> 大部分藏进 <code>140 ms</code> 的 Prefill 时间内！）。</p>
+        </details>
+      </li>
+      <li>
+        <p>某 MoE 模型单个专家的 FP8（1 Byte）矩阵乘维度为 $N = 4096,\; K = 1536$，部署在峰值 FP8 算力 $P = 900\text{ TFLOP/s}$、HBM 带宽 $B = 3.0\text{ TB/s}$ 的显卡上。求硬件脊点 $I^\ast$，并计算单个专家至少要分到多少个整数 Token $M^\ast$ 才能跨过脊点进入计算受限区？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>脊点 $I^\ast = \frac{900}{3.0} = \mathbf{300\text{ FLOP/Byte}}$。代入单专家算术强度公式：<br>
+          $$\frac{2 M (4096)(1536)}{(4096 + 1536)M + 4096\times 1536} = \frac{12{,}582{,}912\, M}{5{,}632\, M + 6{,}291{,}456} \ge 300$$
+          移项得 $(12{,}582{,}912 - 1{,}689{,}600)M \ge 1{,}887{,}436{,}800 \implies 10{,}893{,}312\, M \ge 1{,}887{,}436{,}800 \implies M \ge 173.26$，向上取整得至少需要 <strong>$M^\ast = 174$ 个 Token / 专家</strong>。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

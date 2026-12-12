@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 信道容量与编码定理</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 04 讲</span>
+    <h1>信道容量与编码定理</h1>
+    <p class="subtitle">一个数 $C$，两个方向：低于它一定能做到任意小的错误率，高于它一定做不到。这是全课最重要的一条定理。</p>
+
+    <div class="lead">
+      <b>课件定位：</b>Lect.03a（信道定义、DMC、容量、BSC/BEC）与 Lect.03b（编码定理的正定理与逆定理、典型集、随机编码）。
+      <b>要能写出：</b>容量的定义式；BSC 与 BEC 的容量；Fano 逆定理那三步不等式；正定理的随机编码论证骨架。
+      <b>一句话：</b>香农定理不是教你怎么编码，而是告诉你「值得为此努力到哪」。
+    </div>
+
+    <h2>一、信道是什么</h2>
+
+    <p>信道就是一个条件分布 $p(y|x)$：输入 $x$，输出 $y$，中间有噪声。信息论不管噪声是热噪声还是干扰，只把它写成概率。</p>
+
+    <div class="prop">
+      <span class="h">定义 · 离散无记忆信道（DMC）</span>
+      <p>输入字母表 $\mathcal X$、输出字母表 $\mathcal Y$，转移概率 $p(y|x)$。$n$ 次使用时</p>
+      $$p(y^n|x^n)=\prod_{i=1}^{n}p(y_i|x_i)$$
+      <p>「无记忆」= 每次使用互不影响。这是全部定理的前提；有记忆信道（比如有串扰的光纤）要另立门户。</p>
+    </div>
+
+    <figure>
+      <img src="figs/bsc.svg" alt="二元对称信道转移图">
+      <figcaption>二元对称信道 BSC($\epsilon$)：正确传输概率 $1-\epsilon$，两个方向对称地错。这个对称性是它能算出闭式容量的原因。</figcaption>
+    </figure>
+
+    <h2>二、容量的定义</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 信道容量</span>
+      $$C=\max_{p(x)}I(X;Y)$$
+      <p>取最大值是对<strong>输入分布</strong>取的，不是对某个固定的输入。容量是信道自身的属性，单位是 bit/符号（每次使用）。</p>
+    </div>
+
+    <p>为什么是 $I(X;Y)$ 而不是别的？因为接收端拿到 $Y$ 后，关于发送的 $X$ 还剩多少不确定性，正是 $H(X|Y)$；而 $I(X;Y)=H(X)-H(X|Y)$ 就是「这一次使用传递了多少」。信道能传的是信息，不是符号，所以上限必须是互信息的最大值。</p>
+
+    <h3>BSC 的容量</h3>
+
+    <p>对<strong>任意</strong>输入分布 $p(x)$，噪声 $Z\sim\mathrm{Bern}(\epsilon)$ 与 $X$ 独立，$Y=X\oplus Z$。先给 $I(X;Y)$ 找上界：</p>
+
+    $$I(X;Y)=H(Y)-H(Y|X)=H(Y)-H(Z)=H(Y)-h(\epsilon)\le 1-h(\epsilon)$$
+
+    <p>这里 $H(Y|X)=H(X\oplus Z|X)=H(Z|X)=h(\epsilon)$ 与输入分布无关，而二元变量 $Y$ 满足 $H(Y)\le 1$。再检查能否取等：取均匀输入 $p(0)=p(1)=1/2$ 时，对称性让 $Y$ 也均匀，$H(Y)=1$，等号成立，所以</p>
+
+    $$C_{\text{BSC}}=1-h(\epsilon)$$
+
+    <h3>BEC 的容量</h3>
+
+    <p>二元擦除信道：输入 $\{0,1\}$，输出 $\{0,1,e\}$，以概率 $\gamma$ 输出擦除符号。收到擦除时你对输入一无所知，收到 0 或 1 时完全确定，所以 $H(X|Y)=\gamma H(X)$，于是</p>
+
+    $$I(X;Y)=H(X)-H(X|Y)=(1-\gamma)H(X)\le1-\gamma$$
+
+    <p>取均匀输入达到等号：$C_{\text{BEC}}=1-\gamma$。</p>
+
+    <figure>
+      <img src="figs/capacity.svg" alt="BSC 容量随误码率变化">
+      <figcaption>$C=1-h(\epsilon)$。两端为 1（$\epsilon=0$ 无噪声；$\epsilon=1$ 恒定翻转，接收端按位取反就能完全恢复），$\epsilon=0.5$ 时信道完全无用，容量为 0。</figcaption>
+    </figure>
+
+    <h2>三、信道编码：把定义写清楚</h2>
+
+    <div class="prop">
+      <span class="h">定义 · $(2^{nR},n)$ 码</span>
+      <p>消息集 $\mathcal W=\{1,2,\dots,M\}$，$M=2^{nR}$；编码器 $f:\mathcal W\to\mathcal X^n$；译码器 $g:\mathcal Y^n\to\mathcal W$。码率</p>
+      $$R=\frac{\log_2 M}{n}\ \text{(bit/符号)}$$
+      <p>平均错误概率 $P_e=\frac1M\sum_{w}P\bigl(g(Y^n)\ne w\,\big|\,W=w\bigr)$。若存在一列码使 $n\to\infty$ 时 $P_e\to0$，称速率 $R$ 是<strong>可达</strong>的。</p>
+    </div>
+
+    <p>注意 $R$ 是「每个信道符号携带多少 bit 的消息」，不是「码字长度」。码字越长，可以塞进越多消息，但每个符号摊到的信息量才是关键。</p>
+
+    <h2>四、信道编码定理</h2>
+
+    <div class="prop">
+      <span class="h">定理 · 信道编码定理（Shannon 1948）</span>
+      <p><strong>正定理（可达性）：</strong>任意 $R&lt;C$，存在一列码使 $P_e\to0$。</p>
+      <p><strong>逆定理：</strong>任意 $R&gt;C$，不存在这样的码；进一步，$P_e$ 有正的下界（强逆定理说 $P_e\to1$）。</p>
+      <p>合起来：<strong>容量就是可靠通信的速率上限</strong>。</p>
+    </div>
+
+    <p>这个定理最反直觉的地方是：它说「存在一种编码，让错误率任意小，同时速率任意接近 $C$」。在 1948 年之前，工程界的共识是「要可靠就得重复，重复就降速率」，两者不可兼得。香农证明了这两者可以同时逼近极限，代价是码长趋于无穷、复杂度不受限。</p>
+
+    <h3>逆定理：三步不等式</h3>
+
+    <div class="deriv">
+      <span class="h">证明</span>
+      <p>设消息 $W$ 均匀，码率 $R$。第一步用 Fano 不等式（第 <a href="03-inequalities.html">03</a> 讲）：</p>
+      $$H(W|Y^n)\le 1+P_e\log M=1+nRP_e$$
+      <p>第二步展开 $H(W)$：</p>
+      $$nR=H(W)=I(W;Y^n)+H(W|Y^n)\le I(W;Y^n)+1+nRP_e$$
+      <p>第三步，因为 $W\to X^n\to Y^n$ 是马尔可夫链，数据处理不等式给出 $I(W;Y^n)\le I(X^n;Y^n)$；再借无记忆性把条件熵拆开，并用独立上界 $H(Y^n)\le\sum_i H(Y_i)$：</p>
+      $$I(X^n;Y^n)=H(Y^n)-H(Y^n|X^n)\overset{\text{DMC}}{=}H(Y^n)-\sum_{i=1}^{n}H(Y_i|X_i)\le\sum_{i=1}^{n}\bigl(H(Y_i)-H(Y_i|X_i)\bigr)=\sum_{i=1}^{n}I(X_i;Y_i)\le nC$$
+      <p>代回去：</p>
+      $$nR\le nC+1+nRP_e
+        \quad\Longrightarrow\quad
+        P_e\ \ge\ 1-\frac{C}{R}-\frac{1}{nR}$$
+      <p>固定 $R&gt;C$ 让 $n\to\infty$，右边趋于 $1-C/R&gt;0$。所以错误率不可能趋于 0。</p>
+    </div>
+
+    <p>这条推导把「Fano + 数据处理 + 链式法则」三件工具串了一次，是信息论证明的典型范式。考试如果只考一道证明题，多半是它。</p>
+
+    <h2>五、正定理：随机编码</h2>
+
+    <p>逆定理说「不可能超过 $C$」，正定理说「可以达到」，后者难得多。证明分三步，每一步都值得知道在干什么。</p>
+
+    <h3>第一步：典型集（弱 AEP 与强典型集）</h3>
+
+    <p>弱渐近等分性（Weak AEP）：对 iid 序列 $X^n$，</p>
+
+    $$-\frac1n\log p(X^n)\ \to\ H(X)\quad(\text{依概率})$$
+
+    <p>也就是说，几乎所有样本都落在概率约为 $2^{-nH(X)}$ 的典型集里，元素个数约为 $2^{nH(X)}$。课件（Lect.03b）进一步采用<strong>强典型集</strong> $T_{[X]\delta}^n$：直接要求每个符号 $x$ 的出现频率 $\frac1n N(x;x^n)$ 都靠近 $p(x)$（$\sum_x|\frac1n N(x;x^n)-p(x)|\le\delta$）。条件更强，结论同形：几乎所有概率都集中在约 $2^{nH(X)}$ 条典型序列上 —— <strong>熵就是典型序列个数的指数</strong>。</p>
+
+    <h3>第二步：联合典型与译码规则</h3>
+
+    <p>按同样思路定义联合强典型集：序列对 $(x^n,y^n)$ 的联合经验频率接近 $p(x,y)$。联合典型集大小约 $2^{nH(X,Y)}$，而随机独立抽两条典型序列 $(x^n,y^n)$ 恰好撞成联合典型的概率约为</p>
+
+    $$\frac{2^{nH(X,Y)}}{2^{nH(X)}\cdot 2^{nH(Y)}}=2^{-n(H(X)+H(Y)-H(X,Y))}=2^{-nI(X;Y)}$$
+
+    <p>译码规则：收到 $y^n$，在所有码字里找<strong>唯一</strong>与它联合典型的那个，输出对应消息；找不到或找到多个就报错。</p>
+
+    <h3>第三步：随机编码与错误分析</h3>
+
+    <p>随机编码：给每个消息独立地、按 $p(x)$ 随机生成一个码字。这个「随机」是证明技巧，不是工程做法 —— 我们只证明「随机选出来的码，平均而言很好」，因此至少存在一个好码。</p>
+
+    <p>错误分两种：真实码字与 $y^n$ 不联合典型（概率 $\le\epsilon$）；其余 $2^{nR}-1$ 个错误码字里至少有一个凑巧与 $y^n$ 联合典型（每个概率约 $2^{-n(I(X;Y)-\delta)}$，由并集界相加）。于是</p>
+
+    $$P_e\ \le\ \epsilon+2^{nR}\cdot2^{-n(I(X;Y)-\delta)}
+      =\epsilon+2^{-n(I(X;Y)-R-\delta)}$$
+
+    <p>只要 $R&lt;I(X;Y)-\delta$，指数为负，$n\to\infty$ 时 $P_e\to0$。取使 $I(X;Y)$ 最大的输入分布，就得到 $R&lt;C$ 可达。</p>
+
+    <div class="note key">
+      <span class="h">正定理的哲学</span>
+      随机编码证明的是<strong>存在性</strong>，不是构造性。它告诉你「好码存在」，但随机生成的码需要天文数字的存储和译码复杂度。工程上真正逼近容量的码（Turbo 1993、LDPC 复兴、Polar 2008）是又花了五十年的事。
+    </div>
+
+    <h2>六、例题</h2>
+
+    <h3>例 1：三个信道的容量</h3>
+
+    <table class="tbl-tight">
+      <thead><tr><th>信道</th><th>参数</th><th>容量</th><th>每符号</th></tr></thead>
+      <tbody>
+        <tr><td>BSC</td><td>$\epsilon=0.11$</td><td>$1-h(0.11)=1-0.4999$</td><td class="num">$\approx0.500$ bit</td></tr>
+        <tr><td>BSC</td><td>$\epsilon=0.20$</td><td>$1-h(0.20)=1-0.7219$</td><td class="num">$\approx0.278$ bit</td></tr>
+        <tr><td>BEC</td><td>$\gamma=0.50$</td><td>$1-0.50$</td><td class="num">$0.500$ bit</td></tr>
+      </tbody>
+    </table>
+
+    <p>第一个数值得注意：误码率 11% 的信道，容量仍有 0.5 bit —— 相当于每两个符号可靠地传 1 bit。这不是靠重复，而是靠码的结构。</p>
+
+    <h3>例 2：用逆定理卡住一个方案</h3>
+
+    <p>某工程师在 BSC($\epsilon=0.2$) 上设计了一个码率 $R=0.4$ 的码，宣称错误率可以做到 $10^{-6}$。这可信吗？</p>
+
+    <p>该信道容量 $C=0.278$，$R=0.4&gt;C$。Fano 逆定理给出</p>
+
+    $$P_e\ \ge\ 1-\frac{0.278}{0.4}-\frac{1}{nR}$$
+
+    <p>取 $n$ 很大，右边趋于 $1-0.695=0.305$。也就是说，无论码怎么设计，错误率都不可能低于 30%。这个方案一定有问题。</p>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>把容量当成「给定输入下的互信息」。</strong>容量是对输入分布取最大值，必须说明「在最优输入下」。</li>
+      <li><strong>把 $C$ 的单位写成 bit。</strong>它是 bit/符号，乘上符号率才是 bit/s。</li>
+      <li><strong>以为 $\epsilon=0.5$ 的 BSC 还能传一点信息。</strong>此时输出与输入独立，$C=0$。</li>
+      <li><strong>把 BSC 容量公式记成 $h(\epsilon)$。</strong>是 $1-h(\epsilon)$，漏掉 1 就全错。</li>
+      <li><strong>以为正定理给出了具体编码。</strong>它只证明存在；要构造得另找算法。</li>
+      <li><strong>逆定理里漏掉 $1/(nR)$ 项。</strong>严格写是要的，虽然 $n\to\infty$ 时它消失。</li>
+      <li><strong>把这里的 $C$ 与高斯信道的 $\frac12\log(1+\mathrm{SNR})$ 混用。</strong>那是连续信道、功率约束下的结论，课件没有展开。</li>
+    </ul>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>计算 BSC($\epsilon=0.05$) 的容量（$h(0.05)\approx0.286$）。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$C=1-h(0.05)=1-0.286=0.714$ bit/符号。</p>
+        </details>
+      </li>
+      <li>
+        <p>一个信道以概率 $0.1$ 把输入变成擦除符号，其余正确传输，容量是多少？若擦除概率变成 $0.9$ 呢？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>BEC 容量 $C=1-\gamma$：$\gamma=0.1$ 时 $C=0.9$；$\gamma=0.9$ 时 $C=0.1$。擦除概率越高，能传的越少，但永远不会变成负数 —— 只要还有一部分没被擦掉，就能可靠传出那部分信息。</p>
+        </details>
+      </li>
+      <li>
+        <p>用 Fano 逆定理说明：在 $C=0.5$ 的信道上以 $R=0.75$ 传输，错误率下界是多少（忽略 $1/(nR)$ 项）？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$P_e\ge1-C/R=1-0.5/0.75=0.333$。也就是说至少三分之一的块会错，这个速率不可行。</p>
+        </details>
+      </li>
+      <li>
+        <p>为什么随机编码证明里要「随机」生成码字？直接构造一个不更好吗？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>随机编码是<strong>存在性证明</strong>的技巧：随机选的码平均错误率小，所以至少存在一个码不差于平均。直接构造需要同时满足「码字足够分散」和「可高效译码」，在 1948 年做不到。随机编码把「设计」换成了「计数」，这是香农证明的灵魂。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

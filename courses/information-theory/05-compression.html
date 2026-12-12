@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 无损压缩：Kraft 与 Huffman</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 05 讲</span>
+    <h1>无损压缩：Kraft 与 Huffman</h1>
+    <p class="subtitle">熵是下界，Kraft 决定哪些码长可行，Huffman 给出最优的那一个。三句话把压缩讲完了。</p>
+
+    <div class="lead">
+      <b>课件定位：</b>Lect.04《数据压缩》全讲：码的分类、Kraft 不等式、最优码长、Huffman 编码及其最优性。
+      <b>要能写出：</b>Kraft 不等式、最优码长 $\ell_i^*=-\log_D p_i$、$H\le L^*&lt;H+1$、Huffman 的合并过程与平均码长计算。
+      <b>与第 <a href="04-channel.html">04</a> 讲的关系：</b>那里问「信道能传多快」，这里问「信源最少要传多少」。
+    </div>
+
+    <h2>一、码的三种强度</h2>
+
+    <p>把符号 $x_i$ 映射成码字 $c_i$，码字由字母表（通常是 $\{0,1\}$）里的符号拼成，长度记 $\ell_i$。</p>
+
+    <table>
+      <thead><tr><th>类型</th><th>要求</th><th>能否即时译码</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>非奇异码</strong></td>
+          <td>不同符号映射到不同码字</td>
+          <td>单个符号可以；连起来就不行，需要逗号分隔</td>
+        </tr>
+        <tr>
+          <td><strong>唯一可译码</strong></td>
+          <td>任意码字串只有一种切分方式</td>
+          <td>可以，但可能要看到后面才知道前面怎么切</td>
+        </tr>
+        <tr>
+          <td><strong>前缀码</strong>（即时码）</td>
+          <td>没有任何码字是另一个码字的前缀</td>
+          <td>可以，且读完一个码字立刻知道它结束</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>关系是逐级加严的：前缀码 $\subset$ 唯一可译码 $\subset$ 非奇异码。有意思的是，<strong>后两类（前缀码与唯一可译码）的最优平均码长完全一样</strong>（二者受同一条 Kraft–McMillan 不等式约束），所以可以放心地只研究前缀码；而<strong>非奇异码不受此约束</strong>，单符号平均码长甚至可以低于熵（如 4 个等概符号用 <code>0,1,00,01</code> 平均仅 1.5 bit &lt; 2 bit），只是连起来根本切不开。</p>
+
+    <p>经典例子对照（课件 Lect.04 Table 5.1）：<code>{10, 00, 11, 110}</code> 是「唯一可译但非前缀码」—— 读到 <code>11</code> 不能立刻下手，要往后看有几个 <code>0</code> 才知道它是不是 <code>110</code>。至于摩尔斯电码，若把字母间/词间停顿也算作码符号，它其实是 4 元（点、划、字停、词停）前缀码；若不算停顿，连唯一可译都做不到（<code>..</code> 既可能是 EE 也可能是 I）。</p>
+
+    <h2>二、Kraft 不等式</h2>
+
+    <p>要判断一组码长 $\ell_1,\dots,\ell_m$ 能否构成 $D$ 元前缀码，最直接的视角是把所有可能码字画成一棵 $D$ 叉树：从根到节点的路径表示码字，节点深度即码长。</p>
+
+    <p>前缀条件（任何码字都不是另一码字的前缀）在树上等价于一条约束：<strong>一旦某个节点被选为码字，它的全部后代节点就都不能再作为码字</strong>。将树展开到最深层 $\ell_{\max}$（底层共有 $D^{\ell_{\max}}$ 个叶子），深度为 $\ell_i$ 的码字往下还有 $\ell_{\max}-\ell_i$ 层，因此它屏蔽了底层 $D^{\ell_{\max}-\ell_i}$ 个叶子，占底层总叶子数的比例为</p>
+
+    $$\frac{D^{\ell_{\max}-\ell_i}}{D^{\ell_{\max}}}=D^{-\ell_i}$$
+
+    <figure>
+      <img src="figs/kraft.svg" alt="Kraft 不等式的二叉树示意图：码字 0、10、110、111 分别屏蔽底层 4、2、1、1 个叶子">
+      <figcaption>以二元前缀码 <code>0, 10, 110, 111</code>（码长 $1,2,3,3$）为例：展开到 $\ell_{\max}=3$ 层共有 $2^3=8$ 个底层叶子，四个码字分别屏蔽 $4,2,1,1$ 个底层叶子且互不重叠，占比之和 $\frac12+\frac14+\frac18+\frac18=1$。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">定理 · Kraft 不等式</span>
+      <p>存在码长为 $\ell_1,\dots,\ell_m$ 的 $D$ 元前缀码，当且仅当</p>
+      $$\sum_{i=1}^{m}D^{-\ell_i}\ \le\ 1$$
+      <p>McMillan 进一步证明，所有唯一可译码也必须满足同一不等式。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">证明（一）：必要性（存在前缀码 $\Rightarrow \sum D^{-\ell_i}\le 1$）</span>
+      <ol>
+        <li>将 $D$ 叉树展开到最长码长 $\ell_{\max}$ 一层，该层共有 $D^{\ell_{\max}}$ 个叶子节点。</li>
+        <li>深度为 $\ell_i$ 的码字在第 $\ell_{\max}$ 层对应 $D^{\ell_{\max}-\ell_i}$ 个后代叶子。</li>
+        <li>由前缀条件，任意两个码字互不为前缀，故它们在第 $\ell_{\max}$ 层的后代集合两两不交。</li>
+        <li>各码字屏蔽的后代总数不能超过该层总节点数 $D^{\ell_{\max}}$：</li>
+      </ol>
+      $$\sum_{i=1}^{m}D^{\ell_{\max}-\ell_i}\ \le\ D^{\ell_{\max}}
+        \quad\Longleftrightarrow\quad
+        \sum_{i=1}^{m}D^{-\ell_i}\ \le\ 1$$
+    </div>
+
+    <div class="deriv">
+      <span class="h">证明（二）：充分性（$\sum D^{-\ell_i}\le 1 \Rightarrow$ 存在前缀码）</span>
+      <p><strong>构造方式：</strong>先将码长按非递减排列 $\ell_1\le\ell_2\le\dots\le\ell_m$，再按顺序在第 $\ell_k$ 层任选一个未被前面码字屏蔽的节点作为第 $k$ 个码字，并屏蔽其所有后代。</p>
+      <p><strong>为什么第 $k$ 步一定还有可用节点：</strong></p>
+      <ol>
+        <li>由于已排序，此前每个码字均满足 $\ell_j\le\ell_k$，因此第 $j$ 个码字在第 $\ell_k$ 层恰好屏蔽了 $D^{\ell_k-\ell_j}$ 个节点；且此前各码字互不为前缀，屏蔽的节点互不重叠。故第 $\ell_k$ 层已被屏蔽的节点总数为 $\sum_{j=1}^{k-1}D^{\ell_k-\ell_j}$。</li>
+        <li>因为第 $k$ 项满足 $D^{-\ell_k}&gt;0$，由 Kraft 不等式得前 $k-1$ 项之和<strong>严格小于 1</strong>：
+        $$\sum_{j=1}^{k-1}D^{-\ell_j}\ &lt;\ \sum_{j=1}^{m}D^{-\ell_j}\ \le\ 1$$</li>
+        <li>两边同乘第 $\ell_k$ 层的总节点数 $D^{\ell_k}$：
+        $$\sum_{j=1}^{k-1}D^{\ell_k-\ell_j}\ &lt;\ D^{\ell_k}$$
+        左右两侧均为整数，左端严格小于右端意味着第 $\ell_k$ 层至少剩余 1 个可用节点，归纳构造总能完成。</li>
+      </ol>
+      <p><strong>为什么必须先排序：</strong>若先分配深层码字（如先取 <code>000</code> 和 <code>100</code>），则深度 1 的 <code>0</code> 与 <code>1</code> 均已有后代被占用，无法再分配长度为 1 的码字。按 $\ell_1\le\dots\le\ell_m$ 排序，才保证前面每个码字在当前层占用整数个节点 $D^{\ell_k-\ell_j}$。</p>
+      <p><strong>以 $(1,2,3,3)$ 逐步核对：</strong>$k=1$（第 1 层共 2 节点，已屏蔽 0）取 <code>0</code>；$k=2$（第 2 层共 4 节点，已屏蔽 $2^{2-1}=2$）取 <code>10</code>；$k=3$（第 3 层共 8 节点，已屏蔽 $4+2=6$）取 <code>110</code>；$k=4$（已屏蔽 $4+2+1=7&lt;8$）取 <code>111</code>。</p>
+    </div>
+
+    <h3>用 Kraft 快速判错</h3>
+
+    <p>例：码长 $(1,2,2,3)$ 的二元前缀码是否存在？</p>
+
+    $$\sum 2^{-\ell_i}=\tfrac12+\tfrac14+\tfrac14+\tfrac18=\tfrac98&gt;1$$
+
+    <p>不存在。前三个码字在底层占比之和已达 $\frac12+\frac14+\frac14=1$（满树无剩余节点），无法再容纳第四个长度为 3 的码字。</p>
+
+    <h2>三、最优码长</h2>
+
+    <p>给定分布 $p_i$，要选整数码长 $\ell_i$ 使平均码长 $L=\sum p_i\ell_i$ 最小，约束是 Kraft。</p>
+
+    <div class="deriv">
+      <span class="h">用拉格朗日乘子放松整数约束</span>
+      <p>先不管整数，最小化 $\sum p_i\ell_i+\lambda\sum D^{-\ell_i}$，对 $\ell_i$ 求导令零：</p>
+      $$p_i-\lambda(\ln D)D^{-\ell_i}=0\quad\Longrightarrow\quad D^{-\ell_i}=\frac{p_i}{\lambda\ln D}$$
+      <p>再由 Kraft 取等号定出 $\lambda$，得</p>
+      $$\ell_i^{*}=-\log_D p_i$$
+      <p>这就是「码长等于自信息」。它一般不是整数，所以现实中要取整（向上取整最安全）。</p>
+    </div>
+
+    <div class="prop">
+      <span class="h">定理 · 最优码长的界</span>
+      <p>设 $L^*$ 是前缀码能达到的最小平均码长，则</p>
+      $$H_D(X)\ \le\ L^*\ &lt;\ H_D(X)+1$$
+      <p>下界与码无关，只与分布有关；上界说明「最多浪费 1 bit」。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">证明下界（这段很漂亮）</span>
+      <p>设前缀码长为 $\ell_i$，记 $c=\sum_j D^{-\ell_j}$，令 $q_i=D^{-\ell_i}/c$。则 $q$ 是合法分布，且 $D^{-\ell_i}=c\,q_i$，于是</p>
+      $$L-H_D(X)=\sum_i p_i\ell_i+\sum_i p_i\log_D p_i
+        =\sum_i p_i\log_D\frac{p_i}{D^{-\ell_i}}
+        =\sum_i p_i\log_D\frac{p_i}{c\,q_i}
+        =D_D(p\|q)-\log_D c
+        =D_D(p\|q)+\log_D\frac{1}{c}$$
+      <p>由散度非负，第一项 $D_D(p\|q)\ge0$；由 Kraft 不等式 $c\le1$，第二项 $\log_D(1/c)\ge0$。<strong>两项同时非负</strong>，故 $L\ge H_D(X)$；等号成立当且仅当 $p=q$ 且 $c=1$，即每个 $-\log_D p_i$ 恰好都是整数。</p>
+      <p>上界：取 $\ell_i=\lceil-\log_D p_i\rceil$，则 $D^{-\ell_i}\le p_i$，Kraft 自动满足，且 $\ell_i&lt;-\log_D p_i+1$，乘 $p_i$ 求和得 $L&lt;H_D(X)+1$。</p>
+    </div>
+
+    <h3>块编码：把那 1 bit 摊薄</h3>
+
+    <p>单符号编码最多浪费 1 bit/符号，这个开销在符号数多时很致命。办法是把 $n$ 个符号当成一个「超级符号」编码：</p>
+
+    $$\frac{H(X_1,\dots,X_n)}{n}\ \le\ \frac{L_n}{n}\ &lt;\ \frac{H(X_1,\dots,X_n)}{n}+\frac1n$$
+
+    <p>iid 时 $H(X_1,\dots,X_n)=nH(X)$，于是 $L_n/n\to H(X)$。这就是「熵是压缩极限」的严格含义：<strong>块越大，越接近熵</strong>。代价是码表指数增长。</p>
+
+    <h2>四、Huffman 编码</h2>
+
+    <p>Kraft 告诉我们界限在哪，Huffman 给出一个具体的最优码。</p>
+
+    <div class="prop">
+      <span class="h">算法 · Huffman</span>
+      <ol class="steps" style="margin:.6em 0">
+        <li>把每个符号看成一个叶子，权重是它的概率。</li>
+        <li>取权重最小的两个节点，合并成一个新节点（权重相加），两个老节点分别标 0 和 1。</li>
+        <li>重复第 2 步，直到只剩一个根节点。</li>
+        <li>从根往下读，路径上的标号拼起来就是码字。</li>
+      </ol>
+      <p>关键性质：<strong>总存在一个最优前缀码，让概率最小的两个符号码长最长且互为兄弟（只差最后一位）</strong>。因为若最长码字给了大概率符号，交换就能缩减平均码长；把最长码字调成兄弟也不会吃亏。</p>
+    </div>
+
+    <figure>
+      <img src="figs/huffman.svg" alt="Huffman 树与码字">
+      <figcaption>五个符号的 Huffman 树。码字 $00,010,011,10,11$，平均码长 $2.300$ bit，而熵是 $2.285$ bit —— 只差 $0.015$ bit。</figcaption>
+    </figure>
+
+    <h3>例：手算一遍</h3>
+
+    <p>分布 $p=(0.25,0.25,0.20,0.15,0.15)$。</p>
+
+    <p><strong>第一步：</strong>最小的两个是 $0.15$ 和 $0.15$，合并成 $0.30$。剩下 $\{0.25,0.25,0.20,0.30\}$。</p>
+
+    <p><strong>第二步：</strong>最小的两个是 $0.20$ 和 $0.25$，合并成 $0.45$。剩下 $\{0.25,0.30,0.45\}$。</p>
+
+    <p><strong>第三步：</strong>最小的两个是 $0.25$ 和 $0.30$，合并成 $0.55$。剩下 $\{0.45,0.55\}$。</p>
+
+    <p><strong>第四步：</strong>合并成 $1$。</p>
+
+    <p>读出来的码字与码长：</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>符号</th><th>概率</th><th>码字</th><th>码长</th></tr></thead>
+      <tbody>
+        <tr><td>$s_1$</td><td class="num">0.25</td><td class="num">00</td><td class="num">2</td></tr>
+        <tr><td>$s_4$</td><td class="num">0.15</td><td class="num">010</td><td class="num">3</td></tr>
+        <tr><td>$s_5$</td><td class="num">0.15</td><td class="num">011</td><td class="num">3</td></tr>
+        <tr><td>$s_2$</td><td class="num">0.25</td><td class="num">10</td><td class="num">2</td></tr>
+        <tr><td>$s_3$</td><td class="num">0.20</td><td class="num">11</td><td class="num">2</td></tr>
+      </tbody>
+    </table>
+
+    <p>平均码长</p>
+
+    $$L=0.25\times2+0.25\times2+0.20\times2+0.15\times3+0.15\times3=2.30\ \text{bit}$$
+
+    <p>熵</p>
+
+    $$H=0.5\log_2 4+0.2\log_2 5+0.3\log_2\tfrac{20}{3}=1.000+0.464+0.821\approx2.285\ \text{bit}$$
+
+    <p>冗余只有 $0.015$ bit。这时 $L&gt;H$ 的差额来自「$-\log_2 p_i$ 不是整数」这个离散化损失。</p>
+
+    <div class="note">
+      <span class="h">推广：$D$ 元 Huffman 编码（课件 Lect.04 三元例）</span>
+      做 $D$ 元编码时，每步合并最小的 $D$ 个节点，节点数每次减少 $D-1$。为保证最后刚好合成 1 个根，符号数 $m$ 需满足 $(m-1)$ 能被 $D-1$ 整除；不够就在最底层补若干概率为 $0$ 的虚拟符号。例如上面的 5 个符号做三元（$D=3$）编码，$5-1=4$ 是 $3-1=2$ 的倍数：先合 $(0.20,0.15,0.15)\to 0.50$，再合 $(0.50,0.25,0.25)\to 1$，码字 <code>1, 2, 00, 01, 02</code>，平均仅 $1.5$ 个三元符。
+    </div>
+
+    <h3>为什么它最优</h3>
+
+    <p>证明用归纳 + 交换论证，两步：</p>
+
+    <ol class="steps">
+      <li><strong>存在一个最优码，让最小的两个概率对应最长的两个码字，且它们只差最后一位。</strong>若不然，把最长码字换给更小的概率，平均码长不会变大；再把两个最长码字调成兄弟节点，也不变大。</li>
+      <li><strong>把这两个符号合并成一个概率为 $p_1+p_2$ 的新符号，最优码长满足 $L^*=L'^*+(p_1+p_2)$。</strong>因为把合并后的码字各自加一位，就还原了原来的码；反之亦然。于是原问题的最优解 = 缩小后问题的最优解 + 一步开销，归纳成立。</li>
+    </ol>
+
+    <p>Huffman 算法正是「不断地做第 2 步的逆操作」，所以它每一步都在构造最优解。</p>
+
+    <h2>五、码错了分布，代价是多少</h2>
+
+    <p>现实中我们常常不知道真实分布 $p$，只能按估计的 $q$ 来配码长（Shannon 码 $\ell_i=\lceil-\log q_i\rceil$）。这时平均码长会多出多少？</p>
+
+    <div class="prop">
+      <span class="h">命题 · 用错分布的代价</span>
+      <p>按错误分布 $q$ 分配 Shannon 码长 $\ell_i=\lceil-\log q_i\rceil$，用真实分布 $p$ 衡量，则</p>
+      $$H(p)+D(p\|q)\ \le\ \mathbb E_p[L]\ &lt;\ H(p)+D(p\|q)+1$$
+      <p>也就是说，<strong>用错分布的额外代价正好是两者的 KL 散度 $D(p\|q)$</strong>。这就是第 <a href="03-inequalities.html">03</a> 讲的散度在编码里的直观含义（注意：此精确上界针对 Shannon 码 $\lceil-\log q_i\rceil$；若直接按 $q$ 建 Huffman 码，极端分布下个别码字可能比 $-\log q_i+1$ 更长）。</p>
+    </div>
+
+    <p>这个式子还解释了为什么「先估计分布、再编码」是合理的：只要 $q$ 离 $p$ 不远，$D(p\|q)$ 很小，代价就可控。</p>
+
+    <h2>六、常见坑</h2>
+
+    <ul>
+      <li><strong>把 Kraft 不等式写成等式。</strong>是 $\le1$；可以严格小于（树有空枝）。</li>
+      <li><strong>以为前缀码不如唯一可译码。</strong>对最优码长，两者最优值相同。</li>
+      <li><strong>Huffman 合并时搞错顺序。</strong>每次都必须合并<em>当前</em>最小的两个，包括刚生成的新节点。</li>
+      <li><strong>把平均码长算成码长的平均。</strong>要按概率加权：$L=\sum p_i\ell_i$。</li>
+      <li><strong>以为 $L^*=H$ 可以达到。</strong>只有所有 $p_i$ 都是 $D$ 的负整数次幂时才可能（此时 $-\log_D p_i$ 全是整数）。</li>
+      <li><strong>把 Huffman 当成全局最优。</strong>它是最优的<em>前缀码</em>；在块编码意义下还可以更接近熵。</li>
+      <li><strong>把 $H$ 的单位和 $L$ 的单位混着写。</strong>一个 bit/符号，一个是 bit/码字，只有在单符号编码时才可比。</li>
+    </ul>
+
+    <h2>七、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>分布 $(0.5,0.25,0.125,0.125)$，求 Huffman 码、平均码长与熵，并说明为什么这里 $L=H$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>合并 $0.125+0.125=0.25$；再合并 $0.25+0.25=0.5$；最后 $0.5+0.5=1$。码字可取 <code>0, 10, 110, 111</code>，码长 $1,2,3,3$。
+          $$L=H=0.5\times1+0.25\times2+0.125\times3+0.125\times3=1.75\ \text{bit}$$
+          因为每个概率都是 $2^{-k}$，$-\log_2 p_i$ 全是整数，取整没有损失。</p>
+        </details>
+      </li>
+      <li>
+        <p>判断码长 $(2,2,2,3,3)$ 是否满足 Kraft 不等式，能否构成二元前缀码。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\sum2^{-\ell}=3\cdot\frac14+2\cdot\frac18=0.75+0.25=1$，满足 Kraft，可以构成前缀码。例如 <code>(00, 01, 10, 110, 111)</code>。</p>
+        </details>
+      </li>
+      <li>
+        <p>一个信源 $H=2.5$ bit，用 Huffman 得到 $L^*=2.9$ bit。这个结果合理吗？冗余从哪来？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>合理（满足 $H\le L^*&lt;H+1$ 即 $2.5\le2.9&lt;3.5$）。冗余 $0.4$ bit 来自 $-\log_2 p_i$ 不是整数导致的单符号离散化损失；若改做块编码可把这最多 1 bit 的冗余摊薄到 $1/n$。</p>
+        </details>
+      </li>
+      <li>
+        <p>若真实分布是 $p=(0.5,0.5)$，却按 $q=(0.9,0.1)$ 分配了 Shannon 码长 $\lceil-\log_2 q_i\rceil$，估计平均码长的上下界。</p>
+        <details class="answer"><summary>查看答案</summary>
+          $$D(p\|q)=0.5\log_2\frac{0.5}{0.9}+0.5\log_2\frac{0.5}{0.1}
+            =0.5(-0.848)+0.5(2.322)=0.737\ \text{bit}$$
+          $$H(p)=1\ \text{bit},\qquad 1.737\ \le\ \mathbb E_p[L]\ &lt;\ 2.737\ \text{bit}$$
+          <p>实际 $\ell=(1,4)$，精确均值 $0.5\times1+0.5\times4=2.5$ bit，落在界内。对比按 $p$ 设计的 $L=1$ bit，用错分布多花了不少 —— 这就是「模型错了要付代价」的量化版本。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

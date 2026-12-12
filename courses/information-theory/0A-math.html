@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0A 数学补丁：五件工具</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 0A 讲 · 前置</span>
+    <h1>数学补丁：五件工具</h1>
+    <p class="subtitle">这门课不难在数学，难在工具用得熟。下面五样东西覆盖了课件 90% 的推导。</p>
+
+    <div class="lead">
+      <b>这页的用法：</b>不是从头学数学，而是把「已经会但生疏了」的工具捡回来。哪一节看着别扭，就先补哪一节；都能看懂就跳过，直接进 <a href="02-entropy.html">02</a>。
+      <b>五件工具：</b>概率的拆与合、对数的三条规则、凸性与 Jensen、拉格朗日乘子、矩阵与二次型。第 <a href="09-dsp.html">09</a> 讲另需一点复指数与傅里叶，放在第六节。
+    </div>
+
+    <h2>一、概率：联合、边缘、条件</h2>
+
+    <div class="recall">
+      <p>联合 $p(x,y)$；边缘 $p(x)=\sum_y p(x,y)$；条件 $p(x|y)=\dfrac{p(x,y)}{p(y)}$。</p>
+      <p>贝叶斯公式：$p(y|x)=\dfrac{p(x|y)p(y)}{p(x)}$。</p>
+      <p>期望：$\mathbb E[f(X)]=\sum_x p(x)f(x)$；方差：$\mathrm{Var}(X)=\mathbb E[X^2]-(\mathbb E X)^2$。</p>
+      <p>独立：$p(x,y)=p(x)p(y)$；条件独立：$p(x,y|z)=p(x|z)p(y|z)$。</p>
+    </div>
+
+    <h3>指示变量技巧</h3>
+
+    <p>信息论的证明里到处是「某个事件发生的概率」。把它写成一个 0/1 随机变量，概率就变成期望，所有关于期望的工具都能用：</p>
+
+    $$E=\mathbf 1\{X\ne\hat X\}\quad\Longrightarrow\quad P(\text{错})=\mathbb E[E]$$
+
+    <p>Fano 不等式（第 <a href="03-inequalities.html">03</a> 讲）的第一招就是把错误概率换成这样。</p>
+
+    <h3>全概率与链式拆解</h3>
+
+    $$p(x,y)=p(x)p(y|x),\qquad p(x_1,\dots,x_n)=p(x_1)\prod_{i=2}^{n}p(x_i|x_1,\dots,x_{i-1})$$
+
+    <p>信息论的链式法则只是这个乘法公式取对数再取期望。看到 $\log\prod$，立刻拆成 $\sum\log$。</p>
+
+    <h2>二、对数：三条规则与两个约定</h2>
+
+    $$\log(xy)=\log x+\log y,\qquad \log\frac{x}{y}=\log x-\log y,\qquad \log x^a=a\log x$$
+
+    <p>这三条是「熵 = 自信息的期望」能成立的原因：联合概率相乘，自信息相加。</p>
+
+    <div class="note warn">
+      <span class="h">两个约定</span>
+      ① $0\log 0=0$，这是连续延拓 $\lim_{p\to0^+}p\log p=0$，不是笔误。<br>
+      ② 底 2 记作 $\log_2$、单位 bit；底 $e$ 记作 $\ln$、单位 nat。$1\ \text{nat}=1/\ln 2\approx1.4427$ bit。换底只差一个常数，比较大小、判断正负时无关紧要，但填数值时必须统一。
+    </div>
+
+    <p>另一个常用事实：$-\log p\ge 0$（因为 $0&lt;p\le1$），且 $-\log p$ 随 $p$ 单调下降。所以「越不可能的事，信息量越大」是定义直接给的，不需要额外公理。</p>
+
+    <h2>三、凸性与 Jensen 不等式</h2>
+
+    <div class="prop">
+      <span class="h">定义 · 凸函数</span>
+      <p>$f$ 在区间 $I$ 上凸，若对任意 $x_1,x_2$ 与 $\lambda\in[0,1]$</p>
+      $$f(\lambda x_1+(1-\lambda)x_2)\le\lambda f(x_1)+(1-\lambda)f(x_2)$$
+      <p>把 $\le$ 换成 $\ge$ 就是凹函数。<strong>本课约定</strong>：$\log$ 是凹的，$x\log x$ 是凸的，$-\log x$ 是凸的。</p>
+    </div>
+
+    <div class="prop">
+      <span class="h">Jensen 不等式</span>
+      <p>$f$ 凸、$X$ 为随机变量，则 $f(\mathbb E X)\le\mathbb E[f(X)]$；$f$ 凹则不等号反向。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">用它再证一遍 \(D(p\|q)\ge0\)</span>
+      <p>$\log$ 是凹函数，用 Jensen：</p>
+      $$D(p\|q)=\sum_x p(x)\log\frac{p(x)}{q(x)}
+        \;=\;-\sum_x p(x)\log\frac{q(x)}{p(x)}
+        \;\ge\;-\log\Bigl(\sum_x p(x)\frac{q(x)}{p(x)}\Bigr)=-\log 1=0$$
+      <p>这一步和第 <a href="03-inequalities.html">03</a> 讲的 $\ln t\le t-1$ 是同一件事的两种写法：Jensen 是「整体版」，$\ln t\le t-1$ 是「逐点版」（注意切线不等式必须是自然对数 $\ln$，底为 2 时在 $(1,2)$ 上不成立）。</p>
+    </div>
+
+    <p>凸性还有两个用处：熵 $H(p)$ 是 $p$ 的凹函数，所以「混合两个分布，熵会上升」；互信息 $I(X;Y)$ 对固定的 $p(y|x)$ 是 $p(x)$ 的凹函数，对固定的 $p(x)$ 是 $p(y|x)$ 的凸函数 —— 这两条保证了容量和率失真优化不会陷进局部极值（最优值全局唯一）。</p>
+
+    <h2>四、拉格朗日乘子</h2>
+
+    <p>信息论里几乎每个「最大 / 最小」都带约束：概率和为 1、平均失真不超过 $D$、Kraft 不等式成立。标准做法是拉格朗日乘子。</p>
+
+    <div class="prop">
+      <span class="h">套路</span>
+      <p>求 $\max f(x)$，约束 $g_i(x)=0$。构造</p>
+      $$\mathcal L=f(x)-\sum_i\lambda_i g_i(x)$$
+      <p>对每个变量求偏导令零，再联立约束解出 $\lambda$。不等式约束 $g(x)\le0$ 用 KKT：乘子 $\lambda\ge0$，且 $\lambda g(x)=0$（互补松弛）。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">例：最大熵为什么是均匀分布</span>
+      <p>最大化 $H(p)=-\sum_x p(x)\ln p(x)$，约束 $\sum_x p(x)=1$：</p>
+      $$\mathcal L=-\sum_x p\ln p-\lambda_0\Bigl(\sum_x p-1\Bigr)
+        \quad\Longrightarrow\quad
+        \frac{\partial\mathcal L}{\partial p(x)}=-\ln p(x)-1-\lambda_0=0$$
+      <p>解得 $p(x)=e^{-1-\lambda_0}$，与 $x$ 无关，再由归一化定出 $p(x)=1/|\mathcal X|$。这就是第 <a href="03-inequalities.html">03</a> 讲的结论，也是 <a href="04-channel.html">04</a> 讲 BSC 容量（最优输入均匀）与 <a href="06-rate-distortion.html">06</a> 讲 Blahut–Arimoto 的共同出发点。</p>
+    </div>
+
+    <p>KKT 的两个直觉要记住：不等式约束「没顶到边界」时乘子为 0（这个约束不起作用）；顶到边界时乘子为正，代表「放松一单位约束能换来多少收益」—— 在率失真里它就是 $R(D)$ 斜率的负值。</p>
+
+    <h2>五、矩阵与二次型</h2>
+
+    <p>第 <a href="08-fisher.html">08</a> 讲会把 Fisher 信息写成矩阵。需要的最小工具箱只有四样：</p>
+
+    <ul>
+      <li><strong>对称正定 / 半正定</strong>：$A$ 对称且对任意 $v\ne0$ 有 $v^\top Av&gt;0$（允许 $=0$ 为半正定）。协方差矩阵和 FIM 一般至少半正定，满秩时正定可逆。</li>
+      <li><strong>二次型</strong>：$v^\top Av$ 可以读成「用 $A$ 定义的、带方向的长度平方」。</li>
+      <li><strong>逆与半正定序</strong>：$A\succeq B$ 表示 $A-B$ 半正定。多参数 Cramér–Rao 就写成 $\mathrm{Cov}(\hat\theta)\succeq I^{-1}$。</li>
+      <li><strong>行列式</strong>：$\det A$ 是「体积的缩放倍数」，所以在参数空间里 $\sqrt{\det I}$ 就是「局部体积元」，第 07 讲的 $\log\int\sqrt{\det I}$ 就来自这里。</li>
+    </ul>
+
+    <div class="note key">
+      <span class="h">一条能省很多时间的结论</span>
+      对角矩阵的逆、行列式、二次型都是逐元素算的。单变量高斯 $N(\mu,\sigma^2)$ 按 $(\mu,\sigma^2)$ 参数化时 FIM 正好是对角阵（均值与方差正交），因此不必做复杂求逆。注意：<strong>独立同分布样本只保证样本可加性 $I_n(\theta)=nI_1(\theta)$，并不自动把多参数 FIM 变成对角阵</strong>。
+    </div>
+
+    <h2>六、为 09 讲准备：复指数与傅里叶</h2>
+
+    <p>第 <a href="09-dsp.html">09</a> 讲会突然出现 $e^{j2\pi ft}$。三个事实够用：</p>
+
+    $$e^{j\theta}=\cos\theta+j\sin\theta,\qquad |e^{j\theta}|=1,\qquad e^{j\theta_1}e^{j\theta_2}=e^{j(\theta_1+\theta_2)}$$
+
+    <ul>
+      <li><strong>正交性</strong>：$\int_0^T e^{j2\pi mt/T}\overline{e^{j2\pi nt/T}}\,dt=T\delta_{mn}$。这是傅里叶系数「用内积投影出来」的原因。</li>
+      <li><strong>卷积定理</strong>：时域卷积 $\leftrightarrow$ 频域相乘。所以「滤波」在频域就是「乘一个窗」。</li>
+      <li><strong>对偶</strong>：时域越窄，频域越宽（矩形脉冲的频谱是 sinc）。这是不确定性原理的工程版本，也是第 <a href="02-entropy.html">02</a> 讲熵与第 <a href="09-dsp.html">09</a> 讲带宽之间的暗线。</li>
+    </ul>
+
+    <h2>七、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>用 Jensen 不等式证明 $\sum_x p(x)\log\frac1{p(x)}\le\log|\mathcal X|$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\log$ 是凹函数，Jensen 给出 $\sum p(x)\log\frac1{p(x)}\le\log\bigl(\sum p(x)\cdot\frac1{p(x)}\bigr)=\log|\mathcal X|$。等号在 $p$ 均匀时成立。</p>
+        </details>
+      </li>
+      <li>
+        <p>用拉格朗日乘子求：在 $\sum p=1$、$\sum x p(x)=\mu$ 的约束下，使 $H(p)$ 最大的分布（$x\in\{1,2,\dots\}$）。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>拉格朗日函数 $-\sum p\ln p-\lambda_0(\sum p-1)-\lambda_1(\sum xp-\mu)$，求导得 $p(x)\propto e^{-\lambda_1 x}$，即几何分布 $p(k)=(1-q)q^{k-1}$，由均值 $1/(1-q)=\mu$ 定出 $q=(\mu-1)/\mu$。</p>
+        </details>
+      </li>
+      <li>
+        <p>设 $A=\mathrm{diag}(2,8)$，求 $A^{-1}$、$\det A$，并写出二次型 $v^\top Av$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$A^{-1}=\mathrm{diag}(1/2,1/8)$，$\det A=16$，$v^\top Av=2v_1^2+8v_2^2$。</p>
+        </details>
+      </li>
+      <li>
+        <p>用 $e^{j\theta}$ 的欧拉公式把 $\cos(2\pi f_0t)$ 写成两个复指数之和。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\cos(2\pi f_0t)=\frac12\bigl(e^{j2\pi f_0t}+e^{-j2\pi f_0t}\bigr)$。它的频谱是两根冲激，正是第 <a href="09-dsp.html">09</a> 讲的余弦变换对。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

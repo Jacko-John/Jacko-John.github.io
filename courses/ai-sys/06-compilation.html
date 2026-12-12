@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 机器学习编译与算子生成</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 06 讲</span>
+    <h1>机器学习编译与算子生成</h1>
+    <p class="subtitle">从 TVM <code>IRModule</code> 的分层降级、Triton/TileLang/cuTile 内核 DSL，一路走到单内核大模型 <code>PyPTO Megakernel</code> 与 AI Agent 自动演化编译器的 <code>CAKE</code>。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>06-ml-compilation.pdf</code>（70 页）。<br>
+      <b>要能写出：</b>分层降级（<code>Graph IR → Tensor IR → Target Code</code>）解决 $M\times N$ 爆炸的原理；图级四大优化（<strong>算子融合流量账本与多消费者边界、CSE/常量折叠、布局变换摊销、非重叠生命周期内存复用</strong>）；张量级「计算与调度解耦」及<strong>张量化（Tensorization）</strong>与边界/归约轴合法性；自动调优闭环；<strong>Triton / TileLang / cuTile</strong> 对比；以及 <strong>Event Tensor (<code>ETensor</code>) / PyPTO Megakernel 与 CAKE 双循环协同演化</strong>。
+    </div>
+
+    <div class="fast-track">
+      <div class="ft-head">
+        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
+        <span class="ft-badge">重点速通</span>
+      </div>
+      <ul>
+        <li><strong>分层 IR 与图级四板斧：</strong>TVM <code>IRModule</code> 统一承载高层图函数（<code>Relax</code>）与底层循环函数（<code>TIR</code>）。图级优化含：① <strong>算子融合</strong>（<code>y = ReLU(a*x+b)</code> 流量从 $24N$ 压至 $8N$ 字节；多外部消费者需保留落盘，过度融合防寄存器溢出）；② <strong>常量折叠与 CSE</strong>；③ <strong>布局变换摊销</strong>；④ <strong>静态内存规划</strong>（活跃生命周期不重叠的张量共享同一物理缓冲）。</li>
+        <li><strong>计算与调度解耦 + 自动调优：</strong>固定数学定义，通过 <code>Split / Reorder / Bind / Tensorize（映射矩阵硬件指令）</code> 变换循环；注意非整除边缘块需掩码保护，且<strong>内积归约轴 $k$ 有累加写依赖，不能无同步直接并行</strong>。自动调优靠「代价模型初筛 + 真机硬件实测裁决」。</li>
+        <li><strong>三代内核 DSL 分工：</strong><strong>Triton</strong>（SPMD 块级指针+掩码，编译器全自动管 SMEM）、<strong>TileLang</strong>（显式暴露 Shared/Fragment/L1/L0C 与流水级数 <code>T.Pipelined</code>）、<strong>cuTile</strong>（逻辑坐标块寻址 + 跨代可移植 Tile IR 字节码）。</li>
+        <li><strong>前沿两大突破：</strong><strong>Event Tensor + PyPTO</strong> 用细粒度完成计数器张量解除全局屏障，将 40 层 Qwen 解码融成<strong>单个设备端 Megakernel</strong>；<strong>CAKE</strong> 用「内循环 Agent 搜内核 + 外循环升级 IR 与静态生命周期检查器」实现编译器与内核双演化。</li>
+      </ul>
+    </div>
+
+    <h2>一、原版架构图精讲：<code>IRModule</code> 分层降级与图级四大优化</h2>
+
+    <p>面对 $M$ 种快速迭代的模型算子与 $N$ 种异构芯片，手写算子库（cuDNN / CANN / MIOpen）需要维护 $M \times N$ 套代码，一旦模型改了一行非标结构立刻退化回慢速碎算子。机器学习编译器通过统一的<strong>中间表示（IR）</strong>把问题拆成语义等价的分步程序变换：</p>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l06_irmodule_lowering.png" alt="IRModule 从图融合降级暴露显式循环与缓冲区的原版示意图">
+        <figcaption><b>原版课件图（06 讲 p.19 · <code>IRModule</code> 降级）：</b>将图级融合后的 <code>@Linear_ReLU</code> 降级（Lowering）为显式暴露多重循环与缓冲区的底层张量函数。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l06_storage_planning.png" alt="基于非重叠活跃区间的中间存储复用原版示意图">
+        <figcaption><b>原版课件图（06 讲 p.27 · 静态中间内存规划）：</b>张量 <code>A</code> 在 <code>C</code> 诞生前已死亡，两者共享同一块物理内存；全程存活的 <code>B</code> 则独占另一块内存。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 图级优化到底省掉了哪几笔开销？（课件 p.15–27, 39–42）</span>
+      <ul>
+        <li><strong>看左图的双层统一表示（TVM v0.20 <code>@I.ir_module</code>）：</strong>一个模块里同时装了高层数据流图 <code>@Model</code>（用 <code>Relax</code> <code>@R.function</code> 表达算子调用拓扑）和底层循环内核 <code>@Linear_ReLU</code>（用 <code>TIR</code> <code>@T.prim_func</code> 表达显式循环与数组读写），中间通过 <code>R.call_tir</code> 无缝桥接。先在图级把 <code>@Linear</code> 和 <code>@ReLU</code> 合二为一，再降级成底层循环做循环融合（Loop Fusion）消掉中间缓冲！</li>
+        <li><strong>算清融合流量与两条边界（p.23–24, 39）：</strong>对 $N = 2^{20}$ 的 FP32 向量算 <code>y = ReLU(a * x + b)</code>（标量 $a,b$ 在寄存器）：未融合 3 个内核共做 3 读 3 写 $= 6N$ 元素 $= \mathbf{24\text{ MiB}}$；融合为 1 个内核仅 1 读 1 写 $= 2N$ 元素 $= \mathbf{8\text{ MiB}}$（省 $3\times$ 流量）。但注意：① 若中间结果还被图上<strong>第二个消费者分支</strong>读取，该中间张量仍必须写回显存（Legality 合法性边界）；② 强行把过多无复用重算子融进同一内核会导致寄存器溢出变慢（Profitability 收益性边界）。</li>
+        <li><strong>看右图的生命周期内存规划（p.27）与布局摊销（p.26）：</strong>静态图提前算出每个中间张量从创建到最后一次被读取的<strong>活跃区间（Liveness Interval）</strong>。右图中 <code>A</code> 与 <code>C</code> 寿命完全错开，直接指向同一物理地址；<code>B</code> 横跨全程与两者均重叠，必须独立分配。布局变换同样算摊销账：原布局每次 <code>5 ms</code>，转新布局一次性花 <code>3 ms</code> 且之后每次 <code>3 ms</code>，则调 1 次亏（$6 \gt 5$），调 2 次及以上赚（4 次 $15 \lt 20\text{ ms}$）。</li>
+      </ul>
+    </div>
+
+    <h2>二、张量级调度、张量化（Tensorization）与三代内核 DSL</h2>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l06_tensorization.png" alt="Tensorization 将分块内层子循环映射为硬件矩阵指令原版图">
+      <figcaption><b>原版课件图（06 讲 p.32 · Tensorization 张量化）：</b>通过 <code>Split</code> 与 <code>Reorder</code> 凑出与硬件矩阵单元严丝合缝的内层小块计算后，整块替换为一条 Tensor Core / Cube 原语指令。</figcaption>
+    </figure>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 计算与调度分离 + 自动调优闭环（课件 p.28–35）</span>
+      <ul>
+        <li><strong>怎么把普通三重循环喂进 Tensor Core / Cube？</strong>硬件矩阵指令不认标量 <code>c += a * b</code>，只认固定形状的小矩阵块（如 $4\times 4$ 或 $16\times 16\times 16$）。编译器先对朴素三重循环做 <code>Split</code>（切出外层块轴与内层微轴）和 <code>Reorder</code>（把微轴沉到最内层），一旦最内层子循环的索引模式与硬件指令签名完全匹配（上图 Matched 框），就用 <strong>Tensorization</strong> 一口吞掉内层三重微循环，替换为单条硬件矩阵指令！</li>
+        <li><strong>两条调度合法性红线（p.33）：</strong>① $10\times 10$ 输出用 $4\times 4$ 分块需 $\lceil 10/4 \rceil^2 = 9$ 个块，其中右/下边缘的 <strong>5 个边界块</strong>必须生成越界谓词掩码；② 空间输出轴 $(i, j)$ 互相独立可任意绑给并行线程，但<strong>归约求和轴 $k$ 更新同一个累加器，存在写依赖，绝不可无同步直接并行写同一地址</strong>！</li>
+        <li><strong>自动调优（Auto-Tuning，p.34–35）：</strong>按 <code>生成候选调度 → 合法性与资源上限校验 → 代价模型（Cost Model）快速预测排序 → Top 幸存者上真机硬件实测</code> 运转（代价模型预测排序与真机实测排序常有局部偏差，故代价模型只负责廉价剪枝，真机实测决定最终胜者）。</li>
+      </ul>
+    </div>
+
+    <details class="deep-dive" open>
+      <summary><span class="dd-title">深度精学：Triton、TileLang 与 cuTile 三代内核 DSL 代码形态对比（课件 p.43–50）</span><span class="dd-tag">完整精学</span></summary>
+      <p>手写 C++ CUDA / Ascend C 生产力太低，现代工程广泛采用基于 Python 的块级内核 DSL，三者在「自动化 vs 硬件显式控制」光谱上各据一席：</p>
+      <table>
+        <thead><tr><th>DSL</th><th>抽象层级</th><th>编译器 vs 程序员职责边界</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Triton</strong></td>
+            <td>SPMD 块级指针 + 掩码</td>
+            <td>没有显式 <code>threadIdx</code> 或 <code>__shared__</code>；共享内存分配、合并访存、Swizzle 防冲突与 Warp 切分<strong>全由编译器自动推导</strong>。</td>
+          </tr>
+          <tr>
+            <td><strong>TileLang</strong></td>
+            <td>显式存储层次 + 流水级</td>
+            <td><strong>显式暴露片上层级</strong>（GPU <code>shared/fragment</code>、昇腾 <code>alloc_l1/l0c</code>）、<code>T.Pipelined(..., num_stages)</code> 与 Swizzle 布局，适合对 H100 MLA 或昇腾 950 做极限手工压榨。</td>
+          </tr>
+          <tr>
+            <td><strong>cuTile</strong></td>
+            <td>逻辑块坐标 + Tile IR</td>
+            <td>用<strong>逻辑块坐标</strong>取代裸指针算术，前端编译为<strong>Tile IR 字节码</strong>，保证同一份块级内核从 Ampere (<code>sm_80</code>) 到 Blackwell (<code>sm_100</code>) 跨代前向兼容。</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>对照下面三段同样实现分块矩阵乘 $C = A B$ 的真实 DSL 代码，一眼就能看清三者在抽象颗粒度上的精妙分野：</p>
+      <pre data-title="1. Triton：块级指针算术 + 编译器全自动接管共享内存与流水（课件 06 p.43–44）"><code class="language-triton">import triton
+import triton.language as tl
+
+@triton.jit
+def matmul_triton(A_ptr, B_ptr, C_ptr, M, N, K, BLOCK: tl.constexpr):
+    pid_m, pid_n = tl.program_id(0), tl.program_id(1)
+    offs_m = pid_m * BLOCK + tl.arange(0, BLOCK)
+    offs_n = pid_n * BLOCK + tl.arange(0, BLOCK)
+    acc = tl.zeros((BLOCK, BLOCK), dtype=tl.float32)
+
+    for k0 in range(0, K, BLOCK):
+        offs_k = k0 + tl.arange(0, BLOCK)
+        a_ptrs = A_ptr + offs_m[:, None] * K + offs_k[None, :]
+        b_ptrs = B_ptr + offs_k[:, None] * N + offs_n[None, :]
+        # 边界块通过 mask 掩码保护；SMEM 分配、TMA/cp.async 与 Tensor Core 映射全由编译器包办
+        a = tl.load(a_ptrs, mask=(offs_m[:, None] &lt; M) &amp; (offs_k[None, :] &lt; K), other=0.0)
+        b = tl.load(b_ptrs, mask=(offs_k[:, None] &lt; K) &amp; (offs_n[None, :] &lt; N), other=0.0)
+        acc += tl.dot(a, b)
+
+    c_ptrs = C_ptr + offs_m[:, None] * N + offs_n[None, :]
+    tl.store(c_ptrs, acc, mask=(offs_m[:, None] &lt; M) &amp; (offs_n[None, :] &lt; N))</code></pre>
+
+      <pre data-title="2. TileLang：显式掌控 Shared / Fragment 存储层级与多级软件流水（课件 06 p.45–46）"><code class="language-tilelang">import tilelang.language as T
+
+@T.prim_func
+def matmul_tilelang(A: T.Tensor((M, K), "float16"), B: T.Tensor((K, N), "float16"), C: T.Tensor((M, N), "float32")):
+    with T.Kernel(T.ceildiv(N, 128), T.ceildiv(M, 128), threads=128) as (bx, by):
+        A_shared = T.alloc_shared((128, 32), "float16")     # 显式声明片上 Shared Memory
+        B_shared = T.alloc_shared((32, 128), "float16")
+        C_frag   = T.alloc_fragment((128, 128), "float32")  # 显式声明寄存器累加器 Fragment
+        T.clear(C_frag)
+
+        for ko in T.Pipelined(T.ceildiv(K, 32), num_stages=3):  # 显式指定 3 级异步软件流水线！
+            T.copy(A[by * 128, ko * 32], A_shared)
+            T.copy(B[ko * 32, bx * 128], B_shared)
+            T.gemm(A_shared, B_shared, C_frag)
+
+        T.copy(C_frag, C[by * 128, bx * 128])</code></pre>
+
+      <pre data-title="3. NVIDIA cuTile：纯逻辑块坐标寻址与跨代可移植 Tile IR（课件 06 p.48–49）"><code class="language-cutile">import cuda.tile as ct
+
+@ct.kernel
+def matmul_cutile(A, B, C, K_tiles: int):
+    mi, ni = ct.bid(0), ct.bid(1)                           # 逻辑 Tile 块坐标，彻底告别裸指针偏移算术
+    acc = ct.zeros((32, 32), dtype=ct.float32)
+
+    for k in range(K_tiles):
+        a = ct.load(A, index=(mi, k), shape=(32, 32))       # 编译为 Tile IR，自动适配 sm_80 -> sm_100 TMA
+        b = ct.load(B, index=(k, ni), shape=(32, 32))
+        acc = ct.mma(a, b, acc)
+
+    ct.store(C, index=(mi, ni), tile=acc)</code></pre>
+    </details>
+
+    <h2>三、原版架构图精讲：Event Tensor、<code>PyPTO</code> 全模型 Megakernel 与 <code>CAKE</code> 协同演化</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l06_event_tensor.png" alt="Event Tensor 用计数器显式编码细粒度任务依赖原版图">
+        <figcaption><b>原版课件图（06 讲 p.52 · Event Tensor 细粒度同步）：</b>用完成计数器张量替代粗粒度全芯片屏障，某一行计数归零即刻解锁该行下游消费者。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l06_pypto_megakernel.png" alt="PyPTO 单次提交一个设备端 Megakernel 调度全模型任务原版图">
+        <figcaption><b>原版课件图（06 讲 p.57 · PyPTO 单内核大模型）：</b>Host 仅提交唯一一个设备程序，芯片内异构核按就绪队列与计数器自主接力跑完全部 40 层 Qwen 解码。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 怎么把 40 层大模型的几百次内核启动压成「1 次启动」？（课件 p.51–57）</span>
+      <ul>
+        <li><strong>看左图 <code>Event Tensor (ETensor)</code> 的精妙构思：</strong>传统跨算子同步必须等上一个内核所有块全跑完（全局屏障），慢块拖死快块。<code>ETensor</code> 里存的不是浮点数，而是<strong>分块完成计数器</strong>！例如前序矩阵乘沿列分成 4 块归约到第 $i$ 行，声明 <code>notify: "ij -&gt; i"</code> 让每完一块就把 <code>E[i]</code> 从 <code>4 → 3 → 2 → 1 → 0</code> 递减；下游算子声明 <code>wait: "i -&gt; i"</code>，<strong>一旦第 0 行的 <code>E[0] == 0</code>，哪怕第 1..7 行还在算，第 0 行的下游 Vector 任务当场解锁开跑</strong>！甚至连 MoE 动态路由（每个专家本步收到的 Token 数临时决定要等几个完成信号）都能用 <code>ETensor</code> 动态表达！</li>
+        <li><strong>看右图 <code>PyPTO</code> 全图 Megakernel：</strong>有了片上 <code>ETensor</code> 调度表，主机 CPU 只需在解码开始时提交 <strong>1 个常驻芯片的超级内核（Megakernel）</strong>，把 <code>Qwen3-14B</code> 全部 40 层的 Embedding、AIC 矩阵任务（QKV / MLP）和 AIV 向量任务（RoPE / 更新 KV / Attention）全交给设备端工作窃取队列自主流转，彻底消灭了小 Batch 解码时昂贵的主机内核发射空隙！</li>
+      </ul>
+    </div>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l06_cake_loop.png" alt="CAKE 内核与编译器双循环协同演化架构原版图">
+      <figcaption><b>原版课件图（06 讲 p.60 · CAKE 双循环协同演化）：</b>内循环由 Agent 基于高层 IR 演化高性能内核；外循环从失败案例与新硬件模式中提炼新抽象与静态检查器反向升级编译器。</figcaption>
+    </figure>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 当 AI Agent 开始写内核，为什么必须「连编译器一起演化」？（课件 p.58–67）</span>
+      <ul>
+        <li><strong>裸写 CUDA/PTX 的滑铁卢：</strong>如果让大模型 Agent 直接改底层 CUDA/PTX，极易踩中两类暗雷：① <strong>资源超限与错误逻辑</strong>（如 64 KiB 共享内存限制下单级占 24 KiB，开 2 级 48 KiB 合法，盲开 3 级 72 KiB 直接爆；或者误把累加器清零 <code>acc = 0</code> 写进 $K$ 循环内部——必须靠数值参考测试拦截）；② <strong>极难排查的异步同步竞态</strong>（如缓冲区过早复用，只有挂上 Compute Sanitizer 才能抓到）。实测在 Blackwell B200 KMeans 上，Agent 直接搜裸 CUDA/PTX 甚至退化到 <code>0.928x</code>！</li>
+        <li><strong>上图 CAKE 的内外双循环破局：</strong>① <strong>内循环（Evolve Kernels）</strong>让 Agent 在结构化的高层 CAKE IR 上搜索分块与流水（B200 KMeans 达 <code>1.144x</code>）；② <strong>外循环（Evolve Compiler &amp; IR）</strong>把新硬件原语（如 Blackwell <code>tmem</code>、<code>tma_load</code>、Warp 生产者/消费者角色屏障）提炼进 IR，并<strong>把动态调试抓到的“缓冲过早复用”竞态 Bug 固化成编译期的静态生命周期检查器（Static Lifetime Check）</strong>，在编译阶段就直接把非法内核拦下来！同时课件 p.67 提醒评估铁律：<strong>算平均加速比（GeoMean）容易掩盖小形状退化</strong>（如大矩阵都快了，唯独 $N=8$ TinyGEMM 变慢），必须分形状细粒度检验。</li>
+      </ul>
+    </div>
+
+    <h2>四、常见坑</h2>
+
+    <ul>
+      <li><strong>忽视多消费者导致算子融合算错内存流量。</strong>若 <code>u = a * x + b</code> 既喂给 <code>y = ReLU(u)</code> 又要作为残差传给后面的层，<code>u</code> 就不能只留在寄存器里销毁，融合核仍必须把 <code>u</code> 写出到 HBM（流量变成读 <code>x</code> 写 <code>u</code> 写 <code>y</code> 共 $12N$ 字节，而非 $8N$）。</li>
+      <li><strong>混淆空间并行轴与归约轴。</strong>矩阵乘的 $i, j$ 轴无跨点写依赖可自由并行绑定；$k$ 轴向同一输出累加，并行切分 $k$（即 Split-K）必须配合原子加或跨线程归约缓冲。</li>
+    </ul>
+
+    <h2>五、一页结论</h2>
+
+    <div class="recall">
+      <h4>第 06 讲必记清单</h4>
+      <ul>
+        <li><strong>分层编译：</strong><code>Graph IR（算子融合、CSE/常量折叠、布局摊销、非重叠活跃区间内存复用） → Tensor IR（计算与调度分离：Split/Reorder/Bind/Tensorize + 代价模型筛与真机实测） → 目标代码</code>。</li>
+        <li><strong>DSL 与前沿：</strong><code>Triton</code>（自动块级） vs <code>TileLang</code>（显式层次流水） vs <code>cuTile</code>（跨代坐标字节码）；<code>ETensor + PyPTO</code> 细粒度计数器驱动全模型单 Megakernel；<code>CAKE</code> Agent 与编译器 IR/静态检查器双循环协同演化。</li>
+      </ul>
+    </div>
+
+    <h2>六、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>某子图依次执行：① <code>A = X * 2</code>（活跃区间 <code>[1, 2]</code>）；② <code>B = A + 1</code>（区间 <code>[2, 4]</code>）；③ <code>C = sin(X)</code>（区间 <code>[3, 4]</code>）；④ <code>Y = B + C</code>。若 <code>A, B, C</code> 每个占 <code>16 MiB</code>，静态内存规划最少只需为 <code>(A, B, C)</code> 分配多少 MiB 物理缓冲区？若同时 <code>A</code> 还要在最后第 5 步打印日志，最少需分配多少？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>原情况下 <code>A [1,2]</code> 与 <code>C [3,4]</code> 不重叠，共享同一物理缓冲，仅需 $2 \times 16 = \mathbf{32\text{ MiB}}$。若 <code>A</code> 在第 5 步还要使用，其活跃区间拉长至 <code>[1, 5]</code>，此时 <code>A, B, C</code> 在时刻 <code>[3, 4]</code> 三者同时存活、两两重叠，故必须分配完整的 $3 \times 16 = \mathbf{48\text{ MiB}}$。</p>
+        </details>
+      </li>
+      <li>
+        <p>对 $N = 2^{20}$ 的 FP32 张量计算 <code>u = a * x + b; y = ReLU(u); z = u + c</code>（其中 <code>y</code> 和 <code>z</code> 都是该子图的最终外部输出，标量 $a,b,c$ 在寄存器）。若将这三个算子全部融合成 1 个内核，最少需要读写多少 MiB 的 HBM 流量？未融合拆成 3 个独立内核又是多少 MiB？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>每个张量大小为 $2^{20} \times 4\text{ B} = 4\text{ MiB}$。<br>
+          • <strong>未融合（3 个内核）：</strong>核 1 读 <code>x</code> 写 <code>u</code>（8 MiB）+ 核 2 读 <code>u</code> 写 <code>y</code>（8 MiB）+ 核 3 读 <code>u</code> 写 <code>z</code>（8 MiB）$= \mathbf{24\text{ MiB}}$。<br>
+          • <strong>全融合（1 个内核）：</strong>因为 <code>u</code> 的两个消费者 <code>ReLU</code> 和 <code>+c</code> 都已经被包进同一个融合内核里了（外部不再需要 <code>u</code>！），内核只需<strong>读 1 次 <code>x</code>（4 MiB），在寄存器算出 <code>u</code> 后同时算出并写出 <code>y</code>（4 MiB）和 <code>z</code>（4 MiB）</strong>，总流量仅为 $4 \times 3 = \mathbf{12\text{ MiB}}$！</p>
+        </details>
+      </li>
+      <li>
+        <p>用 $32 \times 32$ 的 Tile 覆盖 $100 \times 100$ 的矩阵输出，共产生多少个 Tile？其中多少个是满块，多少个需要越界掩码保护？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>共 $\lceil 100/32 \rceil \times \lceil 100/32 \rceil = 4 \times 4 = \mathbf{16}$ 个 Tile；左上 $3 \times 3 = \mathbf{9}$ 个是满块，右边缘与下边缘的 $16 - 9 = \mathbf{7}$ 个需要掩码保护。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

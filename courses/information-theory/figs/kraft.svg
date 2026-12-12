@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 410" width="680" height="410" role="img">
+<rect width="680" height="410" fill="#fffdf8"/>
+<text x="340" y="28" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="13.5" fill="#1f1d18" text-anchor="middle" font-weight="500">Kraft 不等式示意图：各码字在满二叉树底层屏蔽的后代叶子及其占比（2<tspan dy="-4" font-size="9.5">−ℓ</tspan><tspan dy="4">）</tspan></text>
+<polygon points="188.0,114.0 42.0,242.0 334.0,242.0" fill="#23645c" fill-opacity=".07" stroke="#23645c" stroke-opacity=".28" stroke-width="1" stroke-dasharray="4 3"/>
+<polygon points="416.0,170.0 346.0,242.0 486.0,242.0" fill="#2f5064" fill-opacity=".08" stroke="#2f5064" stroke-opacity=".30" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="340.0" y1="58.0" x2="188.0" y2="114.0" stroke="#6b6355" stroke-width="1.6"/>
+<text x="252.0" y="81.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle">0</text>
+<line x1="340.0" y1="58.0" x2="492.0" y2="114.0" stroke="#6b6355" stroke-width="1.6"/>
+<text x="428.0" y="81.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle">1</text>
+<line x1="492.0" y1="114.0" x2="416.0" y2="170.0" stroke="#6b6355" stroke-width="1.6"/>
+<text x="443.0" y="139.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle">0</text>
+<line x1="492.0" y1="114.0" x2="568.0" y2="170.0" stroke="#6b6355" stroke-width="1.6"/>
+<text x="541.0" y="139.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle">1</text>
+<line x1="568.0" y1="170.0" x2="530.0" y2="226.0" stroke="#6b6355" stroke-width="1.6"/>
+<text x="539.0" y="196.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle">0</text>
+<line x1="568.0" y1="170.0" x2="606.0" y2="226.0" stroke="#6b6355" stroke-width="1.6"/>
+<text x="597.0" y="196.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle">1</text>
+<line x1="188.0" y1="114.0" x2="112.0" y2="170.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="188.0" y1="114.0" x2="264.0" y2="170.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="112.0" y1="170.0" x2="74.0" y2="226.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="112.0" y1="170.0" x2="150.0" y2="226.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="264.0" y1="170.0" x2="226.0" y2="226.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="264.0" y1="170.0" x2="302.0" y2="226.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="416.0" y1="170.0" x2="378.0" y2="226.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="416.0" y1="170.0" x2="454.0" y2="226.0" stroke="#c8beab" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="16" y="62.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#9a8f7c" text-anchor="start">根</text>
+<text x="16" y="118.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#9a8f7c" text-anchor="start">ℓ=1</text>
+<text x="16" y="174.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#9a8f7c" text-anchor="start">ℓ=2</text>
+<text x="16" y="230.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#9a8f7c" text-anchor="start">ℓ=3</text>
+<circle cx="340.0" cy="58.0" r="8" fill="#fffdf8" stroke="#6b6355" stroke-width="1.6"/>
+<circle cx="492.0" cy="114.0" r="8" fill="#fffdf8" stroke="#6b6355" stroke-width="1.6"/>
+<circle cx="568.0" cy="170.0" r="8" fill="#fffdf8" stroke="#6b6355" stroke-width="1.6"/>
+<circle cx="112.0" cy="170.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="264.0" cy="170.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="74.0" cy="226.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="150.0" cy="226.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="226.0" cy="226.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="302.0" cy="226.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="378.0" cy="226.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="454.0" cy="226.0" r="6" fill="#f6f3ec" stroke="#c8beab" stroke-width="1.2"/>
+<circle cx="188.0" cy="114.0" r="14" fill="#23645c"/>
+<text x="188.0" y="118.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#fff" text-anchor="middle" font-weight="600">0</text>
+<circle cx="416.0" cy="170.0" r="14" fill="#2f5064"/>
+<text x="416.0" y="174.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#fff" text-anchor="middle" font-weight="600">10</text>
+<circle cx="530.0" cy="226.0" r="15" fill="#a8823c"/>
+<text x="530.0" y="230.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#fff" text-anchor="middle" font-weight="600">110</text>
+<circle cx="606.0" cy="226.0" r="15" fill="#a8523c"/>
+<text x="606.0" y="230.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#fff" text-anchor="middle" font-weight="600">111</text>
+<text x="74.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#b5aa97" text-anchor="middle">000</text>
+<text x="150.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#b5aa97" text-anchor="middle">001</text>
+<text x="226.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#b5aa97" text-anchor="middle">010</text>
+<text x="302.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#b5aa97" text-anchor="middle">011</text>
+<text x="378.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#b5aa97" text-anchor="middle">100</text>
+<text x="454.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#b5aa97" text-anchor="middle">101</text>
+<text x="530.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#a8823c" text-anchor="middle">110</text>
+<text x="606.0" y="255.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#a8523c" text-anchor="middle">111</text>
+<text x="188.0" y="202.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="11.5" fill="#23645c" text-anchor="middle" font-weight="500">后代全部不可用</text>
+<text x="416.0" y="210.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="10.5" fill="#2f5064" text-anchor="middle">2 个后代</text>
+<line x1="36.0" y1="262" x2="36.0" y2="290.0" stroke="#dcd2c2" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="340.0" y1="262" x2="340.0" y2="290.0" stroke="#dcd2c2" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="492.0" y1="262" x2="492.0" y2="290.0" stroke="#dcd2c2" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="568.0" y1="262" x2="568.0" y2="290.0" stroke="#dcd2c2" stroke-width="1" stroke-dasharray="2 3"/>
+<line x1="644.0" y1="262" x2="644.0" y2="290.0" stroke="#dcd2c2" stroke-width="1" stroke-dasharray="2 3"/>
+<rect x="37.0" y="290.0" width="302.0" height="44.0" rx="5" fill="#23645c" fill-opacity=".16" stroke="#23645c" stroke-width="1.5"/>
+<text x="188.0" y="308.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="11.5" fill="#23645c" text-anchor="middle" font-weight="600">码字 0（ℓ=1）</text>
+<text x="188.0" y="325.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="10.5" fill="#4a4337" text-anchor="middle">4 个底层后代，占比 4/8 = 1/2</text>
+<rect x="341.0" y="290.0" width="150.0" height="44.0" rx="5" fill="#2f5064" fill-opacity=".16" stroke="#2f5064" stroke-width="1.5"/>
+<text x="416.0" y="308.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="11.5" fill="#2f5064" text-anchor="middle" font-weight="600">码字 10（ℓ=2）</text>
+<text x="416.0" y="325.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="10.5" fill="#4a4337" text-anchor="middle">2 个后代，占比 1/4</text>
+<rect x="493.0" y="290.0" width="74.0" height="44.0" rx="5" fill="#a8823c" fill-opacity=".16" stroke="#a8823c" stroke-width="1.5"/>
+<text x="530.0" y="308.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="11.5" fill="#a8823c" text-anchor="middle" font-weight="600">110</text>
+<text x="530.0" y="325.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="10.5" fill="#4a4337" text-anchor="middle">1/8</text>
+<rect x="569.0" y="290.0" width="74.0" height="44.0" rx="5" fill="#a8523c" fill-opacity=".16" stroke="#a8523c" stroke-width="1.5"/>
+<text x="606.0" y="308.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="11.5" fill="#a8523c" text-anchor="middle" font-weight="600">111</text>
+<text x="606.0" y="325.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="10.5" fill="#4a4337" text-anchor="middle">1/8</text>
+<text x="340" y="364" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="12.5" fill="#1f1d18" text-anchor="middle">底层共 2³ = 8 个叶子，各码字屏蔽的后代集合互不重叠 ⇒ 4 + 2 + 1 + 1 ≤ 8，即 1/2 + 1/4 + 1/8 + 1/8 ≤ 1</text>
+<text x="340" y="388" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB',sans-serif" font-size="12" fill="#6b6355" text-anchor="middle">充分性构造按 ℓ₁ ≤ ℓ₂ ≤ … ≤ ℓₘ 依次分配：每步已屏蔽节点数严格小于该层总节点数，故必有可用节点</text>
+</svg>

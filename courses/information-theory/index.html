@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信息科学经典理论 · 讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content">
+    <div class="cover">
+      <h1>信息科学经典理论<br>课堂讲义</h1>
+      <p class="sub">从香农的熵，到信道的极限，再到 AI 与信号处理</p>
+    </div>
+
+    <div class="meta">
+      <span class="badge">依据 2026 秋课件 Lect.01–09</span>
+      <span class="badge">覆盖绪论与第一至三部分</span>
+      <span class="badge must">核心 02–05</span>
+      <span class="badge mid">拓展 06–09</span>
+    </div>
+
+    <p>这门课的名字叫「信息科学经典理论」，但真正的主线只有一条：<strong>不确定性怎么度量，以及度量出来之后能推出什么极限</strong>。香农 1948 年那篇文章做完了第一件事（熵），又用同一把尺子量出了第二件事的两个极限 —— 信道能传多快、信源能压多小。后面的 MDL、Fisher 信息、采样定理，都是这把尺子伸到别的领域去量东西。</p>
+
+    <p>这套讲义按你手上的课件重排，不按教材章节走。每一讲都先回答「这一讲在解决什么问题」，再给「必须能写出来的结论」，然后是推导和例题，最后是自测。<strong>请注意范围</strong>：课件只给了绪论、信息论选讲、AI 中的信息论、信号处理这四块；控制理论（卡尔曼滤波）与专题讨论部分没有课件，本讲义不涉及，也不假装覆盖。</p>
+
+    <h2>课程地图</h2>
+
+    <div class="cards">
+      <a class="card" href="00-overview.html">
+        <div class="n">00</div>
+        <div class="t">总纲</div>
+        <div class="d">课程结构、覆盖范围、三条主线、两天怎么复习</div>
+      </a>
+      <a class="card" href="0A-math.html">
+        <div class="n">0A</div>
+        <div class="t">数学补丁</div>
+        <div class="d">概率拆合、对数、Jensen、拉格朗日、矩阵与复指数</div>
+      </a>
+      <a class="card" href="01-what-is-info.html">
+        <div class="n">01</div>
+        <div class="t">信息是什么</div>
+        <div class="d">信息与消息、信号、知识的区别；通信系统模型；自信息与互信息的起点</div>
+      </a>
+      <a class="card" href="02-entropy.html">
+        <div class="n">02</div>
+        <div class="t">熵、条件熵、互信息</div>
+        <div class="d">独立的三种说法、马尔可夫链、四个度量的关系、信息图、链式法则</div>
+      </a>
+      <a class="card" href="03-inequalities.html">
+        <div class="n">03</div>
+        <div class="t">散度与不等式工具箱</div>
+        <div class="d">KL 散度、基本不等式、数据处理、Fano、最大熵分布</div>
+      </a>
+      <a class="card" href="04-channel.html">
+        <div class="n">04</div>
+        <div class="t">信道容量与编码定理</div>
+        <div class="d">DMC、容量、BSC/BEC、正定理与逆定理、典型集</div>
+      </a>
+      <a class="card" href="05-compression.html">
+        <div class="n">05</div>
+        <div class="t">无损压缩</div>
+        <div class="d">前缀码、Kraft 不等式、最优码长、Huffman 编码</div>
+      </a>
+      <a class="card" href="06-rate-distortion.html">
+        <div class="n">06</div>
+        <div class="t">率失真与信息瓶颈</div>
+        <div class="d">允许失真时能压到多小；Blahut–Arimoto；深度学习的信息平面</div>
+      </a>
+      <a class="card" href="07-mdl.html">
+        <div class="n">07</div>
+        <div class="t">最小描述长度</div>
+        <div class="d">模型选择、Kolmogorov 复杂度、两部分码、NML 与随机复杂度</div>
+      </a>
+      <a class="card" href="08-fisher.html">
+        <div class="n">08</div>
+        <div class="t">Fisher 信息</div>
+        <div class="d">似然与得分、FIM、Cramér–Rao 下界、自然梯度</div>
+      </a>
+      <a class="card" href="09-dsp.html">
+        <div class="n">09</div>
+        <div class="t">数字信号处理</div>
+        <div class="d">信号与频谱、采样定理、混叠、卷积、DFT 与 FFT</div>
+      </a>
+      <a class="card" href="99-cheatsheet.html">
+        <div class="n">99</div>
+        <div class="t">考前速查卡</div>
+        <div class="d">全部公式压成两页，进考场前看这个</div>
+      </a>
+    </div>
+
+    <h2>三句话说明怎么用</h2>
+
+    <p><strong>第一，先看总纲。</strong>它会告诉你哪几讲是「必须能默写并推导」，哪几讲是「理解思想、记住结论」。时间有限时，这个排序比勤奋更重要。</p>
+
+    <p><strong>第二，每一讲的例题自己推一遍。</strong>信息论的分两种：一种是「记住结论直接套」（BSC 容量、Huffman 平均码长、采样率），一种是「现场推一个小证明」（互信息的链式法则、Fano、Cramér–Rao）。前者靠熟练，后者靠把本文的推导盖住重来一遍。</p>
+
+    <p><strong>第三，自测先做再展开答案。</strong>答案折叠着，是让你先卡住一次。卡住了不要紧，回去把那一节的重心句再读一遍。</p>
+
+    <div class="note key">
+      <span class="h">如果你只有两天</span>
+      先啃 02（熵与互信息）和 04（信道容量），这两讲的公式是后面所有内容的母语；再用半天把 05 的 Kraft、Huffman 手算练熟；剩下时间只读 06–09 的「一页结论」，不要碰推导。
+    </div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

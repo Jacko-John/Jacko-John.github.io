@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="680" height="340" fill="#fffdf8"/>
+
+  <text x="350" y="26" text-anchor="middle" font-size="14" font-weight="600" fill="#1f1d18">Roofline 屋顶线模型（教学机：峰值算力 P = 1000 GFLOP/s，峰值带宽 B = 100 GB/s）</text>
+  <text x="350" y="44" text-anchor="middle" font-size="11.5" fill="#6b6355">算术强度 I = F / Q (FLOP/Byte) 　｜　脊点 I* = P / B = 10 FLOP/Byte 　｜　Perf ≤ min(P, B × I)</text>
+
+  <!-- Shaded regions -->
+  <polygon points="80,275 430,90 430,275" fill="#fdf8ee" opacity="0.7"/>
+  <rect x="430" y="90" width="200" height="185" fill="#e2efe9" opacity="0.5"/>
+
+  <!-- Grid lines -->
+  <line x1="80" y1="90" x2="630" y2="90" stroke="#e2d8c9" stroke-dasharray="4 4"/>
+  <line x1="80" y1="152" x2="630" y2="152" stroke="#e2d8c9" stroke-dasharray="4 4"/>
+  <line x1="80" y1="214" x2="630" y2="214" stroke="#e2d8c9" stroke-dasharray="4 4"/>
+  <line x1="430" y1="68" x2="430" y2="275" stroke="#2f5064" stroke-width="1.2" stroke-dasharray="5 4"/>
+
+  <!-- Axes -->
+  <line x1="80" y1="65" x2="80" y2="275" stroke="#1f1d18" stroke-width="1.5"/>
+  <line x1="80" y1="275" x2="640" y2="275" stroke="#1f1d18" stroke-width="1.5"/>
+
+  <!-- Y labels (log10: 10 -> y=214, 100 -> y=152, 1000 -> y=90, 1 -> y=275) -->
+  <text x="72" y="94" text-anchor="end" font-size="11.5" fill="#6b6355">1000</text>
+  <text x="72" y="156" text-anchor="end" font-size="11.5" fill="#6b6355">100</text>
+  <text x="72" y="218" text-anchor="end" font-size="11.5" fill="#6b6355">10</text>
+  <text x="72" y="278" text-anchor="end" font-size="11.5" fill="#6b6355">1</text>
+  <text x="26" y="175" text-anchor="middle" font-size="12" fill="#1f1d18" transform="rotate(-90 26 175)">可达吞吐 (GFLOP/s, 对数坐标)</text>
+
+  <!-- X labels: log10(I) mapped: I=0.033 -> x=80; Let x = 313 + 117 * log10(I)
+       Check: I=0.01 -> log=-2 -> x=79!
+       I=0.1 -> log=-1 -> x=196;
+       I=1 -> log=0 -> x=313;
+       I=10 -> log=1 -> x=430! At x=430, B*I = 100*10 = 1000 -> y=90!
+       At x=79 (I=0.01), B*I = 1 -> y=275! Exact slope match!
+       I=100 -> log=2 -> x=547. -->
+  <text x="80" y="294" text-anchor="middle" font-size="11.5" fill="#6b6355">0.01</text>
+  <text x="196" y="294" text-anchor="middle" font-size="11.5" fill="#6b6355">0.1</text>
+  <text x="313" y="294" text-anchor="middle" font-size="11.5" fill="#6b6355">1</text>
+  <text x="430" y="294" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2f5064">10 (I*)</text>
+  <text x="547" y="294" text-anchor="middle" font-size="11.5" fill="#6b6355">100</text>
+  <text x="360" y="322" text-anchor="middle" font-size="12" fill="#1f1d18">算术强度 I = FLOPs / Bytes（对数坐标）</text>
+
+  <!-- Roofline Bold Curve -->
+  <polyline points="80,275 430,90 630,90" fill="none" stroke="#23645c" stroke-width="3"/>
+
+  <!-- Labels on Roof -->
+  <text x="235" y="168" font-size="12" font-weight="600" fill="#a8823c" transform="rotate(-27.8 235 168)">带宽墙：Perf = B × I (100 GB/s)</text>
+  <text x="530" y="80" text-anchor="middle" font-size="12" font-weight="600" fill="#1d5c53">算力屋顶：P = 1000 GFLOP/s</text>
+  <text x="240" y="256" text-anchor="middle" font-size="12" fill="#8c6828">访存受限区 (Memory-Bound)</text>
+  <text x="532" y="256" text-anchor="middle" font-size="12" fill="#1d5c53">计算受限区 (Compute-Bound)</text>
+
+  <!-- Point 1: Vector Add I=1/12=0.0833 -> log10=-1.079 -> x = 313 - 126 = 187; Perf=8.33 -> log10=0.92 -> y = 275 - 0.92*61.7 = 218 -->
+  <circle cx="187" cy="218" r="5.5" fill="#a8523c" stroke="#fffdf8" stroke-width="1.5"/>
+  <text x="193" y="234" font-size="11.5" font-weight="600" fill="#a8523c">Vector Add (I=0.083, ≤8.3 GFLOP/s)</text>
+
+  <!-- Point 2: Linear Batch=1 (4096x4096 FP32): I=0.50 -> log10=-0.301 -> x=278; Perf=50 -> log10=1.699 -> y = 275 - 1.699*61.7 = 170 -->
+  <circle cx="278" cy="170" r="5.5" fill="#a8823c" stroke="#fffdf8" stroke-width="1.5"/>
+  <text x="288" y="175" font-size="11.5" font-weight="600" fill="#8b5e1a">Linear B=1 / Decode (I=0.50, ≤50 GFLOP/s)</text>
+
+  <!-- Point 3: Linear Batch=64: I=31.03 -> log10=1.49 -> x = 313 + 174 = 487; Perf=1000 -> y=90 -->
+  <circle cx="487" cy="90" r="6" fill="#23645c" stroke="#fffdf8" stroke-width="1.5"/>
+  <text x="487" y="114" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d5c53">Linear B=64 / Prefill</text>
+  <text x="487" y="130" text-anchor="middle" font-size="11" fill="#4a4337">(I=31.0 &gt; 10, 吃满 1000 GFLOP/s)</text>
+</svg>

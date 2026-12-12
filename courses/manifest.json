@@ -1,0 +1,64 @@
+{
+  "section": "courses",
+  "updated_at": "2026-12-12",
+  "stats": {
+    "courses": 3,
+    "lectures": 40,
+    "figures": 101
+  },
+  "recent": [
+    {
+      "kind": "course",
+      "id": "ai-sys",
+      "title": "人工智能系统（System for AI）",
+      "summary": "横跨自动微分、GPU/昇腾 NPU 微架构与算子分块、机器学习编译优化、大模型注意力演进、千卡 5D 并行训练与连续批处理/PD 分离推理服务。",
+      "href": "ai-sys/index.html",
+      "updated_at": "2026-12-12",
+      "lectures": 15,
+      "tags": [
+        "mlsys",
+        "cuda",
+        "ascend",
+        "compiler",
+        "distributed-training",
+        "llm-serving"
+      ]
+    },
+    {
+      "kind": "course",
+      "id": "information-theory",
+      "title": "信息科学经典理论",
+      "summary": "围绕香农熵、互信息与散度不等式工具箱，串联信道容量与编码定理、无损与率失真压缩、最小描述长度（MDL）、Fisher 信息及数字信号处理。",
+      "href": "information-theory/index.html",
+      "updated_at": "2026-12-10",
+      "lectures": 12,
+      "tags": [
+        "information-theory",
+        "entropy",
+        "channel-capacity",
+        "coding",
+        "mdl",
+        "fisher-information",
+        "dsp"
+      ]
+    },
+    {
+      "kind": "course",
+      "id": "numerical-analysis",
+      "title": "数值计算 · 七天速成讲义",
+      "summary": "覆盖误差分析、插值与最小二乘逼近、数值积分与微分、线性方程组分解与迭代法、非线性求根、常/偏微分方程数值解、最优化方法与深度学习求解 PDE。",
+      "href": "numerical-analysis/index.html",
+      "updated_at": "2026-12-09",
+      "lectures": 13,
+      "tags": [
+        "numerical-analysis",
+        "interpolation",
+        "linear-systems",
+        "ode",
+        "pde",
+        "optimization",
+        "pinn"
+      ]
+    }
+  ]
+}

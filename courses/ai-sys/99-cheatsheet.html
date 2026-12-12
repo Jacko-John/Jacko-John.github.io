@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>99 考前速查卡</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell wide">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content wide">
+    <span class="lecture-tag">考前 · 99</span>
+    <h1>考前速查卡</h1>
+    <p class="subtitle">13 份已发课件（00–12，共 818 页）的全部闭卷公式、显存账本、通信阈值与推理服务要点压成一页。</p>
+
+    <div class="note key">
+      <span class="h">闭卷考场三条铁律</span>
+      ① <strong>先对齐单位与系数 2：</strong>矩阵乘 $[M,K]\times[K,N]$ 恒为 $2MNK$ FLOPs；GQA 缓存有 K、V 乘 2，MLA 潜向量不乘 2；十进制 <code>GB</code> ($10^9$) 与二进制 <code>GiB</code> ($2^{30}$) 按题干走。<br>
+      ② <strong>算显存分清「常驻静态」与「瞬时峰值」：</strong>ZeRO-3 常驻是 $16M/k$，但 FSDP2 峰值在反向首层（加全网激活、当前层完整权重与梯度、预取权重）；MoE 训练状态与推理部署权重均按<strong>总参数</strong>算（DeepSeek-V3 <code>671B</code> FP8 需至少 9 张 80GB 卡）。<br>
+      ③ <strong>简答题永远按「原方案卡在哪 → 新机制怎么改 → 付出了什么新代价」三步作答。</strong>
+    </div>
+
+    <h2>核心公式与账本总表</h2>
+
+    <div class="cheat-grid">
+
+      <div class="cheat">
+        <h3>01 · 扩展效率与编译摊销</h3>
+        $$\eta_{\text{scale}} = \frac{\text{Throughput}(N_2)/\text{Throughput}(N_1)}{N_2 / N_1}$$
+        $$N_{\text{break-even}} = \left\lceil \frac{T_{\text{compile}}}{t_{\text{eager}} - t_{\text{compiled}}} \right\rceil$$
+        <p><code>torch.compile</code>: <code>TorchDynamo (FX+Guards) → AOTAutograd → TorchInductor</code>。动态控制流致 Graph Break；shape 变化致 Guard 失效重编译。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>02 · 自动微分与 Attention 反向</h3>
+        $$\delta^\top \nabla f(\theta) \approx \frac{f(\theta+\epsilon\delta)-f(\theta-\epsilon\delta)}{2\epsilon} + O(\epsilon^2)$$
+        $$\bar v_{i\to j} = \bar v_j\frac{\partial v_j}{\partial v_i},\qquad \bar v_i = \sum_{j\in\text{out}(i)} \bar v_{i\to j}$$
+        $$dV = P^\top G,\quad dP = G V^\top,\quad dS_i = P_i\Bigl(dP_i - \sum_j P_j dP_j\Bigr)$$
+        $$dQ = \frac{dS\,K}{\sqrt d},\qquad dK = \frac{dS^\top Q}{\sqrt d}$$
+        <p>前向 JVP 为 $O(n C_f)$；反向 VJP 为 $O(k C_f)$（标量损失 $k=1$ 仅 $O(C_f)$）。<code>model.eval()</code> 不关求导，省显存必用 <code>torch.no_grad()</code>。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>03 · Amdahl、Roofline 与双缓冲</h3>
+        $$\mathrm{Speedup}(p) = \frac{1}{s + \frac{1-s}{p}} \le \frac{1}{s}$$
+        $$I = \frac{F}{Q},\quad I^\ast = \frac{P}{B},\quad \mathrm{Perf} \le \min(P,\; B\cdot I)$$
+        $$T_{\text{double-buf}}(M) = (t_1+t_2+t_3) + (M-1)\max(t_1,t_2,t_3)$$
+        <p>FP32 向量加 $I = 1/12 \approx 0.083\text{ FLOP/B}$；Linear $B=1$ 访存受限，大 Batch 跨过 $I^\ast$ 转计算受限。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>03 · 矩阵乘两级分块账本</h3>
+        $$\text{Reg Tiling DRAM 读} = \frac{n^3}{t_j} + \frac{n^3}{t_i}$$
+        $$\text{所需寄存器数} = t_i t_k + t_j t_k + t_i t_j$$
+        $$\text{L1+Reg 总代价} = C_{\text{dram}\to\text{l1}}\!\left(n^2+\frac{n^3}{b_i}\right) + C_{\text{l1}\to\text{reg}}\!\left(\frac{n^3}{t_i}+\frac{n^3}{t_j}\right)$$
+        <p>增大 $t_k$ 不降两级模型 DRAM 读取，超限引发寄存器溢出（Spilling）。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>04 · CUDA 访存、Bank 冲突与同步</h3>
+        $$\text{Global 扇区效率} = \frac{\text{Warp 有效请求字节 (128B)}}{\text{触碰的 32B 扇区数} \times 32}$$
+        $$\mathrm{bank} = \mathrm{wordAddr} \bmod 32$$
+        <ul>
+          <li><code>float tile[32][32]</code> 按列读：32 路冲突；改 <code>[32][33]</code>：$(33\cdot\text{lane})\bmod 32 = \text{lane}$ 零冲突！同址读为广播（无冲突）。</li>
+          <li>分块 GEMM 双 <code>__syncthreads()</code>：第 1 个防 RAW，第 2 个防 WAR；越界线程严禁在屏障前早退。</li>
+          <li>归约最优：顺序折半 <code>if (t &lt; stride) s[t] += s[t+stride]</code> + 全局加载首轮相加。FP32 $2^{24}=16{,}777{,}216$ 处加法非结合。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>05 &amp; 06 · 昇腾流水同步与编译优化</h3>
+        <ul>
+          <li><strong>AIC：</strong><code>GM →(MTE2) L1 →(MTE1) L0A/B → Cube → L0C →(FixPipe) GM</code>；<strong>AIV：</strong><code>GM ↔ UB ↔ Vector</code>（950 打通 <code>L0C/L1 ↔ UB</code> 直连；950PR 攻 Prefill，950DT 4TB/s 攻 Decode）。</li>
+          <li><strong><code>TQue</code> 冒险消除：</strong><code>EnQue/DeQue</code> 防 <strong>RAW</strong>；<code>FreeTensor/AllocTensor</code> 防双缓冲复用 <strong>WAR</strong>。</li>
+          <li><strong>编译融合与复用：</strong><code>ReLU(a*x+b)</code> 流量 $24N \to 8N$；活跃区间<strong>不重叠</strong>张量共享物理缓冲；<code>ETensor/PyPTO</code> 驱动全模型 Megakernel。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>07 · 打包三对齐与注意力状态归并</h3>
+        $$s(I) = \log\sum_j e^{s(I_j)},\quad \beta_j = e^{s(I_j)-s(I)},\quad v(I) = \sum_j \beta_j v(I_j)$$
+        <ul>
+          <li><strong>Packing 边界三对齐：</strong>① <code>cu_seqlens</code> 块对角因果掩码；② RoPE <code>position_id</code> 逐篇归零；③ 篇末屏蔽 Loss（线性状态层另重置 $S_t$）。</li>
+          <li><strong>MLA 矩阵吸收：</strong>$(W_K^\top q)^\top c_t^{KV}$ 与 $W_V\sum p_t c_t^{KV}$ 免展开多头 KV。</li>
+          <li><strong>KDA 递推：</strong>$\bar S_t = \mathrm{Diag}(\alpha_t)S_{t-1},\; e_t = v_t - \bar S_t^\top k_t,\; S_t = \bar S_t + \beta_t k_t e_t^\top$。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>07 · 单层 KV 存储 $S$ 与解码读取 $R$</h3>
+        $$\text{GQA}:\ S = R = 2 b N h_{kv} d$$
+        $$\text{MLA}:\ S = R = b N (d_c + d_R)$$
+        $$\text{DSA}:\ S = bN(d_c+d_R+d_I),\quad R = b\bigl[Nd_I + \min(N,k)(d_c+d_R)\bigr]$$
+        $$\text{CSA}:\ S \approx b[wd + n_m(d+d_I)],\quad R \approx b[wd + \min(n_m,k)d + n_m d_I]$$
+        $$\text{HCA}:\ S = R \approx b(wd + n_m d),\qquad \text{GDN/KDA}:\ S = R = O(1)$$
+      </div>
+
+      <div class="cheat">
+        <h3>08 · FlashAttention、FLA 与 PagedAttention</h3>
+        $$O_c = Q_c S_{\text{in}} + (Q_c K_c^\top \odot M_c)V_c \quad (\text{Chunked FLA})$$
+        <ul>
+          <li><strong>FA1→FA2：</strong>Q 翻到外层进 Grid 喂饱 SM；块内 Sliced-K 改 <strong>Sliced-Q</strong> 零跨 Warp 输出归约；存 LSE 反向重算 $P$（FLOPs 微增，HBM $O(N^2)\to O(N)$）。</li>
+          <li><strong>Decode：</strong>FlashInfer <code>plan/run</code> + <strong>Split-KV</strong> 拉平变长负载。</li>
+          <li><strong>PagedAttention：</strong>逻辑块经 Block Table 映射定长物理块 $B$；<strong>外部碎片 $=0$，内部碎片 $\le B-1$ 槽位/请求</strong>（利用率 $96.3\%$）。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>09 · $\alpha\text{–}\beta$ 模型、All-Reduce 与带宽</h3>
+        $$T_{\text{p2p}} = \alpha + \frac{M}{B},\qquad T_{\text{pipe-bcast}} = (S+k-2)\!\left(\alpha + \frac{N}{SB}\right)$$
+        $$T_{\text{Ring-AR}} = 2(k-1)\alpha + \frac{2(k-1)N}{kB}$$
+        $$T_{\text{RecDoubling-AR}} = \log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
+        $$\mathrm{algbw} = \frac{N}{T},\qquad \mathrm{busbw}_{\text{AR}} = \mathrm{algbw}\cdot\frac{2(k-1)}{k}$$
+        <p>$\text{All-Reduce} = \text{Reduce-Scatter} + \text{All-Gather}$；小消息倍增赢，大消息 Ring 赢。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>10 · <code>16M</code> 状态、ZeRO 1–3 与 FSDP2 峰值</h3>
+        $$16M = 2M(P) + 2M(G) + 4M(\text{Master}) + 4M(m) + 4M(v)$$
+        $$\text{ZeRO-1}: 4M+\frac{12M}{k}\ (4qM)\quad \text{ZeRO-2}: 2M+\frac{14M}{k}\ (4qM)$$
+        $$\text{ZeRO-3 / FSDP}: \frac{16M}{k}\quad (\text{通信 } q(G+2P) = 6qM = 1.5\times)$$
+        <p><strong>FSDP2 动态峰值（首层反向 BD）：</strong>常驻分片 $+$ 全网激活 $+ P_{\text{layer}} + G_{\text{layer}} + \text{Workspace}$（开反向预取再 $+ P_{\text{prev}}$）。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>10 &amp; 11 · PP 气泡、TP+SP、CP 与 EP 阈值</h3>
+        $$T_{\text{PP}} = (m+p-1)(t_f+t_b),\quad \frac{T_{\text{bubble}}}{T_{\text{comp}}} = \frac{p-1}{m}\ \Bigl(\text{Interleaved: }\frac{p-1}{mv}\Bigr)$$
+        $$\text{TP+SP 单层激活宽} = 4H + 2K + 2I,\quad V_{\text{Ring-CP}} = \frac{2(p-1)}{p}M,\quad V_{\text{Ulysses}} = \frac{4(p-1)}{p^2}M$$
+        $$V_{\text{TP}} = 2(p-1)THb,\quad V_{\text{EP}} = 2fkTHb \implies V_{\text{EP}}\lt V_{\text{TP}} \iff fk \lt p-1$$
+        <p>峰值激活：GPipe 为 $m$，1F1B 锁死为 $p$；Zero-Bubble 拆反向为关键 <code>B</code> 与填气泡本地 <code>W</code>。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>12 · 在线服务 SLO、连续批处理与 PD 分离</h3>
+        $$\mathrm{TTFT} = t_1 - t_{\text{arr}},\qquad \mathrm{Mean\ TPOT} = \frac{t_K - t_1}{K - 1}$$
+        $$\text{单专家 FP8 GEMM 强度} = \frac{2 M N K}{M K + N K + M N} \;\ge\; I^\ast = \frac{P}{B}$$
+        <ul>
+          <li><strong>Continuous Batching：</strong>每步迭代边界回收 <code>&lt;EOS&gt;</code> 槽位并插空准入新请求。</li>
+          <li><strong>PD 分离：</strong>根除长 Prefill 阻塞 TPOT 与双 SLO 过度配给；交接付一次 KV 传输 $M_{KV}/B_{\text{net}}$。DeepSeek-V3 <code>32 H800 Prefill (EP32) : 320 H800 Decode (EP320)</code>（脊点 591 需 $M\ge 363$ Token/专家；脊点 74 仅需 $38$）。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>12 · AF 分离、EaaS 与前缀缓存 Mooncake</h3>
+        <ul>
+          <li><strong>PD vs AF 边界：</strong>PD 在阶段切换传 1 次 Prompt KV；AF 在<strong>每步、每层 MoE</strong> 往返路由激活与结果（靠微批次乒乓流水掩盖 $T_c$）。</li>
+          <li><strong>EaaS：</strong>无通信组异步 P2P，服务端将状态为 <code>1 (Write Done)</code> 且同 <code>(Layer ID, Local Expert ID)</code> 的跨客户端激活合并进同一 Grouped GEMM。</li>
+          <li><strong>Prefix Cache 铁律：</strong>链式前缀哈希严格从头连续匹配（<code>[abcd][efgX][ijkl]</code> 仅复用第 1 块 <code>abcd</code>，第 3 块 <code>ijkl</code> 因因果历史改变<strong>不可复用</strong>）；Mooncake 池化全集群 DRAM/SSD KV。</li>
+        </ul>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

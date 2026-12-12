@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数值计算 · 七天速成讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">数值计算 · 速成</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content">
+    <div class="cover">
+      <h1>数值计算<br>七天速成讲义</h1>
+      <p class="sub">闭卷 · 手算 · 不许用计算器 · 目标 75 分</p>
+    </div>
+
+    <div class="meta">
+      <span class="badge">教材：李庆扬《数值分析》第 5 版</span>
+      <span class="badge">按本课大纲重排，不按教材章节</span>
+      <span class="badge must">必拿 5 讲</span>
+      <span class="badge mid">争取 2 讲</span>
+      <span class="badge read">背框架 1 讲</span>
+    </div>
+
+    <p>这门课的大纲比教材多三块（椭圆方程差分、最优化、深度学习解 PDE），也少两块（特征值、FFT）。所以这套讲义不按书上的九章走，而是按<strong>你实际要考的内容</strong>重切，并把时间紧这件事直接写进结构里：每一讲都先告诉你「考什么、值多少分」，再给「手算流程」，最后给「自测」。</p>
+
+    <p>所有例题的数字都用计算机核算过，包含插值系数、最小二乘的法方程组、$LU$ 分解、五点差分那组解（$u_{11}=1/18$、$u_{12}=5/72$、$u_{21}=11/72$、$u_{22}=2/9$）以及 RK4 的那一步。你手算对不上时，先回看例题的对应步骤。</p>
+
+    <h2>课程地图</h2>
+
+    <div class="cards">
+      <a class="card" href="00-overview.html">
+        <div class="n">00</div>
+        <div class="t">总纲</div>
+        <div class="d">优先级取舍、七天日程、无计算器的手算纪律、卷面结构</div>
+      </a>
+      <a class="card" href="00a-math.html">
+        <div class="n">0A</div>
+        <div class="t">数学补丁</div>
+        <div class="d">这门课真正用到的五件工具：导数、泰勒、积分、矩阵、绝对值不等式</div>
+      </a>
+      <a class="card" href="01-error.html">
+        <div class="n">01</div>
+        <div class="t">误差与有效数字</div>
+        <div class="d">大纲里没有，但没有一张卷子绕得开。20 分钟拿满</div>
+      </a>
+      <a class="card" href="02-interpolation.html">
+        <div class="n">02</div>
+        <div class="t">插值</div>
+        <div class="d">拉格朗日、牛顿差商、Hermite、三次样条、龙格现象</div>
+      </a>
+      <a class="card" href="03-least-squares.html">
+        <div class="n">03</div>
+        <div class="t">逼近与最小二乘</div>
+        <div class="d">正交多项式、最佳平方逼近、曲线拟合的法方程组</div>
+      </a>
+      <a class="card" href="04-integration.html">
+        <div class="n">04</div>
+        <div class="t">数值积分</div>
+        <div class="d">梯形、Simpson、复合公式、Romberg 表、Gauss 求积</div>
+      </a>
+      <a class="card" href="05-linear-systems.html">
+        <div class="n">05</div>
+        <div class="t">矩阵分解与迭代法</div>
+        <div class="d">高斯消去、LU、Cholesky、追赶法、Jacobi / G-S / SOR</div>
+      </a>
+      <a class="card" href="05a-root-equations.html">
+        <div class="n">5A</div>
+        <div class="t">方程求根</div>
+        <div class="d">二分、不动点迭代、牛顿法、收敛阶判定</div>
+      </a>
+      <a class="card" href="06-elliptic.html">
+        <div class="n">06</div>
+        <div class="t">椭圆型方程</div>
+        <div class="d">五点差分格式、边界处理、迭代求解</div>
+      </a>
+      <a class="card" href="07-ode.html">
+        <div class="n">07</div>
+        <div class="t">常微分方程</div>
+        <div class="d">Euler、改进 Euler、RK4、蛙跳、指数时间离散、稳定性</div>
+      </a>
+      <a class="card" href="08-optimization.html">
+        <div class="n">08</div>
+        <div class="t">最优化</div>
+        <div class="d">最速下降、投影法、拉格朗日乘子、KKT</div>
+      </a>
+      <a class="card" href="09-pinn.html">
+        <div class="n">09</div>
+        <div class="t">深度学习解 PDE</div>
+        <div class="d">PINN 的损失函数、三项误差、与差分法的对比</div>
+      </a>
+      <a class="card" href="99-cheatsheet.html">
+        <div class="n">99</div>
+        <div class="t">考前速查卡</div>
+        <div class="d">全部公式压成一页。进考场前十五分钟看这个</div>
+      </a>
+    </div>
+
+    <h2>三句话说明怎么用</h2>
+
+    <p><strong>第一，先看总纲。</strong>它会告诉你哪几讲可以放弃细节、哪几讲必须练到条件反射。时间只有 4 到 7 天，平均用力等于不用力。</p>
+
+    <p><strong>第二，每一讲的例题自己重做一遍。</strong>这门课的分不在「看懂」，在「手不抖」。看懂例题的人考不到 75，重做过三遍的人可以。</p>
+
+    <p><strong>第三，自测先做再对答案。</strong>每讲末尾的自测题，答案折叠着。做不出来不要紧，回去把例题盖住再走一遍，然后回来做。</p>
+
+    <div class="note key">
+      <span class="h">如果你只有一天</span>
+      按这个顺序：02 插值 → 04 数值积分 → 05 矩阵分解与迭代 → 07 常微分的第一节。这四块占的分最多，而且全是「认题型、套流程」，没有需要理解的地方。
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

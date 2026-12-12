@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 张量并行、序列/上下文并行与专家并行</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 11 讲</span>
+    <h1>张量并行、序列/上下文并行与专家并行</h1>
+    <p class="subtitle">深入单层内部切开矩阵、切开 128k 超长序列激活、切开稀疏 MoE 专家——逐图把大规模训练 5D 并行的最后四块拼图合拢。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>11-model-parallelism-2.pdf</code>（51 页）。<br>
+      <b>要能写出：</b>Megatron-LM <strong>先列切后行切</strong>的非线性必然性与共轭算子 $(f, \bar f)$；<strong>序列并行（SP）</strong>算子 $(g, \bar g)$ 零额外通信省激活原理，以及单层精确保存激活宽度 <strong>$4H + 2K + 2I$（多存一份 $+H$ 在 128k 下贵 20 GiB！）</strong>；<strong>上下文并行（CP）中 Ring Attention 与 DeepSpeed-Ulysses</strong> 的通信量公式、双缓冲重叠与头数约束对决；以及 MoE <strong>专家并行（EP）胜过 TP 的通信阈值 $fk \lt p - 1$</strong> 与热专家瓶颈。
+    </div>
+
+    <div class="fast-track">
+      <div class="ft-head">
+        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
+        <span class="ft-badge">重点速通</span>
+      </div>
+      <ul>
+        <li><strong>Megatron TP 铁律：</strong>MLP 必须<strong>第一层按列切</strong>（输出特征独立，本地零通信过 GeLU/SwiGLU）、<strong>第二层按行切</strong>（输出为部分和，必须规约后才能进残差/非线性！）；GQA 要求 KV 头数 $h_{kv}$ 被 TP 度整除。单层 Transformer 块前向 2 次、反向 2 次通信。</li>
+        <li><strong>序列并行（SP）与 128k 激活账本：</strong>在 LayerNorm/Dropout/残差区改按 Token 切为 $1/p$，把单次 <code>All-Reduce</code> 拆成进列并行前的 <code>All-Gather</code>（$g$）与出行并行后的 <code>Reduce-Scatter</code>（$\bar g$）——<strong>通信字节分毫不增</strong>！单层保存激活总宽为 $4H + 2K + 2I$，单卡单层字节 $= \frac{\text{Width}\cdot B \cdot S \cdot b}{\text{TP}}$。</li>
+        <li><strong>上下文并行 CP 双雄对决（必考对比！）：</strong><strong>Ring Attention</strong> 固定本地 Query 让 KV 绕环走 $p-1$ 跳（单卡发 $\frac{2(p-1)}{p}M$），<strong>不受注意力头数限制且易双缓冲掩盖通信</strong>，但因果掩码下需条纹分块防负载不均；<strong>DeepSpeed-Ulysses</strong> 用两轮 <code>All-to-All</code> 转置成按头切分（单卡仅发 $\frac{4(p-1)}{p^2}M$，<strong>字节数少 $p/2$ 倍！</strong>），但<strong>严格要求头数能被 CP 度整除</strong>。</li>
+        <li><strong>MoE 专家并行（EP）通信不等式：</strong>各卡持完整专家，靠 Dispatch + Combine 两轮 <code>All-to-All</code> 收发外卡比例 $f$ 的 Top-$k$ Token。全网通信 $V_{\text{EP}} = 2fkTHb \lt V_{\text{TP}} = 2(p-1)THb \iff \mathbf{fk \lt p - 1}$（均匀路由下即 $k \lt p$）；核心风险是热门专家过载拖慢全组或溢出丢 Token。</li>
+      </ul>
+    </div>
+
+    <h2>一、原版架构图精讲：Megatron 张量并行（TP）、序列并行（SP）与激活地图</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l11_tp_mlp.png" alt="Megatron-LM MLP 列切加行切与共轭算子 f 和 f_bar 原版架构图">
+        <figcaption><b>原版课件图（11 讲 p.9 · Megatron-LM 张量并行）：</b>FC1 按列切 $A=[A_1,A_2]$ 使 GeLU 本地无通信执行；FC2 按行切产出部分和，经 $\bar f$（前向 All-Reduce）汇总。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l11_sp_norm.png" alt="序列并行 SP 在集合通信之间按 Token 切分 LayerNorm 区域原版图">
+        <figcaption><b>原版课件图（11 讲 p.18 · 序列并行 SP 内存流）：</b>将 16 MiB 完整 Norm 输入按 Token 切为每卡 4 MiB，进线性层前 <code>All-Gather (12 MiB)</code>，出线性层后 <code>Reduce-Scatter (12 MiB)</code>。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 为什么必须先列后行？为什么 SP 不加一字节通信就能砍激活？（课件 p.3–18）</span>
+      <ul>
+        <li><strong>看左图非线性函数的铁律（p.4–7）：</strong>列并行 $[XA_1, XA_2]$ 算的是不同特征列，逐元素激活 $\mathrm{GeLU}([XA_1, XA_2]) = [\mathrm{GeLU}(XA_1), \mathrm{GeLU}(XA_2)]$ 严格成立；而行并行 $Y_1 B_1 + Y_2 B_2$ 算的是同一特征的部分和，因为 $\mathrm{ReLU}(-2 + 3) = 1 \ne \mathrm{ReLU}(-2) + \mathrm{ReLU}(3) = 3$，<strong>部分和在过任何非线性或 LayerNorm 之前必须先做归约求和</strong>！注意共轭算子 $f$ 前向无通信，但反向因为输入 $X$ 分叉喂给了 $p$ 张卡，由第 02 讲多路径伴随法则，反向必须在 $f$ 处做一次 <code>All-Reduce</code> 把各卡传回的输入梯度加起来！</li>
+        <li><strong>看右图的「12 + 12 = 24 MiB」零额外通信算术（p.13–18）：</strong>4 张卡、完整激活 $M = 16\text{ MiB}$。经典 TP 在 Norm 区每卡傻存完整的 <code>16 MiB</code>，出线性层做一次 Ring <code>All-Reduce</code> 单卡发送 $2\times\frac{3}{4}\times 16 = \mathbf{24\text{ MiB}}$；右图 <strong>SP</strong> 让每卡在 Norm/残差区只存 <code>16 / 4 = 4 MiB</code> 的 Token 分片，进列并行前做一次 <code>All-Gather</code>（单卡发 $\frac{3}{4}\times 16 = 12\text{ MiB}$），出行并行后做一次 <code>Reduce-Scatter</code>（单卡发 $12\text{ MiB}$）——<strong>总发送量照样是 $12 + 12 = \mathbf{24\text{ MiB}}$，通信零增加，非矩阵区激活显存立砍 $p=4$ 倍</strong>！</li>
+      </ul>
+      <pre data-title="Megatron-LM TP 共轭算子 (f, f_bar) vs SP 共轭算子 (g, g_bar)（课件 11 p.8–9, 16–17）"><code class="language-python">import torch
+import torch.distributed as dist
+
+# 经典 TP 共轭对：f 前向直通、反向 All-Reduce；f_bar 前向 All-Reduce、反向直通
+class _CopyToTPRegion(torch.autograd.Function):          # 算子 f
+    @staticmethod
+    def forward(ctx, x, tp_group):
+        ctx.tp_group = tp_group
+        return x
+    @staticmethod
+    def backward(ctx, grad_out):                         # 分叉点多路径伴随求和！
+        dist.all_reduce(grad_out, op=dist.ReduceOp.SUM, group=ctx.tp_group)
+        return grad_out, None
+
+# 升级为 TP + SP 共轭对：将 1 次 All-Reduce 拆成进线性层前的 All-Gather (g) 与出线性层后的 Reduce-Scatter (g_bar)
+class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All-Gather，反向 Reduce-Scatter
+    @staticmethod
+    def forward(ctx, x_seq_shard, tp_group):
+        ctx.tp_group = tp_group
+        world = dist.get_world_size(tp_group)
+        full_x = torch.empty((x_seq_shard.size(0) * world, *x_seq_shard.shape[1:]),
+                             dtype=x_seq_shard.dtype, device=x_seq_shard.device)
+        dist.all_gather_into_tensor(full_x, x_seq_shard.contiguous(), group=tp_group)
+        return full_x
+    @staticmethod
+    def backward(ctx, grad_full):
+        world = dist.get_world_size(ctx.tp_group)
+        grad_shard = torch.empty((grad_full.size(0) // world, *grad_full.shape[1:]),
+                                 dtype=grad_full.dtype, device=grad_full.device)
+        dist.reduce_scatter_tensor(grad_shard, grad_full.contiguous(), group=ctx.tp_group)
+        return grad_shard, None
+
+# 单层 TP+SP MLP 主干：x_sp [S/p, B, H] -> g(AG) -> 列并行 FC1 -> 本地 GeLU/SwiGLU -> 行并行 FC2 -> g_bar(RS) -> [S/p, B, H]</code></pre>
+    </div>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l11_saved_act_map.png" alt="开启 TP+SP 后单层 Transformer 各处需保存给反向的激活宽度原版解剖图">
+      <figcaption><b>原版课件图（11 讲 p.19 · 单层保存激活精确解剖图）：</b>逐个算子盘点反向求导真正依赖的前向输入——2 个 Norm 输入 ($2H$) + 注意力投影与输出输入 ($2H+2K$) + SwiGLU 双分支 ($2I$)。</figcaption>
+    </figure>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 128k 长文训练「多存一个张量多烧 20 GiB」是怎么算出来的？（课件 p.19–20）</span>
+      <ul>
+        <li>跟着上图从左到右数前向必须留给反向算 $dW$ 的激活宽度（已开 FlashAttention 免存 $N\times N$ 矩阵）：① 两个 RMSNorm 的输入共 $2H$；② Attention 内部留 $Q(H), K(K), V(K)$ 及 $W_O$ 的输入 $(H)$ 共 $2H + 2K$；③ SwiGLU 内部留 Gate 与 Up 两个中间激活共 $2I$。合计最小保存宽度 $= \mathbf{4H + 2K + 2I}$，经 TP+SP 均摊后单卡单层字节为 $\frac{(4H+2K+2I)\cdot B \cdot S \cdot b}{\text{TP}}$。</li>
+        <li><strong>代入 80 层大模型（$H=8192, K=1024, I=28672, B=1, S=131072, \text{TP}=8$, BF16 $b=2$）：</strong>宽度 $= 92{,}160$，单层 $= \mathbf{2.8125\text{ GiB}}$，80 层高达 <strong><code>225 GiB / 卡</code></strong>！如果框架写得糙，没让 $Q,K,V$ 线性层复用 Norm 输出重算而是单独又存了一份 Norm 后的输入（$+H = +8192$），80 层立刻多烧 $\frac{8192 \times 131072 \times 2}{8} \times 80 = \mathbf{+20\text{ GiB}}$（涨至 <code>245 GiB</code>）！这就是为什么超长序列训练光靠 TP+SP 还不够，必须继续上 CP！</li>
+      </ul>
+    </div>
+
+    <h2>二、原版架构图精讲：上下文并行（CP）——Ring Attention 对决 Ulysses</h2>
+
+    <div class="figrow">
+      <figure class="slide-fig">
+        <img src="figs/slides/l11_ring_attn.png" alt="Ring Attention 固定本地 Query 让 KV 分块绕环流转原版架构图">
+        <figcaption><b>原版课件图（11 讲 p.29 · Ring Attention 环形流转）：</b>每张 GPU 死守本地 Query 分块，一边算当前 KV 块的注意力并用运行最大值合并，一边经 P2P 把 KV 传给下一站。</figcaption>
+      </figure>
+      <figure class="slide-fig">
+        <img src="figs/slides/l11_ulysses.png" alt="DeepSpeed-Ulysses 通过 All-to-All 按注意力头重分布 QKV 原版架构图">
+        <figcaption><b>原版课件图（11 讲 p.33 · DeepSpeed-Ulysses 头重排）：</b>前向一次 <code>All-to-All</code> 把「按 Token 切分、全头」转置为「全序列 Token、按头切分」，算完注意力再转置回来。</figcaption>
+      </figure>
+    </div>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · 一张表看透 Ring 与 Ulysses 的全部取舍（课件 p.21–36）</span>
+      <ul>
+        <li><strong>看左图 Ring Attention 的重叠与因果坑：</strong>只传 $K, V$（共 $2M/p$），走 $p-1$ 跳，单卡发送 $V_{\text{Ring}} = \frac{2(p-1)}{p}M$。只要单块计算耗时 $\ge$ 单跳传输耗时（如课件例：4 块计算各 <code>60 μs</code>，3 跳传输各 <code>40 μs</code>），双缓冲就能把传输彻底藏住，总耗时从串行 <code>360 μs</code> 压到纯计算 <strong><code>240 μs</code></strong>！且它<strong>完全不受 GQA/MQA 头数限制</strong>。唯一要注意：因果掩码下若按连续位置切块，拿开头 Token 的 GPU 0 后几轮全空转、拿末尾 Token 的 GPU 3 轮轮满载，必须改用<strong>首尾对称交错（Zig-Zag / Striped）分块</strong>平衡负载！</li>
+        <li><strong>看右图 DeepSpeed-Ulysses 为什么省通信字节：</strong>对 $Q, K, V, O$（共 $4M/p$）做 <code>All-to-All</code>，每卡只把外卡那 $\frac{p-1}{p}$ 比例发出去，故单卡总发送量仅为 $V_{\text{Ulysses}} = \frac{4(p-1)}{p^2}M$！在课件 $p=4$ 卡（单张量全长 $M = 4\text{ MiB}$）算例中，Ring 单卡发 <strong><code>6 MiB</code></strong>，而 Ulysses 仅发 <strong><code>3 MiB</code></strong>（$p=8$ 时 Ulysses 更是比 Ring 省 <strong>4 倍</strong>通信量！）；软肋是注意力头数（含 GQA 的 $h_{kv}$）必须够被 $p$ 整除，且阻塞式 <code>All-to-All</code> 不像环形 P2P 那样容易与本层注意力自身重叠。（工程中常把机内高速链路给 Ulysses/TP，跨机链路叠一层 Ring，即混合 USP！）</li>
+      </ul>
+    </div>
+
+    <h2>三、原版架构图精讲：MoE 专家并行（EP）与通信交叉定理</h2>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l11_ep_dispatch.png" alt="MoE 专家并行 Dispatch All-to-All 按目标专家宿主卡打包行数据原版图">
+      <figcaption><b>原版课件图（11 讲 p.41 · MoE EP Dispatch 路由打包）：</b>各源卡根据 Top-$k$ 路由结果把发往同一目标专家宿主卡的 Token 激活打包成连续行，经一次 <code>All-to-All</code> 送达专家组成局部 Mini-batch。</figcaption>
+    </figure>
+
+    <div class="fig-walk">
+      <span class="fw-title">架构图看图指南 · EP 四步往返、通信胜负不等式与热专家危机（课件 p.37–49）</span>
+      <ul>
+        <li><strong>看上图 EP 的完整生命周期：</strong>Rank 0 拥有完整专家 <code>E0, E1</code>，Rank 1 拥有完整专家 <code>E2, E3</code>。前向：<code>Gate 选 Top-k 并归一化权重 → Dispatch All-to-All（按上图矩阵转置把 Token 送到专家宿主卡） → 各专家独立跑 FFN 小批次 → Combine All-to-All（送回源卡按门控权重加权求和）</code>；反向严格沿原路由轨迹逆向跑两轮 <code>All-to-All</code>！</li>
+        <li><strong>闭卷必证——EP 何时比 TP 通信字节更少（p.46）：</strong>全网 $p$ 张卡共 $T$ 个 Token（隐藏维 $H$，元素 $b$ 字节，Top-$k$ 路由，落入外卡比例为 $f$）：
+          $$V_{\text{TP}} = 2(p - 1)\, T H b, \qquad V_{\text{EP}} = 2 f k\, T H b \quad\Longrightarrow\quad V_{\text{EP}} \lt V_{\text{TP}} \;\Longleftrightarrow\; \mathbf{f k \lt p - 1}$$
+          均匀路由下 $f \approx \frac{p-1}{p}$，化简即为 <strong>$k \lt p$</strong>（只要并行卡数大于每个 Token 激活的专家数，EP 通信量就稳赢 TP，且 $p$ 越大优势越碾压！）。</li>
+        <li><strong>热专家（Hot Expert）短板（p.47）：</strong>若 8 个 Token 里有 5 个扎堆选了 <code>E0</code>，宿主卡负载暴涨为均值 $2.5\times$——要么不丢词让全组卡在 <code>Combine</code> 屏障处陪等并冒 OOM 风险，要么设固定 Capacity Factor 丢弃溢出 Token 损精度。</li>
+      </ul>
+    </div>
+
+    <h2>四、常见坑</h2>
+
+    <ul>
+      <li><strong>以为 TP 和 CP 共用同一个进程组。</strong>在 4 张卡 <code>[0, 1, 2, 3]</code> 上若开 <code>TP=2, CP=2</code>，它们构成正交二维网格：<code>(0, 1)</code> 和 <code>(2, 3)</code> 各自组成 TP 组切特征，而 <code>(0, 2)</code> 和 <code>(1, 3)</code> 各自组成 CP 组切序列！</li>
+      <li><strong>误把 MoE 路由器输出的原始 Top-$k$ 概率直接乘专家输出而不重归一化（或弄混模型约定）。</strong>课件算例中挑出 <code>0.45, 0.30</code> 两个专家后重归一化为 $\frac{0.45}{0.75}=0.60,\; \frac{0.30}{0.75}=0.40$ 再加权求和，做手算题务必看清题干是否做 Top-$k$ 归一化。</li>
+    </ul>
+
+    <h2>五、一页结论</h2>
+
+    <div class="recall">
+      <h4>第 11 讲必记清单</h4>
+      <ul>
+        <li><strong>TP + SP：</strong>先列切后行切；SP 用 $(g=\text{AG/RS},\; \bar g=\text{RS/AG})$ 零额外通信砍掉非矩阵区激活，单层保存激活宽 $4H + 2K + 2I$。</li>
+        <li><strong>CP 双路线：</strong>Ring（发 $\frac{2(p-1)}{p}M$，无头数限制、易双缓冲重叠，需对称分块解因果不均） vs Ulysses（发 $\frac{4(p-1)}{p^2}M$ 更省流量，受头数整除限制）。</li>
+        <li><strong>EP 阈值：</strong>Dispatch + Combine 两轮 <code>All-to-All</code>；$V_{\text{EP}} \lt V_{\text{TP}} \iff fk \lt p - 1$。</li>
+      </ul>
+    </div>
+
+    <h2>六、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>某 64 层模型配置为 $H=4096,\; K=512,\; I=14336$，在 $B=1,\; S=65536$（64k 序列）、$\text{TP}=4$（开启 SP 与 FlashAttention）、BF16（$b=2$）下训练。求单卡 64 层总共需要保存多少 GiB 的前向激活？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>单层保存激活宽度 $= 4(4096) + 2(512) + 2(14336) = 16384 + 1024 + 28672 = 46{,}080$。<br>
+          单卡单层字节 $= \frac{46080 \times 1 \times 65536 \times 2}{4} = 1{,}509{,}949{,}440\text{ B} = 1.40625\text{ GiB}$。<br>
+          64 层总保存激活 $= 64 \times 1.40625 = \mathbf{90.0\text{ GiB}}$。</p>
+        </details>
+      </li>
+      <li>
+        <p>$p = 8$ 张卡做上下文并行，单张量全序列大小 $M = 64\text{ MiB}$（每卡分片 <code>8 MiB</code>）。求前向单卡发送字节数：Ring Attention vs DeepSpeed-Ulysses。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>Ring 发送 $\frac{2\times 7}{8}\times 64 = \mathbf{112\text{ MiB}}$；Ulysses 发送 $\frac{4\times 7}{64}\times 64 = \mathbf{28\text{ MiB}}$（仅 Ring 的 $1/4$）。</p>
+        </details>
+      </li>
+      <li>
+        <p>MoE 层 Top-$k = 6$ 部署在 $p = 8$ 张卡上，实测外卡路由比例 $f = 0.75$。比较 EP 与 TP 的总通信字节数大小并求比值 $V_{\text{EP}}/V_{\text{TP}}$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$fk = 4.5 \lt p - 1 = 7$，故 <strong>EP 通信更少</strong>，比值 $\frac{V_{\text{EP}}}{V_{\text{TP}}} = \frac{4.5}{7} \approx \mathbf{0.643}$。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

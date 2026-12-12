@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 率失真与信息瓶颈</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">信息科学经典理论 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 06 讲</span>
+    <h1>率失真与信息瓶颈</h1>
+    <p class="subtitle">允许一定误差后，压缩下界从熵 $H(X)$ 下降到率失真函数 $R(D)$；同一框架也延伸到信息瓶颈与大模型幻觉分析。</p>
+
+    <div class="lead">
+      <p><b>课件定位：</b>Lect.05《率失真理论》（47 页，包含三部分：率失真理论、信息瓶颈、用率失真解释大语言模型幻觉）。</p>
+      <p><b>阅读路径：</b>第 1–5 节为核心内容（定义、性质与两个可手算的经典模型），应完整掌握；第 6–8 节为拓展内容（数值算法、信息瓶颈与大模型幻觉），重点理解问题设定与核心结论。文中标记为可展开的推导块按需阅读，不影响理解主线。</p>
+      <p><b>核心要求：</b>能写出 $R(D)$ 的定义与五条性质；掌握二元源 $H(p)-h(D)$ 与高斯源 $\frac12\log_2(\sigma^2/D)$ 的计算及截断条件；了解 Blahut–Arimoto 迭代思想、信息瓶颈目标函数及大模型幻觉的率失真解释。</p>
+    </div>
+
+    <h2>一、失真的定义与三个层次</h2>
+
+    <p>第 <a href="05-compression.html">05 讲</a>讨论的无损压缩要求解码结果与原始信源完全一致，因此码率下界为熵 $H(X)$。在图像、音频与连续信号处理中，通常不需要逐比特精确还原，只要重建结果与原信号的误差在可接受范围内即可。允许误差后，多个相近的输入可以映射到同一个重建结果，所需码率便可以低于 $H(X)$。</p>
+
+    <p>要量化“误差有多大”，必须先选定一个<strong>单符号失真函数</strong>。设信源字母表为 $\mathcal{X}$，重建字母表为 $\hat{\mathcal{X}}$（两者可以不同，例如连续实数信号量化为有限个离散电平），单符号失真函数对每一对 $(x,\hat x)$ 赋予一个非负实数：</p>
+
+    $$d:\mathcal{X}\times\hat{\mathcal{X}}\to[0,\infty),\qquad d(x,\hat x)\ge 0.$$
+
+    <p>三种最常用的失真度量如下：</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>名称</th><th>定义</th><th>典型场景</th></tr></thead>
+      <tbody>
+        <tr><td>汉明失真</td><td>$d(x,\hat x)=\mathbf{1}\{x\ne\hat x\}$</td><td>离散信源、数字通信</td></tr>
+        <tr><td>平方误差</td><td>$d(x,\hat x)=(x-\hat x)^2$</td><td>量化、连续信号、高斯源</td></tr>
+        <tr><td>绝对误差</td><td>$d(x,\hat x)=|x-\hat x|$</td><td>对离群点更稳健的场景</td></tr>
+      </tbody>
+    </table>
+
+    <p>讨论时必须区分<strong>三个不同层次的量</strong>：</p>
+    <ul>
+      <li><strong>单符号失真 $d(x,\hat x)$</strong>：定义在单个符号对上的非负函数。</li>
+      <li><strong>序列平均失真 $d(x^n,\hat x^n)$</strong>：长度为 $n$ 的序列上各位置失真的算术平均：
+      $$d(x^n,\hat x^n)=\frac1n\sum_{i=1}^n d(x_i,\hat x_i).$$</li>
+      <li><strong>期望失真 $D$</strong>：对信源分布 $p(x)$ 与重建条件分布 $p(\hat x\mid x)$ 取数学期望得到的标量：
+      $$D=\mathbb{E}\bigl[d(X,\hat X)\bigr]=\sum_x p(x)\sum_{\hat x}p(\hat x\mid x)\,d(x,\hat x).$$</li>
+    </ul>
+
+    <div class="note">
+      <span class="h">数值示例：如何由 $p(x)$ 和 $p(\hat x\mid x)$ 算出 $D$</span>
+      设二元信源 $P(X=0)=0.6, P(X=1)=0.4$，采用汉明失真（相等为 0，不等为 1）。若重建方案满足 $p(\hat x=x\mid x)=0.9$、$p(\hat x\ne x\mid x)=0.1$，则
+      $$D = 0.6\times(0.9\times 0 + 0.1\times 1) + 0.4\times(0.9\times 0 + 0.1\times 1) = 0.1.$$
+      由此可见，$d$ 是预先选定的误差规则，而 $D$ 是给定信源和压缩重建方案后算出的平均误差水平。
+    </div>
+
+    <h2>二、率失真函数 $R(D)$ 的定义</h2>
+
+    <p>一个 $(2^{nR},n)$ <strong>率失真码</strong>由两部分组成：编码器 $f_n:\mathcal{X}^n\to\{1,2,\dots,2^{nR}\}$ 将长度为 $n$ 的输入序列映射为 $2^{nR}$ 个编号之一（平均每个符号占 $R$ bit）；解码器 $g_n:\{1,\dots,2^{nR}\}\to\hat{\mathcal{X}}^n$ 根据编号输出重建序列 $\hat X^n=g_n(f_n(X^n))$。该码的平均失真为 $D_n=\mathbb{E}\bigl[d(X^n,\hat X^n)\bigr]$。</p>
+
+    <div class="prop">
+      <span class="h">定义 · 可达性与率失真函数<small>操作性定义</small></span>
+      <p>若存在一列 $(2^{nR},n)$ 率失真码，使得 $\limsup_{n\to\infty}D_n\le D$，则称速率-失真对 $(R,D)$ <strong>可达</strong>。</p>
+      <p>给定允许失真 $D$，所有可达速率的下确界称为<strong>率失真函数</strong> $R(D)$，即“在平均失真不超过 $D$ 的前提下，所能达到的最小码率”。</p>
+    </div>
+
+    <p>操作性定义涉及无穷序列的码本，无法直接计算。香农证明了它等价于一个只需在单个符号上求解的优化问题：</p>
+
+    <div class="prop">
+      <span class="h">定理 · 率失真函数的单字母形式<small>Shannon 1959</small></span>
+      $$R(D)=\min_{p(\hat x\mid x):\ \mathbb{E}[d(X,\hat X)]\le D} I(X;\hat X).$$
+      <p>其中信源分布 $p(x)$ 固定不变，优化变量是所有满足期望失真 $\mathbb{E}[d(X,\hat X)]\le D$ 的条件分布 $p(\hat x\mid x)$（常称为<strong>试验信道</strong>，它描述了输入 $x$ 被重建为 $\hat x$ 的概率分配）。</p>
+    </div>
+
+    <p><strong>为什么优化目标是互信息 $I(X;\hat X)$？</strong>编码器输出的编号 $W=f_n(X^n)$ 最多取 $2^{nR}$ 个值，因此其熵不超过 $nR$。解码器仅通过编号 $W$ 生成重建 $\hat X^n$，形成马尔可夫链 $X^n\to W\to \hat X^n$。由数据处理不等式，重建序列与原序列之间的互信息 $I(X^n;\hat X^n)$ 不可能超过编号所携带的信息量 $nR$。反过来，只要码率高于这一互信息下界，就能证明满足失真要求的码本存在。</p>
+
+    <details class="deriv">
+      <summary>展开推导：为什么码率不可能低于单字母公式 $R(D)$</summary>
+      <p>设 $W=f_n(X^n)$，则 $H(W)\le nR$。因为 $W$ 是 $X^n$ 的确定函数，有 $I(X^n;W)=H(W)$。由马尔可夫链 $X^n\to W\to\hat X^n$ 与数据处理不等式，得</p>
+      $$nR\ \ge\ H(W)\ =\ I(X^n;W)\ \ge\ I(X^n;\hat X^n).$$
+      <p>当信源无记忆（各 $X_i$ 独立同分布）时，利用链式法则与 $X_i$ 同 $X^{i-1}$ 独立的性质，有</p>
+      $$I(X^n;\hat X^n)=\sum_{i=1}^n I(X_i;\hat X^n\mid X^{i-1})\ \ge\ \sum_{i=1}^n I(X_i;\hat X_i).$$
+      <p>记第 $i$ 个符号的期望失真为 $D_i=\mathbb{E}[d(X_i,\hat X_i)]$，按单字母定义每项满足 $I(X_i;\hat X_i)\ge R(D_i)$。最后利用 $R(D)$ 的凸性与非增性（$\bar D=\frac1n\sum_{i=1}^n D_i\le D$），得</p>
+      $$\sum_{i=1}^n R(D_i)\ \ge\ n\,R(\bar D)\ \ge\ n\,R(D),$$
+      <p>两边除以 $n$ 即得 $R\ge R(D)$。</p>
+    </details>
+
+    <h2>三、$R(D)$ 的五条性质与曲线形态</h2>
+
+    <div class="prop">
+      <span class="h">性质 · 率失真函数的五条基本特征</span>
+      <ol>
+        <li><strong>非增性：</strong>若 $D_1\le D_2$，则 $R(D_1)\ge R(D_2)$。允许的失真越大，可行条件分布集合越大，最小值不会增加。</li>
+        <li><strong>凸性：</strong>$R\bigl(\lambda D_1+(1-\lambda)D_2\bigr)\le\lambda R(D_1)+(1-\lambda)R(D_2)$（$0\le\lambda\le 1$）。将对应两个失真点的试验信道按比例混合（时间共享），即可达到弦上的失真与速率，因此曲线位于任意两点连线下方。</li>
+        <li><strong>存在最大有效失真 $D_{\max}$：</strong>$R(D)=0$ 当且仅当 $D\ge D_{\max}$，其中
+        $$D_{\max}=\min_{\hat x\in\hat{\mathcal{X}}}\mathbb{E}\bigl[d(X,\hat x)\bigr].$$
+        含义是：不传输任何比特、解码器恒定输出同一个最优常数值 $\hat x$ 时所能达到的最小平均失真。</li>
+        <li><strong>离散无失真退化为熵：</strong>对于离散信源，若 $d(x,\hat x)=0\iff x=\hat x$，则 $R(0)=H(X)$，回到无损压缩下界。</li>
+        <li><strong>连续信源在零失真处发散：</strong>连续信源精确表示需要无限比特，例如方差为 $\sigma^2$ 的高斯源在平方误差下有 $R(D)=\frac12\log_2(\sigma^2/D)$，当 $D\to 0^+$ 时 $R(D)\to+\infty$。</li>
+      </ol>
+    </div>
+
+    <figure>
+      <img src="figs/rate-distortion.svg" alt="高斯源的率失真曲线：R(D) 随允许失真 D 单调下降，曲线右上方为可达区">
+      <figcaption>高斯源（$\sigma^2=1$）在平方误差下的 $R(D)=\frac12\log_2(\sigma^2/D)$ 曲线。阴影区域位于曲线<strong>右上方</strong>（$R\ge R(D)$），表示可达区；左下方为不可达区。当 $D\ge D_{\max}=\sigma^2$ 时 $R(D)=0$，不传输信息而恒定输出均值 0 即可满足失真要求。</figcaption>
+    </figure>
+
+    <div class="recall">
+      <h4>本讲核心公式汇总</h4>
+      $$R(D)=\min_{p(\hat x\mid x):\ \mathbb{E}[d(X,\hat X)]\le D} I(X;\hat X)$$
+      $$R(D)=\begin{cases}H(p)-h(D),&amp; 0\le D\le\min(p,1-p)\\ 0,&amp; D&gt;\min(p,1-p)\end{cases}\quad(\text{二元源，汉明失真})$$
+      $$R(D)=\begin{cases}\frac12\log_2\frac{\sigma^2}{D},&amp; 0&lt;D\le\sigma^2\\ 0,&amp; D&gt;\sigma^2\end{cases}\quad(\text{高斯源，平方误差})$$
+      <p style="margin-top:.2em">其中 $h(D)=-D\log_2 D-(1-D)\log_2(1-D)$ 为二元熵函数。代值计算前必须先检查 $D$ 是否超过 $D_{\max}$；超出时直接取 $0$，不能套用公式算出负码率。</p>
+    </div>
+
+    <h2>四、率失真定理</h2>
+
+    <p>与第 <a href="04-channel.html">04 讲</a>的信道编码定理结构对称，率失真定理同样分为正定理（可达性）与逆定理两部分：</p>
+
+    <div class="prop">
+      <span class="h">定理 · 率失真编码定理</span>
+      <p>设离散无记忆信源的失真函数有界：</p>
+      <ul>
+        <li><strong>正定理（可达性）：</strong>对任意 $R&gt;R(D)$，存在一列 $(2^{nR},n)$ 率失真码，使得 $\limsup_{n\to\infty}D_n\le D$。</li>
+        <li><strong>逆定理：</strong>任何满足 $\limsup_{n\to\infty}D_n\le D$ 的 $(2^{nR},n)$ 码序列，都必然满足 $R\ge R(D)$；即 $R&lt;R(D)$ 时不可能达到失真 $D$。</li>
+      </ul>
+    </div>
+
+    <p><strong>正定理的证明思路（存在性而非构造性）：</strong>按达到 $R(D)$ 的试验信道所诱导的边缘分布 $p(\hat x)$，随机独立生成 $2^{nR}$ 条候选重建序列构成码本。对于输入 $x^n$，编码器在码本中寻找一条与 $x^n$ 联合典型的候选序列并发送其编号。随机抽到一条联合典型序列的概率约为 $2^{-nI(X;\hat X)}$，因此只要候选总数 $2^{nR}$ 大于 $2^{nI(X;\hat X)}$（即 $R&gt;I(X;\hat X)$），以趋于 1 的概率能找到满足失真要求的码字。该证明仅保证好码本存在，并不给出具体的高效编码算法。</p>
+
+    <div class="note">
+      <span class="h">注意区分平均失真与逐符号失真</span>
+      定理约束的是期望平均失真 $D_n=\mathbb{E}[d(X^n,\hat X^n)]$，允许个别符号出现较大误差。对于汉明失真，平均失真恰好等于误符号率，因此“失真趋于零”等价于“错误概率趋于零”。
+    </div>
+
+    <h2>五、两个可手算的经典模型</h2>
+
+    <h3>例 1：二元信源与汉明失真</h3>
+
+    <p>设 $X\sim\mathrm{Bern}(p)$，不失一般性设 $p\le 1/2$，采用汉明失真。若不传任何信息而恒定输出 $\hat X=0$，出错概率为 $p$，因此 $D_{\max}=\min(p,1-p)=p$。当 $0\le D\le p$ 时，</p>
+
+    $$R(D)=H(p)-h(D).$$
+
+    <p><strong>数值计算：</strong>取 $p=0.25$、$D=0.1$（满足 $0.1\le 0.25$）：</p>
+    $$H(0.25)=-0.25\log_2 0.25-0.75\log_2 0.75=0.8113\ \text{bit},$$
+    $$h(0.1)=-0.1\log_2 0.1-0.9\log_2 0.9=0.4690\ \text{bit},$$
+    $$R(0.1)=0.8113-0.4690=0.3423\ \text{bit/符号}.$$
+    <p>无损压缩需要 $0.8113$ bit/符号，允许 10% 的符号出错后码率降至 $0.3423$ bit/符号，节省约 58%。</p>
+
+    <details class="deriv">
+      <summary>展开推导：二元源汉明失真公式的上下界证明</summary>
+      <p><strong>下界（逆方向）：</strong>对任意满足 $\mathbb{E}[d]\le D$ 的 $p(\hat x\mid x)$，令 $E=X\oplus\hat X$，则 $P(E=1)=\mathbb{E}[d]\le D\le 1/2$。给定 $\hat X$ 后 $X$ 与 $E$ 一一对应，故 $H(X\mid\hat X)=H(E\mid\hat X)\le H(E)=h(\mathbb{E}[d])\le h(D)$（因 $h$ 在 $[0,1/2]$ 递增）。从而</p>
+      $$I(X;\hat X)=H(X)-H(X\mid\hat X)\ge H(p)-h(D).$$
+      <p><strong>可达性：</strong>构造反向试验信道，使 $X=\hat X\oplus Z$，其中 $Z\sim\mathrm{Bern}(D)$ 与 $\hat X$ 独立。当 $D\le p\le 1/2$ 时，可解出合法边缘分布 $P(\hat X=1)=(p-D)/(1-2D)\in[0,1/2]$，使得 $X$ 的边缘分布恰好为 $\mathrm{Bern}(p)$，且 $\mathbb{E}[d]=D$、$H(X\mid\hat X)=h(D)$，下界取等。</p>
+    </details>
+
+    <h3>例 2：高斯信源与平方误差</h3>
+
+    <p>设 $X\sim\mathcal{N}(0,\sigma^2)$，采用平方误差 $d(x,\hat x)=(x-\hat x)^2$。若不传信息而恒定输出均值 $\hat X=0$，均方误差为 $\mathbb{E}[X^2]=\sigma^2$，故 $D_{\max}=\sigma^2$。当 $0&lt;D\le\sigma^2$ 时，</p>
+
+    $$R(D)=\frac12\log_2\frac{\sigma^2}{D}.$$
+
+    <p><strong>数值计算：</strong>设 $\sigma^2=1$。当 $D=0.25$ 时，$R(0.25)=\frac12\log_2 4=1$ bit/符号；当 $D=0.5$ 时，$R(0.5)=\frac12\log_2 2=0.5$ bit/符号。可见对高斯源而言，允许失真每扩大一倍，所需码率减少 $0.5$ bit/符号。</p>
+
+    <details class="deriv">
+      <summary>展开推导：高斯源平方误差公式的证明</summary>
+      <p><strong>下界：</strong>对任意满足 $\mathbb{E}[(X-\hat X)^2]\le D$ 的联合分布，有 $I(X;\hat X)=h(X)-h(X\mid\hat X)$，其中 $h(X)=\frac12\log_2(2\pi e\sigma^2)$。进一步，</p>
+      $$h(X\mid\hat X)=h(X-\hat X\mid\hat X)\le h(X-\hat X)\le\frac12\log_2(2\pi eD),$$
+      <p>最后一步利用了“固定方差下高斯分布的微分熵最大”。两式相减即得 $I(X;\hat X)\ge\frac12\log_2(\sigma^2/D)$。</p>
+      <p><strong>可达性：</strong>令 $X=\hat X+Z$，其中 $\hat X\sim\mathcal{N}(0,\sigma^2-D)$ 与 $Z\sim\mathcal{N}(0,D)$ 相互独立。此时 $\mathbb{E}[(X-\hat X)^2]=D$，且 $I(X;\hat X)=h(X)-h(Z)=\frac12\log_2(\sigma^2/D)$，下界取等。</p>
+    </details>
+
+    <h2>六、数值求解：Blahut–Arimoto 算法（拓展）</h2>
+
+    <p>对于一般离散信源，定义式 $R(D)=\min_{p(\hat x\mid x):\ \mathbb{E}[d]\le D}I(X;\hat X)$ 是一个以转移概率表为变量的凸优化问题，通常没有闭式解。Blahut–Arimoto（BA）算法引入拉格朗日乘子 $s\ge 0$，将带约束问题转化为无约束极小化（本节与下一节默认使用自然对数 $\ln$，单位为 nat）：</p>
+
+    $$\min_{p(\hat x\mid x)}\ I(X;\hat X)+s\,\mathbb{E}\bigl[d(X,\hat X)\bigr].$$
+
+    <p>几何上，$-s$ 恰好是 $R(D)$ 曲线在最优点处的斜率（$\mathrm{d}R/\mathrm{d}D=-s$）。<strong>$s$ 越大，表示对失真的惩罚越重，求得的失真 $D$ 越小、码率 $R$ 越高</strong>。给定一个 $s$，算法交替执行以下两步直至收敛：</p>
+
+    <div class="prop">
+      <span class="h">算法 · Blahut–Arimoto 交替迭代</span>
+      <ol>
+        <li><strong>更新输出边缘分布：</strong>固定当前转移概率 $p(\hat x\mid x)$，计算重建变量的边缘分布：
+        $$q(\hat x)=\sum_x p(x)p(\hat x\mid x).$$</li>
+        <li><strong>更新条件转移概率：</strong>固定输出分布 $q(\hat x)$，按失真大小以指数权重重新分配转移概率：
+        $$p(\hat x\mid x)=\frac{q(\hat x)\,e^{-s\,d(x,\hat x)}}{\sum_{\hat x'}q(\hat x')\,e^{-s\,d(x,\hat x')}}.$$</li>
+      </ol>
+    </div>
+
+    <div class="note">
+      <span class="h">数值演示：执行一步更新</span>
+      考虑均匀二元信源与汉明失真，当前输出分布 $q(0)=q(1)=0.5$，取 $s=1$。对 $x=0$，分母为 $0.5\,e^0 + 0.5\,e^{-1}\approx 0.6839$，于是
+      $$p(\hat x=0\mid x=0)=\frac{0.5}{0.6839}\approx 0.7311,\qquad p(\hat x=1\mid x=0)=\frac{0.5\,e^{-1}}{0.6839}\approx 0.2689.$$
+      失真小的输出（$\hat x=0$）获得了更高的概率权重，平均失真从无信息时的 $0.5$ 下降到 $0.2689$。
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：为什么这两步交替最小化必然收敛</summary>
+      <p>构造两变量泛函</p>
+      $$F(p,q)=\sum_{x,\hat x}p(x)p(\hat x\mid x)\ln\frac{p(\hat x\mid x)}{q(\hat x)}+s\sum_{x,\hat x}p(x)p(\hat x\mid x)d(x,\hat x).$$
+      <p>当 $q(\hat x)=\sum_x p(x)p(\hat x\mid x)$ 时，$F(p,q)$ 恰好等于 $I(X;\hat X)+sD$。固定 $p$ 对 $q$ 极小化，由 KL 散度非负性可得唯一极小点正是边缘分布 $q(\hat x)$（第一步）；固定 $q$ 对每个 $x$ 的条件分布 $p(\cdot\mid x)$ 极小化，利用拉格朗日乘子可得唯一极小点为 Gibbs 形式 $p(\hat x\mid x)\propto q(\hat x)e^{-sd(x,\hat x)}$（第二步）。每一步都使目标值单调不增，结合凸性可保证收敛到全局最优。</p>
+    </details>
+
+    <h2>七、信息瓶颈与信息平面（拓展）</h2>
+
+    <p>在率失真理论中，失真函数 $d(x,\hat x)$ 必须由人预先指定。<strong>信息瓶颈（Information Bottleneck, IB）</strong>改变了问题设定：假设观测数据具有联合分布 $p(x,y)$，我们不关心如何还原 $X$ 本身，而是希望将 $X$ 压缩为中间表示 $T$（构成马尔可夫链 $Y\leftarrow X\to T$），满足两个目标：</p>
+    <ul>
+      <li>尽量丢弃 $X$ 的冗余细节，即压缩率 $I(X;T)$ 尽可能小；</li>
+      <li>尽量保留对目标变量 $Y$ 的预测信息，即相关性 $I(T;Y)$ 尽可能大。</li>
+    </ul>
+
+    <div class="prop">
+      <span class="h">信息瓶颈目标函数与自洽方程<small>Tishby et al., 2000</small></span>
+      <p>优化变量为编码分布 $p(t\mid x)$，最小化如下拉格朗日目标（$\beta&gt;0$ 为权衡系数）：</p>
+      $$\mathcal{L}[p(t\mid x)]=I(X;T)-\beta\,I(T;Y).$$
+      <p>其最优解满足与 Blahut–Arimoto 同构的自洽方程：</p>
+      $$p(t\mid x)=\frac{p(t)}{Z(x,\beta)}\exp\Bigl(-\beta D_{\mathrm{KL}}\bigl[p(y\mid x)\,\|\,p(y\mid t)\bigr]\Bigr),$$
+      $$p(t)=\sum_x p(x)p(t\mid x),\qquad p(y\mid t)=\frac{1}{p(t)}\sum_x p(y\mid x)p(t\mid x)p(x).$$
+    </div>
+
+    <p>对比上一节的 BA 更新式可以看出，信息瓶颈自动诱导出一个有效失真函数 $d_{\mathrm{IB}}(x,t)=D_{\mathrm{KL}}[p(y\mid x)\|p(y\mid t)]$：如果输入 $x$ 对 $Y$ 的预测分布与聚类 $t$ 的平均预测分布相差很大，则 $x$ 被分配到 $t$ 的概率呈指数衰减。</p>
+
+    <p><strong>两个边界极限：</strong>当 $\beta\to 0$ 时，目标只最小化 $I(X;T)$，解退化为 $T$ 与 $X$ 独立（$I(X;T)=I(T;Y)=0$，完全压缩而不保留信息）；当 $\beta\to\infty$ 时，预测权重占主导，$p(t\mid x)$ 趋向 0/1 确定性分配，在表示容量允许范围内最大化 $I(T;Y)$。</p>
+
+    <div class="note warn">
+      <span class="h">注意目标函数中的减号</span>
+      原问题是在 $I(T;Y)\ge I_0$ 的约束下最小化 $I(X;T)$，因此拉格朗日目标必然是 $I(X;T)-\beta I(T;Y)$。若误写为加号，两项同时受罚，最优解退化为 $I(X;T)=I(T;Y)=0$。
+    </div>
+
+    <p><strong>深度学习的信息平面（Tishby &amp; Schwartz-Ziv, 2017）：</strong>将神经网络各隐藏层的输出视为压缩表示 $T$，在二维平面 $\bigl(I(X;T),\,I(T;Y)\bigr)$ 上追踪训练轨迹。该研究在部分小型网络中观察到两个阶段：先<strong>拟合阶段</strong>（$I(T;Y)$ 快速上升），后<strong>压缩阶段</strong>（$I(T;Y)$ 保持稳定而 $I(X;T)$ 下降，表示逐渐逼近 IB 最优边界）。需要明确的是，这只是特定实验设定下的经验观察，并非普适定理；后续研究表明压缩阶段是否出现依赖于激活函数、网络宽度以及互信息的估计方法。</p>
+
+    <h2>八、用率失真解释大语言模型的幻觉（拓展）</h2>
+
+    <p>课件最后（Lect.05 第 38–46 页）从信息论视角分析了大语言模型（LLM）产生事实性幻觉的两层机制：</p>
+
+    <ol>
+      <li><strong>评测激励机制（Kalai 等，2025）：</strong>对于缺乏内在压缩规律的孤立事实（如冷门日期、特定判例编号），若训练集中未充分覆盖，模型只能猜测。然而主流评测通常将“答对”记 1 分，“答错（幻觉）”与“弃答”均记 0 分。只要猜测答对的概率 $q&gt;0$，猜测的期望得分就严格高于弃答，评测规则在激励上促使模型输出猜测而非承认未知。</li>
+      <li><strong>有限容量下的率失真下界（Guo &amp; Li，ICML 2026）：</strong>即便允许弃答且训练数据完全无噪声，只要模型的存储容量有限，信息论最优策略仍不可避免地产生高置信度幻觉。该研究将事实记忆建模为<strong>成员测试（Membership Testing）</strong>：设所有语法合理的候选陈述构成集合 $U$，其中真事实构成极稀疏子集 $K\subset U$（$|K|/|U|\to 0$）。模型对查询 $i\in U$ 输出置信度 $\hat x_i\in[0,1]$，记其在真事实上的输出分布为 $\mu_K$，在非事实上的输出分布为 $\mu_N$。</li>
+    </ol>
+
+    <div class="prop">
+      <span class="h">定理 · 稀疏成员测试的存储下界<small>Guo &amp; Li, ICML 2026</small></span>
+      <p>在稀疏极限 $|K|/|U|\to 0$ 下，任何查询器（包括语言模型或布隆过滤器）要将输出分布维持在 $(\mu_K,\mu_N)$，所需的总存储信息量至少为</p>
+      $$|K|\cdot\min_{\mu_K,\mu_N}D_{\mathrm{KL}}(\mu_K\|\mu_N)+o(|K|)\ \text{bits}.$$
+    </div>
+
+    <p><strong>结论含义：</strong>每存储一条真事实平均需要约 $D_{\mathrm{KL}}(\mu_K\|\mu_N)$ bit 的容量。当外部世界的独立事实数量远超模型参数所能无损容纳的比特数时，为压低存储需求，空间最优策略会主动缩小 $\mu_K$ 与 $\mu_N$ 之间的散度——即允许一部分非事实也获得高置信度输出。因此，仅靠清洗数据或有限度扩大参数无法根治长尾事实幻觉，工程上需结合检索增强（RAG）与合理的弃答激励机制。</p>
+
+    <h2>九、常见错误与一页结论</h2>
+
+    <table class="tbl-tight">
+      <thead><tr><th>常见错误</th><th>正确结论</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td>混用 $D$ 与 $d(x,\hat x)$</td><td>$D$ 是期望失真标量，$d$ 是单符号函数</td><td>前者是 $R(D)$ 的自变量，后者是逐符号规则</td></tr>
+        <tr><td>认为 $R(D)$ 随 $D$ 递增</td><td>$R(D)$ 非增</td><td>失真约束放宽，最优码率只可能下降或不变</td></tr>
+        <tr><td>在 $D\ge D_{\max}$ 时仍套公式</td><td>此时 $R(D)=0$</td><td>超出 $D_{\max}$ 无需传输信息，硬代会得负值</td></tr>
+        <tr><td>IB 目标写成 $I(X;T)+\beta I(T;Y)$</td><td>应为 $I(X;T)-\beta I(T;Y)$</td><td>加号会使最优解退化为完全独立</td></tr>
+        <tr><td>将“可达”理解为给出具体码</td><td>可达是存在性断言</td><td>正定理用随机编码证明存在，不提供构造算法</td></tr>
+      </tbody>
+    </table>
+
+    <div class="recall">
+      <h4>第 06 讲速记</h4>
+      <ul>
+        <li><strong>定义与性质：</strong>$R(D)=\min_{p(\hat x|x):\ \mathbb E[d]\le D}I(X;\hat X)$；非增、凸、$D\ge D_{\max}$ 时归零，可达区在曲线右上方。</li>
+        <li><strong>两个闭式：</strong>二元源汉明失真 $R(D)=H(p)-h(D)$（$D\le\min(p,1-p)$）；高斯源平方误差 $R(D)=\frac12\log_2(\sigma^2/D)$（$0&lt;D\le\sigma^2$）。</li>
+        <li><strong>数值求解：</strong>Blahut–Arimoto 交替更新 $q(\hat x)$ 与 $p(\hat x\mid x)\propto q(\hat x)e^{-sd(x,\hat x)}$，$s=-R'(D)$ 越大失真越小。</li>
+        <li><strong>信息瓶颈：</strong>$\min I(X;T)-\beta I(T;Y)$，等价于以 $D_{\mathrm{KL}}[p(y\mid x)\|p(y\mid t)]$ 为失真度量的软聚类。</li>
+        <li><strong>大模型幻觉：</strong>评测激励诱导猜测；更底层地，有限容量下的成员测试下界为 $|K|\min D_{\mathrm{KL}}(\mu_K\|\mu_N)$ bit，容量受限时最优策略必然使部分非事实落入高置信区。</li>
+      </ul>
+    </div>
+
+    <h2>十、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>二元信源 $P(X=1)=0.4$，采用汉明失真。(a) 求 $D_{\max}$；(b) 求 $R(0.1)$，保留四位小数。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>(a) $D_{\max}=\min(0.4,0.6)=0.4$（解码器恒定输出 0 时出错率为 $0.4$）。</p>
+          <p>(b) $H(0.4)=0.9710$ bit，$h(0.1)=0.4690$ bit，因 $0.1&lt;0.4$，得 $R(0.1)=0.9710-0.4690=0.5020$ bit/符号。</p>
+        </details>
+      </li>
+      <li>
+        <p>高斯信源 $\sigma^2=4$，采用平方误差。求 (a) $D=0.5$、(b) $D=2$、(c) $D=5$ 时的 $R(D)$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>(a) $R(0.5)=\frac12\log_2(4/0.5)=\frac12\log_2 8=1.5$ bit/符号。</p>
+          <p>(b) $R(2)=\frac12\log_2(4/2)=\frac12\log_2 2=0.5$ bit/符号。</p>
+          <p>(c) $D=5&gt;D_{\max}=4$，故 $R(5)=0$。</p>
+        </details>
+      </li>
+      <li>
+        <p>Blahut–Arimoto 单步计算：二元信源、汉明失真，当前 $q(0)=q(1)=1/2$，取 $s=1$。求 $p(\hat x=0\mid x=0)$ 与 $p(\hat x=0\mid x=1)$（保留四位小数），并判断更新后的平均失真大于还是小于 $1/2$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>归一化分母为 $0.5\,e^0+0.5\,e^{-1}\approx 0.6839$。因此 $p(0\mid 0)=0.5/0.6839\approx 0.7311$，$p(0\mid 1)=0.5\,e^{-1}/0.6839\approx 0.2689$。</p>
+          <p>对称情形下平均失真为 $0.2689&lt;1/2$，$s&gt;0$ 的更新会将概率质量向失真更小的输出集中。</p>
+        </details>
+      </li>
+      <li>
+        <p>判断并改错：(i) $R(D)$ 随 $D$ 增大而增大；(ii) 信息瓶颈的目标函数是 $I(X;T)+\beta I(T;Y)$；(iii) 只要训练数据完全无噪声，有限参数的大模型就能彻底消除长尾随机事实上的幻觉。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>(i) 错误。$R(D)$ 关于 $D$ 非增，在 $D\ge D_{\max}$ 时恒为 0。</p>
+          <p>(ii) 错误。应为 $I(X;T)-\beta I(T;Y)$。</p>
+          <p>(iii) 错误。除了评测规则的激励因素外，有限存储容量下的成员测试率失真定理表明，面对海量稀疏事实，空间最优策略必然压缩 $D_{\mathrm{KL}}(\mu_K\|\mu_N)$，从而给部分非事实赋予高置信度。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
