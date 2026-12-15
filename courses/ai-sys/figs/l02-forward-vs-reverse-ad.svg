@@ -1,5 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 392" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 404" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
   <defs>
+    <path id="mjg-1" d="M118 -162Q120 -162 124 -164T135 -167T147 -168Q160 -168 171 -155T187 -126Q197 -99 221 27T267 267T289 382V385H242Q195 385 192 387Q188 390 188 397L195 425Q197 430 203 430T250 431Q298 431 298 432Q298 434 307 482T319 540Q356 705 465 705Q502 703 526 683T550 630Q550 594 529 578T487 561Q443 561 443 603Q443 622 454 636T478 657L487 662Q471 668 457 668Q445 668 434 658T419 630Q412 601 403 552T387 469T380 433Q380 431 435 431Q480 431 487 430T498 424Q499 420 496 407T491 391Q489 386 482 386T428 385H372L349 263Q301 15 282 -47Q255 -132 212 -173Q175 -205 139 -205Q107 -205 81 -186T55 -132Q55 -95 76 -78T118 -61Q162 -61 162 -103Q162 -122 151 -136T127 -157L118 -162Z"/>
+    <path id="mjg-2" d="M78 370Q78 394 95 412T138 430Q162 430 180 414T199 371Q199 346 182 328T139 310T96 327T78 370ZM78 60Q78 84 95 102T138 120Q162 120 180 104T199 61Q199 36 182 18T139 0T96 17T78 60Z"/>
+    <path id="mjg-3" d="M17 665Q17 672 28 683H221Q415 681 439 677Q461 673 481 667T516 654T544 639T566 623T584 607T597 592T607 578T614 565T618 554L621 548Q626 530 626 497Q626 447 613 419Q578 348 473 326L455 321Q462 310 473 292T517 226T578 141T637 72T686 35Q705 30 705 16Q705 7 693 -1H510Q503 6 404 159L306 310H268V183Q270 67 271 59Q274 42 291 38Q295 37 319 35Q344 35 353 28Q362 17 353 3L346 -1H28Q16 5 16 16Q16 35 55 35Q96 38 101 52Q106 60 106 341T101 632Q95 645 55 648Q17 648 17 665ZM241 35Q238 42 237 45T235 78T233 163T233 337V621L237 635L244 648H133Q136 641 137 638T139 603T141 517T141 341Q141 131 140 89T134 37Q133 36 133 35H241ZM457 496Q457 540 449 570T425 615T400 634T377 643Q374 643 339 648Q300 648 281 635Q271 628 270 610T268 481V346H284Q327 346 375 352Q421 364 439 392T457 496ZM492 537T492 496T488 427T478 389T469 371T464 361Q464 360 465 360Q469 360 497 370Q593 400 593 495Q593 592 477 630L457 637L461 626Q474 611 488 561Q492 537 492 496ZM464 243Q411 317 410 317Q404 317 401 315Q384 315 370 312H346L526 35H619L606 50Q553 109 464 243Z"/>
+    <path id="mjg-4" d="M21 287Q22 293 24 303T36 341T56 388T89 425T135 442Q171 442 195 424T225 390T231 369Q231 367 232 367L243 378Q304 442 382 442Q436 442 469 415T503 336T465 179T427 52Q427 26 444 26Q450 26 453 27Q482 32 505 65T540 145Q542 153 560 153Q580 153 580 145Q580 144 576 130Q568 101 554 73T508 17T439 -10Q392 -10 371 17T350 73Q350 92 386 193T423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 180T152 343Q153 348 153 366Q153 405 129 405Q91 405 66 305Q60 285 60 284Q58 278 41 278H27Q21 284 21 287Z"/>
+    <path id="mjg-5" d="M56 237T56 250T70 270H835Q719 357 692 493Q692 494 692 496T691 499Q691 511 708 511H711Q720 511 723 510T729 506T732 497T735 481T743 456Q765 389 816 336T935 261Q944 258 944 250Q944 244 939 241T915 231T877 212Q836 186 806 152T761 85T740 35T732 4Q730 -6 727 -8T711 -11Q691 -11 691 0Q691 7 696 25Q728 151 835 230H70Q56 237 56 250Z"/>
+    <path id="mjg-6" d="M121 647Q121 657 125 670T137 683Q138 683 209 688T282 694Q294 694 294 686Q294 679 244 477Q194 279 194 272Q213 282 223 291Q247 309 292 354T362 415Q402 442 438 442Q468 442 485 423T503 369Q503 344 496 327T477 302T456 291T438 288Q418 288 406 299T394 328Q394 353 410 369T442 390L458 393Q446 405 434 405H430Q398 402 367 380T294 316T228 255Q230 254 243 252T267 246T293 238T320 224T342 206T359 180T365 147Q365 130 360 106T354 66Q354 26 381 26Q429 26 459 145Q461 153 479 153H483Q499 153 499 144Q499 139 496 130Q455 -11 378 -11Q333 -11 305 15T277 90Q277 108 280 121T283 145Q283 167 269 183T234 206T200 217T182 220H180Q168 178 159 139T145 81T136 44T129 20T122 7T111 -2Q98 -11 83 -11Q66 -11 57 -1T48 16Q48 26 85 176T158 471L195 616Q196 629 188 632T149 637H144Q134 637 131 637T124 640T121 647Z"/>
+    <path id="mjg-7" d="M630 29Q630 9 609 9Q604 9 587 25T493 118L389 222L284 117Q178 13 175 11Q171 9 168 9Q160 9 154 15T147 29Q147 36 161 51T255 146L359 250L255 354Q174 435 161 449T147 471Q147 480 153 485T168 490Q173 490 175 489Q178 487 284 383L389 278L493 382Q570 459 587 475T609 491Q630 491 630 471Q630 464 620 453T522 355L418 250L522 145Q606 61 618 48T630 29Z"/>
+    <path id="mjg-8" d="M447 625Q447 637 354 637H329Q323 642 323 645T325 664Q329 677 335 683H352Q393 681 498 681Q541 681 568 681T605 682T619 682Q633 682 633 672Q633 670 630 658Q626 642 623 640T604 637Q552 637 545 623Q541 610 483 376Q420 128 419 127Q397 64 333 21T195 -22Q137 -22 97 8T57 88Q57 130 80 152T132 174Q177 174 182 130Q182 98 164 80T123 56Q115 54 115 53T122 44Q148 15 197 15Q235 15 271 47T324 130Q328 142 387 380T447 625Z"/>
+    <path id="mjg-9" d="M52 289Q59 331 106 386T222 442Q257 442 286 424T329 379Q371 442 430 442Q467 442 494 420T522 361Q522 332 508 314T481 292T458 288Q439 288 427 299T415 328Q415 374 465 391Q454 404 425 404Q412 404 406 402Q368 386 350 336Q290 115 290 78Q290 50 306 38T341 26Q378 26 414 59T463 140Q466 150 469 151T485 153H489Q504 153 504 145Q504 144 502 134Q486 77 440 33T333 -11Q263 -11 227 52Q186 -10 133 -10H127Q78 -10 57 16T35 71Q35 103 54 123T99 143Q142 143 142 101Q142 81 130 66T107 46T94 41L91 40Q91 39 97 36T113 29T132 26Q168 26 194 71Q203 87 217 139T245 247T261 313Q266 340 266 352Q266 380 251 392T217 404Q177 404 142 372T93 290Q91 281 88 280T72 278H58Q52 284 52 289Z"/>
+    <path id="mjg-10" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-11" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"/>
+    <path id="mjg-12" d="M78 60Q78 84 95 102T138 120Q162 120 180 104T199 61Q199 36 182 18T139 0T96 17T78 60ZM525 60Q525 84 542 102T585 120Q609 120 627 104T646 61Q646 36 629 18T586 0T543 17T525 60ZM972 60Q972 84 989 102T1032 120Q1056 120 1074 104T1093 61Q1093 36 1076 18T1033 0T990 17T972 60Z"/>
+    <path id="mjg-13" d="M190 609Q190 637 208 653T252 669Q275 667 292 652T309 609Q309 579 292 564T250 549Q225 549 208 564T190 609Z"/>
+    <path id="mjg-14" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-15" d="M184 600Q184 624 203 642T247 661Q265 661 277 649T290 619Q290 596 270 577T226 557Q211 557 198 567T184 600ZM21 287Q21 295 30 318T54 369T98 420T158 442Q197 442 223 419T250 357Q250 340 236 301T196 196T154 83Q149 61 149 51Q149 26 166 26Q175 26 185 29T208 43T235 78T260 137Q263 149 265 151T282 153Q302 153 302 143Q302 135 293 112T268 61T223 11T161 -11Q129 -11 102 10T74 74Q74 91 79 106T122 220Q160 321 166 341T173 380Q173 404 156 404H154Q124 404 99 371T61 287Q60 286 59 284T58 281T56 279T53 278T49 278T41 278H27Q21 284 21 287Z"/>
+    <path id="mjg-16" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"/>
+    <path id="mjg-17" d="M78 250Q78 274 95 292T138 310Q162 310 180 294T199 251Q199 226 182 208T139 190T96 207T78 250Z"/>
+    <path id="mjg-18" d="M39 168Q39 225 58 272T107 350T174 402T244 433T307 442H310Q355 442 388 420T421 355Q421 265 310 237Q261 224 176 223Q139 223 138 221Q138 219 132 186T125 128Q125 81 146 54T209 26T302 45T394 111Q403 121 406 121Q410 121 419 112T429 98T420 82T390 55T344 24T281 -1T205 -11Q126 -11 83 42T39 168ZM373 353Q367 405 305 405Q272 405 244 391T199 357T170 316T154 280T149 261Q149 260 169 260Q282 260 327 284T373 353Z"/>
+    <path id="mjg-19" d="M21 287Q21 301 36 335T84 406T158 442Q199 442 224 419T250 355Q248 336 247 334Q247 331 231 288T198 191T182 105Q182 62 196 45T238 27Q261 27 281 38T312 61T339 94Q339 95 344 114T358 173T377 247Q415 397 419 404Q432 431 462 431Q475 431 483 424T494 412T496 403Q496 390 447 193T391 -23Q363 -106 294 -155T156 -205Q111 -205 77 -183T43 -117Q43 -95 50 -80T69 -58T89 -48T106 -45Q150 -45 150 -87Q150 -107 138 -122T115 -142T102 -147L99 -148Q101 -153 118 -160T152 -167H160Q177 -167 186 -165Q219 -156 247 -127T290 -65T313 -9T321 21L315 17Q309 13 296 6T270 -6Q250 -11 231 -11Q185 -11 150 11T104 82Q103 89 103 113Q103 170 138 262T173 379Q173 380 173 381Q173 390 173 393T169 400T158 404H154Q131 404 112 385T82 344T65 302T57 280Q55 278 41 278H27Q21 284 21 287Z"/>
+    <path id="mjg-20" d="M202 508Q179 508 169 520T158 547Q158 557 164 577T185 624T230 675T301 710L333 715H345Q378 715 384 714Q447 703 489 661T549 568T566 457Q566 362 519 240T402 53Q321 -22 223 -22Q123 -22 73 56Q42 102 42 148V159Q42 276 129 370T322 465Q383 465 414 434T455 367L458 378Q478 461 478 515Q478 603 437 639T344 676Q266 676 223 612Q264 606 264 572Q264 547 246 528T202 508ZM430 306Q430 372 401 400T333 428Q270 428 222 382Q197 354 183 323T150 221Q132 149 132 116Q132 21 232 21Q244 21 250 22Q327 35 374 112Q389 137 409 196T430 306Z"/>
+    <path id="mjg-21" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-22" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-23" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"/>
+    <path id="mjg-24" d="M740 435Q740 320 676 213T511 42T304 -22Q207 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435ZM637 476Q637 565 591 615T476 665Q396 665 322 605Q242 542 200 428T157 216Q157 126 200 73T314 19Q404 19 485 98T608 313Q637 408 637 476Z"/>
+    <path id="mjg-25" d="M50 252Q50 367 117 473T286 641T490 704Q580 704 633 653Q642 643 648 636T656 626L657 623Q660 623 684 649Q691 655 699 663T715 679T725 690L740 705H746Q760 705 760 698Q760 694 728 561Q692 422 692 421Q690 416 687 415T669 413H653Q647 419 647 422Q647 423 648 429T650 449T651 481Q651 552 619 605T510 659Q484 659 454 652T382 628T299 572T226 479Q194 422 175 346T156 222Q156 108 232 58Q280 24 350 24Q441 24 512 92T606 240Q610 253 612 255T628 257Q648 257 648 248Q648 243 647 239Q618 132 523 55T319 -22Q206 -22 128 53T50 252Z"/>
+    <path id="mjg-26" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
+    <path id="mjg-27" d="M164 157Q164 133 148 117T109 101H102Q148 22 224 22Q294 22 326 82Q345 115 345 210Q345 313 318 349Q292 382 260 382H254Q176 382 136 314Q132 307 129 306T114 304Q97 304 95 310Q93 314 93 485V614Q93 664 98 664Q100 666 102 666Q103 666 123 658T178 642T253 634Q324 634 389 662Q397 666 402 666Q410 666 410 648V635Q328 538 205 538Q174 538 149 544L139 546V374Q158 388 169 396T205 412T256 420Q337 420 393 355T449 201Q449 109 385 44T229 -22Q148 -22 99 32T50 154Q50 178 61 192T84 210T107 214Q132 214 148 197T164 157Z"/>
+    <path id="mjg-28" d="M352 287Q304 211 232 211Q154 211 104 270T44 396Q42 412 42 436V444Q42 537 111 606Q171 666 243 666Q245 666 249 666T257 665H261Q273 665 286 663T323 651T370 619T413 560Q456 472 456 334Q456 194 396 97Q361 41 312 10T208 -22Q147 -22 108 7T68 93T121 149Q143 149 158 135T173 96Q173 78 164 65T148 49T135 44L131 43Q131 41 138 37T164 27T206 22H212Q272 22 313 86Q352 142 352 280V287ZM244 248Q292 248 321 297T351 430Q351 508 343 542Q341 552 337 562T323 588T293 615T246 625Q208 625 181 598Q160 576 154 546T147 441Q147 358 152 329T172 282Q197 248 244 248Z"/>
+    <path id="mjg-29" d="M55 642T55 648T59 659T66 666T71 668H708Q723 660 723 648T708 628H409V15Q402 2 391 0Q387 0 384 1T379 3T375 6T373 9T371 13T369 16V628H71Q70 628 67 630T59 637Z"/>
+    <path id="mjg-30" d="M228 637Q194 637 192 641Q191 643 191 649Q191 673 202 682Q204 683 217 683Q271 680 344 680Q485 680 506 683H518Q524 677 524 674T522 656Q517 641 513 637H475Q406 636 394 628Q387 624 380 600T313 336Q297 271 279 198T252 88L243 52Q243 48 252 48T311 46H328Q360 46 379 47T428 54T478 72T522 106T564 161Q580 191 594 228T611 270Q616 273 628 273H641Q647 264 647 262T627 203T583 83T557 9Q555 4 553 3T537 0T494 -1Q483 -1 418 -1T294 0H116Q32 0 32 10Q32 17 34 24Q39 43 44 45Q48 46 59 46H65Q92 46 125 49Q139 52 144 61Q147 65 216 339T285 628Q285 635 228 637Z"/>
+    <path id="mjg-31" d="M69 544V590H430V544H69Z"/>
+    <path id="mjg-32" d="M694 -11T694 -19T688 -33T678 -40Q671 -40 524 29T234 166L90 235Q83 240 83 250Q83 261 91 266Q664 540 678 540Q681 540 687 534T694 519T687 505Q686 504 417 376L151 250L417 124Q686 -4 687 -5Q694 -11 694 -19Z"/>
     <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
     </marker>
@@ -8,109 +40,161 @@
     </marker>
   </defs>
 
-  <rect width="760" height="392" fill="#fffdf8"/>
+  <rect width="760" height="404" fill="#fffdf8"/>
 
-  <!-- Title -->
-  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">前向模式 (JVP) vs 反向模式 (VJP)：为什么深度学习一律选反向？</text>
-  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">对于映射 f : ℝⁿ → ℝᵏ，其全部偏导数排成 k × n 的雅可比矩阵 J（k 行输出，n 列输入）</text>
+  <!-- Title & Subtitle -->
+  <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">前向模式 (JVP) vs 反向模式 (VJP)：为什么深度学习一律选反向？</text>
+  <text x="150" y="46" font-size="11.5" fill="#6b6355">对于映射</text>
+  <g class="mj-math" transform="translate(200,46) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(827.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="msup" transform="translate(1383.6,0)"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g></g><g data-mml-node="mi" transform="translate(755,363) scale(0.707)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g><g data-mml-node="mo" transform="translate(2890.6,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g><g data-mml-node="msup" transform="translate(4168.4,0)"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g></g><g data-mml-node="mi" transform="translate(755,363) scale(0.707)"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g></g>
+  <text x="270" y="46" font-size="11.5" fill="#6b6355">，其全部偏导数排成</text>
+  <g class="mj-math" transform="translate(377,46) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(743.2,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(1743.4,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="409" y="46" font-size="11.5" fill="#6b6355">的雅可比矩阵</text>
+  <g class="mj-math" transform="translate(482,46) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g></g></g></g>
+  <text x="493" y="46" font-size="11.5" fill="#6b6355">（</text>
+  <g class="mj-math" transform="translate(506,46) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g>
+  <text x="516" y="46" font-size="11.5" fill="#6b6355">行输出，</text>
+  <g class="mj-math" transform="translate(562,46) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="572" y="46" font-size="11.5" fill="#6b6355">列输入）</text>
 
   <!-- LEFT PANEL: Forward-mode AD (JVP) -->
-  <rect x="18" y="60" width="352" height="266" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
-  <text x="194" y="84" text-anchor="middle" font-size="13.5" font-weight="700" fill="#9a422d">前向模式 AD（JVP）：1 趟算 1 列</text>
+  <rect x="18" y="60" width="352" height="274" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
+  <text x="194" y="83" text-anchor="middle" font-size="13.5" font-weight="700" fill="#9a422d">前向模式 AD（JVP）：1 趟算 1 列</text>
 
   <!-- Mini flow: seed at 1 input -> forward -> all outputs -->
-  <rect x="30" y="100" width="90" height="58" rx="7" fill="#ffffff" stroke="#d8b8a8" stroke-width="1.2"/>
-  <text x="75" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#9a422d">输入 x₁..xₙ</text>
-  <text x="75" y="135" text-anchor="middle" font-size="10.2" fill="#9a422d">设种子 ẋ₁ = 1</text>
-  <text x="75" y="150" text-anchor="middle" font-size="9.8" fill="#6b6355">其余 ẋ = 0</text>
+  <rect x="28" y="96" width="96" height="68" rx="7" fill="#ffffff" stroke="#d8b8a8" stroke-width="1.2"/>
+  <text x="58" y="114" text-anchor="end" font-size="10.8" font-weight="700" fill="#9a422d">输入</text>
+  <g class="mj-math" transform="translate(61,114) scale(0.011)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(605,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g><g data-mml-node="mo" transform="translate(1008.6,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mo" transform="translate(1453.2,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(2791.9,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="msub" transform="translate(3236.6,0)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mi" transform="translate(605,-150) scale(0.707)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g></g>
+  <text x="70" y="135" text-anchor="end" font-size="10.2" fill="#9a422d">设种子</text>
+  <g class="mj-math" transform="translate(73,135) scale(0.011)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mover"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mo" transform="translate(313.8,-2) translate(-250 0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g></g></g><g data-mml-node="mn" transform="translate(605,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g><g data-mml-node="mo" transform="translate(1286.3,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mn" transform="translate(2342.1,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g>
+  <text x="66" y="154" text-anchor="end" font-size="9.8" fill="#6b6355">其余</text>
+  <g class="mj-math" transform="translate(69,154) scale(0.011)"><g stroke="#6b6355" fill="#6b6355" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mover"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mo" transform="translate(313.8,-2) translate(-250 0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g></g></g><g data-mml-node="mi" transform="translate(605,-150) scale(0.707)"><use href="#mjg-15" xlink:href="#mjg-15"/></g></g><g data-mml-node="mo" transform="translate(1176.7,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mn" transform="translate(2232.5,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g></g></g></g>
 
-  <line x1="120" y1="129" x2="150" y2="129" stroke="#a8523c" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+  <line x1="124" y1="130" x2="144" y2="130" stroke="#a8523c" stroke-width="1.8" marker-end="url(#arr-amber)"/>
 
-  <rect x="154" y="106" width="76" height="46" rx="7" fill="#f7dfd6" stroke="#a8523c" stroke-width="1.3"/>
-  <text x="192" y="126" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c2f1d">顺推切线</text>
-  <text x="192" y="143" text-anchor="middle" font-size="10.2" fill="#9a422d">J · e₁</text>
+  <rect x="147" y="106" width="70" height="48" rx="7" fill="#f7dfd6" stroke="#a8523c" stroke-width="1.3"/>
+  <text x="182" y="124" text-anchor="middle" font-size="11.2" font-weight="700" fill="#7c2f1d">顺推切线</text>
+  <g class="mj-math" transform="translate(167.887,145.331) scale(0.013)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mo" transform="translate(855.2,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="msub" transform="translate(1355.4,0)"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mn" transform="translate(499,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g></g>
 
-  <line x1="230" y1="129" x2="260" y2="129" stroke="#a8523c" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+  <line x1="217" y1="130" x2="237" y2="130" stroke="#a8523c" stroke-width="1.8" marker-end="url(#arr-amber)"/>
 
-  <rect x="264" y="100" width="94" height="58" rx="7" fill="#ffffff" stroke="#d8b8a8" stroke-width="1.2"/>
-  <text x="311" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#4a4337">输出 y₁..yₖ</text>
-  <text x="311" y="135" text-anchor="middle" font-size="9.8" fill="#9a422d">同时得到</text>
-  <text x="311" y="150" text-anchor="middle" font-size="9.5" font-weight="600" fill="#9a422d">∂y₁/∂x₁ .. ∂yₖ/∂x₁</text>
+  <rect x="240" y="96" width="120" height="68" rx="7" fill="#ffffff" stroke="#d8b8a8" stroke-width="1.2"/>
+  <text x="278" y="112" text-anchor="end" font-size="10.8" font-weight="700" fill="#4a4337">输出</text>
+  <g class="mj-math" transform="translate(281,112) scale(0.011)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mn" transform="translate(523,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g><g data-mml-node="mo" transform="translate(926.6,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mo" transform="translate(1371.2,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(2709.9,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="msub" transform="translate(3154.6,0)"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mi" transform="translate(523,-150) scale(0.707)"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g></g>
+  <text x="300" y="127" text-anchor="middle" font-size="9.4" fill="#9a422d">同时得到</text>
+  <g class="mj-math" transform="translate(267.527,151.28) scale(0.012)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(249,485) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mn" transform="translate(523,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g><g data-mml-node="mrow" transform="translate(220,-345.6) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(605,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g><rect width="1313.4" height="60" x="120" y="220"></rect></g><g data-mml-node="mo" transform="translate(1553.4,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mo" transform="translate(1998,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(3336.7,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mfrac" transform="translate(3781.4,0)"><g data-mml-node="mrow" transform="translate(243.7,485) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mi" transform="translate(523,-150) scale(0.707)"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g><g data-mml-node="mrow" transform="translate(220,-345.6) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(605,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g><rect width="1313.4" height="60" x="120" y="220"></rect></g></g></g></g>
 
   <!-- Jacobian Matrix Visual (Left: 1 highlighted column) -->
-  <text x="86" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="#5a5142">雅可比矩阵 J (k × n)</text>
-  <rect x="32" y="190" width="110" height="68" rx="4" fill="#ffffff" stroke="#c8baa4" stroke-width="1.2"/>
-  <rect x="34" y="192" width="18" height="64" rx="2" fill="#d9775e" stroke="#a8523c" stroke-width="1.1"/>
-  <line x1="53" y1="190" x2="53" y2="258" stroke="#e8dfd2"/>
-  <line x1="71" y1="190" x2="71" y2="258" stroke="#e8dfd2"/>
-  <line x1="89" y1="190" x2="89" y2="258" stroke="#e8dfd2"/>
-  <line x1="107" y1="190" x2="107" y2="258" stroke="#e8dfd2"/>
-  <line x1="125" y1="190" x2="125" y2="258" stroke="#e8dfd2"/>
-  <line x1="32" y1="207" x2="142" y2="207" stroke="#e8dfd2"/>
-  <line x1="32" y1="224" x2="142" y2="224" stroke="#e8dfd2"/>
-  <line x1="32" y1="241" x2="142" y2="241" stroke="#e8dfd2"/>
-  <text x="43" y="220" text-anchor="middle" font-size="9.2" font-weight="700" fill="#ffffff">1</text>
-  <text x="43" y="233" text-anchor="middle" font-size="9.2" font-weight="700" fill="#ffffff">列</text>
-  <text x="97" y="228" text-anchor="middle" font-size="10" fill="#9a9080">其余 n−1 列</text>
+  <text x="84" y="186" text-anchor="end" font-size="10.8" font-weight="600" fill="#5a5142">雅可比矩阵</text>
+  <g class="mj-math" transform="translate(87,186) scale(0.012)"><g stroke="#5a5142" fill="#5a5142" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mstyle" transform="translate(633,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(911,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g><g data-mml-node="mi" transform="translate(1300,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(2043.2,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3043.4,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(3643.4,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g></g></g></g>
+  <rect x="32" y="194" width="110" height="68" rx="4" fill="#ffffff" stroke="#c8baa4" stroke-width="1.2"/>
+  <rect x="34" y="196" width="18" height="64" rx="2" fill="#d9775e" stroke="#a8523c" stroke-width="1.1"/>
+  <line x1="53" y1="194" x2="53" y2="262" stroke="#e8dfd2"/>
+  <line x1="71" y1="194" x2="71" y2="262" stroke="#e8dfd2"/>
+  <line x1="89" y1="194" x2="89" y2="262" stroke="#e8dfd2"/>
+  <line x1="107" y1="194" x2="107" y2="262" stroke="#e8dfd2"/>
+  <line x1="125" y1="194" x2="125" y2="262" stroke="#e8dfd2"/>
+  <line x1="32" y1="211" x2="142" y2="211" stroke="#e8dfd2"/>
+  <line x1="32" y1="228" x2="142" y2="228" stroke="#e8dfd2"/>
+  <line x1="32" y1="245" x2="142" y2="245" stroke="#e8dfd2"/>
+  <text x="43" y="224" text-anchor="middle" font-size="9.2" font-weight="700" fill="#ffffff">1</text>
+  <text x="43" y="237" text-anchor="middle" font-size="9.2" font-weight="700" fill="#ffffff">列</text>
+  <text x="83" y="232" text-anchor="end" font-size="9.8" fill="#9a9080">其余</text>
+  <g class="mj-math" transform="translate(86,232) scale(0.01)"><g stroke="#9a9080" fill="#9a9080" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(822.2,0)"><use href="#mjg-23" xlink:href="#mjg-23"/></g><g data-mml-node="mn" transform="translate(1822.4,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g>
+  <text x="112" y="232" font-size="9.8" fill="#9a9080">列</text>
 
   <!-- Stats beside matrix -->
-  <text x="156" y="205" font-size="11.5" font-weight="700" fill="#9a422d">求齐全部偏导需跑 n 趟</text>
-  <text x="156" y="225" font-size="11" fill="#4a4337">总时间代价：O(n · C<tspan baseline-shift="sub" font-size="8.5">f</tspan>)</text>
-  <text x="156" y="245" font-size="10.6" fill="#6b6355">适用场景：输入极少、输出极多</text>
-  <text x="156" y="261" font-size="10.3" fill="#6b6355">（例如 ℝ² → ℝ⁵⁰⁰⁰ 只需 2 趟）</text>
+  <text x="154" y="210" font-size="11.3" font-weight="700" fill="#9a422d">求齐全部偏导需跑</text>
+  <g class="mj-math" transform="translate(249,210) scale(0.013)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="260" y="210" font-size="11.3" font-weight="700" fill="#9a422d">趟</text>
+  <text x="154" y="230" font-size="10.8" fill="#4a4337">总时间代价：</text>
+  <g class="mj-math" transform="translate(220,230) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-24" xlink:href="#mjg-24"/></g><g data-mml-node="mo" transform="translate(763,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g><g data-mml-node="mi" transform="translate(1152,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(1974.2,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="msub" transform="translate(2474.4,0)"><g data-mml-node="mi"><use href="#mjg-25" xlink:href="#mjg-25"/></g><g data-mml-node="mi" transform="translate(748,-150) scale(0.707)"><use href="#mjg-1" xlink:href="#mjg-1"/></g></g><g data-mml-node="mo" transform="translate(3661.4,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g></g></g></g>
+  <text x="154" y="249" font-size="10.5" fill="#6b6355">适用场景：输入极少、输出极多</text>
+  <text x="154" y="267" font-size="10.2" fill="#6b6355">（例如</text>
+  <g class="mj-math" transform="translate(187,267) scale(0.011)"><g stroke="#6b6355" fill="#6b6355" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msup"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g></g><g data-mml-node="mn" transform="translate(755,363) scale(0.707)"><use href="#mjg-26" xlink:href="#mjg-26"/></g></g><g data-mml-node="mo" transform="translate(1436.3,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g><g data-mml-node="msup" transform="translate(2714.1,0)"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g></g><g data-mml-node="TeXAtom" transform="translate(755,363) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mn"><use href="#mjg-27" xlink:href="#mjg-27"/><use href="#mjg-16" xlink:href="#mjg-16" transform="translate(500,0)"/><use href="#mjg-16" xlink:href="#mjg-16" transform="translate(1000,0)"/><use href="#mjg-16" xlink:href="#mjg-16" transform="translate(1500,0)"/></g></g></g></g></g></g>
+  <text x="245" y="267" font-size="10.2" fill="#6b6355">仅需 2 趟）</text>
 
   <!-- Verdict pill -->
-  <rect x="32" y="276" width="324" height="36" rx="8" fill="#f7dfd6" stroke="#a8523c" stroke-width="1"/>
-  <text x="194" y="299" text-anchor="middle" font-size="11.4" font-weight="700" fill="#9a422d">✗ 大模型有 n = 10⁹ 个参数，跑 10⁹ 趟算到天荒地老！</text>
+  <rect x="30" y="284" width="328" height="36" rx="8" fill="#f7dfd6" stroke="#a8523c" stroke-width="1"/>
+  <text x="48" y="306" font-size="11.2" font-weight="700" fill="#9a422d">✗ 大模型有</text>
+  <g class="mj-math" transform="translate(109,306) scale(0.012)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(877.8,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="msup" transform="translate(1933.6,0)"><g data-mml-node="mn"><use href="#mjg-10" xlink:href="#mjg-10"/><use href="#mjg-16" xlink:href="#mjg-16" transform="translate(500,0)"/></g><g data-mml-node="mn" transform="translate(1033,393.1) scale(0.707)"><use href="#mjg-28" xlink:href="#mjg-28"/></g></g></g></g></g>
+  <text x="154" y="306" font-size="11.2" font-weight="700" fill="#9a422d">个参数，跑</text>
+  <g class="mj-math" transform="translate(214,306) scale(0.012)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msup"><g data-mml-node="mn"><use href="#mjg-10" xlink:href="#mjg-10"/><use href="#mjg-16" xlink:href="#mjg-16" transform="translate(500,0)"/></g><g data-mml-node="mn" transform="translate(1033,393.1) scale(0.707)"><use href="#mjg-28" xlink:href="#mjg-28"/></g></g></g></g></g>
+  <text x="235" y="306" font-size="11.2" font-weight="700" fill="#9a422d">趟算到天荒地老！</text>
 
   <!-- RIGHT PANEL: Reverse-mode AD (VJP) -->
-  <rect x="390" y="60" width="352" height="266" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.4"/>
-  <text x="566" y="84" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d5c53">反向模式 AD（VJP）：1 趟算 1 行</text>
+  <rect x="390" y="60" width="352" height="274" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.4"/>
+  <text x="566" y="83" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d5c53">反向模式 AD（VJP）：1 趟算 1 行</text>
 
   <!-- Mini flow: seed at 1 output -> backward -> all inputs -->
-  <rect x="402" y="100" width="94" height="58" rx="7" fill="#ffffff" stroke="#a9cfc3" stroke-width="1.2"/>
-  <text x="449" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#1d5c53">输入 x₁..xₙ</text>
-  <text x="449" y="135" text-anchor="middle" font-size="9.8" fill="#1d5c53">一次全拿到</text>
-  <text x="449" y="150" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1d5c53">∂y₁/∂x₁ .. ∂y₁/∂xₙ</text>
+  <rect x="400" y="96" width="120" height="68" rx="7" fill="#ffffff" stroke="#a9cfc3" stroke-width="1.2"/>
+  <text x="438" y="112" text-anchor="end" font-size="10.8" font-weight="700" fill="#1d5c53">输入</text>
+  <g class="mj-math" transform="translate(441,112) scale(0.011)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(605,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g><g data-mml-node="mo" transform="translate(1008.6,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mo" transform="translate(1453.2,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(2791.9,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="msub" transform="translate(3236.6,0)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mi" transform="translate(605,-150) scale(0.707)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g></g>
+  <text x="460" y="127" text-anchor="middle" font-size="9.4" fill="#1d5c53">一次全拿到</text>
+  <g class="mj-math" transform="translate(427.223,151.246) scale(0.012)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(249,485) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mn" transform="translate(523,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g><g data-mml-node="mrow" transform="translate(220,-345.6) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(605,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g><rect width="1313.4" height="60" x="120" y="220"></rect></g><g data-mml-node="mo" transform="translate(1553.4,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mo" transform="translate(1998,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(3336.7,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mfrac" transform="translate(3781.4,0)"><g data-mml-node="mrow" transform="translate(274,485) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mn" transform="translate(523,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g><g data-mml-node="mrow" transform="translate(220,-345.6) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="msub" transform="translate(566,0)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mi" transform="translate(605,-150) scale(0.707)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g><rect width="1363.4" height="60" x="120" y="220"></rect></g></g></g></g>
 
-  <line x1="530" y1="129" x2="500" y2="129" stroke="#23645c" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-teal)"/>
+  <line x1="543" y1="130" x2="523" y2="130" stroke="#23645c" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-teal)"/>
 
-  <rect x="530" y="106" width="76" height="46" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
-  <text x="568" y="126" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">倒推伴随</text>
-  <text x="568" y="143" text-anchor="middle" font-size="10.2" fill="#1d5c53">e₁ᵀ · J</text>
+  <rect x="543" y="106" width="70" height="48" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="578" y="124" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">倒推伴随</text>
+  <g class="mj-math" transform="translate(562.659,145.421) scale(0.013)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msubsup"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="TeXAtom" transform="translate(499,363) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-29" xlink:href="#mjg-29"/></g></g><g data-mml-node="mn" transform="translate(499,-287.9) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g><g data-mml-node="mo" transform="translate(1321.4,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="mi" transform="translate(1821.6,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g></g></g></g>
 
-  <line x1="640" y1="129" x2="610" y2="129" stroke="#23645c" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-teal)"/>
+  <line x1="636" y1="130" x2="616" y2="130" stroke="#23645c" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-teal)"/>
 
-  <rect x="640" y="100" width="90" height="58" rx="7" fill="#ffffff" stroke="#a9cfc3" stroke-width="1.2"/>
-  <text x="685" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#1d5c53">标量损失 L</text>
-  <text x="685" y="135" text-anchor="middle" font-size="10.2" fill="#1d5c53">设种子 ȳ₁ = 1</text>
-  <text x="685" y="150" text-anchor="middle" font-size="9.8" fill="#6b6355">（仅有 k = 1 行）</text>
+  <rect x="636" y="96" width="96" height="68" rx="7" fill="#ffffff" stroke="#a9cfc3" stroke-width="1.2"/>
+  <text x="698" y="114" text-anchor="end" font-size="10.8" font-weight="700" fill="#1d5c53">标量损失</text>
+  <g class="mj-math" transform="translate(701,114) scale(0.012)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-30" xlink:href="#mjg-30"/></g></g></g></g>
+  <text x="676" y="135" text-anchor="end" font-size="10.2" fill="#1d5c53">设种子</text>
+  <g class="mj-math" transform="translate(679,135) scale(0.011)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mover"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mo" transform="translate(300.6,3) translate(-250 0)"><use href="#mjg-31" xlink:href="#mjg-31"/></g></g></g><g data-mml-node="mn" transform="translate(523,-150) scale(0.707)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g><g data-mml-node="mo" transform="translate(1204.3,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mn" transform="translate(2260.1,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g>
+  <text x="676" y="154" text-anchor="end" font-size="9.6" fill="#6b6355">（仅有</text>
+  <g class="mj-math" transform="translate(678,154) scale(0.01)"><g stroke="#6b6355" fill="#6b6355" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(798.8,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mn" transform="translate(1854.6,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g>
+  <text x="705" y="154" font-size="9.6" fill="#6b6355">行）</text>
 
   <!-- Jacobian Matrix Visual (Right: 1 highlighted row) -->
-  <text x="459" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="#5a5142">雅可比矩阵 J (k × n)</text>
-  <rect x="404" y="190" width="110" height="68" rx="4" fill="#ffffff" stroke="#c8baa4" stroke-width="1.2"/>
-  <rect x="406" y="192" width="106" height="17" rx="2" fill="#23645c"/>
-  <line x1="422" y1="209" x2="422" y2="258" stroke="#e8dfd2"/>
-  <line x1="440" y1="209" x2="440" y2="258" stroke="#e8dfd2"/>
-  <line x1="458" y1="209" x2="458" y2="258" stroke="#e8dfd2"/>
-  <line x1="476" y1="209" x2="476" y2="258" stroke="#e8dfd2"/>
-  <line x1="494" y1="209" x2="494" y2="258" stroke="#e8dfd2"/>
-  <line x1="404" y1="225" x2="514" y2="225" stroke="#e8dfd2"/>
-  <line x1="404" y1="242" x2="514" y2="242" stroke="#e8dfd2"/>
-  <text x="459" y="204" text-anchor="middle" font-size="9.3" font-weight="700" fill="#ffffff">1 行（全部 n 个）</text>
-  <text x="459" y="236" text-anchor="middle" font-size="9.6" fill="#9a9080">k=1 时仅此一行</text>
+  <text x="456" y="186" text-anchor="end" font-size="10.8" font-weight="600" fill="#5a5142">雅可比矩阵</text>
+  <g class="mj-math" transform="translate(459,186) scale(0.012)"><g stroke="#5a5142" fill="#5a5142" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mstyle" transform="translate(633,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(911,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g><g data-mml-node="mi" transform="translate(1300,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(2043.2,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3043.4,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(3643.4,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g></g></g></g>
+  <rect x="404" y="194" width="110" height="68" rx="4" fill="#ffffff" stroke="#c8baa4" stroke-width="1.2"/>
+  <rect x="406" y="196" width="106" height="17" rx="2" fill="#23645c"/>
+  <line x1="422" y1="213" x2="422" y2="262" stroke="#e8dfd2"/>
+  <line x1="440" y1="213" x2="440" y2="262" stroke="#e8dfd2"/>
+  <line x1="458" y1="213" x2="458" y2="262" stroke="#e8dfd2"/>
+  <line x1="476" y1="213" x2="476" y2="262" stroke="#e8dfd2"/>
+  <line x1="494" y1="213" x2="494" y2="262" stroke="#e8dfd2"/>
+  <line x1="404" y1="229" x2="514" y2="229" stroke="#e8dfd2"/>
+  <line x1="404" y1="246" x2="514" y2="246" stroke="#e8dfd2"/>
+  <text x="466" y="208" text-anchor="end" font-size="9.2" font-weight="700" fill="#ffffff">1 行（全部</text>
+  <g class="mj-math" transform="translate(469,208) scale(0.01)"><g stroke="#ffffff" fill="#ffffff" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="478" y="208" font-size="9.2" font-weight="700" fill="#ffffff">个）</text>
+  <g class="mj-math" transform="translate(421,241) scale(0.01)"><g stroke="#9a9080" fill="#9a9080" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(798.8,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mn" transform="translate(1854.6,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g>
+  <text x="448" y="241" font-size="9.6" fill="#9a9080">时仅此一行</text>
 
   <!-- Stats beside matrix -->
-  <text x="528" y="205" font-size="11.5" font-weight="700" fill="#1d5c53">求齐全部偏导只需 k 趟</text>
-  <text x="528" y="225" font-size="11" fill="#4a4337">总时间代价：O(k · C<tspan baseline-shift="sub" font-size="8.5">f</tspan>)</text>
-  <text x="528" y="245" font-size="10.6" fill="#6b6355">适用场景：输入极多、输出极少</text>
-  <text x="528" y="261" font-size="10.3" fill="#6b6355">（标量 Loss：k = 1，仅需 1 趟！）</text>
+  <text x="526" y="210" font-size="11.3" font-weight="700" fill="#1d5c53">求齐全部偏导只需</text>
+  <g class="mj-math" transform="translate(621,210) scale(0.013)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g>
+  <text x="631" y="210" font-size="11.3" font-weight="700" fill="#1d5c53">趟</text>
+  <text x="526" y="230" font-size="10.8" fill="#4a4337">总时间代价：</text>
+  <g class="mj-math" transform="translate(592,230) scale(0.013)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-24" xlink:href="#mjg-24"/></g><g data-mml-node="mo" transform="translate(763,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g><g data-mml-node="mi" transform="translate(1152,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(1895.2,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="msub" transform="translate(2395.4,0)"><g data-mml-node="mi"><use href="#mjg-25" xlink:href="#mjg-25"/></g><g data-mml-node="mi" transform="translate(748,-150) scale(0.707)"><use href="#mjg-1" xlink:href="#mjg-1"/></g></g><g data-mml-node="mo" transform="translate(3582.4,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g></g></g></g>
+  <text x="526" y="249" font-size="10.5" fill="#6b6355">适用场景：输入极多、输出极少</text>
+  <text x="526" y="267" font-size="10.2" fill="#6b6355">（标量 Loss：</text>
+  <g class="mj-math" transform="translate(593,267) scale(0.011)"><g stroke="#6b6355" fill="#6b6355" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(798.8,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mn" transform="translate(1854.6,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g></g></g></g>
+  <text x="621" y="267" font-size="10.2" fill="#6b6355">，仅需 1 趟！）</text>
 
   <!-- Verdict pill -->
-  <rect x="404" y="276" width="324" height="36" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
-  <text x="566" y="299" text-anchor="middle" font-size="11.4" font-weight="700" fill="#184d46">✓ 仅花常数倍前向时间 O(C<tspan baseline-shift="sub" font-size="8.5">f</tspan>)，一趟拿齐 10⁹ 个梯度！</text>
+  <rect x="402" y="284" width="328" height="36" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+  <text x="423" y="306" font-size="11.2" font-weight="700" fill="#184d46">✓ 仅花常数倍前向时间</text>
+  <g class="mj-math" transform="translate(544,306) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-24" xlink:href="#mjg-24"/></g><g data-mml-node="mo" transform="translate(763,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g><g data-mml-node="msub" transform="translate(1152,0)"><g data-mml-node="mi"><use href="#mjg-25" xlink:href="#mjg-25"/></g><g data-mml-node="mi" transform="translate(748,-150) scale(0.707)"><use href="#mjg-1" xlink:href="#mjg-1"/></g></g><g data-mml-node="mo" transform="translate(2338.9,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g></g></g></g>
+  <text x="580" y="306" font-size="11.2" font-weight="700" fill="#184d46">，一趟拿齐</text>
+  <g class="mj-math" transform="translate(640,306) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msup"><g data-mml-node="mn"><use href="#mjg-10" xlink:href="#mjg-10"/><use href="#mjg-16" xlink:href="#mjg-16" transform="translate(500,0)"/></g><g data-mml-node="mn" transform="translate(1033,393.1) scale(0.707)"><use href="#mjg-28" xlink:href="#mjg-28"/></g></g></g></g></g>
+  <text x="661" y="306" font-size="11.2" font-weight="700" fill="#184d46">个梯度！</text>
 
   <!-- Bottom summary bar -->
-  <rect x="18" y="338" width="724" height="40" rx="8" fill="#f7f2e7" stroke="#dfd4c2" stroke-width="1.1"/>
-  <text x="380" y="362" text-anchor="middle" font-size="11.8" font-weight="600" fill="#4a4337">选型铁律：看输入维数 n 和输出维数 k 谁更小 —— n &lt; k 选前向（每次 1 列）；k &lt; n 选反向（每次 1 行）</text>
+  <rect x="18" y="346" width="724" height="42" rx="8" fill="#f7f2e7" stroke="#dfd4c2" stroke-width="1.1"/>
+  <text x="98" y="371" font-size="11.6" font-weight="600" fill="#4a4337">选型铁律：看输入维数</text>
+  <g class="mj-math" transform="translate(218,371) scale(0.013)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="229" y="371" font-size="11.6" font-weight="600" fill="#4a4337">和输出维数</text>
+  <g class="mj-math" transform="translate(291,371) scale(0.013)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g>
+  <text x="301" y="371" font-size="11.6" font-weight="600" fill="#4a4337">谁更小 ——</text>
+  <g class="mj-math" transform="translate(366,371) scale(0.013)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(877.8,0)"><use href="#mjg-32" xlink:href="#mjg-32"/></g><g data-mml-node="mi" transform="translate(1933.6,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g>
+  <text x="400" y="371" font-size="11.6" font-weight="600" fill="#4a4337">选前向（每次 1 列）；</text>
+  <g class="mj-math" transform="translate(514,371) scale(0.013)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(798.8,0)"><use href="#mjg-32" xlink:href="#mjg-32"/></g><g data-mml-node="mi" transform="translate(1854.6,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="548" y="371" font-size="11.6" font-weight="600" fill="#4a4337">选反向（每次 1 行）</text>
 </svg>

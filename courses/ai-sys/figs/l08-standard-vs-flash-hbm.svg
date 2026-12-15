@@ -1,5 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 412" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 448" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
   <defs>
+    <path id="mjg-1" d="M308 24Q367 24 416 76T466 197Q466 260 414 284Q308 311 278 321T236 341Q176 383 176 462Q176 523 208 573T273 648Q302 673 343 688T407 704H418H425Q521 704 564 640Q565 640 577 653T603 682T623 704Q624 704 627 704T632 705Q645 705 645 698T617 577T585 459T569 456Q549 456 549 465Q549 471 550 475Q550 478 551 494T553 520Q553 554 544 579T526 616T501 641Q465 662 419 662Q362 662 313 616T263 510Q263 480 278 458T319 427Q323 425 389 408T456 390Q490 379 522 342T554 242Q554 216 546 186Q541 164 528 137T492 78T426 18T332 -20Q320 -22 298 -22Q199 -22 144 33L134 44L106 13Q83 -14 78 -18T65 -22Q52 -22 52 -14Q52 -11 110 221Q112 227 130 227H143Q149 221 149 216Q149 214 148 207T144 186T142 153Q144 114 160 87T203 47T255 29T308 24Z"/>
+    <path id="mjg-2" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-3" d="M399 -80Q399 -47 400 -30T402 -11V-7L387 -11Q341 -22 303 -22Q208 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435Q740 255 592 107Q529 47 461 16L444 8V3Q444 2 449 -24T470 -66T516 -82Q551 -82 583 -60T625 -3Q631 11 638 11Q647 11 649 2Q649 -6 639 -34T611 -100T557 -165T481 -194Q399 -194 399 -87V-80ZM636 468Q636 523 621 564T580 625T530 655T477 665Q429 665 379 640Q277 591 215 464T153 216Q153 110 207 59Q231 38 236 38V46Q236 86 269 120T347 155Q372 155 390 144T417 114T429 82T435 55L448 64Q512 108 557 185T619 334T636 468ZM314 18Q362 18 404 39L403 49Q399 104 366 115Q354 117 347 117Q344 117 341 117T337 118Q317 118 296 98T274 52Q274 18 314 18Z"/>
+    <path id="mjg-4" d="M285 628Q285 635 228 637Q205 637 198 638T191 647Q191 649 193 661Q199 681 203 682Q205 683 214 683H219Q260 681 355 681Q389 681 418 681T463 682T483 682Q500 682 500 674Q500 669 497 660Q496 658 496 654T495 648T493 644T490 641T486 639T479 638T470 637T456 637Q416 636 405 634T387 623L306 305Q307 305 490 449T678 597Q692 611 692 620Q692 635 667 637Q651 637 651 648Q651 650 654 662T659 677Q662 682 676 682Q680 682 711 681T791 680Q814 680 839 681T869 682Q889 682 889 672Q889 650 881 642Q878 637 862 637Q787 632 726 586Q710 576 656 534T556 455L509 418L518 396Q527 374 546 329T581 244Q656 67 661 61Q663 59 666 57Q680 47 717 46H738Q744 38 744 37T741 19Q737 6 731 0H720Q680 3 625 3Q503 3 488 0H478Q472 6 472 9T474 27Q478 40 480 43T491 46H494Q544 46 544 71Q544 75 517 141T485 216L427 354L359 301L291 248L268 155Q245 63 245 58Q245 51 253 49T303 46H334Q340 37 340 35Q340 19 333 5Q328 0 317 0Q314 0 280 1T180 2Q118 2 85 2T49 1Q31 1 31 11Q31 13 34 25Q38 41 42 43T65 46Q92 46 125 49Q139 52 144 61Q147 65 216 339T285 628Z"/>
+    <path id="mjg-5" d="M55 642T55 648T59 659T66 666T71 668H708Q723 660 723 648T708 628H409V15Q402 2 391 0Q387 0 384 1T379 3T375 6T373 9T371 13T369 16V628H71Q70 628 67 630T59 637Z"/>
+    <path id="mjg-6" d="M366 683Q367 683 438 688T511 694Q523 694 523 686Q523 679 450 384T375 83T374 68Q374 26 402 26Q411 27 422 35Q443 55 463 131Q469 151 473 152Q475 153 483 153H487H491Q506 153 506 145Q506 140 503 129Q490 79 473 48T445 8T417 -8Q409 -10 393 -10Q359 -10 336 5T306 36L300 51Q299 52 296 50Q294 48 292 46Q233 -10 172 -10Q117 -10 75 30T33 157Q33 205 53 255T101 341Q148 398 195 420T280 442Q336 442 364 400Q369 394 369 396Q370 400 396 505T424 616Q424 629 417 632T378 637H357Q351 643 351 645T353 664Q358 683 366 683ZM352 326Q329 405 277 405Q242 405 210 374T160 293Q131 214 119 129Q119 126 119 118T118 106Q118 61 136 44T179 26Q233 26 290 98L298 109L352 326Z"/>
+    <path id="mjg-7" d="M95 178Q89 178 81 186T72 200T103 230T169 280T207 309Q209 311 212 311H213Q219 311 227 294T281 177Q300 134 312 108L397 -77Q398 -77 501 136T707 565T814 786Q820 800 834 800Q841 800 846 794T853 782V776L620 293L385 -193Q381 -200 366 -200Q357 -200 354 -197Q352 -195 256 15L160 225L144 214Q129 202 113 190T95 178Z"/>
+    <path id="mjg-8" d="M287 628Q287 635 230 637Q206 637 199 638T192 648Q192 649 194 659Q200 679 203 681T397 683Q587 682 600 680Q664 669 707 631T751 530Q751 453 685 389Q616 321 507 303Q500 302 402 301H307L277 182Q247 66 247 59Q247 55 248 54T255 50T272 48T305 46H336Q342 37 342 35Q342 19 335 5Q330 0 319 0Q316 0 282 1T182 2Q120 2 87 2T51 1Q33 1 33 11Q33 13 36 25Q40 41 44 43T67 46Q94 46 127 49Q141 52 146 61Q149 65 218 339T287 628ZM645 554Q645 567 643 575T634 597T609 619T560 635Q553 636 480 637Q463 637 445 637T416 636T404 636Q391 635 386 627Q384 621 367 550T332 412T314 344Q314 342 395 342H407H430Q542 342 590 392Q617 419 631 471T645 554Z"/>
+    <path id="mjg-9" d="M295 316Q295 356 268 385T190 414Q154 414 128 401Q98 382 98 349Q97 344 98 336T114 312T157 287Q175 282 201 278T245 269T277 256Q294 248 310 236T342 195T359 133Q359 71 321 31T198 -10H190Q138 -10 94 26L86 19L77 10Q71 4 65 -1L54 -11H46H42Q39 -11 33 -5V74V132Q33 153 35 157T45 162H54Q66 162 70 158T75 146T82 119T101 77Q136 26 198 26Q295 26 295 104Q295 133 277 151Q257 175 194 187T111 210Q75 227 54 256T33 318Q33 357 50 384T93 424T143 442T187 447H198Q238 447 268 432L283 424L292 431Q302 440 314 448H322H326Q329 448 335 442V310L329 304H301Q295 310 295 316Z"/>
+    <path id="mjg-10" d="M28 214Q28 309 93 378T250 448Q340 448 405 380T471 215Q471 120 407 55T250 -10Q153 -10 91 57T28 214ZM250 30Q372 30 372 193V225V250Q372 272 371 288T364 326T348 362T317 390T268 410Q263 411 252 411Q222 411 195 399Q152 377 139 338T126 246V226Q126 130 145 91Q177 30 250 30Z"/>
+    <path id="mjg-11" d="M273 0Q255 3 146 3Q43 3 34 0H26V46H42Q70 46 91 49Q99 52 103 60Q104 62 104 224V385H33V431H104V497L105 564L107 574Q126 639 171 668T266 704Q267 704 275 704T289 705Q330 702 351 679T372 627Q372 604 358 590T321 576T284 590T270 627Q270 647 288 667H284Q280 668 273 668Q245 668 223 647T189 592Q183 572 182 497V431H293V385H185V225Q185 63 186 61T189 57T194 54T199 51T206 49T213 48T222 47T231 47T241 46T251 46H282V0H273Z"/>
+    <path id="mjg-12" d="M27 422Q80 426 109 478T141 600V615H181V431H316V385H181V241Q182 116 182 100T189 68Q203 29 238 29Q282 29 292 100Q293 108 293 146V181H333V146V134Q333 57 291 17Q264 -10 221 -10Q187 -10 162 2T124 33T105 68T98 100Q97 107 97 248V385H18V422H27Z"/>
+    <path id="mjg-13" d="M41 46H55Q94 46 102 60V68Q102 77 102 91T102 122T103 161T103 203Q103 234 103 269T102 328V351Q99 370 88 376T43 385H25V408Q25 431 27 431L37 432Q47 433 65 434T102 436Q119 437 138 438T167 441T178 442H181V402Q181 364 182 364T187 369T199 384T218 402T247 421T285 437Q305 442 336 442Q351 442 364 440T387 434T406 426T421 417T432 406T441 395T448 384T452 374T455 366L457 361L460 365Q463 369 466 373T475 384T488 397T503 410T523 422T546 432T572 439T603 442Q729 442 740 329Q741 322 741 190V104Q741 66 743 59T754 49Q775 46 803 46H819V0H811L788 1Q764 2 737 2T699 3Q596 3 587 0H579V46H595Q656 46 656 62Q657 64 657 200Q656 335 655 343Q649 371 635 385T611 402T585 404Q540 404 506 370Q479 343 472 315T464 232V168V108Q464 78 465 68T468 55T477 49Q498 46 526 46H542V0H534L510 1Q487 2 460 2T422 3Q319 3 310 0H302V46H318Q379 46 379 62Q380 64 380 200Q379 335 378 343Q372 371 358 385T334 402T308 404Q263 404 229 370Q202 343 195 315T187 232V168V108Q187 78 188 68T191 55T200 49Q221 46 249 46H265V0H257L234 1Q210 2 183 2T145 3Q42 3 33 0H25V46H41Z"/>
+    <path id="mjg-14" d="M137 305T115 305T78 320T63 359Q63 394 97 421T218 448Q291 448 336 416T396 340Q401 326 401 309T402 194V124Q402 76 407 58T428 40Q443 40 448 56T453 109V145H493V106Q492 66 490 59Q481 29 455 12T400 -6T353 12T329 54V58L327 55Q325 52 322 49T314 40T302 29T287 17T269 6T247 -2T221 -8T190 -11Q130 -11 82 20T34 107Q34 128 41 147T68 188T116 225T194 253T304 268H318V290Q318 324 312 340Q290 411 215 411Q197 411 181 410T156 406T148 403Q170 388 170 359Q170 334 154 320ZM126 106Q126 75 150 51T209 26Q247 26 276 49T315 109Q317 116 318 175Q318 233 317 233Q309 233 296 232T251 223T193 203T147 166T126 106Z"/>
+    <path id="mjg-15" d="M201 0Q189 3 102 3Q26 3 17 0H11V46H25Q48 47 67 52T96 61T121 78T139 96T160 122T180 150L226 210L168 288Q159 301 149 315T133 336T122 351T113 363T107 370T100 376T94 379T88 381T80 383Q74 383 44 385H16V431H23Q59 429 126 429Q219 429 229 431H237V385Q201 381 201 369Q201 367 211 353T239 315T268 274L272 270L297 304Q329 345 329 358Q329 364 327 369T322 376T317 380T310 384L307 385H302V431H309Q324 428 408 428Q487 428 493 431H499V385H492Q443 385 411 368Q394 360 377 341T312 257L296 236L358 151Q424 61 429 57T446 50Q464 46 499 46H516V0H510H502Q494 1 482 1T457 2T432 2T414 3Q403 3 377 3T327 1L304 0H295V46H298Q309 46 320 51T331 63Q331 65 291 120L250 175Q249 174 219 133T185 88Q181 83 181 74Q181 63 188 55T206 46Q208 46 208 23V0H201Z"/>
+    <path id="mjg-16" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-17" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-18" d="M740 435Q740 320 676 213T511 42T304 -22Q207 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435ZM637 476Q637 565 591 615T476 665Q396 665 322 605Q242 542 200 428T157 216Q157 126 200 73T314 19Q404 19 485 98T608 313Q637 408 637 476Z"/>
+    <path id="mjg-19" d="M52 648Q52 670 65 683H76Q118 680 181 680Q299 680 320 683H330Q336 677 336 674T334 656Q329 641 325 637H304Q282 635 274 635Q245 630 242 620Q242 618 271 369T301 118L374 235Q447 352 520 471T595 594Q599 601 599 609Q599 633 555 637Q537 637 537 648Q537 649 539 661Q542 675 545 679T558 683Q560 683 570 683T604 682T668 681Q737 681 755 683H762Q769 676 769 672Q769 655 760 640Q757 637 743 637Q730 636 719 635T698 630T682 623T670 615T660 608T652 599T645 592L452 282Q272 -9 266 -16Q263 -18 259 -21L241 -22H234Q216 -22 216 -15Q213 -9 177 305Q139 623 138 626Q133 637 76 637H59Q52 642 52 648Z"/>
+    <path id="mjg-20" d="M184 600Q184 624 203 642T247 661Q265 661 277 649T290 619Q290 596 270 577T226 557Q211 557 198 567T184 600ZM21 287Q21 295 30 318T54 369T98 420T158 442Q197 442 223 419T250 357Q250 340 236 301T196 196T154 83Q149 61 149 51Q149 26 166 26Q175 26 185 29T208 43T235 78T260 137Q263 149 265 151T282 153Q302 153 302 143Q302 135 293 112T268 61T223 11T161 -11Q129 -11 102 10T74 74Q74 91 79 106T122 220Q160 321 166 341T173 380Q173 404 156 404H154Q124 404 99 371T61 287Q60 286 59 284T58 281T56 279T53 278T49 278T41 278H27Q21 284 21 287Z"/>
+    <path id="mjg-21" d="M297 596Q297 627 318 644T361 661Q378 661 389 651T403 623Q403 595 384 576T340 557Q322 557 310 567T297 596ZM288 376Q288 405 262 405Q240 405 220 393T185 362T161 325T144 293L137 279Q135 278 121 278H107Q101 284 101 286T105 299Q126 348 164 391T252 441Q253 441 260 441T272 442Q296 441 316 432Q341 418 354 401T367 348V332L318 133Q267 -67 264 -75Q246 -125 194 -164T75 -204Q25 -204 7 -183T-12 -137Q-12 -110 7 -91T53 -71Q70 -71 82 -81T95 -112Q95 -148 63 -167Q69 -168 77 -168Q111 -168 139 -140T182 -74L193 -32Q204 11 219 72T251 197T278 308T289 365Q289 372 288 376Z"/>
+    <path id="mjg-22" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"/>
+    <path id="mjg-23" d="M56 237T56 250T70 270H835Q719 357 692 493Q692 494 692 496T691 499Q691 511 708 511H711Q720 511 723 510T729 506T732 497T735 481T743 456Q765 389 816 336T935 261Q944 258 944 250Q944 244 939 241T915 231T877 212Q836 186 806 152T761 85T740 35T732 4Q730 -6 727 -8T711 -11Q691 -11 691 0Q691 7 696 25Q728 151 835 230H70Q56 237 56 250Z"/>
+    <path id="mjg-24" d="M370 305T349 305T313 320T297 358Q297 381 312 396Q317 401 317 402T307 404Q281 408 258 408Q209 408 178 376Q131 329 131 219Q131 137 162 90Q203 29 272 29Q313 29 338 55T374 117Q376 125 379 127T395 129H409Q415 123 415 120Q415 116 411 104T395 71T366 33T318 2T249 -11Q163 -11 99 53T34 214Q34 318 99 383T250 448T370 421T404 357Q404 334 387 320Z"/>
+    <path id="mjg-25" d="M234 637Q231 637 226 637Q201 637 196 638T191 649Q191 676 202 682Q204 683 299 683Q376 683 387 683T401 677Q612 181 616 168L670 381Q723 592 723 606Q723 633 659 637Q635 637 635 648Q635 650 637 660Q641 676 643 679T653 683Q656 683 684 682T767 680Q817 680 843 681T873 682Q888 682 888 672Q888 650 880 642Q878 637 858 637Q787 633 769 597L620 7Q618 0 599 0Q585 0 582 2Q579 5 453 305L326 604L261 344Q196 88 196 79Q201 46 268 46H278Q284 41 284 38T282 19Q278 6 272 0H259Q228 2 151 2Q123 2 100 2T63 2T46 1Q31 1 31 10Q31 14 34 26T39 40Q41 46 62 46Q130 49 150 85Q154 91 221 362L289 634Q287 635 234 637Z"/>
+    <path id="mjg-26" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
     <marker id="a-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
     </marker>
@@ -11,90 +37,94 @@
     </marker>
   </defs>
 
-  <rect width="760" height="412" fill="#fffdf8"/>
+  <rect width="760" height="448" fill="#fffdf8"/>
 
   <!-- Title & Subtitle -->
   <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">标准注意力 vs FlashAttention：算术一次没少，为什么能快几倍？</text>
   <text x="380" y="45" text-anchor="middle" font-size="11.5" fill="#6b6355">以单头 N = 4096, d = 128（BF16）为例：输入 Q, K, V 各仅 1 MiB，但 N×N 中间矩阵 S 与 P 各高达 32 MiB！</text>
 
   <!-- TOP PANEL: Standard Attention -->
-  <rect x="20" y="58" width="720" height="160" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.3"/>
-  <text x="36" y="80" font-size="12.6" font-weight="700" fill="#9a422d">标准注意力（3 个分离内核）：把 32 MiB 的 N×N 大矩阵在慢速 HBM 间反复倒腾</text>
+  <rect x="20" y="58" width="720" height="174" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.3"/>
+  <text x="36" y="79" font-size="12.6" font-weight="700" fill="#9a422d">标准注意力（3 个分离内核）：把 32 MiB 的 N×N 大矩阵在慢速 HBM 间反复倒腾</text>
 
-  <!-- 3 Kernels -->
-  <rect x="42" y="92" width="196" height="36" rx="7" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
-  <text x="140" y="114.5" text-anchor="middle" font-size="12" font-weight="600" fill="#1f1d18">内核 1：S = QK^T / √d</text>
+  <!-- 3 Kernels (y=90..144, height 54) -->
+  <rect x="42" y="90" width="196" height="54" rx="8" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="140" y="104" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">内核 1</text>
+  <g class="mj-math" transform="translate(110.882,127.991) scale(0.012)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(922.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mstyle" transform="translate(1978.6,0)"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(220,676)"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="msup" transform="translate(791,0)"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="TeXAtom" transform="translate(974,363) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-5" xlink:href="#mjg-5"/></g></g></g></g><g data-mml-node="msqrt" transform="translate(716.1,-929.5)"><g transform="translate(853,0)"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g><g data-mml-node="mo" transform="translate(0,109.5)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><rect width="520" height="60" x="853" y="849.5"></rect></g><rect width="2565.1" height="60" x="120" y="220"></rect></g></g></g></g></g>
 
-  <rect x="282" y="92" width="196" height="36" rx="7" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
-  <text x="380" y="114.5" text-anchor="middle" font-size="12" font-weight="600" fill="#1f1d18">内核 2：P = softmax(S)</text>
+  <rect x="282" y="90" width="196" height="54" rx="8" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="380" y="104" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">内核 2</text>
+  <g class="mj-math" transform="translate(334.624,128.261) scale(0.013)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mo" transform="translate(1028.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(2084.6,0)"><use href="#mjg-9" xlink:href="#mjg-9"/><use href="#mjg-10" xlink:href="#mjg-10" transform="translate(394,0)"/><use href="#mjg-11" xlink:href="#mjg-11" transform="translate(894,0)"/><use href="#mjg-12" xlink:href="#mjg-12" transform="translate(1200,0)"/><use href="#mjg-13" xlink:href="#mjg-13" transform="translate(1589,0)"/><use href="#mjg-14" xlink:href="#mjg-14" transform="translate(2422,0)"/><use href="#mjg-15" xlink:href="#mjg-15" transform="translate(2922,0)"/></g><g data-mml-node="mo" transform="translate(5534.6,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="mi" transform="translate(5923.6,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(6568.6,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g></g></g></g>
 
-  <rect x="522" y="92" width="196" height="36" rx="7" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
-  <text x="620" y="114.5" text-anchor="middle" font-size="12" font-weight="600" fill="#1f1d18">内核 3：O = P · V</text>
+  <rect x="522" y="90" width="196" height="54" rx="8" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="620" y="104" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">内核 3</text>
+  <g class="mj-math" transform="translate(595.431,129.226) scale(0.014)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mo" transform="translate(1040.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(2096.6,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mi" transform="translate(2847.6,0)"><use href="#mjg-19" xlink:href="#mjg-19"/></g></g></g></g>
 
   <!-- HBM Strip Top -->
-  <rect x="36" y="176" width="688" height="29" rx="6" fill="#ebe3d5" stroke="#c8baa4" stroke-width="1"/>
-  <text x="380" y="194.5" text-anchor="middle" font-size="11.3" font-weight="600" fill="#5a5142">慢速全局显存 HBM（A100 约 2,039 GB/s）：仅 S 和 P 来回落盘就浪费 128 MiB/头，算术核心全程干等！</text>
+  <rect x="36" y="191" width="688" height="29" rx="6" fill="#ebe3d5" stroke="#c8baa4" stroke-width="1"/>
+  <text x="380" y="209.5" text-anchor="middle" font-size="11.3" font-weight="600" fill="#5a5142">慢速全局显存 HBM（A100 约 2,039 GB/s）：仅 S 和 P 来回落盘就浪费 128 MiB/头，算术核心全程干等！</text>
 
-  <!-- Arrows Top (y=128..176, 48px tall corridor) -->
-  <!-- K1 read Q,K -->
-  <line x1="62" y1="176" x2="62" y2="132" stroke="#6b6355" stroke-width="1.7" marker-end="url(#a-muted)"/>
-  <text x="70" y="158" text-anchor="start" font-size="10.5" fill="#5a5142">读 Q,K (2M)</text>
+  <!-- Arrows Top (y=144..191, 47px corridor) -->
+  <line x1="62" y1="191" x2="62" y2="148" stroke="#6b6355" stroke-width="1.7" marker-end="url(#a-muted)"/>
+  <text x="70" y="172" text-anchor="start" font-size="10.5" fill="#5a5142">读 Q,K (2M)</text>
 
-  <!-- K1 write S -->
-  <line x1="186" y1="128" x2="186" y2="172" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
-  <text x="194" y="158" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">写 S (32M!)</text>
+  <line x1="186" y1="144" x2="186" y2="187" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
+  <text x="194" y="172" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">写 S (32M!)</text>
 
-  <!-- K2 read S -->
-  <line x1="302" y1="176" x2="302" y2="132" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
-  <text x="310" y="158" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">读 S (32M!)</text>
+  <line x1="302" y1="191" x2="302" y2="148" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
+  <text x="310" y="172" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">读 S (32M!)</text>
 
-  <!-- K2 write P -->
-  <line x1="428" y1="128" x2="428" y2="172" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
-  <text x="436" y="158" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">写 P (32M!)</text>
+  <line x1="428" y1="144" x2="428" y2="187" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
+  <text x="436" y="172" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">写 P (32M!)</text>
 
-  <!-- K3 read P,V -->
-  <line x1="540" y1="176" x2="540" y2="132" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
-  <text x="548" y="158" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">读 P,V (33M!)</text>
+  <line x1="540" y1="191" x2="540" y2="148" stroke="#a8523c" stroke-width="2" marker-end="url(#a-red)"/>
+  <text x="548" y="172" text-anchor="start" font-size="10.5" font-weight="700" fill="#a8523c">读 P,V (33M!)</text>
 
-  <!-- K3 write O -->
-  <line x1="668" y1="128" x2="668" y2="172" stroke="#6b6355" stroke-width="1.7" marker-end="url(#a-muted)"/>
-  <text x="676" y="158" text-anchor="start" font-size="10.5" fill="#5a5142">写 O (1M)</text>
+  <line x1="668" y1="144" x2="668" y2="187" stroke="#6b6355" stroke-width="1.7" marker-end="url(#a-muted)"/>
+  <text x="676" y="172" text-anchor="start" font-size="10.5" fill="#5a5142">写 O (1M)</text>
 
   <!-- BOTTOM PANEL: FlashAttention -->
-  <rect x="20" y="232" width="720" height="166" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
-  <text x="36" y="254" font-size="12.6" font-weight="700" fill="#1d5c53">FlashAttention（单融合内核）：把小块 S_ij 与 P_ij 关在极速片上 SRAM，算完即焚，绝不落盘 HBM！</text>
+  <rect x="20" y="244" width="720" height="192" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="266" font-size="12.6" font-weight="700" fill="#1d5c53">FlashAttention（单融合内核）：把分块</text>
+  <g class="mj-math" transform="translate(265,265.268) scale(0.013)"><g stroke="#1d5c53" fill="#1d5c53" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="TeXAtom" transform="translate(646,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="mi" transform="translate(345,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g><g data-mml-node="mo" transform="translate(1231.3,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g><g data-mml-node="mstyle" transform="translate(1509.3,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(1842.9,0)"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="TeXAtom" transform="translate(675,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="mi" transform="translate(345,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g></g></g></g>
+  <text x="311" y="266" font-size="12.6" font-weight="700" fill="#1d5c53">关在极速片上 SRAM，算完即焚，绝不落盘 HBM！</text>
 
   <!-- On-Chip SRAM Box -->
-  <rect x="36" y="265" width="688" height="58" rx="9" fill="#dcebe6" stroke="#23645c" stroke-width="1.6"/>
-  <text x="50" y="280" font-size="10.2" font-weight="700" fill="#184d46">SM 片上高速 SRAM（A100 每 SM 高达 164 KiB）+ 寄存器内部循环：</text>
+  <rect x="36" y="277" width="688" height="72" rx="9" fill="#dcebe6" stroke="#23645c" stroke-width="1.6"/>
+  <text x="50" y="292.5" font-size="10.2" font-weight="700" fill="#184d46">SM 片上高速 SRAM（A100 每 SM 高达 164 KiB）+ 寄存器内部循环：</text>
 
   <!-- Step 1 -->
-  <rect x="50" y="286" width="182" height="29" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
-  <text x="141" y="304.5" text-anchor="middle" font-size="11" font-weight="600" fill="#184d46">① 载入小块 Q_i, K_j, V_j</text>
+  <rect x="50" y="299" width="182" height="42" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+  <text x="141" y="313.5" text-anchor="middle" font-size="10.4" font-weight="700" fill="#184d46">① 载入小块至片上</text>
+  <g class="mj-math" transform="translate(111.351,332.561) scale(0.013)"><g stroke="#23645c" fill="#23645c" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(824,-150) scale(0.707)"><use href="#mjg-20" xlink:href="#mjg-20"/></g></g><g data-mml-node="mo" transform="translate(1118,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g><g data-mml-node="mstyle" transform="translate(1396,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(1840.6,0)"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mi" transform="translate(882,-150) scale(0.707)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g><g data-mml-node="mo" transform="translate(3063.9,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g><g data-mml-node="mstyle" transform="translate(3341.9,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(3786.6,0)"><g data-mml-node="mi"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mi" transform="translate(616,-150) scale(0.707)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g></g></g>
 
-  <line x1="232" y1="300.5" x2="256" y2="300.5" stroke="#23645c" stroke-width="1.7" marker-end="url(#a-teal)"/>
+  <line x1="232" y1="320" x2="256" y2="320" stroke="#23645c" stroke-width="1.7" marker-end="url(#a-teal)"/>
 
   <!-- Step 2 -->
-  <rect x="262" y="286" width="218" height="29" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
-  <text x="371" y="304.5" text-anchor="middle" font-size="11" font-weight="600" fill="#184d46">② 片上算 S_ij 与在线 Softmax</text>
+  <rect x="262" y="299" width="218" height="42" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+  <text x="371" y="313.5" text-anchor="middle" font-size="10.4" font-weight="700" fill="#184d46">② 片上打分与在线 Softmax</text>
+  <g class="mj-math" transform="translate(342.231,332.567) scale(0.013)"><g stroke="#23645c" fill="#23645c" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="TeXAtom" transform="translate(646,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="mi" transform="translate(345,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g><g data-mml-node="mstyle" transform="translate(1231.3,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1787.1,0)"><use href="#mjg-23" xlink:href="#mjg-23"/></g><g data-mml-node="mstyle" transform="translate(2787.1,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(3342.8,0)"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="TeXAtom" transform="translate(675,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="mi" transform="translate(345,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g></g></g></g>
 
-  <line x1="480" y1="300.5" x2="504" y2="300.5" stroke="#23645c" stroke-width="1.7" marker-end="url(#a-teal)"/>
+  <line x1="480" y1="320" x2="504" y2="320" stroke="#23645c" stroke-width="1.7" marker-end="url(#a-teal)"/>
 
   <!-- Step 3 -->
-  <rect x="510" y="286" width="200" height="29" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
-  <text x="610" y="304.5" text-anchor="middle" font-size="11" font-weight="600" fill="#184d46">③ 寄存器累加 O_acc（弃 S, P）</text>
+  <rect x="510" y="299" width="200" height="42" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+  <text x="610" y="313.5" text-anchor="middle" font-size="10.4" font-weight="700" fill="#184d46">③ 寄存器累加（即焚 S, P）</text>
+  <g class="mj-math" transform="translate(598.28,333.503) scale(0.013)"><g stroke="#23645c" fill="#23645c" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="TeXAtom" transform="translate(796,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-14" xlink:href="#mjg-14"/><use href="#mjg-24" xlink:href="#mjg-24" transform="translate(500,0)"/><use href="#mjg-24" xlink:href="#mjg-24" transform="translate(944,0)"/></g></g></g></g></g></g></g>
 
   <!-- HBM Strip Bottom -->
-  <rect x="36" y="359" width="688" height="28" rx="6" fill="#ebe3d5" stroke="#c8baa4" stroke-width="1"/>
-  <text x="380" y="377" text-anchor="middle" font-size="11.3" font-weight="600" fill="#5a5142">全局显存 HBM：全程不落盘 N×N 矩阵（中间显存 O(N²) → O(N)），只存最终输出 O 与行标量 LSE</text>
+  <rect x="36" y="391" width="688" height="32" rx="6" fill="#ebe3d5" stroke="#c8baa4" stroke-width="1"/>
+  <text x="530" y="411" text-anchor="end" font-size="11.2" font-weight="600" fill="#5a5142">全局显存 HBM：全程不落盘 N×N 矩阵，只存输出 O 与行标量 LSE · 中间显存</text>
+  <g class="mj-math" transform="translate(538,411.181) scale(0.013)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mo" transform="translate(763,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="msup" transform="translate(1152,0)"><g data-mml-node="mi"><use href="#mjg-25" xlink:href="#mjg-25"/></g><g data-mml-node="mn" transform="translate(975.3,363) scale(0.707)"><use href="#mjg-26" xlink:href="#mjg-26"/></g></g><g data-mml-node="mo" transform="translate(2530.8,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="mo" transform="translate(3197.6,0)"><use href="#mjg-23" xlink:href="#mjg-23"/></g><g data-mml-node="mi" transform="translate(4475.4,0)"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mo" transform="translate(5238.4,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="mi" transform="translate(5627.4,0)"><use href="#mjg-25" xlink:href="#mjg-25"/></g><g data-mml-node="mo" transform="translate(6515.4,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g></g></g></g>
 
-  <!-- Bottom Corridor (y=323..359, 36px tall) -->
-  <line x1="94" y1="359" x2="94" y2="327" stroke="#23645c" stroke-width="1.9" marker-end="url(#a-teal)"/>
-  <text x="104" y="346" text-anchor="start" font-size="11" font-weight="600" fill="#1d5c53">分块流式读入 Q, K, V</text>
+  <!-- Bottom Corridor (y=349..391, 42px tall) -->
+  <line x1="94" y1="391" x2="94" y2="353" stroke="#23645c" stroke-width="1.9" marker-end="url(#a-teal)"/>
+  <text x="104" y="375" text-anchor="start" font-size="11" font-weight="600" fill="#1d5c53">分块流式读入 Q, K, V</text>
 
-  <rect x="268" y="331" width="214" height="21" rx="10.5" fill="#e2efe9" stroke="#23645c" stroke-width="1" stroke-dasharray="3 2"/>
-  <text x="375" y="345" text-anchor="middle" font-size="10.6" font-weight="700" fill="#184d46">S_ij, P_ij 零落盘 HBM！</text>
+  <rect x="262" y="359" width="226" height="23" rx="11.5" fill="#e2efe9" stroke="#23645c" stroke-width="1" stroke-dasharray="3 2"/>
+  <g class="mj-math" transform="translate(317.897,372.956) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="TeXAtom" transform="translate(646,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="mi" transform="translate(345,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g><g data-mml-node="mo" transform="translate(1231.3,0)"><use href="#mjg-22" xlink:href="#mjg-22"/></g><g data-mml-node="mstyle" transform="translate(1509.3,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(1842.9,0)"><g data-mml-node="mi"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="TeXAtom" transform="translate(675,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="mi" transform="translate(345,0)"><use href="#mjg-21" xlink:href="#mjg-21"/></g></g></g></g></g></g>
+  <text x="361" y="374.5" text-anchor="start" font-size="10.6" font-weight="700" fill="#184d46">零落盘 HBM！</text>
 
-  <line x1="538" y1="323" x2="538" y2="355" stroke="#23645c" stroke-width="1.9" marker-end="url(#a-teal)"/>
-  <text x="548" y="346" text-anchor="start" font-size="11" font-weight="600" fill="#1d5c53">末尾仅写 1 次 O + LSE</text>
+  <line x1="538" y1="349" x2="538" y2="387" stroke="#23645c" stroke-width="1.9" marker-end="url(#a-teal)"/>
+  <text x="548" y="375" text-anchor="start" font-size="11" font-weight="600" fill="#1d5c53">末尾仅写 1 次 O + LSE</text>
 </svg>

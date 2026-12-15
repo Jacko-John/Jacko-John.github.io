@@ -176,18 +176,31 @@
 
     <p>不过初学者马上会冒出一个尖锐疑问：<em>「等等！显存里只存了 512 维的 $c_t^{KV}$，但真正做注意力时不是得乘上投影矩阵 $k_t = W_K c_t^{KV}$ 和 $v_t = W_V c_t^{KV}$ 还原回 128 个头的宽向量吗？如果每吐 1 词都要把历史 $N$ 个潜向量展开成 $N \times 16{,}384$ 维，算力和中间显存不就又炸了吗？」</em></p>
 
-    <p>MLA 最精彩的一笔就在这里——利用最朴素的矩阵乘法结合律，做<strong>矩阵吸收（Matrix Absorption）</strong>（课件 p.30）：</p>
-    $$q^\top (W_K c_t^{KV}) = (W_K^\top q)^\top c_t^{KV}, \qquad \sum_t p_t (W_V c_t^{KV}) = W_V\!\left(\sum_t p_t c_t^{KV}\right)$$
+    <p>MLA 最精彩的一笔就在这里——利用最朴素的矩阵乘法结合律，做<strong>矩阵吸收（Matrix Absorption）</strong>（课件 p.30）。设当前正在生成的词位于位置 $t$，历史上第 $s$ 个词（$s = 1, \dots, N$）存在显存里的窄潜向量是 $c_s^{KV}$：</p>
+    $$q_t^\top (W_K c_s^{KV}) = \underbrace{(W_K^\top q_t)^\top}_{\text{只算 }1\text{ 次，与 }s\text{ 无关！}} c_s^{KV}, \qquad \sum_{s=1}^{N} p_s (W_V c_s^{KV}) = W_V\!\left(\sum_{s=1}^{N} p_s c_s^{KV}\right)$$
 
     <ul>
-      <li><strong>左侧吸收 $W_K$：</strong>不再去乘历史上 $N$ 个 $c_t^{KV}$，而是先把 $W_K^\top$ 乘到<strong>当前唯独 1 个词的查询 $q$</strong> 上得到 $q' = W_K^\top q$，然后拿 $q'$ 直接和 HBM 里 512 维的 $c_t^{KV}$ 做点积——所有查询头瞬间共享读取同一份潜缓存，<strong>在解码期自动变身为 MQA 形态！</strong></li>
-      <li><strong>右侧推迟 $W_V$：</strong>先在 512 维潜空间里用注意力权重算完加权和 $c_{\text{out}} = \sum_t p_t c_t^{KV}$（依然只有 1 条 512 维向量），最后走出注意力时再统一乘 1 次 $W_V$！</li>
-      <li><strong>为什么必须单留 64 维 RoPE 键 $k_t^R$？</strong>因为带旋转位置编码的得分形如 $q^\top \mathcal{R}_{t-s} (W_{KR} c_s)$，中间夹着随历史位置 $s$ 变化的旋转矩阵 $\mathcal{R}_{t-s}$，没法把 $W_{KR}$ 跨过旋转矩阵搬到 $q$ 那一侧合并！所以 MLA 索性把位置路径解耦出来，单独缓存一条共享的 64 维 $k_t^R$。</li>
+      <li><strong>左侧吸收 $W_K$：</strong>关键在于 $W_K$ 是固定权重，<strong>跟历史位置 $s$ 无关</strong>！因此不用去乘历史上 $N$ 个 $c_s^{KV}$，只需先把 $W_K^\top$ 乘到<strong>当前唯独 1 个词的查询 $q_t$</strong> 上算出 $q'_t = W_K^\top q_t$（只算 1 次！），再拿 $q'_t$ 直接和 HBM 里全部 $N$ 条 512 维的 $c_s^{KV}$ 做点积——所有查询头瞬间共享读取同一份潜缓存，<strong>在解码期自动变身为 MQA 形态！</strong></li>
+      <li><strong>右侧推迟 $W_V$：</strong>先在 512 维潜空间里用注意力权重算完加权和 $c_{\text{out}} = \sum_s p_s c_s^{KV}$（依然只有 1 条 512 维向量），最后走出注意力时再统一乘 1 次 $W_V$！</li>
     </ul>
+
+    <div class="intuition">
+      <span class="h">彻底讲透：为什么一旦加上 RoPE（旋转位置编码），矩阵吸收就卡死了？</span>
+      <p>如果直接给 $q_t$ 和 $k_s = W_K c_s^{KV}$ 套上旋转位置编码（分别乘上与位置相关的旋转矩阵 $\mathcal{R}_t$ 和 $\mathcal{R}_s$），点积就会变成：</p>
+      $$(\mathcal{R}_t q_t)^\top (\mathcal{R}_s W_K c_s^{KV}) = q_t^\top \underbrace{\mathcal{R}_t^\top \mathcal{R}_s}_{\mathcal{R}_{s-t}} W_K c_s^{KV}$$
+      <p>中间凭空多出来的旋转矩阵 $\mathcal{R}_{s-t}$ 像一堵墙把 $q_t^\top$ 和 $W_K$ 隔开了，导致<strong>两头都吸收不了</strong>：</p>
+      <ol>
+        <li><strong>跳不过去（矩阵乘法不满足交换律）：</strong>$\mathcal{R}_{s-t} W_K \ne W_K \mathcal{R}_{s-t}$，没法把 $W_K$ 换到左边去和 $q_t^\top$ 合并。</li>
+        <li><strong>一起并进去也没用（$\mathcal{R}_{s-t}$ 随每个历史词 $s$ 变化）：</strong>如果强行把 $q_t^\top \mathcal{R}_{s-t} W_K$ 当成新查询，因为里面带着历史位置下标 $s$——$s=1$ 是一个结果，$s=2$ 是另一个结果，$s=100{,}000$ 就有十万个不同的矩阵乘！你被迫对每个历史词重算一遍大矩阵乘，彻底失去了「只算 1 次、复用 $N$ 遍」的加速意义。</li>
+      </ol>
+      <p><strong>DeepSeek 的破局妙招——解耦位置编码（Decoupled RoPE）：</strong>把每个头的查询和键拆成前后拼接的两段：$q_t = [q_t^C;\; q_t^R]$，$k_s = [k_s^C;\; k_s^R]$。因为拼接向量的点积恰好等于两段点积之和：</p>
+      $$q_t^\top k_s = \underbrace{(q_t^C)^\top (W_K c_s^{KV})}_{\text{内容段：不加 RoPE，完美矩阵吸收}} \;+\; \underbrace{(\mathcal{R}_t q_t^R)^\top (\mathcal{R}_s k_s^R)}_{\text{位置段：加 RoPE，算好直接缓存}}$$
+      <p>于是<strong>占大头的 512 维内容潜向量 $c_s^{KV}$ 完全不加 RoPE</strong>，100% 享受矩阵吸收；而<strong>专门管位置的 64 维路径</strong>既然吸收不了，干脆在生成第 $s$ 个词时就把旋转好的 $\tilde k_s^R = \mathcal{R}_s k_s^R$ 直接算出来存进 KV Cache，并且让<strong>全体注意力头共享这同一条极窄的 64 维向量</strong>（仅多占 64 维），两全其美！</p>
+    </div>
 
     <figure>
       <img src="figs/l07-mla-absorption.svg" alt="MLA 朴素展开与矩阵吸收数据流及解耦 RoPE 原因对比图">
-      <figcaption><b>原理图解（对应课件 07 讲 p.29–30）：</b>上方若逐词展开 $W_K, W_V$ 会让历史 KV 瞬间膨胀 32 倍；下方通过矩阵吸收，把 $W_K$ 吸进当前单步 Query、把 $W_V$ 推迟到求和之后，全程直接消费 512 维窄缓存，唯独因旋转矩阵 $\mathcal{R}_{t-s}$ 阻挡单独留出 64 维 RoPE 键。</figcaption>
+      <figcaption><b>原理图解（对应课件 07 讲 p.29–30）：</b>上方若逐词展开 $W_K, W_V$ 会让历史 KV 瞬间膨胀 32 倍；下方通过矩阵吸收在 512 维潜空间直接完成内容注意力，并用「拼接点积拆分」将无法吸收的 RoPE 位置路径解耦为全体头共享的 64 维缓存键。</figcaption>
     </figure>
 
     <h3>3. DSA（DeepSeek Sparse Attention）：存全量，但只读 Top-$k$</h3>

@@ -1,138 +1,162 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 448" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
-  <rect width="760" height="448" fill="#fffdf8"/>
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 492" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M33 157Q33 258 109 349T280 441Q340 441 372 389Q373 390 377 395T388 406T404 418Q438 442 450 442Q454 442 457 439T460 434Q460 425 391 149Q320 -135 320 -139Q320 -147 365 -148H390Q396 -156 396 -157T393 -175Q389 -188 383 -194H370Q339 -192 262 -192Q234 -192 211 -192T174 -192T157 -193Q143 -193 143 -185Q143 -182 145 -170Q149 -154 152 -151T172 -148Q220 -148 230 -141Q238 -136 258 -53T279 32Q279 33 272 29Q224 -10 172 -10Q117 -10 75 30T33 157ZM352 326Q329 405 277 405Q242 405 210 374T160 293Q131 214 119 129Q119 126 119 118T118 106Q118 61 136 44T179 26Q233 26 290 98L298 109L352 326Z"/>
+    <path id="mjg-2" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-3" d="M121 647Q121 657 125 670T137 683Q138 683 209 688T282 694Q294 694 294 686Q294 679 244 477Q194 279 194 272Q213 282 223 291Q247 309 292 354T362 415Q402 442 438 442Q468 442 485 423T503 369Q503 344 496 327T477 302T456 291T438 288Q418 288 406 299T394 328Q394 353 410 369T442 390L458 393Q446 405 434 405H430Q398 402 367 380T294 316T228 255Q230 254 243 252T267 246T293 238T320 224T342 206T359 180T365 147Q365 130 360 106T354 66Q354 26 381 26Q429 26 459 145Q461 153 479 153H483Q499 153 499 144Q499 139 496 130Q455 -11 378 -11Q333 -11 305 15T277 90Q277 108 280 121T283 145Q283 167 269 183T234 206T200 217T182 220H180Q168 178 159 139T145 81T136 44T129 20T122 7T111 -2Q98 -11 83 -11Q66 -11 57 -1T48 16Q48 26 85 176T158 471L195 616Q196 629 188 632T149 637H144Q134 637 131 637T124 640T121 647Z"/>
+    <path id="mjg-4" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"/>
+    <path id="mjg-5" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-6" d="M42 313Q42 476 123 571T303 666Q372 666 402 630T432 550Q432 525 418 510T379 495Q356 495 341 509T326 548Q326 592 373 601Q351 623 311 626Q240 626 194 566Q147 500 147 364L148 360Q153 366 156 373Q197 433 263 433H267Q313 433 348 414Q372 400 396 374T435 317Q456 268 456 210V192Q456 169 451 149Q440 90 387 34T253 -22Q225 -22 199 -14T143 16T92 75T56 172T42 313ZM257 397Q227 397 205 380T171 335T154 278T148 216Q148 133 160 97T198 39Q222 21 251 21Q302 21 329 59Q342 77 347 104T352 209Q352 289 347 316T329 361Q302 397 257 397Z"/>
+    <path id="mjg-7" d="M289 629Q289 635 232 637Q208 637 201 638T194 648Q194 649 196 659Q197 662 198 666T199 671T201 676T203 679T207 681T212 683T220 683T232 684Q238 684 262 684T307 683Q386 683 398 683T414 678Q415 674 451 396L487 117L510 154Q534 190 574 254T662 394Q837 673 839 675Q840 676 842 678T846 681L852 683H948Q965 683 988 683T1017 684Q1051 684 1051 673Q1051 668 1048 656T1045 643Q1041 637 1008 637Q968 636 957 634T939 623Q936 618 867 340T797 59Q797 55 798 54T805 50T822 48T855 46H886Q892 37 892 35Q892 19 885 5Q880 0 869 0Q864 0 828 1T736 2Q675 2 644 2T609 1Q592 1 592 11Q592 13 594 25Q598 41 602 43T625 46Q652 46 685 49Q699 52 704 61Q706 65 742 207T813 490T848 631L654 322Q458 10 453 5Q451 4 449 3Q444 0 433 0Q418 0 415 7Q413 11 374 317L335 624L267 354Q200 88 200 79Q206 46 272 46H282Q288 41 289 37T286 19Q282 3 278 1Q274 0 267 0Q265 0 255 0T221 1T157 2Q127 2 95 1T58 0Q43 0 39 2T35 11Q35 13 38 25T43 40Q45 46 65 46Q135 46 154 86Q158 92 223 354T289 629Z"/>
+    <path id="mjg-8" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"/>
+    <path id="mjg-9" d="M740 435Q740 320 676 213T511 42T304 -22Q207 -22 138 35T51 201Q50 209 50 244Q50 346 98 438T227 601Q351 704 476 704Q514 704 524 703Q621 689 680 617T740 435ZM637 476Q637 565 591 615T476 665Q396 665 322 605Q242 542 200 428T157 216Q157 126 200 73T314 19Q404 19 485 98T608 313Q637 408 637 476Z"/>
+    <path id="mjg-10" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-11" d="M127 463Q100 463 85 480T69 524Q69 579 117 622T233 665Q268 665 277 664Q351 652 390 611T430 522Q430 470 396 421T302 350L299 348Q299 347 308 345T337 336T375 315Q457 262 457 175Q457 96 395 37T238 -22Q158 -22 100 21T42 130Q42 158 60 175T105 193Q133 193 151 175T169 130Q169 119 166 110T159 94T148 82T136 74T126 70T118 67L114 66Q165 21 238 21Q293 21 321 74Q338 107 338 175V195Q338 290 274 322Q259 328 213 329L171 330L168 332Q166 335 166 348Q166 366 174 366Q202 366 232 371Q266 376 294 413T322 525V533Q322 590 287 612Q265 626 240 626Q208 626 181 615T143 592T132 580H135Q138 579 143 578T153 573T165 566T175 555T183 540T186 520Q186 498 172 481T127 463Z"/>
+    <path id="mjg-12" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-13" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"/>
+    <path id="mjg-14" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
+    <path id="mjg-15" d="M50 252Q50 367 117 473T286 641T490 704Q580 704 633 653Q642 643 648 636T656 626L657 623Q660 623 684 649Q691 655 699 663T715 679T725 690L740 705H746Q760 705 760 698Q760 694 728 561Q692 422 692 421Q690 416 687 415T669 413H653Q647 419 647 422Q647 423 648 429T650 449T651 481Q651 552 619 605T510 659Q492 659 471 656T418 643T357 615T294 567T236 496T189 394T158 260Q156 242 156 221Q156 173 170 136T206 79T256 45T308 28T353 24Q407 24 452 47T514 106Q517 114 529 161T541 214Q541 222 528 224T468 227H431Q425 233 425 235T427 254Q431 267 437 273H454Q494 271 594 271Q634 271 659 271T695 272T707 272Q721 272 721 263Q721 261 719 249Q714 230 709 228Q706 227 694 227Q674 227 653 224Q646 221 643 215T629 164Q620 131 614 108Q589 6 586 3Q584 1 581 1Q571 1 553 21T530 52Q530 53 528 52T522 47Q448 -22 322 -22Q201 -22 126 55T50 252Z"/>
+    <path id="mjg-16" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"/>
+    <path id="mjg-17" d="M78 60Q78 84 95 102T138 120Q162 120 180 104T199 61Q199 36 182 18T139 0T96 17T78 60Z"/>
+    <path id="mjg-18" d="M164 157Q164 133 148 117T109 101H102Q148 22 224 22Q294 22 326 82Q345 115 345 210Q345 313 318 349Q292 382 260 382H254Q176 382 136 314Q132 307 129 306T114 304Q97 304 95 310Q93 314 93 485V614Q93 664 98 664Q100 666 102 666Q103 666 123 658T178 642T253 634Q324 634 389 662Q397 666 402 666Q410 666 410 648V635Q328 538 205 538Q174 538 149 544L139 546V374Q158 388 169 396T205 412T256 420Q337 420 393 355T449 201Q449 109 385 44T229 -22Q148 -22 99 32T50 154Q50 178 61 192T84 210T107 214Q132 214 148 197T164 157Z"/>
+    <path id="mjg-19" d="M287 628Q287 635 230 637Q206 637 199 638T192 648Q192 649 194 659Q200 679 203 681T397 683Q587 682 600 680Q664 669 707 631T751 530Q751 453 685 389Q616 321 507 303Q500 302 402 301H307L277 182Q247 66 247 59Q247 55 248 54T255 50T272 48T305 46H336Q342 37 342 35Q342 19 335 5Q330 0 319 0Q316 0 282 1T182 2Q120 2 87 2T51 1Q33 1 33 11Q33 13 36 25Q40 41 44 43T67 46Q94 46 127 49Q141 52 146 61Q149 65 218 339T287 628ZM645 554Q645 567 643 575T634 597T609 619T560 635Q553 636 480 637Q463 637 445 637T416 636T404 636Q391 635 386 627Q384 621 367 550T332 412T314 344Q314 342 395 342H407H430Q542 342 590 392Q617 419 631 471T645 554Z"/>
+  </defs>
+  <rect width="760" height="492" fill="#fffdf8"/>
 
   <!-- Title -->
   <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">DDP 与 ZeRO-1 / 2 / 3 对比：4 张卡如何把 16M 显存逐级瘦身？</text>
-  <text x="380" y="44" text-anchor="middle" font-size="11.5" fill="#6b6355">以 M 参数混合精度 Adam（总状态 16M 字节）跑在 k = 4 张卡为例；记通信比例系数 q = (k−1)/k</text>
+  <text x="562" y="46" text-anchor="end" font-size="11.4" fill="#6b6355">以 M 参数混合精度 Adam（总状态 16M 字节）跑在 k = 4 张卡为例；记通信比例系数</text>
+  <g class="mj-math" transform="translate(569,47.877) scale(0.012)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(737.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mstyle" transform="translate(1793.6,0)"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(220,676)"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(743.2,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mn" transform="translate(1743.4,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g></g><g data-mml-node="mi" transform="translate(1081.2,-686)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><rect width="2443.4" height="60" x="120" y="220"></rect></g></g></g></g></g>
 
   <!-- Legend -->
   <g font-size="11" fill="#4a4337">
-    <rect x="44"  y="56" width="14" height="12" rx="3" fill="#23645c"/>
-    <text x="64"  y="66">BF16 参数 P（2M）</text>
+    <rect x="44"  y="65" width="14" height="12" rx="3" fill="#23645c"/>
+    <text x="64"  y="75">BF16 参数 P（2M）</text>
 
-    <rect x="192" y="56" width="14" height="12" rx="3" fill="#2f5064"/>
-    <text x="212" y="66">BF16 梯度 G（2M）</text>
+    <rect x="192" y="65" width="14" height="12" rx="3" fill="#2f5064"/>
+    <text x="212" y="75">BF16 梯度 G（2M）</text>
 
-    <rect x="342" y="56" width="14" height="12" rx="3" fill="#c49234"/>
-    <text x="362" y="66">FP32 优化器状态 O（12M，占 75%！）</text>
+    <rect x="342" y="65" width="14" height="12" rx="3" fill="#c49234"/>
+    <text x="362" y="75">FP32 优化器状态 O（12M，占 75%！）</text>
 
-    <rect x="576" y="56" width="14" height="12" rx="3" fill="#f6f2ea" stroke="#bfb29c" stroke-dasharray="3 2"/>
-    <text x="596" y="66">已切给其他卡（本卡免存）</text>
+    <rect x="576" y="65" width="14" height="12" rx="3" fill="#f6f2ea" stroke="#bfb29c" stroke-dasharray="3 2"/>
+    <text x="596" y="75">已切给其他卡（本卡免存）</text>
   </g>
 
   <!-- Column headers -->
   <g font-size="10.8" font-weight="700" fill="#6b6355">
-    <text x="34"  y="90">并行策略</text>
-    <text x="142" y="90">单张卡常驻显存条（按 k = 4 等比例绘制，满条 = 16M）</text>
-    <text x="484" y="90">单卡常驻公式</text>
-    <text x="614" y="90">每步单卡通信量</text>
+    <text x="34"  y="97">并行策略</text>
+    <text x="142" y="97">单张卡常驻显存条（按 k = 4 等比例绘制，满条 = 16M）</text>
+    <text x="484" y="97">单卡常驻公式</text>
+    <text x="614" y="97">每步单卡通信量</text>
   </g>
-  <line x1="20" y1="96" x2="740" y2="96" stroke="#e2d8c9" stroke-width="1.2"/>
-
-  <!-- Scale helper: bar x=142..462 (width = 320px => 20px per 1M!) -->
+  <line x1="20" y1="103" x2="740" y2="103" stroke="#e2d8c9" stroke-width="1.2"/>
 
   <!-- ==================== ROW 1: DDP ==================== -->
-  <rect x="20" y="104" width="720" height="74" rx="10" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.2"/>
-  <text x="34" y="135" font-size="13.5" font-weight="700" fill="#9a422d">DDP</text>
-  <text x="34" y="153" font-size="10.5" fill="#7d5c50">全部状态全复制</text>
+  <rect x="20" y="111" width="720" height="82" rx="10" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.2"/>
+  <text x="34" y="145" font-size="13.5" font-weight="700" fill="#9a422d">DDP</text>
+  <text x="34" y="163" font-size="10.5" fill="#7d5c50">全部状态全复制</text>
 
   <!-- Bar: P 2M (40px) + G 2M (40px) + O 12M (240px) = 320px -->
-  <rect x="142" y="128" width="40"  height="28" rx="4" fill="#23645c"/>
-  <text x="162" y="146" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
+  <rect x="142" y="138" width="40"  height="30" rx="4" fill="#23645c"/>
+  <text x="162" y="157" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
 
-  <rect x="183" y="128" width="40"  height="28" rx="4" fill="#2f5064"/>
-  <text x="203" y="146" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">G 2M</text>
+  <rect x="183" y="138" width="40"  height="30" rx="4" fill="#2f5064"/>
+  <text x="203" y="157" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">G 2M</text>
 
-  <rect x="224" y="128" width="238" height="28" rx="4" fill="#c49234"/>
-  <text x="343" y="146" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">优化器 O（主权重 4M + m 4M + v 4M = 12M）</text>
+  <rect x="224" y="138" width="238" height="30" rx="4" fill="#c49234"/>
+  <text x="343" y="157" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">优化器 O（主权重 4M + m 4M + v 4M = 12M）</text>
 
-  <text x="302" y="121" text-anchor="middle" font-size="10" fill="#9a422d">每张卡都在重复存同一套 16M（极度冗余）</text>
+  <text x="302" y="130" text-anchor="middle" font-size="10" fill="#9a422d">每张卡都在重复存同一套 16M（极度冗余）</text>
 
-  <text x="484" y="137" font-size="13" font-weight="700" fill="#1f1d18">16M</text>
-  <text x="484" y="155" font-size="10.5" fill="#6b6355">k=4 时：16.0M</text>
+  <g class="mj-math" transform="translate(484,148.85) scale(0.015)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-6" xlink:href="#mjg-6" transform="translate(500,0)"/></g><g data-mml-node="mi" transform="translate(1000,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g></g></g>
+  <text x="484" y="170" font-size="10.5" fill="#6b6355">k=4 时：16.0M</text>
 
-  <rect x="612" y="119" width="114" height="24" rx="12" fill="#f1ece3" stroke="#d5c8b4"/>
-  <text x="669" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="#4a4337">4qM（1.0×）</text>
-  <text x="669" y="158" text-anchor="middle" font-size="10" fill="#6b6355">All-Reduce 梯度</text>
+  <rect x="612" y="128" width="114" height="26" rx="13" fill="#f1ece3" stroke="#d5c8b4"/>
+  <g class="mj-math" transform="translate(636.518,143.977) scale(0.012)"><g stroke="#4a4337" fill="#4a4337" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g></g></g>
+  <text x="659" y="145" text-anchor="start" font-size="10.6" font-weight="700" fill="#4a4337">（1.0×）</text>
+  <text x="669" y="171" text-anchor="middle" font-size="10" fill="#6b6355">All-Reduce 梯度</text>
 
   <!-- ==================== ROW 2: ZeRO-1 ==================== -->
-  <rect x="20" y="186" width="720" height="74" rx="10" fill="#fbfaf6" stroke="#e2d8c9" stroke-width="1.2"/>
-  <text x="34" y="217" font-size="13.5" font-weight="700" fill="#2f5064">ZeRO-1</text>
-  <text x="34" y="235" font-size="10.5" fill="#5a6570">切开优化器 O</text>
+  <rect x="20" y="201" width="720" height="82" rx="10" fill="#fbfaf6" stroke="#e2d8c9" stroke-width="1.2"/>
+  <text x="34" y="235" font-size="13.5" font-weight="700" fill="#2f5064">ZeRO-1</text>
+  <text x="34" y="253" font-size="10.5" fill="#5a6570">切开优化器 O</text>
 
-  <!-- Bar: P 2M (40) + G 2M (40) + O/4 3M (60) = 140px; saved 180px -->
-  <rect x="142" y="210" width="40"  height="28" rx="4" fill="#23645c"/>
-  <text x="162" y="228" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
+  <rect x="142" y="227" width="40"  height="30" rx="4" fill="#23645c"/>
+  <text x="162" y="246" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
 
-  <rect x="183" y="210" width="40"  height="28" rx="4" fill="#2f5064"/>
-  <text x="203" y="228" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">G 2M</text>
+  <rect x="183" y="227" width="40"  height="30" rx="4" fill="#2f5064"/>
+  <text x="203" y="246" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">G 2M</text>
 
-  <rect x="224" y="210" width="60"  height="28" rx="4" fill="#c49234"/>
-  <text x="254" y="228" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">O/4 (3M)</text>
+  <rect x="224" y="227" width="60"  height="30" rx="4" fill="#c49234"/>
+  <g class="mj-math" transform="translate(233.978,245.15) scale(0.012)"><g stroke="#ffffff" fill="#ffffff" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mi" transform="translate(220,394) scale(0.707)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(313,-345) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><rect width="739.5" height="60" x="120" y="220"></rect></g><g data-mml-node="mstyle" transform="translate(979.5,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1146.5,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mn" transform="translate(1535.5,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mi" transform="translate(2035.5,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(3086.5,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g></g></g></g>
 
-  <rect x="288" y="210" width="174" height="28" rx="4" fill="#f6f2ea" stroke="#c8baa4" stroke-dasharray="4 3"/>
-  <text x="375" y="228" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d5c53">省下 9M（−56%）</text>
+  <rect x="288" y="227" width="174" height="30" rx="4" fill="#f6f2ea" stroke="#c8baa4" stroke-dasharray="4 3"/>
+  <text x="375" y="246" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d5c53">省下 9M（−56%）</text>
 
-  <text x="484" y="219" font-size="12.5" font-weight="700" fill="#1f1d18">4M + 12M/k</text>
-  <text x="484" y="237" font-size="10.5" fill="#6b6355">k=4 时：7.0M</text>
+  <g class="mj-math" transform="translate(484,239.245) scale(0.013)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(1773.2,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mstyle" transform="translate(2773.4,0)"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(220,676)"><g data-mml-node="mn"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-14" xlink:href="#mjg-14" transform="translate(500,0)"/></g><g data-mml-node="mi" transform="translate(1000,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g><g data-mml-node="mi" transform="translate(985,-686)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><rect width="2251" height="60" x="120" y="220"></rect></g></g></g></g></g>
+  <text x="484" y="266" font-size="10.5" fill="#6b6355">k=4 时：7.0M</text>
 
-  <rect x="612" y="201" width="114" height="24" rx="12" fill="#dcebe6" stroke="#23645c"/>
-  <text x="669" y="217" text-anchor="middle" font-size="11" font-weight="700" fill="#184d46">4qM（不增 ✓）</text>
-  <text x="669" y="240" text-anchor="middle" font-size="10" fill="#1d5c53">RS 梯度 + AG 参数</text>
+  <rect x="612" y="218" width="114" height="26" rx="13" fill="#dcebe6" stroke="#23645c"/>
+  <g class="mj-math" transform="translate(633.518,233.977) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g></g></g>
+  <text x="656" y="235" text-anchor="start" font-size="10.6" font-weight="700" fill="#184d46">（不增 ✓）</text>
+  <text x="669" y="261" text-anchor="middle" font-size="10" fill="#1d5c53">RS 梯度 + AG 参数</text>
 
   <!-- ==================== ROW 3: ZeRO-2 ==================== -->
-  <rect x="20" y="268" width="720" height="74" rx="10" fill="#fbfaf6" stroke="#e2d8c9" stroke-width="1.2"/>
-  <text x="34" y="299" font-size="13.5" font-weight="700" fill="#23645c">ZeRO-2</text>
-  <text x="34" y="317" font-size="10.5" fill="#4f6c66">再切开梯度 G</text>
+  <rect x="20" y="291" width="720" height="82" rx="10" fill="#fbfaf6" stroke="#e2d8c9" stroke-width="1.2"/>
+  <text x="34" y="325" font-size="13.5" font-weight="700" fill="#23645c">ZeRO-2</text>
+  <text x="34" y="343" font-size="10.5" fill="#4f6c66">再切开梯度 G</text>
 
-  <!-- Bar: P 2M (40) + G/4 0.5M (12px visible) + O/4 3M (60) = 112px; saved 208px -->
-  <rect x="142" y="292" width="40"  height="28" rx="4" fill="#23645c"/>
-  <text x="162" y="310" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
+  <rect x="142" y="322" width="40"  height="30" rx="4" fill="#23645c"/>
+  <text x="162" y="341" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
 
-  <rect x="183" y="292" width="12"  height="28" rx="3" fill="#2f5064"/>
-  <line x1="189" y1="292" x2="189" y2="283" stroke="#2f5064" stroke-width="1.2"/>
-  <text x="196" y="281" text-anchor="middle" font-size="9.8" font-weight="700" fill="#2f5064">G/4 (0.5M)</text>
+  <rect x="183" y="322" width="12"  height="30" rx="3" fill="#2f5064"/>
+  <line x1="189" y1="322" x2="189" y2="314" stroke="#2f5064" stroke-width="1.2"/>
+  <g class="mj-math" transform="translate(173.866,307.095) scale(0.011)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mi" transform="translate(220,394) scale(0.707)"><use href="#mjg-15" xlink:href="#mjg-15"/></g><g data-mml-node="mn" transform="translate(321.1,-345) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><rect width="755.8" height="60" x="120" y="220"></rect></g><g data-mml-node="mstyle" transform="translate(995.8,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1162.8,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mn" transform="translate(1551.8,0)"><use href="#mjg-16" xlink:href="#mjg-16"/><use href="#mjg-17" xlink:href="#mjg-17" transform="translate(500,0)"/><use href="#mjg-18" xlink:href="#mjg-18" transform="translate(778,0)"/></g><g data-mml-node="mi" transform="translate(2829.8,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(3880.8,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g></g></g></g>
 
-  <rect x="196" y="292" width="60"  height="28" rx="4" fill="#c49234"/>
-  <text x="226" y="310" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">O/4 (3M)</text>
+  <rect x="196" y="322" width="60"  height="30" rx="4" fill="#c49234"/>
+  <g class="mj-math" transform="translate(205.978,340.15) scale(0.012)"><g stroke="#ffffff" fill="#ffffff" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mi" transform="translate(220,394) scale(0.707)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(313,-345) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><rect width="739.5" height="60" x="120" y="220"></rect></g><g data-mml-node="mstyle" transform="translate(979.5,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1146.5,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mn" transform="translate(1535.5,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mi" transform="translate(2035.5,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(3086.5,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g></g></g></g>
 
-  <rect x="260" y="292" width="202" height="28" rx="4" fill="#f6f2ea" stroke="#c8baa4" stroke-dasharray="4 3"/>
-  <text x="361" y="310" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d5c53">省下 10.5M（−66%）</text>
+  <rect x="260" y="322" width="202" height="30" rx="4" fill="#f6f2ea" stroke="#c8baa4" stroke-dasharray="4 3"/>
+  <text x="361" y="341" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d5c53">省下 10.5M（−66%）</text>
 
-  <text x="484" y="301" font-size="12.5" font-weight="700" fill="#1f1d18">2M + 14M/k</text>
-  <text x="484" y="319" font-size="10.5" fill="#6b6355">k=4 时：5.5M</text>
+  <g class="mj-math" transform="translate(484,329.245) scale(0.013)"><g stroke="#1f1d18" fill="#1f1d18" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(1773.2,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mstyle" transform="translate(2773.4,0)"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(220,676)"><g data-mml-node="mn"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-8" xlink:href="#mjg-8" transform="translate(500,0)"/></g><g data-mml-node="mi" transform="translate(1000,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g><g data-mml-node="mi" transform="translate(985,-686)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><rect width="2251" height="60" x="120" y="220"></rect></g></g></g></g></g>
+  <text x="484" y="356" font-size="10.5" fill="#6b6355">k=4 时：5.5M</text>
 
-  <rect x="612" y="283" width="114" height="24" rx="12" fill="#dcebe6" stroke="#23645c"/>
-  <text x="669" y="299" text-anchor="middle" font-size="11" font-weight="700" fill="#184d46">4qM（不增 ✓）</text>
-  <text x="669" y="322" text-anchor="middle" font-size="10" fill="#1d5c53">边算反向边 RS 释放</text>
+  <rect x="612" y="308" width="114" height="26" rx="13" fill="#dcebe6" stroke="#23645c"/>
+  <g class="mj-math" transform="translate(633.518,323.977) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g></g></g>
+  <text x="656" y="325" text-anchor="start" font-size="10.6" font-weight="700" fill="#184d46">（不增 ✓）</text>
+  <text x="669" y="351" text-anchor="middle" font-size="10" fill="#1d5c53">边算反向边 RS 释放</text>
 
   <!-- ==================== ROW 4: ZeRO-3 / FSDP ==================== -->
-  <rect x="20" y="350" width="720" height="84" rx="10" fill="#f2f8f6" stroke="#23645c" stroke-width="1.4"/>
-  <text x="34" y="382" font-size="13.5" font-weight="700" fill="#184d46">ZeRO-3</text>
-  <text x="34" y="399" font-size="10.5" font-weight="600" fill="#1d5c53">PyTorch FSDP</text>
-  <text x="34" y="415" font-size="10" fill="#4f6c66">参数 P 也全切开</text>
+  <rect x="20" y="381" width="720" height="98" rx="10" fill="#f2f8f6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="34" y="414" font-size="13.5" font-weight="700" fill="#184d46">ZeRO-3</text>
+  <text x="34" y="431" font-size="10.5" font-weight="600" fill="#1d5c53">PyTorch FSDP</text>
+  <text x="34" y="447" font-size="10" fill="#4f6c66">参数 P 也全切开</text>
 
-  <!-- Bar: P/4 (12) + G/4 (12) + O/4 (60) = 84px -->
-  <rect x="142" y="378" width="12"  height="28" rx="3" fill="#23645c"/>
-  <line x1="148" y1="378" x2="148" y2="369" stroke="#23645c" stroke-width="1.2"/>
-  <text x="148" y="366" text-anchor="middle" font-size="9.6" font-weight="700" fill="#184d46">P/4</text>
+  <rect x="142" y="416" width="12"  height="30" rx="3" fill="#23645c"/>
+  <line x1="148" y1="416" x2="148" y2="408" stroke="#23645c" stroke-width="1.2"/>
+  <g class="mj-math" transform="translate(142.459,400.036) scale(0.011)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mi" transform="translate(220,394) scale(0.707)"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mn" transform="translate(308.7,-345) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><rect width="731" height="60" x="120" y="220"></rect></g></g></g></g>
 
-  <rect x="155" y="378" width="12"  height="28" rx="3" fill="#2f5064"/>
-  <line x1="161" y1="378" x2="177" y2="369" stroke="#2f5064" stroke-width="1.2"/>
-  <text x="184" y="366" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2f5064">G/4</text>
+  <rect x="155" y="416" width="12"  height="30" rx="3" fill="#2f5064"/>
+  <line x1="161" y1="416" x2="177" y2="408" stroke="#2f5064" stroke-width="1.2"/>
+  <g class="mj-math" transform="translate(176.317,400.124) scale(0.011)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mi" transform="translate(220,394) scale(0.707)"><use href="#mjg-15" xlink:href="#mjg-15"/></g><g data-mml-node="mn" transform="translate(321.1,-345) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><rect width="755.8" height="60" x="120" y="220"></rect></g></g></g></g>
 
-  <rect x="168" y="378" width="60"  height="28" rx="4" fill="#c49234"/>
-  <text x="198" y="396" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">O/4 (3M)</text>
+  <rect x="168" y="416" width="60"  height="30" rx="4" fill="#c49234"/>
+  <g class="mj-math" transform="translate(177.978,434.15) scale(0.012)"><g stroke="#ffffff" fill="#ffffff" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mi" transform="translate(220,394) scale(0.707)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(313,-345) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><rect width="739.5" height="60" x="120" y="220"></rect></g><g data-mml-node="mstyle" transform="translate(979.5,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1146.5,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mn" transform="translate(1535.5,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mi" transform="translate(2035.5,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(3086.5,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g></g></g></g>
 
-  <rect x="232" y="378" width="230" height="28" rx="4" fill="#ffffff" stroke="#8db8ab" stroke-dasharray="4 3"/>
-  <text x="347" y="396" text-anchor="middle" font-size="10.8" font-weight="700" fill="#184d46">省下 12M（常驻直降为 1/k！）</text>
-  <text x="302" y="422" text-anchor="middle" font-size="9.8" fill="#4f6c66">用哪层现拼哪层参数（All-Gather），算完立刻扔掉临时完整权重</text>
+  <rect x="232" y="416" width="230" height="30" rx="4" fill="#ffffff" stroke="#8db8ab" stroke-dasharray="4 3"/>
+  <text x="389" y="435" text-anchor="end" font-size="10.6" font-weight="700" fill="#184d46">省下 12M（常驻直降为</text>
+  <g class="mj-math" transform="translate(393.079,434.117) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mfrac"><g data-mml-node="mn" transform="translate(227.4,394) scale(0.707)"><use href="#mjg-5" xlink:href="#mjg-5"/></g><g data-mml-node="mi" transform="translate(220,-345) scale(0.707)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><rect width="568.4" height="60" x="120" y="220"></rect></g></g></g></g>
+  <text x="403" y="435" text-anchor="start" font-size="10.6" font-weight="700" fill="#184d46">！）</text>
 
-  <text x="484" y="388" font-size="13" font-weight="700" fill="#184d46">16M / k</text>
-  <text x="484" y="406" font-size="10.5" fill="#1d5c53">k=4 时：4.0M</text>
+  <text x="302" y="465" text-anchor="middle" font-size="9.8" fill="#4f6c66">用哪层现拼哪层参数（All-Gather），算完立刻扔掉临时完整权重</text>
 
-  <rect x="612" y="369" width="114" height="24" rx="12" fill="#f7ebd4" stroke="#a8823c"/>
-  <text x="669" y="385" text-anchor="middle" font-size="11" font-weight="700" fill="#7a561a">6qM（1.5×）</text>
-  <text x="669" y="406" text-anchor="middle" font-size="9.8" fill="#7a561a">前/反向各多 1 次 AG</text>
-  <text x="669" y="420" text-anchor="middle" font-size="9.5" fill="#7a561a">（+50% 通信换显存）</text>
+  <g class="mj-math" transform="translate(484,423.461) scale(0.013)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mstyle"><g data-mml-node="mfrac"><g data-mml-node="mrow" transform="translate(220,676)"><g data-mml-node="mn"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-6" xlink:href="#mjg-6" transform="translate(500,0)"/></g><g data-mml-node="mi" transform="translate(1000,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g><g data-mml-node="mi" transform="translate(985,-686)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><rect width="2251" height="60" x="120" y="220"></rect></g></g></g></g></g>
+  <text x="484" y="451" font-size="10.5" fill="#1d5c53">k=4 时：4.0M</text>
+
+  <rect x="612" y="401" width="114" height="26" rx="13" fill="#f7ebd4" stroke="#a8823c"/>
+  <g class="mj-math" transform="translate(636.518,416.977) scale(0.012)"><g stroke="#7a561a" fill="#7a561a" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g></g></g></g>
+  <text x="659" y="418" text-anchor="start" font-size="10.6" font-weight="700" fill="#7a561a">（1.5×）</text>
+  <text x="669" y="443" text-anchor="middle" font-size="9.8" fill="#7a561a">前/反向各多 1 次 AG</text>
+  <text x="669" y="457" text-anchor="middle" font-size="9.5" fill="#7a561a">（+50% 通信换显存）</text>
 </svg>
