@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="ar-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="ar-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="320" fill="#fffdf8"/>
+
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">2 × 2 寄存器分块（线程粗化）：如何让共享内存读取量再砍一半？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">以算 4 个相邻输出元素的一步内积 k 为例（课件原数：a0 = 2, a1 = 3, b0 = 4, b1 = 5）</text>
+
+  <!-- LEFT: 4 threads, 1 output each -->
+  <rect x="20" y="62" width="330" height="240" rx="12" fill="#fdf6f2" stroke="#e3c5b8" stroke-width="1.4"/>
+  <text x="185" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="#9a422d">普通分块：4 个线程各算 1 个输出</text>
+  <text x="185" y="104" text-anchor="middle" font-size="11.2" fill="#7a4538">每个线程互不共享私有寄存器，各自重复从 SMEM 读</text>
+
+  <g transform="translate(38, 118)">
+    <rect x="0" y="0" width="138" height="60" rx="8" fill="#ffffff" stroke="#c89a89" stroke-width="1.2"/>
+    <text x="69" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">线程 (0,0)</text>
+    <text x="69" y="37" text-anchor="middle" font-size="10.8" fill="#7a4538">读 a0=2, b0=4 (2次)</text>
+    <text x="69" y="52" text-anchor="middle" font-size="11" font-weight="600" fill="#9a422d">+= 2×4 = 8</text>
+
+    <rect x="156" y="0" width="138" height="60" rx="8" fill="#ffffff" stroke="#c89a89" stroke-width="1.2"/>
+    <text x="225" y="20" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">线程 (0,1)</text>
+    <text x="225" y="37" text-anchor="middle" font-size="10.8" fill="#7a4538">读 a0=2, b1=5 (2次)</text>
+    <text x="225" y="52" text-anchor="middle" font-size="11" font-weight="600" fill="#9a422d">+= 2×5 = 10</text>
+
+    <rect x="0" y="72" width="138" height="60" rx="8" fill="#ffffff" stroke="#c89a89" stroke-width="1.2"/>
+    <text x="69" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">线程 (1,0)</text>
+    <text x="69" y="109" text-anchor="middle" font-size="10.8" fill="#7a4538">读 a1=3, b0=4 (2次)</text>
+    <text x="69" y="124" text-anchor="middle" font-size="11" font-weight="600" fill="#9a422d">+= 3×4 = 12</text>
+
+    <rect x="156" y="72" width="138" height="60" rx="8" fill="#ffffff" stroke="#c89a89" stroke-width="1.2"/>
+    <text x="225" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">线程 (1,1)</text>
+    <text x="225" y="109" text-anchor="middle" font-size="10.8" fill="#7a4538">读 a1=3, b1=5 (2次)</text>
+    <text x="225" y="124" text-anchor="middle" font-size="11" font-weight="600" fill="#9a422d">+= 3×5 = 15</text>
+  </g>
+
+  <rect x="38" y="264" width="294" height="26" rx="6" fill="#f7dfd6"/>
+  <text x="185" y="281" text-anchor="middle" font-size="11.8" font-weight="700" fill="#9a422d">共从共享内存读取 8 个 float（32 B）</text>
+
+  <!-- RIGHT: 1 thread, 2x2 outputs -->
+  <rect x="372" y="62" width="368" height="240" rx="12" fill="#f3f9f7" stroke="#b9d6cc" stroke-width="1.4"/>
+  <text x="556" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="#1d5c53">2×2 粗化：1 个线程独占 4 个寄存器累加器</text>
+  <text x="556" y="104" text-anchor="middle" font-size="11.2" fill="#2e5750">每个数只从 SMEM 读 1 次到寄存器，交叉复用 2 次！</text>
+
+  <!-- B vector on top -->
+  <rect x="498" y="118" width="96" height="30" rx="6" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.3"/>
+  <text x="546" y="137" text-anchor="middle" font-size="12" font-weight="700" fill="#2f5064">b0 = 4</text>
+  <rect x="610" y="118" width="96" height="30" rx="6" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.3"/>
+  <text x="658" y="137" text-anchor="middle" font-size="12" font-weight="700" fill="#2f5064">b1 = 5</text>
+
+  <!-- Down arrows from B -->
+  <line x1="546" y1="148" x2="546" y2="164" stroke="#2f5064" stroke-width="1.5" marker-end="url(#ar-s)"/>
+  <line x1="658" y1="148" x2="658" y2="164" stroke="#2f5064" stroke-width="1.5" marker-end="url(#ar-s)"/>
+
+  <!-- A vector on left -->
+  <rect x="394" y="168" width="78" height="36" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="433" y="191" text-anchor="middle" font-size="12" font-weight="700" fill="#184d46">a0 = 2</text>
+  <rect x="394" y="214" width="78" height="36" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="433" y="237" text-anchor="middle" font-size="12" font-weight="700" fill="#184d46">a1 = 3</text>
+
+  <!-- Right arrows from A -->
+  <line x1="472" y1="186" x2="494" y2="186" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-t)"/>
+  <line x1="472" y1="232" x2="494" y2="232" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-t)"/>
+
+  <!-- 2x2 Register Accumulator grid -->
+  <rect x="498" y="168" width="96" height="36" rx="7" fill="#23645c"/>
+  <text x="546" y="184" text-anchor="middle" font-size="10.2" fill="#dcebe6">acc[0][0]</text>
+  <text x="546" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">2×4 = 8</text>
+
+  <rect x="610" y="168" width="96" height="36" rx="7" fill="#23645c"/>
+  <text x="658" y="184" text-anchor="middle" font-size="10.2" fill="#dcebe6">acc[0][1]</text>
+  <text x="658" y="198" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">2×5 = 10</text>
+
+  <rect x="498" y="214" width="96" height="36" rx="7" fill="#23645c"/>
+  <text x="546" y="230" text-anchor="middle" font-size="10.2" fill="#dcebe6">acc[1][0]</text>
+  <text x="546" y="244" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">3×4 = 12</text>
+
+  <rect x="610" y="214" width="96" height="36" rx="7" fill="#23645c"/>
+  <text x="658" y="230" text-anchor="middle" font-size="10.2" fill="#dcebe6">acc[1][1]</text>
+  <text x="658" y="244" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">3×5 = 15</text>
+
+  <rect x="394" y="264" width="324" height="26" rx="6" fill="#dcebe6"/>
+  <text x="556" y="281" text-anchor="middle" font-size="11.8" font-weight="700" fill="#184d46">仅从共享内存读 4 个 float（16 B）→ 流量直砍一半！</text>
+</svg>

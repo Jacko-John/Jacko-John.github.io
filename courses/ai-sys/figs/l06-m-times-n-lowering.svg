@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 392" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="392" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">为什么需要机器学习编译器？用统一分层 IR 把 M × N 降成 M + N</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">手写算子库面对「M 种新模型 × N 种芯片」必陷组合爆炸；分层降级把优化拆成可复用的接力棒</text>
+
+  <!-- LEFT PANEL: M x N Explosion -->
+  <rect x="20" y="62" width="256" height="310" rx="12" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
+  <rect x="20" y="62" width="256" height="32" rx="12" fill="#a8523c"/>
+  <rect x="20" y="80" width="256" height="14" fill="#a8523c"/>
+  <text x="148" y="83" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">手写算子库：M × N 爆炸</text>
+
+  <!-- M Models Left -->
+  <text x="68" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#8b3b27">M 种新模型算子</text>
+  <rect x="34" y="124" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="68" y="142" text-anchor="middle" font-size="10.8" fill="#1f1d18">SwiGLU</text>
+  <rect x="34" y="164" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="68" y="182" text-anchor="middle" font-size="10.8" fill="#1f1d18">MLA</text>
+  <rect x="34" y="204" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="68" y="222" text-anchor="middle" font-size="10.8" fill="#1f1d18">MoE 路由</text>
+  <rect x="34" y="244" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="68" y="262" text-anchor="middle" font-size="10.8" fill="#1f1d18">自定义层</text>
+
+  <!-- N Chips Right -->
+  <text x="228" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#8b3b27">N 种异构芯片</text>
+  <rect x="194" y="124" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="228" y="142" text-anchor="middle" font-size="10.8" fill="#1f1d18">H100 GPU</text>
+  <rect x="194" y="164" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="228" y="182" text-anchor="middle" font-size="10.8" fill="#1f1d18">B200 GPU</text>
+  <rect x="194" y="204" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="228" y="222" text-anchor="middle" font-size="10.8" fill="#1f1d18">昇腾 950</text>
+  <rect x="194" y="244" width="68" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.2"/>
+  <text x="228" y="262" text-anchor="middle" font-size="10.8" fill="#1f1d18">手机端侧</text>
+
+  <!-- Tangled M x N Lines -->
+  <g stroke="#c46c56" stroke-width="1.15" opacity="0.72">
+    <line x1="102" y1="138" x2="194" y2="138"/>
+    <line x1="102" y1="138" x2="194" y2="178"/>
+    <line x1="102" y1="138" x2="194" y2="218"/>
+    <line x1="102" y1="138" x2="194" y2="258"/>
+    <line x1="102" y1="178" x2="194" y2="138"/>
+    <line x1="102" y1="178" x2="194" y2="178"/>
+    <line x1="102" y1="178" x2="194" y2="218"/>
+    <line x1="102" y1="178" x2="194" y2="258"/>
+    <line x1="102" y1="218" x2="194" y2="138"/>
+    <line x1="102" y1="218" x2="194" y2="178"/>
+    <line x1="102" y1="218" x2="194" y2="218"/>
+    <line x1="102" y1="218" x2="194" y2="258"/>
+    <line x1="102" y1="258" x2="194" y2="138"/>
+    <line x1="102" y1="258" x2="194" y2="178"/>
+    <line x1="102" y1="258" x2="194" y2="218"/>
+    <line x1="102" y1="258" x2="194" y2="258"/>
+  </g>
+
+  <rect x="34" y="294" width="228" height="62" rx="8" fill="#f7e4dc"/>
+  <text x="148" y="314" text-anchor="middle" font-size="11" font-weight="700" fill="#8b3b27">痛点：4 算子 × 4 芯片 = 16 套手写代码</text>
+  <text x="148" y="332" text-anchor="middle" font-size="10.2" fill="#7a4538">只要研究员改了一行非标结构，</text>
+  <text x="148" y="347" text-anchor="middle" font-size="10.2" fill="#7a4538">库里没现成内核就瞬间退化成慢碎算子</text>
+
+  <!-- RIGHT PANEL: Layered IR Lowering (M + N) -->
+  <rect x="292" y="62" width="448" height="310" rx="12" fill="#f3f9f7" stroke="#bfd8cf" stroke-width="1.4"/>
+  <rect x="292" y="62" width="448" height="32" rx="12" fill="#23645c"/>
+  <rect x="292" y="80" width="448" height="14" fill="#23645c"/>
+  <text x="516" y="83" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">机器学习编译器：分层 IR 降级，复杂度直降为 M + N</text>
+
+  <!-- Stage 1: Frontend Inputs -->
+  <g transform="translate(308, 108)">
+    <rect x="0" y="0" width="94" height="24" rx="5" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="47" y="16" text-anchor="middle" font-size="10.5" fill="#184d46">PyTorch 模型</text>
+    <rect x="108" y="0" width="94" height="24" rx="5" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="155" y="16" text-anchor="middle" font-size="10.5" fill="#184d46">JAX / ONNX</text>
+    <rect x="216" y="0" width="94" height="24" rx="5" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="263" y="16" text-anchor="middle" font-size="10.5" fill="#184d46">自定义新算子</text>
+    <rect x="324" y="0" width="92" height="24" rx="5" fill="#e2efe9" stroke="#23645c" stroke-width="1" stroke-dasharray="3 2"/>
+    <text x="370" y="16" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1d5c53">共 M 个前端</text>
+  </g>
+
+  <!-- Converging arrows down to Graph IR -->
+  <line x1="355" y1="133" x2="460" y2="152" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+  <line x1="463" y1="133" x2="500" y2="152" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+  <line x1="571" y1="133" x2="540" y2="152" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+  <!-- Layer 1: Graph IR -->
+  <rect x="316" y="156" width="400" height="50" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.6"/>
+  <text x="516" y="175" text-anchor="middle" font-size="12.2" font-weight="700" fill="#184d46">第 1 层 · 图级 IR（Graph IR，如 TVM Relax / PyTorch FX）</text>
+  <text x="516" y="194" text-anchor="middle" font-size="10.5" fill="#2e5750">全局视角优化：算子融合 · 常量折叠 &amp; CSE · 布局摊销 · 生命周期内存复用</text>
+
+  <!-- Arrow Down: Lowering -->
+  <line x1="516" y1="208" x2="516" y2="229" stroke="#2f5064" stroke-width="2" marker-end="url(#arr-slate)"/>
+  <text x="526" y="222" font-size="10" font-weight="700" fill="#2f5064">降级 Lowering（展开显式循环）</text>
+
+  <!-- Layer 2: Tensor IR -->
+  <rect x="316" y="233" width="400" height="50" rx="8" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.6"/>
+  <text x="516" y="252" text-anchor="middle" font-size="12.2" font-weight="700" fill="#1e3c4e">第 2 层 · 张量循环 IR（Tensor IR，如 TVM TIR / Tile IR）</text>
+  <text x="516" y="271" text-anchor="middle" font-size="10.5" fill="#3a596c">计算与调度解耦：Split / Reorder / Bind · 张量化映射矩阵指令 · 自动调优</text>
+
+  <!-- Diverging arrows down to N Backends -->
+  <line x1="440" y1="285" x2="355" y2="306" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+  <line x1="490" y1="285" x2="463" y2="306" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+  <line x1="542" y1="285" x2="571" y2="306" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+  <line x1="590" y1="285" x2="678" y2="306" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+
+  <!-- Layer 3: N Target Codegens -->
+  <g transform="translate(308, 310)">
+    <rect x="0" y="0" width="94" height="46" rx="6" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.3"/>
+    <text x="47" y="19" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7d5b1e">CUDA / PTX</text>
+    <text x="47" y="35" text-anchor="middle" font-size="9.5" fill="#6b6355">NVIDIA GPU</text>
+
+    <rect x="108" y="0" width="94" height="46" rx="6" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.3"/>
+    <text x="155" y="19" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7d5b1e">CANN / NPU</text>
+    <text x="155" y="35" text-anchor="middle" font-size="9.5" fill="#6b6355">华为昇腾 950</text>
+
+    <rect x="216" y="0" width="94" height="46" rx="6" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.3"/>
+    <text x="263" y="19" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7d5b1e">LLVM / CPU</text>
+    <text x="263" y="35" text-anchor="middle" font-size="9.5" fill="#6b6355">x86 / ARM</text>
+
+    <rect x="324" y="0" width="92" height="46" rx="6" fill="#e2efe9" stroke="#23645c" stroke-width="1" stroke-dasharray="3 2"/>
+    <text x="370" y="19" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d5c53">共 N 个后端</text>
+    <text x="370" y="35" text-anchor="middle" font-size="9.5" fill="#2e5750">新增芯片只接 1 次</text>
+  </g>
+</svg>

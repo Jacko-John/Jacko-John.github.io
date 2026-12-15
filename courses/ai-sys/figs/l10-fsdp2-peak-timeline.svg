@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 448" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="760" height="448" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">FSDP2 动态显存爬坡记：为什么峰值不是 16 GB，而是在反向首层登顶？</text>
+  <text x="380" y="44" text-anchor="middle" font-size="11.4" fill="#6b6355">算例（课件 p.80–84）：4 层 × 1B = 4B 模型跑在 4 卡 · 常驻分片 16 GB · 工作区 1 GB · 每层激活 1 GB · 单层权重/梯度各 2 GB</text>
+
+  <!-- 2-row Legend -->
+  <g font-size="10.8" fill="#4a4337">
+    <rect x="66"  y="56" width="14" height="11" rx="2.5" fill="#c7d6d1" stroke="#6d8b82"/>
+    <text x="86"  y="65.5">常驻状态分片（16 GB）</text>
+    <rect x="242" y="56" width="14" height="11" rx="2.5" fill="#dcd3c3" stroke="#9e907a"/>
+    <text x="262" y="65.5">通信工作区 WS（1 GB）</text>
+    <rect x="424" y="56" width="14" height="11" rx="2.5" fill="#3d6580"/>
+    <text x="444" y="65.5">前向累积激活（1 → 4 GB）</text>
+
+    <rect x="66"  y="74" width="14" height="11" rx="2.5" fill="#23645c"/>
+    <text x="86"  y="83.5">当前层完整权重 P（2 GB）</text>
+    <rect x="242" y="74" width="14" height="11" rx="2.5" fill="#b85940"/>
+    <text x="262" y="83.5">当前层完整梯度 G（2 GB）</text>
+    <rect x="424" y="74" width="14" height="11" rx="2.5" fill="#c49234"/>
+    <text x="444" y="83.5">反向预取下层权重 P_C（+2 GB）</text>
+  </g>
+
+  <!-- Chart background & grid -->
+  <!-- Baseline y = 358 (0 GB compressed), 16 GB top = y 292 (height 66px for 0..16 GB with break mark) -->
+  <!-- Above 16 GB: 13 px per GB!
+       16 GB -> y = 292
+       20 GB -> y = 292 - 4*13 = 240
+       21 GB -> y = 227
+       22 GB -> y = 214
+       23 GB -> y = 201
+       25 GB -> y = 175
+       27 GB -> y = 149  (27 GB pill sits at y=126..144, leaving clear room below phase header y=114!)
+  -->
+  <rect x="68" y="96" width="668" height="262" rx="8" fill="#fbf9f3" stroke="#e2d8c9" stroke-width="1"/>
+
+  <!-- Horizontal reference lines -->
+  <g stroke="#e6decb" stroke-width="1" stroke-dasharray="4 3">
+    <line x1="68" y1="292" x2="736" y2="292"/>
+    <line x1="68" y1="240" x2="736" y2="240"/>
+    <line x1="68" y1="201" x2="736" y2="201"/>
+    <line x1="68" y1="175" x2="736" y2="175"/>
+    <line x1="68" y1="149" x2="736" y2="149"/>
+  </g>
+
+  <!-- Y-axis labels -->
+  <g font-size="10.2" fill="#6b6355" text-anchor="end">
+    <text x="61" y="361">0 GB</text>
+    <text x="61" y="296" font-weight="600" fill="#4a4337">16 GB</text>
+    <text x="61" y="244">20 GB</text>
+    <text x="61" y="205">23 GB</text>
+    <text x="61" y="179" font-weight="700" fill="#9a422d">25 GB</text>
+    <text x="61" y="153" font-weight="700" fill="#7a561a">27 GB</text>
+  </g>
+
+  <!-- Y-axis break symbol between 0 and 16 -->
+  <path d="M64,328 L72,323 L64,318 L72,313" fill="none" stroke="#9e907a" stroke-width="1.3"/>
+  <text x="60" y="329" text-anchor="end" font-size="8.8" fill="#9e907a">省略</text>
+
+  <!-- Vertical phase dividers -->
+  <line x1="168" y1="100" x2="168" y2="358" stroke="#dfd4c2" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <line x1="536" y1="100" x2="536" y2="358" stroke="#d9b6a8" stroke-width="1.4" stroke-dasharray="4 3"/>
+
+  <!-- Phase headers inside top corridor (y=114, completely above 27 GB pill at y=126!) -->
+  <text x="352" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5064">前向逐层爬坡（用完即扔权重，但激活越攒越多）</text>
+  <text x="636" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9a422d">反向首层 BD 登顶全场峰值！</text>
+
+  <!-- 7 Stacked Bars: centers at 118, 212, 304, 396, 488, 586, 684; width = 66 -->
+
+  <!-- BAR 1: Idle (16 GB) -->
+  <rect x="85"  y="292" width="66" height="66" rx="3" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="118" y="329" text-anchor="middle" font-size="10.2" font-weight="700" fill="#2c4a42">常驻 16G</text>
+  <text x="118" y="284" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4a4337">16 GB</text>
+
+  <!-- BAR 2: FA (20 GB = 16 + 1 WS + 1 Act + 2 P_A) -->
+  <rect x="179" y="292" width="66" height="66" rx="2" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="212" y="329" text-anchor="middle" font-size="10" fill="#2c4a42">16G</text>
+  <rect x="179" y="279" width="66" height="13" fill="#dcd3c3" stroke="#b3a691"/>
+  <text x="212" y="289" text-anchor="middle" font-size="8.6" fill="#5a5142">WS 1G</text>
+  <rect x="179" y="266" width="66" height="13" fill="#3d6580"/>
+  <text x="212" y="276" text-anchor="middle" font-size="8.6" font-weight="600" fill="#fff">激活 1G</text>
+  <rect x="179" y="240" width="66" height="26" rx="2" fill="#23645c"/>
+  <text x="212" y="257" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">P_A 2G</text>
+  <text x="212" y="232" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">20 GB</text>
+
+  <!-- BAR 3: FB (21 GB = 16 + 1 WS + 2 Act + 2 P_B) -->
+  <rect x="271" y="292" width="66" height="66" rx="2" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="304" y="329" text-anchor="middle" font-size="10" fill="#2c4a42">16G</text>
+  <rect x="271" y="279" width="66" height="13" fill="#dcd3c3" stroke="#b3a691"/>
+  <text x="304" y="289" text-anchor="middle" font-size="8.6" fill="#5a5142">WS 1G</text>
+  <rect x="271" y="253" width="66" height="26" fill="#3d6580"/>
+  <text x="304" y="270" text-anchor="middle" font-size="9.8" font-weight="600" fill="#fff">激活 2G</text>
+  <rect x="271" y="227" width="66" height="26" rx="2" fill="#23645c"/>
+  <text x="304" y="244" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">P_B 2G</text>
+  <text x="304" y="219" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">21 GB</text>
+
+  <!-- BAR 4: FC (22 GB = 16 + 1 WS + 3 Act + 2 P_C) -->
+  <rect x="363" y="292" width="66" height="66" rx="2" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="396" y="329" text-anchor="middle" font-size="10" fill="#2c4a42">16G</text>
+  <rect x="363" y="279" width="66" height="13" fill="#dcd3c3" stroke="#b3a691"/>
+  <text x="396" y="289" text-anchor="middle" font-size="8.6" fill="#5a5142">WS 1G</text>
+  <rect x="363" y="240" width="66" height="39" fill="#3d6580"/>
+  <text x="396" y="263" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">激活 3G</text>
+  <rect x="363" y="214" width="66" height="26" rx="2" fill="#23645c"/>
+  <text x="396" y="231" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">P_C 2G</text>
+  <text x="396" y="206" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">22 GB</text>
+
+  <!-- BAR 5: FD (23 GB = 16 + 1 WS + 4 Act + 2 P_D) -->
+  <rect x="455" y="292" width="66" height="66" rx="2" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="488" y="329" text-anchor="middle" font-size="10" fill="#2c4a42">16G</text>
+  <rect x="455" y="279" width="66" height="13" fill="#dcd3c3" stroke="#b3a691"/>
+  <text x="488" y="289" text-anchor="middle" font-size="8.6" fill="#5a5142">WS 1G</text>
+  <rect x="455" y="227" width="66" height="52" fill="#3d6580"/>
+  <text x="488" y="257" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">4层激活 4G</text>
+  <rect x="455" y="201" width="66" height="26" rx="2" fill="#23645c"/>
+  <text x="488" y="218" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">P_D 2G</text>
+  <text x="488" y="193" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">23 GB</text>
+
+  <!-- BAR 6: BD No Prefetch (25 GB = 16 + 1 WS + 4 Act + 2 P_D + 2 G_D) -->
+  <rect x="553" y="292" width="66" height="66" rx="2" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="586" y="329" text-anchor="middle" font-size="10" fill="#2c4a42">16G</text>
+  <rect x="553" y="279" width="66" height="13" fill="#dcd3c3" stroke="#b3a691"/>
+  <text x="586" y="289" text-anchor="middle" font-size="8.6" fill="#5a5142">WS 1G</text>
+  <rect x="553" y="227" width="66" height="52" fill="#3d6580"/>
+  <text x="586" y="257" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">4层激活 4G</text>
+  <rect x="553" y="201" width="66" height="26" fill="#23645c"/>
+  <text x="586" y="218" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">P_D 2G</text>
+  <rect x="553" y="175" width="66" height="26" rx="2" fill="#b85940"/>
+  <text x="586" y="192" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">G_D 2G</text>
+  <rect x="556" y="152" width="60" height="18" rx="9" fill="#fbe2d9" stroke="#a8523c"/>
+  <text x="586" y="165" text-anchor="middle" font-size="11" font-weight="700" fill="#9a422d">25 GB</text>
+
+  <!-- BAR 7: BD With Prefetch (27 GB = 25 + 2 P_C) -->
+  <rect x="651" y="292" width="66" height="66" rx="2" fill="#c7d6d1" stroke="#7c9a91"/>
+  <text x="684" y="329" text-anchor="middle" font-size="10" fill="#2c4a42">16G</text>
+  <rect x="651" y="279" width="66" height="13" fill="#dcd3c3" stroke="#b3a691"/>
+  <text x="684" y="289" text-anchor="middle" font-size="8.6" fill="#5a5142">WS 1G</text>
+  <rect x="651" y="227" width="66" height="52" fill="#3d6580"/>
+  <text x="684" y="257" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">4层激活 4G</text>
+  <rect x="651" y="201" width="66" height="26" fill="#23645c"/>
+  <text x="684" y="218" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">P_D 2G</text>
+  <rect x="651" y="175" width="66" height="26" fill="#b85940"/>
+  <text x="684" y="192" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">G_D 2G</text>
+  <rect x="651" y="149" width="66" height="26" rx="2" fill="#c49234"/>
+  <text x="684" y="166" text-anchor="middle" font-size="9.4" font-weight="700" fill="#fff">预取 P_C 2G</text>
+  <rect x="654" y="126" width="60" height="18" rx="9" fill="#f7ebd4" stroke="#a8823c"/>
+  <text x="684" y="139" text-anchor="middle" font-size="11" font-weight="700" fill="#7a561a">27 GB</text>
+
+  <!-- X-axis labels -->
+  <g font-size="10.8" font-weight="600" fill="#4a4337" text-anchor="middle">
+    <text x="118" y="376">初始常驻</text>
+    <text x="212" y="376">前向 FA</text>
+    <text x="304" y="376">前向 FB</text>
+    <text x="396" y="376">前向 FC</text>
+    <text x="488" y="376">前向 FD</text>
+    <text x="586" y="376" fill="#9a422d">反向 BD</text>
+    <text x="586" y="391" font-size="9.5" fill="#9a422d">（无预取峰值）</text>
+    <text x="684" y="376" fill="#7a561a">反向 BD</text>
+    <text x="684" y="391" font-size="9.5" fill="#7a561a">（开预取峰值）</text>
+  </g>
+
+  <!-- Bottom takeaway pill -->
+  <rect x="20" y="406" width="720" height="30" rx="8" fill="#f4f8f6" stroke="#c3ddd3"/>
+  <text x="380" y="425" text-anchor="middle" font-size="11.2" font-weight="600" fill="#184d46">记住公式：峰值 = 常驻分片 + 全网保存激活 + 当前层完整权重 + 当前层完整梯度 + 工作区（开反向预取再加 +1 层权重）</text>
+</svg>

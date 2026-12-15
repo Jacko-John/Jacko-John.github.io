@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 392" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="392" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">前向模式 (JVP) vs 反向模式 (VJP)：为什么深度学习一律选反向？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">对于映射 f : ℝⁿ → ℝᵏ，其全部偏导数排成 k × n 的雅可比矩阵 J（k 行输出，n 列输入）</text>
+
+  <!-- LEFT PANEL: Forward-mode AD (JVP) -->
+  <rect x="18" y="60" width="352" height="266" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
+  <text x="194" y="84" text-anchor="middle" font-size="13.5" font-weight="700" fill="#9a422d">前向模式 AD（JVP）：1 趟算 1 列</text>
+
+  <!-- Mini flow: seed at 1 input -> forward -> all outputs -->
+  <rect x="30" y="100" width="90" height="58" rx="7" fill="#ffffff" stroke="#d8b8a8" stroke-width="1.2"/>
+  <text x="75" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#9a422d">输入 x₁..xₙ</text>
+  <text x="75" y="135" text-anchor="middle" font-size="10.2" fill="#9a422d">设种子 ẋ₁ = 1</text>
+  <text x="75" y="150" text-anchor="middle" font-size="9.8" fill="#6b6355">其余 ẋ = 0</text>
+
+  <line x1="120" y1="129" x2="150" y2="129" stroke="#a8523c" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+
+  <rect x="154" y="106" width="76" height="46" rx="7" fill="#f7dfd6" stroke="#a8523c" stroke-width="1.3"/>
+  <text x="192" y="126" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c2f1d">顺推切线</text>
+  <text x="192" y="143" text-anchor="middle" font-size="10.2" fill="#9a422d">J · e₁</text>
+
+  <line x1="230" y1="129" x2="260" y2="129" stroke="#a8523c" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+
+  <rect x="264" y="100" width="94" height="58" rx="7" fill="#ffffff" stroke="#d8b8a8" stroke-width="1.2"/>
+  <text x="311" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#4a4337">输出 y₁..yₖ</text>
+  <text x="311" y="135" text-anchor="middle" font-size="9.8" fill="#9a422d">同时得到</text>
+  <text x="311" y="150" text-anchor="middle" font-size="9.5" font-weight="600" fill="#9a422d">∂y₁/∂x₁ .. ∂yₖ/∂x₁</text>
+
+  <!-- Jacobian Matrix Visual (Left: 1 highlighted column) -->
+  <text x="86" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="#5a5142">雅可比矩阵 J (k × n)</text>
+  <rect x="32" y="190" width="110" height="68" rx="4" fill="#ffffff" stroke="#c8baa4" stroke-width="1.2"/>
+  <rect x="34" y="192" width="18" height="64" rx="2" fill="#d9775e" stroke="#a8523c" stroke-width="1.1"/>
+  <line x1="53" y1="190" x2="53" y2="258" stroke="#e8dfd2"/>
+  <line x1="71" y1="190" x2="71" y2="258" stroke="#e8dfd2"/>
+  <line x1="89" y1="190" x2="89" y2="258" stroke="#e8dfd2"/>
+  <line x1="107" y1="190" x2="107" y2="258" stroke="#e8dfd2"/>
+  <line x1="125" y1="190" x2="125" y2="258" stroke="#e8dfd2"/>
+  <line x1="32" y1="207" x2="142" y2="207" stroke="#e8dfd2"/>
+  <line x1="32" y1="224" x2="142" y2="224" stroke="#e8dfd2"/>
+  <line x1="32" y1="241" x2="142" y2="241" stroke="#e8dfd2"/>
+  <text x="43" y="220" text-anchor="middle" font-size="9.2" font-weight="700" fill="#ffffff">1</text>
+  <text x="43" y="233" text-anchor="middle" font-size="9.2" font-weight="700" fill="#ffffff">列</text>
+  <text x="97" y="228" text-anchor="middle" font-size="10" fill="#9a9080">其余 n−1 列</text>
+
+  <!-- Stats beside matrix -->
+  <text x="156" y="205" font-size="11.5" font-weight="700" fill="#9a422d">求齐全部偏导需跑 n 趟</text>
+  <text x="156" y="225" font-size="11" fill="#4a4337">总时间代价：O(n · C<tspan baseline-shift="sub" font-size="8.5">f</tspan>)</text>
+  <text x="156" y="245" font-size="10.6" fill="#6b6355">适用场景：输入极少、输出极多</text>
+  <text x="156" y="261" font-size="10.3" fill="#6b6355">（例如 ℝ² → ℝ⁵⁰⁰⁰ 只需 2 趟）</text>
+
+  <!-- Verdict pill -->
+  <rect x="32" y="276" width="324" height="36" rx="8" fill="#f7dfd6" stroke="#a8523c" stroke-width="1"/>
+  <text x="194" y="299" text-anchor="middle" font-size="11.4" font-weight="700" fill="#9a422d">✗ 大模型有 n = 10⁹ 个参数，跑 10⁹ 趟算到天荒地老！</text>
+
+  <!-- RIGHT PANEL: Reverse-mode AD (VJP) -->
+  <rect x="390" y="60" width="352" height="266" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.4"/>
+  <text x="566" y="84" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d5c53">反向模式 AD（VJP）：1 趟算 1 行</text>
+
+  <!-- Mini flow: seed at 1 output -> backward -> all inputs -->
+  <rect x="402" y="100" width="94" height="58" rx="7" fill="#ffffff" stroke="#a9cfc3" stroke-width="1.2"/>
+  <text x="449" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#1d5c53">输入 x₁..xₙ</text>
+  <text x="449" y="135" text-anchor="middle" font-size="9.8" fill="#1d5c53">一次全拿到</text>
+  <text x="449" y="150" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1d5c53">∂y₁/∂x₁ .. ∂y₁/∂xₙ</text>
+
+  <line x1="530" y1="129" x2="500" y2="129" stroke="#23645c" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-teal)"/>
+
+  <rect x="530" y="106" width="76" height="46" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="568" y="126" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">倒推伴随</text>
+  <text x="568" y="143" text-anchor="middle" font-size="10.2" fill="#1d5c53">e₁ᵀ · J</text>
+
+  <line x1="640" y1="129" x2="610" y2="129" stroke="#23645c" stroke-width="1.8" stroke-dasharray="4 2" marker-end="url(#arr-teal)"/>
+
+  <rect x="640" y="100" width="90" height="58" rx="7" fill="#ffffff" stroke="#a9cfc3" stroke-width="1.2"/>
+  <text x="685" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#1d5c53">标量损失 L</text>
+  <text x="685" y="135" text-anchor="middle" font-size="10.2" fill="#1d5c53">设种子 ȳ₁ = 1</text>
+  <text x="685" y="150" text-anchor="middle" font-size="9.8" fill="#6b6355">（仅有 k = 1 行）</text>
+
+  <!-- Jacobian Matrix Visual (Right: 1 highlighted row) -->
+  <text x="459" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="#5a5142">雅可比矩阵 J (k × n)</text>
+  <rect x="404" y="190" width="110" height="68" rx="4" fill="#ffffff" stroke="#c8baa4" stroke-width="1.2"/>
+  <rect x="406" y="192" width="106" height="17" rx="2" fill="#23645c"/>
+  <line x1="422" y1="209" x2="422" y2="258" stroke="#e8dfd2"/>
+  <line x1="440" y1="209" x2="440" y2="258" stroke="#e8dfd2"/>
+  <line x1="458" y1="209" x2="458" y2="258" stroke="#e8dfd2"/>
+  <line x1="476" y1="209" x2="476" y2="258" stroke="#e8dfd2"/>
+  <line x1="494" y1="209" x2="494" y2="258" stroke="#e8dfd2"/>
+  <line x1="404" y1="225" x2="514" y2="225" stroke="#e8dfd2"/>
+  <line x1="404" y1="242" x2="514" y2="242" stroke="#e8dfd2"/>
+  <text x="459" y="204" text-anchor="middle" font-size="9.3" font-weight="700" fill="#ffffff">1 行（全部 n 个）</text>
+  <text x="459" y="236" text-anchor="middle" font-size="9.6" fill="#9a9080">k=1 时仅此一行</text>
+
+  <!-- Stats beside matrix -->
+  <text x="528" y="205" font-size="11.5" font-weight="700" fill="#1d5c53">求齐全部偏导只需 k 趟</text>
+  <text x="528" y="225" font-size="11" fill="#4a4337">总时间代价：O(k · C<tspan baseline-shift="sub" font-size="8.5">f</tspan>)</text>
+  <text x="528" y="245" font-size="10.6" fill="#6b6355">适用场景：输入极多、输出极少</text>
+  <text x="528" y="261" font-size="10.3" fill="#6b6355">（标量 Loss：k = 1，仅需 1 趟！）</text>
+
+  <!-- Verdict pill -->
+  <rect x="404" y="276" width="324" height="36" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+  <text x="566" y="299" text-anchor="middle" font-size="11.4" font-weight="700" fill="#184d46">✓ 仅花常数倍前向时间 O(C<tspan baseline-shift="sub" font-size="8.5">f</tspan>)，一趟拿齐 10⁹ 个梯度！</text>
+
+  <!-- Bottom summary bar -->
+  <rect x="18" y="338" width="724" height="40" rx="8" fill="#f7f2e7" stroke="#dfd4c2" stroke-width="1.1"/>
+  <text x="380" y="362" text-anchor="middle" font-size="11.8" font-weight="600" fill="#4a4337">选型铁律：看输入维数 n 和输出维数 k 谁更小 —— n &lt; k 选前向（每次 1 列）；k &lt; n 选反向（每次 1 行）</text>
+</svg>

@@ -24,80 +24,110 @@
   <main class="content">
     <span class="lecture-tag">前置 · 0A</span>
     <h1>前置补丁：数值格式、算力与步长</h1>
-    <p class="subtitle">五件算账基本功。后面每一讲的显存账本、带宽效率、并行归约误差和地址计算，全都建立在这五件事上。</p>
+    <p class="subtitle">六件最基础的算账基本功。后面十二讲的显存账本、带宽效率、CUDA 数组越界和注意力数值稳定，全靠它们托底。</p>
 
     <div class="lead">
-      <b>为什么要补这一页：</b>AI 系统课不需要高深的抽象代数，但需要极度诚实的「字节与周期算术」。很多同学原理全懂，一算显存差两倍、一写二维地址就越界、一并行求和就奇怪结果为什么变了——根子都在这五件基础工具。花十五分钟顺一遍，后面十一讲畅通无阻。
+      <b>为什么要先花 15 分钟看这一页：</b>AI 系统课用不到晦涩的抽象代数，但极度讲究诚实的「字节与算术」。很多同学大原理全懂，可一算显存就差两倍、一写二维矩阵索引就越界、一看到 <code>GB</code> 和 <code>GiB</code> 就糊涂——根子全在这六件小工具上。先顺一遍，后面一路畅通。
     </div>
 
-    <h2>一、浮点数表示与「加法不满足结合律」</h2>
+    <h2>一、浮点数格式与「加法不满足结合律」</h2>
 
-    <p>计算机里的实数是有限位二进制科学计数法：$(-1)^{\text{sign}} \times 2^{\text{exponent} - \text{bias}} \times (1.\text{mantissa})_2$。决定<strong>动态范围（会不会溢出变成 Inf / 下溢变成 0）</strong>的是指数位（Exponent），决定<strong>相对精度（大数加小数会不会被吃掉）</strong>的是尾数位（Mantissa）。</p>
+    <p>在 PyTorch 里，你可能见过 <code>torch.float32</code>、<code>torch.bfloat16</code>、<code>torch.float16</code> 等数据类型。计算机表示小数用的都是二进制科学计数法：$(-1)^{\text{符号}} \times 2^{\text{指数} - \text{偏置}} \times (1.\text{尾数})_2$。</p>
+
+    <p>只需要记住两半的分工：<strong>指数位（Exponent）决定能表示的数值范围有多广</strong>（太窄容易算爆成 <code>Inf</code> 或下溢成 <code>0</code>），<strong>尾数位（Mantissa）决定有效数字有多精细</strong>（太短则小数加到大数上会被直接吃掉）。</p>
 
     <table>
-      <thead><tr><th>类型</th><th>总位数 / 字节 $b$</th><th>符号 + 指数 + 尾数</th><th>有效二进制精度</th><th>在 AI 系统中的典型角色</th></tr></thead>
+      <thead><tr><th>类型</th><th>字节数 $b$</th><th>符号 + 指数 + 尾数</th><th>有效二进制精度</th><th>在 AI 系统中的典型角色</th></tr></thead>
       <tbody>
-        <tr><td><strong>FP32</strong></td><td class="num">32 bit / 4 B</td><td class="num">1 + 8 + 23</td><td class="num">24 bit（含隐含 1）</td><td>主权重（Master Weights）、Adam 一二阶矩 $m, v$、Softmax/LSE 累加器、线性注意力状态 $S_t$</td></tr>
-        <tr><td><strong>TF32</strong></td><td class="num">19 bit（存为 4 B）</td><td class="num">1 + 8 + 10</td><td class="num">11 bit</td><td>Tensor Core 内部矩阵乘快速输入格式（范围同 FP32，尾数同 FP16）</td></tr>
-        <tr><td><strong>FP16</strong></td><td class="num">16 bit / 2 B</td><td class="num">1 + 5 + 10</td><td class="num">11 bit</td><td>半精度前向/反向计算；指数仅 5 位（最大 65504），训练常需 Loss Scaling 防下溢/溢出</td></tr>
-        <tr><td><strong>BF16</strong></td><td class="num">16 bit / 2 B</td><td class="num">1 + 8 + 7</td><td class="num">8 bit</td><td>现代大模型训练与 KV Cache 主力！8 位指数与 FP32 动态范围完全一致，无需缩放</td></tr>
-        <tr><td><strong>FP8</strong> (E4M3 / E5M2)</td><td class="num">8 bit / 1 B</td><td class="num">1+4+3 / 1+5+2</td><td class="num">4 bit / 3 bit</td><td>H100 / B200 / DeepSeek-V3 低精度矩阵乘与量化 KV 缓存（配合分块缩放因子）</td></tr>
+        <tr><td><strong>FP32</strong></td><td class="num">4 B (32 bit)</td><td class="num">1 + 8 + 23</td><td class="num">24 bit（含隐含 1）</td><td>训练时的主权重（Master Weights）、优化器动量、高精度累加器</td></tr>
+        <tr><td><strong>TF32</strong></td><td class="num">存为 4 B (19 bit 有效)</td><td class="num">1 + 8 + 10</td><td class="num">11 bit</td><td>NVIDIA Tensor Core 快速矩阵乘格式（范围同 FP32，精度同 FP16）</td></tr>
+        <tr><td><strong>FP16</strong></td><td class="num">2 B (16 bit)</td><td class="num">1 + 5 + 10</td><td class="num">11 bit</td><td>半精度计算；指数只有 5 位（最大仅 65504），训练常需 Loss Scaling 防溢出</td></tr>
+        <tr><td><strong>BF16</strong></td><td class="num">2 B (16 bit)</td><td class="num">1 + 8 + 7</td><td class="num">8 bit</td><td>现代大模型训练与推理主力！8 位指数与 FP32 范围完全一致，极少溢出</td></tr>
+        <tr><td><strong>FP8</strong> (E4M3 / E5M2)</td><td class="num">1 B (8 bit)</td><td class="num">1+4+3 / 1+5+2</td><td class="num">4 bit / 3 bit</td><td>新一代低精度矩阵乘与量化缓存（配合分块缩放因子使用）</td></tr>
       </tbody>
     </table>
 
-    <div class="prop">
-      <span class="h">铁律 1 · 浮点加法不满足结合律 $(a + b) + c \ne a + (b + c)$</span>
-      <p>FP32 只有 $1 + 23 = 24$ 位有效二进制尾数，能精确分辨连续整数的上限是 $2^{24} = 16{,}777{,}216$。在这个数附近，相邻两个可表示浮点数的间距（ULP）刚好跳到 $2$。因此（第 <a href="04-cuda.html">04</a> 讲并行归约原题）：</p>
-      $$(16{,}777{,}216 + 1) + (-16{,}777{,}216) = 16{,}777{,}216 - 16{,}777{,}216 = 0$$
-      $$16{,}777{,}216 + (1 - 16{,}777{,}216) = 16{,}777{,}216 - 16{,}777{,}215 = 1$$
-      <p><strong>系统推论：</strong>GPU 并行树状归约、Ring All-Reduce 与张量并行改变了求和结合顺序，结果与串行 CPU 循环在末位上<strong>必然不逐比特相等（not bitwise identical）</strong>！测试内核正确性只能用相对/绝对容差，且混合精度训练<strong>必须保留 FP32 主权重</strong>（否则 BF16 权重 <code>1.0</code> 加上学习率乘梯度 <code>1e-4</code> 会直接被舍入成 <code>1.0</code>，参数彻底停更！）。</p>
+    <div class="example">
+      <span class="h">反直觉但必懂：为什么 $(a + b) + c \ne a + (b + c)$？</span>
+      <p>FP32 只有 $1 + 23 = 24$ 位有效二进制位，能逐个精确分辨连续整数的上限是 $2^{24} = 16{,}777{,}216$。超过这个数后，相邻两个可表示浮点数的间距（ULP）就跳到了 $2$，因此 $16{,}777{,}216 + 1$ 舍入后依然等于 $16{,}777{,}216$！</p>
+      <p>拿三个数 $a = 16{,}777{,}216,\; b = 1,\; c = -16{,}777{,}216$ 试一下：</p>
+      $$(a + b) + c = (16{,}777{,}216 + 1) - 16{,}777{,}216 = \mathbf{0}$$
+      $$a + (b + c) = 16{,}777{,}216 + (1 - 16{,}777{,}216) = \mathbf{1}$$
+      <p><strong>这直接解释了 AI 系统里的两条铁律：</strong>① GPU 并行求和或多卡同步改变了加法括号顺序，结果和 CPU 串行循环在末位上<strong>必然不逐比特相等</strong>，写单元测试永远用误差容差比对；② 混合精度训练必须保留 <strong>FP32 主权重</strong>——否则 BF16 权重 <code>1.0</code> 加上很小的更新量 <code>1e-4</code> 会直接被舍入回 <code>1.0</code>，模型权重彻底纹丝不动！</p>
     </div>
 
-    <h2>二、矩阵乘的计算量（FLOPs）与访存量（Bytes）</h2>
+    <h2>二、容量与带宽的进制：十进制 <code>GB</code> vs 二进制 <code>GiB</code></h2>
 
-    <p>全课 80% 的性能分析都围绕矩阵乘 $C = A B$，其中 $A \in \R^{M\times K},\; B \in \R^{K\times N},\; C \in \R^{M\times N}$，每个元素占 $b$ 字节。</p>
+    <p>算显存和网络传输时间时，最常莫名其妙差出 7% 的坑，就是混用了「千进制」和「1024 进制」。记住对照表，做题永远按题干给的单位走：</p>
+
+    <table>
+      <thead><tr><th>单位体系</th><th>常见写法</th><th>换算规则</th><th>典型使用场景</th></tr></thead>
+      <tbody>
+        <tr><td><strong>十进制（SI）</strong></td><td><code>KB / MB / GB / TB</code></td><td class="num">$10^3,\; 10^6,\; 10^9,\; 10^{12}$ B</td><td>显存/网络带宽（如 <code>3.35 TB/s</code>、<code>40 GB/s</code>）、部分模型参数账本</td></tr>
+        <tr><td><strong>二进制（IEC）</strong></td><td><code>KiB / MiB / GiB / TiB</code></td><td class="num">$2^{10},\; 2^{20},\; 2^{30},\; 2^{40}$ B</td><td>片上缓存/共享内存（如 <code>48 KiB</code>、<code>164 KiB</code>）、OS 内存页</td></tr>
+      </tbody>
+    </table>
+
+    <p>顺手记一个常用换算：网络带宽常标成小写的 <code>b</code>（bit，比特），而文件大小是大写的 <code>B</code>（Byte，字节），$1\text{ Byte} = 8\text{ bits}$。所以一根 <strong><code>400 Gbps</code>（400 Gbit/s）</strong>的网卡，理论最高字节速率是 $400 / 8 = \mathbf{50\text{ GB/s}}$。</p>
+
+    <h2>三、矩阵乘的计算量（FLOPs）与访存量（Bytes）</h2>
+
+    <p>整门课八成以上的性能分析都在算矩阵乘 $C = A B$（其中 $A$ 形状 $M\times K$，$B$ 形状 $K\times N$，输出 $C$ 形状 $M\times N$，每个数占 $b$ 字节）。</p>
 
     <div class="prop">
-      <span class="h">铁律 2 · GEMM 计算量与理想最小访存量</span>
-      <p>输出矩阵共有 $MN$ 个元素，每个元素做长度为 $K$ 的内积（$K$ 次乘法 + $K$ 次累加 = $2K$ 次浮点运算）：</p>
+      <span class="h">基本公式 · 矩阵乘计算量、理想最小访存与算术强度</span>
+      <p>输出 $C$ 共有 $MN$ 个元素，每个元素由长度为 $K$ 的向量点积算出（做 $K$ 次乘法 + $K$ 次加法 = $2K$ 次浮点运算），因此总计算量为：</p>
       $$F = 2 M N K \quad (\text{FLOPs})$$
-      <p>在最理想情况下（$A, B$ 只从主存读一次，$C$ 只往主存写一次，中间累加全在片上完成），主存总流量为：</p>
+      <p>最理想情况下（把 $A, B$ 只从显存读 1 遍，结果 $C$ 只写回 1 遍），最少搬运字节数为：</p>
       $$Q_{\min} = b\,(MK + KN + MN) \quad (\text{Bytes})$$
-      <p>于是该矩阵乘的理论最高算术强度为：</p>
-      $$I_{\max} = \frac{F}{Q_{\min}} = \frac{2MNK}{b\,(MK + KN + MN)}$$
+      <p>两者的比值叫做<strong>算术强度（Arithmetic Intensity）</strong>——平均每从显存搬 1 字节数据，芯片能做几次浮点运算：</p>
+      $$I_{\max} = \frac{F}{Q_{\min}} = \frac{2MNK}{b\,(MK + KN + MN)} \quad (\text{FLOP/Byte})$$
     </div>
 
-    <p>看一眼分母就能读懂为什么大模型推理的 Prefill 和 Decode 判若两人：当解码单个 Token 时 $M = 1$（矩阵乘退化为矩阵乘向量 GEMV），$MK$ 和 $MN$ 远小于权重项 $KN$，于是 $I_{\max} \approx \frac{2 \cdot 1 \cdot NK}{b \cdot KN} = \frac{2}{b}$（BF16 下仅 $1\text{ FLOP/Byte}$！），哪怕买再贵的 GPU 也完全卡在读权重的显存带宽上；一旦把 $M$ 凑大到 $64$ 或 $512$，同一份权重 $B$ 被 $M$ 个 Token 复用，$I_{\max}$ 立刻涨几十倍冲上算力屋顶。</p>
-
-    <h2>三、张量的物理内存与步长（Strides）</h2>
-
-    <p>逻辑上的多维张量，在物理内存（DRAM / HBM）里永远是一维连续或跨步排列的字节数组。一个张量视图（View）由四件事唯一决定：底层存储指针 <code>storage</code>、起始偏移 <code>offset</code>、形状 <code>shape</code> $=(d_0, d_1, \dots, d_{r-1})$ 以及步长 <code>strides</code> $=(s_0, s_1, \dots, s_{r-1})$。</p>
-
-    <div class="prop">
-      <span class="h">铁律 3 · 多维下标到一维物理地址的映射</span>
-      <p>若步长以「元素个数」为单位，元素占 $b$ 字节，则逻辑坐标 $(i_0, i_1)$ 在内存中的字节偏移为：</p>
-      $$\text{ByteOffset}(i_0, i_1) = b \times (\text{offset} + s_0 i_0 + s_1 i_1)$$
+    <div class="intuition">
+      <span class="h">一眼看懂为什么批量大小 $M$ 决定 GPU 忙不忙</span>
+      <p>设线性层权重 $B$ 很大（比如 $K=N=4096$，用 BF16 即 $b=2$）：</p>
       <ul>
-        <li><strong>行优先连续存储（Row-major / C &amp; PyTorch 默认）：</strong>形状 $(H, W)$ 的矩阵，同行相邻列紧挨着，故元素步长为 $(W, 1)$，字节步长为 $(bW, b)$。</li>
-        <li><strong>零拷贝转置 <code>A.T</code>：</strong>底层一字节都不搬，只把形状改为 $(W, H)$、元素步长翻转为 $(1, W)$！代价是此时按新矩阵的「行」遍历时，相邻元素在物理内存里相隔 $W$ 个元素（非连续 Strided 访存），直接毁掉缓存行与 GPU 合并访存。</li>
+        <li>当每次只算 <strong>1 个词</strong>（$M = 1$）时，$MK$ 和 $MN$ 相比 $KN$ 微不足道，于是 $I_{\max} \approx \frac{2 \cdot 1 \cdot NK}{2 \cdot KN} = \mathbf{1\text{ FLOP/Byte}}$——费老大劲搬完整个权重矩阵，只给 1 个词用了一次，芯片算力几乎全在干等！</li>
+        <li>当一次凑齐 <strong>64 个词</strong>（$M = 64$）一起算时，同一份权重搬进芯片后被 64 个词反复复用，算术强度立刻暴涨几十倍，GPU 算力瞬间吃满！</li>
       </ul>
     </div>
 
-    <h2>四、向上取整（Ceiling Division）与边界掩码</h2>
+    <h2>四、张量在物理内存里的真实排布：步长（Strides）</h2>
 
-    <p>把长度为 $N$ 的数组交给大小固定为 $B$ 的线程块、分块 Tile 或物理 KV 页块处理时，需要的块数永远是向上取整：</p>
+    <p>我们在 PyTorch 里习惯把矩阵想象成二维方格，但计算机的物理内存（DRAM / HBM）本质上只是<strong>一条极长的一维字节纸带</strong>。多维张量之所以能被精准索引，靠的是四样元数据：底层指针 <code>storage</code>、起始偏移 <code>offset</code>、形状 <code>shape</code> $(d_0, d_1, \dots)$ 和<strong>步长（<code>strides</code>）</strong> $(s_0, s_1, \dots)$——步长的意思是「在该维度每前进 1 格，要在一维内存里跳过几个元素」。</p>
 
-    $$\left\lceil \frac{N}{B} \right\rceil = \frac{N + B - 1}{B} \quad (\text{C/CUDA 整数除法写法：}\texttt{(N + B - 1) / B})$$
+    <div class="prop">
+      <span class="h">公式 · 二维下标到一维物理字节偏移的映射</span>
+      <p>若元素步长为 $(s_0, s_1)$、每元素占 $b$ 字节，则逻辑坐标 $(i_0, i_1)$ 的物理字节位置为：</p>
+      $$\text{ByteOffset}(i_0, i_1) = b \times (\text{offset} + s_0 i_0 + s_1 i_1)$$
+    </div>
 
-    <p>只要 $N$ 不能被 $B$ 整除，最后一个块就会多出 $B \lceil N/B \rceil - N$ 个越界槽位（内部碎片或越界线程）。在 CUDA 里用 <code>if (i &lt; n)</code> 保护，在 Triton 里用 <code>mask = offs &lt; n</code>，在昇腾 SIMD 向量里用 <code>UpdateMask</code>，在 PagedAttention 里则记录最后一块的 <code># Filled</code> 槽位数。</p>
+    <div class="example">
+      <span class="h">小例子：为什么 PyTorch 里 <code>A.T</code> 瞬间完成，但后续遍历可能变慢？</span>
+      <p>一个 $3 \times 4$ 的 FP32 矩阵（$b=4$），按 C / PyTorch 默认的<strong>行优先（Row-major）</strong>连续存放：同行相邻列紧挨着，跨一行要跳过 4 个数，所以形状是 <code>(3, 4)</code>，元素步长是 <code>(4, 1)</code>。</p>
+      <p>当你调用转置 <code>B = A.T</code> 时，底层内存里<strong>一字节都没搬</strong>，PyTorch 只是偷偷把元数据改成了形状 <code>(4, 3)</code>、步长 <code>(1, 4)</code>！这就是零拷贝视图（View）。代价是：之后按 <code>B</code> 的「行」遍历（<code>j</code> 每次加 1）时，物理内存里每次要跳跃 4 个元素（如果矩阵宽 4096，就得跳 4096 个元素），彻底破坏了硬件喜欢「顺着连续读」的脾气。</p>
+    </div>
 
-    <h2>五、安全對数求和：Log-Sum-Exp (LSE) 技巧</h2>
+    <h2>五、向上取整（Ceiling Division）与尾块保护</h2>
 
-    <p>注意力机制里的 $\mathrm{softmax}(s_i) = \frac{e^{s_i}}{\sum_j e^{s_j}}$ 若直接算 $e^{s_i}$，当 $s_i = 90$ 时在 FP32 下就会溢出（$e^{89} \gt 3.4\times 10^{38}$），在 FP16 下 $s_i = 12$ 就爆了。减去最大值 $m = \max_j s_j$ 后分子分母同乘 $e^{-m}$，数值恒等且指数参数永远 $\le 0$：</p>
+    <p>系统编程里经常要把长度为 $N$ 的数据切成固定大小 $B$ 的小块（比如 CUDA 线程块、矩阵分块 Tile 或推理 KV 内存页）。总块数永远是向上取整，在 C / CUDA 整数除法里标准写法是：</p>
+
+    $$\left\lceil \frac{N}{B} \right\rceil = \frac{N + B - 1}{B} \quad (\text{代码写法：}\texttt{(N + B - 1) / B})$$
+
+    <p>举个例子：$N = 10,\; B = 4 \implies (10 + 4 - 1)/4 = 13 / 4 = 3$ 块（整数除法丢掉小数部分）。因为 $3 \times 4 = 12 \gt 10$，最后一块会多出 2 个越界槽位，写代码时必须在边界加上保护判断（如 CUDA 里的 <code>if (i &lt; n)</code> 或 Triton 里的 <code>mask = offs &lt; n</code>）。</p>
+
+    <h2>六、防数值溢出的安全 Softmax 与 Log-Sum-Exp（LSE）</h2>
+
+    <p>注意力机制的核心一步是对打分向量 $s = [s_1, s_2, \dots]$ 做归一化概率：$\mathrm{softmax}(s_i) = \frac{e^{s_i}}{\sum_j e^{s_j}}$。</p>
+
+    <p>但直接按定义算 $e^{s_i}$ 极容易翻车：在 FP32 下只要 $s_i \ge 89$，$e^{89} \gt 3.4\times 10^{38}$ 就直接溢出成 <code>Inf</code>，随后 <code>Inf / Inf</code> 变成整片 <code>NaN</code>；在 FP16 下更脆弱，$s_i = 12$ 就爆了！</p>
+
+    <p>解法非常优雅：先找出这一行的最大值 $m = \max_j s_j$，把每个分数都减去 $m$（等价于分子分母同乘 $e^{-m}$，数学结果完全不变）。这样所有指数的输入 $s_i - m \le 0$，结果一定稳稳落在 $(0, 1]$ 之间，绝不会溢出：</p>
 
     $$\mathrm{softmax}(s_i) = \frac{\exp(s_i - m)}{\sum_j \exp(s_j - m)}, \qquad \mathrm{LSE}(s) = \log\sum_j e^{s_j} = m + \log\sum_j \exp(s_j - m)$$
 
-    <p>记住这个 $\mathrm{LSE}(s)$：第 <a href="07-llm-arch.html">07</a>、<a href="08-attention-opt.html">08</a>、<a href="11-tp-cp-ep.html">11</a> 讲的在线分块注意力、FlashAttention、FlashInfer Split-KV 和 Ring Attention，全靠传递这一个标量把切碎的 KV 块无损拼回来。</p>
+    <p>顺手记住右边这个标量 $\mathrm{LSE}(s)$（Log-Sum-Exp，对数分母和）：它不仅在数值上绝对安全，还是第 <a href="07-llm-arch.html">07</a>、<a href="08-attention-opt.html">08</a> 讲把超长注意力拆成小块分别算完再无损拼回来的关键接头暗号。</p>
 
     <div class="pager"></div>
   </main>

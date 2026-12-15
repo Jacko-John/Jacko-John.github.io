@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 370" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="a-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="a-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="a-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#6b6355"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="370" fill="#fffdf8"/>
+
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">为什么「算子融合」没少算一次加法，却能明显变快？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">以两行最常见的 PyTorch 代码为例：u = x + b;  y = torch.relu(u)（每个向量含 N 个元素）</text>
+
+  <!-- TOP ROW: Unfused Eager -->
+  <rect x="20" y="60" width="720" height="142" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.3"/>
+  <text x="36" y="83" font-size="13" font-weight="700" fill="#9a422d">未融合（PyTorch 默认 Eager 逐行执行）：启动 2 个内核，共搬运 5N 个元素</text>
+
+  <!-- Kernel 1 -->
+  <rect x="78" y="96" width="184" height="32" rx="7" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="170" y="116" text-anchor="middle" font-size="12" font-weight="600" fill="#1f1d18">内核 1：u = x + b</text>
+
+  <!-- Wasted bridge badge -->
+  <rect x="296" y="98" width="168" height="26" rx="13" fill="#f7dfd6" stroke="#a8523c" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="380" y="115" text-anchor="middle" font-size="11" font-weight="700" fill="#9a422d">冤枉路：u 多走一趟显存</text>
+
+  <!-- Kernel 2 -->
+  <rect x="498" y="96" width="184" height="32" rx="7" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="590" y="116" text-anchor="middle" font-size="12" font-weight="600" fill="#1f1d18">内核 2：y = relu(u)</text>
+
+  <!-- HBM Strip Top -->
+  <rect x="36" y="162" width="688" height="28" rx="6" fill="#ebe3d5" stroke="#c8baa4" stroke-width="1"/>
+  <text x="380" y="180" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5a5142">GPU 显存（HBM）：容量大，但来回搬运速度远慢于芯片内部计算</text>
+
+  <!-- Arrows Top (spacious 34px corridor y=128..162) -->
+  <!-- Read x,b -->
+  <line x1="126" y1="162" x2="126" y2="132" stroke="#6b6355" stroke-width="1.7" marker-end="url(#a-muted)"/>
+  <text x="118" y="150" text-anchor="end" font-size="10.8" fill="#5a5142">读 x, b (2N)</text>
+
+  <!-- Write u (wasted!) -->
+  <line x1="230" y1="128" x2="230" y2="158" stroke="#a8523c" stroke-width="1.9" marker-end="url(#a-red)"/>
+  <text x="240" y="150" text-anchor="start" font-size="10.8" font-weight="700" fill="#a8523c">写 u (1N)</text>
+
+  <!-- Read u (wasted!) -->
+  <line x1="530" y1="162" x2="530" y2="132" stroke="#a8523c" stroke-width="1.9" marker-end="url(#a-red)"/>
+  <text x="520" y="150" text-anchor="end" font-size="10.8" font-weight="700" fill="#a8523c">又读回 u (1N)</text>
+
+  <!-- Write y -->
+  <line x1="636" y1="128" x2="636" y2="158" stroke="#6b6355" stroke-width="1.7" marker-end="url(#a-muted)"/>
+  <text x="646" y="150" text-anchor="start" font-size="10.8" fill="#5a5142">写 y (1N)</text>
+
+  <!-- BOTTOM ROW: Fused -->
+  <rect x="20" y="216" width="720" height="140" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="239" font-size="13" font-weight="700" fill="#1d5c53">融合后（torch.compile 生成单内核）：只启动 1 个内核，显存流量降至 3N（直省 40%）</text>
+
+  <!-- Single Fused Kernel -->
+  <rect x="150" y="250" width="460" height="34" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.6"/>
+  <text x="380" y="271" text-anchor="middle" font-size="12.5" font-weight="700" fill="#184d46">单个融合内核：寄存器内直接算 y[i] = max(x[i] + b[i], 0)</text>
+
+  <!-- HBM Strip Bottom -->
+  <rect x="36" y="316" width="688" height="28" rx="6" fill="#ebe3d5" stroke="#c8baa4" stroke-width="1"/>
+  <text x="380" y="334" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5a5142">GPU 显存（HBM）：仅读入一次 x, b，直接写出最终结果 y</text>
+
+  <!-- Arrows Bottom (spacious 32px corridor y=284..316) -->
+  <line x1="210" y1="316" x2="210" y2="288" stroke="#23645c" stroke-width="1.9" marker-end="url(#a-teal)"/>
+  <text x="200" y="305" text-anchor="end" font-size="11" font-weight="600" fill="#1d5c53">只读一次 x, b (2N)</text>
+
+  <line x1="550" y1="284" x2="550" y2="312" stroke="#23645c" stroke-width="1.9" marker-end="url(#a-teal)"/>
+  <text x="560" y="305" text-anchor="start" font-size="11" font-weight="600" fill="#1d5c53">直接写回 y (1N)</text>
+
+  <text x="380" y="305" text-anchor="middle" font-size="11" font-weight="600" fill="#23645c">中间值 u 全程留在片上寄存器，从不落盘！</text>
+</svg>

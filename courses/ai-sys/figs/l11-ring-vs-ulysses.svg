@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="ar-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="ar-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+    <marker id="ar-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8823c"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="400" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">上下文并行（CP）双雄对决：Ring Attention vs DeepSpeed-Ulysses</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.5" fill="#6b6355">以 p = 4 张卡、单张量全序列大小 M = 4 MiB 为例，看两种思路如何攻克 128k 超长注意力</text>
+
+  <!-- LEFT CARD: Ring Attention -->
+  <rect x="18" y="60" width="352" height="324" rx="12" fill="#f3f9f7" stroke="#b9d6cc" stroke-width="1.4"/>
+  <rect x="18" y="60" width="352" height="34" rx="12" fill="#23645c"/>
+  <rect x="18" y="80" width="352" height="14" fill="#23645c"/>
+  <text x="194" y="82" text-anchor="middle" font-size="13.2" font-weight="700" fill="#ffffff">路线一：Ring Attention（传 KV 绕圈）</text>
+
+  <text x="194" y="114" text-anchor="middle" font-size="11.4" font-weight="600" fill="#1d5c53">本地 Query 岿然不动，把 KV 块沿环传递 p - 1 = 3 跳</text>
+
+  <!-- Ring Diagram (4 GPUs in diamond/square) -->
+  <!-- GPU 0 top -->
+  <rect x="144" y="126" width="100" height="36" rx="7" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="194" y="142" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">GPU 0</text>
+  <text x="194" y="156" text-anchor="middle" font-size="10" fill="#23645c">守 Q0 · 传 K,V</text>
+
+  <!-- GPU 1 right -->
+  <rect x="256" y="176" width="96" height="36" rx="7" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="304" y="192" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">GPU 1</text>
+  <text x="304" y="206" text-anchor="middle" font-size="10" fill="#23645c">守 Q1 · 传 K,V</text>
+
+  <!-- GPU 2 bottom -->
+  <rect x="144" y="226" width="100" height="36" rx="7" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="194" y="242" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">GPU 2</text>
+  <text x="194" y="256" text-anchor="middle" font-size="10" fill="#23645c">守 Q2 · 传 K,V</text>
+
+  <!-- GPU 3 left -->
+  <rect x="36" y="176" width="96" height="36" rx="7" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="84" y="192" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">GPU 3</text>
+  <text x="84" y="206" text-anchor="middle" font-size="10" fill="#23645c">守 Q3 · 传 K,V</text>
+
+  <!-- Ring Arrows -->
+  <path d="M246,144 Q290,146 296,172" fill="none" stroke="#a8823c" stroke-width="1.9" marker-end="url(#ar-a)"/>
+  <path d="M296,214 Q290,242 248,244" fill="none" stroke="#a8823c" stroke-width="1.9" marker-end="url(#ar-a)"/>
+  <path d="M142,244 Q98,242 90,216" fill="none" stroke="#a8823c" stroke-width="1.9" marker-end="url(#ar-a)"/>
+  <path d="M90,174 Q98,146 140,144" fill="none" stroke="#a8823c" stroke-width="1.9" marker-end="url(#ar-a)"/>
+
+  <!-- Center callout inside ring -->
+  <rect x="144" y="176" width="100" height="36" rx="6" fill="#fbf5e6" stroke="#dfc99e" stroke-width="1.1"/>
+  <text x="194" y="191" text-anchor="middle" font-size="10.2" font-weight="700" fill="#8b5e1a">边算当前块</text>
+  <text x="194" y="205" text-anchor="middle" font-size="10.2" font-weight="700" fill="#8b5e1a">边传下一块 KV</text>
+
+  <!-- Stats Box Left -->
+  <rect x="34" y="274" width="320" height="96" rx="8" fill="#ffffff" stroke="#bfd8cf" stroke-width="1.2"/>
+  <text x="48" y="294" font-size="11.2" font-weight="700" fill="#184d46">• 单卡发送量：2(p-1)/p · M</text>
+  <text x="220" y="294" font-size="11.2" font-weight="700" fill="#a8523c">→ p=4 时发 6 MiB</text>
+  <text x="48" y="314" font-size="11" fill="#2e3a36">• 头数约束：完全不受头数限制（MQA 也能跑）</text>
+  <text x="48" y="334" font-size="11" fill="#2e3a36">• 通信重叠：双缓冲极易把每跳传输藏进计算里</text>
+  <text x="48" y="354" font-size="11" fill="#8b5e1a">• 注意事项：因果掩码需首尾对称交错分块防不均</text>
+
+  <!-- RIGHT CARD: DeepSpeed-Ulysses -->
+  <rect x="390" y="60" width="352" height="324" rx="12" fill="#f4f6f9" stroke="#c3d0dc" stroke-width="1.4"/>
+  <rect x="390" y="60" width="352" height="34" rx="12" fill="#2f5064"/>
+  <rect x="390" y="80" width="352" height="14" fill="#2f5064"/>
+  <text x="566" y="82" text-anchor="middle" font-size="13.2" font-weight="700" fill="#ffffff">路线二：DeepSpeed-Ulysses（按头转置）</text>
+
+  <text x="566" y="114" text-anchor="middle" font-size="11.4" font-weight="600" fill="#2f5064">两轮 All-to-All 把「按词切」瞬间转置成「按头切」</text>
+
+  <!-- Step 1: Sharded by Token -->
+  <rect x="404" y="128" width="96" height="62" rx="7" fill="#ffffff" stroke="#2f5064" stroke-width="1.3"/>
+  <text x="452" y="146" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5064">进入 Attention</text>
+  <rect x="412" y="154" width="80" height="12" rx="2" fill="#dcebe6" stroke="#23645c" stroke-width="0.8"/>
+  <text x="452" y="163" text-anchor="middle" font-size="8.6" fill="#184d46">GPU0: 词0..3 全头</text>
+  <rect x="412" y="170" width="80" height="12" rx="2" fill="#faeae3" stroke="#a8523c" stroke-width="0.8"/>
+  <text x="452" y="179" text-anchor="middle" font-size="8.6" fill="#8b3b27">GPU1: 词4..7 全头</text>
+
+  <!-- Arrow 1: All-to-All Q,K,V (wide 60px corridor x=500..560) -->
+  <line x1="504" y1="159" x2="554" y2="159" stroke="#2f5064" stroke-width="1.9" marker-end="url(#ar-s)"/>
+  <text x="530" y="150" text-anchor="middle" font-size="9.3" font-weight="700" fill="#2f5064">All-to-All</text>
+  <text x="530" y="174" text-anchor="middle" font-size="9" fill="#5a6b78">(Q, K, V)</text>
+
+  <!-- Step 2: Sharded by Head -->
+  <rect x="560" y="128" width="168" height="62" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.5"/>
+  <text x="644" y="146" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1f1d18">每卡集齐「全长序列」算本地头</text>
+  <rect x="570" y="154" width="70" height="28" rx="3" fill="#dcebe6" stroke="#23645c" stroke-width="0.9"/>
+  <text x="605" y="166" text-anchor="middle" font-size="8.8" font-weight="700" fill="#184d46">GPU 0</text>
+  <text x="605" y="178" text-anchor="middle" font-size="8.3" fill="#1d5c53">全词 · 头 0..h/p</text>
+  <rect x="648" y="154" width="70" height="28" rx="3" fill="#faeae3" stroke="#a8523c" stroke-width="0.9"/>
+  <text x="683" y="166" text-anchor="middle" font-size="8.8" font-weight="700" fill="#8b3b27">GPU 1..</text>
+  <text x="683" y="178" text-anchor="middle" font-size="8.3" fill="#9a422d">全词 · 其余头</text>
+
+  <!-- Arrow down & back -->
+  <path d="M644,190 L644,214 L452,214 L452,224" fill="none" stroke="#2f5064" stroke-width="1.8" marker-end="url(#ar-s)"/>
+  <rect x="502" y="202" width="130" height="20" rx="10" fill="#2f5064"/>
+  <text x="567" y="216" text-anchor="middle" font-size="9.8" font-weight="700" fill="#ffffff">第 2 轮 All-to-All 还原 O</text>
+
+  <!-- Step 3: Back to Token shard -->
+  <rect x="406" y="228" width="320" height="32" rx="7" fill="#ffffff" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="566" y="248" text-anchor="middle" font-size="10.8" font-weight="600" fill="#2f5064">输出 O 回到「按词切分 · 全头」，无缝衔接后续 MLP</text>
+
+  <!-- Stats Box Right -->
+  <rect x="406" y="274" width="320" height="96" rx="8" fill="#ffffff" stroke="#c3d0dc" stroke-width="1.2"/>
+  <text x="420" y="294" font-size="11.2" font-weight="700" fill="#2f5064">• 单卡发送量：4(p-1)/p² · M</text>
+  <text x="588" y="294" font-size="11.2" font-weight="700" fill="#1d5c53">→ p=4 仅发 3 MiB!</text>
+  <text x="420" y="314" font-size="11" fill="#2e3a36">• 流量优势：比 Ring 省 p/2 倍（p=8 省 4 倍！）</text>
+  <text x="420" y="334" font-size="11" fill="#a8523c">• 硬约束：注意力头数（含 GQA）须能被 p 整除</text>
+  <text x="420" y="354" font-size="11" fill="#5a5142">• 工程妙用：机内跑 Ulysses，跨机叠 Ring (USP)</text>
+</svg>

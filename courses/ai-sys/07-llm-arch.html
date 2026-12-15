@@ -24,86 +24,292 @@
   <main class="content">
     <span class="lecture-tag">第 07 讲</span>
     <h1>大模型架构演进与 KV 缓存账本</h1>
-    <p class="subtitle">从 1M 上下文占 202 GB 显存一路压到不足 1 GB：逐图拆解 MLA 矩阵吸收、DSA 闪电索引、KDA 通道遗忘、YOCO 与 DeepSeek-V4.1 CED 的底层账本。</p>
+    <p class="subtitle">长上下文对话里，单条 1M 长度的历史记录光靠标准 KV Cache 就能吃掉 202 GB 显存。这一讲先打好变长打包与分块归并两个工程底座，再沿三条清晰路线，一步步看现代大模型如何把这份账单压到不足 1 GB。</p>
 
     <div class="lead">
-      <b>课件定位：</b><code>07-introduction-llm.pdf</code>（70 页，信息密度极高，涵盖 Qwen3/3.8、DeepSeek-V3/V3.2/V4/V4.1、Kimi Linear/K3 等最新架构）。<br>
-      <b>要能写出：</b>变长序列打包（Sequence Packing）的 <code>cu_seqlens</code> 与<strong>边界三对齐规则</strong>；FlashInfer <strong>注意力状态 $(s(I), v(I))$ 的交换结合归并公式</strong>；MLA 矩阵吸收推导；KDA 逐通道对角衰减门递推式；<strong>GQA / MLA / DSA / CSA / HCA / GDN / KDA 单层存储 $S$ 与单步解码读取 $R$ 的精确字节公式</strong>；以及 YOCO 与 CED+CSA2 跨层共享机制。
+      <b>课件定位：</b><code>07-introduction-llm.pdf</code>（70 页，串联 Qwen3/3.8、DeepSeek-V3/V3.2/V4/V4.1 与 Kimi-K3 等现代架构）。<br>
+      <b>学习路线（先底座、后三条减负路线）：</b>① 学会用变长序列打包零浪费地训长短文，守住文档边界三对齐；② 掌握把注意力拆块计算再无损拼回来的递归状态公式；③ 算清标准 GQA 为什么吃爆显存，再沿「显式压缩与稀疏挑读 → 定长记忆矩阵 → 跨层共享 KV」三条路线走完 1M 上下文终极对账。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
-      </div>
-      <ul>
-        <li><strong>变长序列打包（Packing）三对齐：</strong>用一维紧凑数组 + <code>cu_seqlens</code> 消除 PAD 浪费，在文档交界处必须同时满足：① <strong>块对角因果掩码</strong>（防跨文档偷看）；② <strong>RoPE <code>position_id</code> 逐篇归零重启</strong>；③ <strong>每篇最后一个词屏蔽 Next-Token Loss</strong>（线性状态层另须在文档边界把隐状态 $S_t$ 清零！）。</li>
-        <li><strong>注意力状态结合律（分块注意力之母）：</strong>记录任意不相交 KV 块的 $\mathrm{state}(I_j) = \bigl(s(I_j), v(I_j)\bigr)$（其中 $s(I_j)=\log\sum_{i\in I_j} e^{s_i}$ 为块内 LSE），归并公式 $s(I)=\log\sum_j e^{s(I_j)},\; \beta_j = e^{s(I_j)-s(I)},\; v(I)=\sum_j \beta_j v(I_j)$ 严格交换且结合，支撑了 FlashAttention、Split-KV 与 Ring Attention。</li>
-        <li><strong>单层 KV 容量 $S$ 与解码读取 $R$ 必背公式：</strong>GQA 为 $S=R=2bNh_{kv}d$；<strong>MLA</strong> 靠矩阵吸收免展开，仅存 $S=R=bN(d_c+d_R)$；<strong>DSA</strong> 存 $bN(d_c+d_R+d_I)$，但主读取封顶在 Top-$k$，$R=b[Nd_I + \min(N,k)(d_c+d_R)]$；<strong>CSA/HCA</strong> 做 $m$ 倍块压缩；<strong>GDN/KDA</strong> 定长矩阵状态 $O(1)$ 与 $N$ 无关。</li>
-        <li><strong>跨层 KV 共享：</strong><strong>YOCO</strong> 与 <strong>DeepSeek-V4.1 CED</strong> 让前半段编码/自解码层产出全局共享 KV 喂给后半段，不仅省半数全局 KV，还能在 Prefill 时让后半段只算末尾 1 个（或滑窗 $w$ 个）Token <strong>提前退出省近一半预填充算力</strong>！</li>
-      </ul>
-    </div>
+    <h2>一、工程底座 1：变长序列打包（Sequence Packing）与边界三对齐</h2>
 
-    <h2>一、原版架构图精讲：变长序列打包（Packing）与递归注意力状态代数</h2>
+    <p>在真实的大模型训练数据里，每篇文章长度千差万别——有的只有几十个词，有的长达几千个词。如果你写过 PyTorch 数据加载器，最省事的做法通常是「把同一批样本按最长那篇补 <code>PAD</code> 凑成整齐矩形张量」。</p>
+
+    <p>但这笔账非常不划算：假设一个 batch 里有 3 篇短文，长度分别是 <strong><code>3, 2, 4</code></strong>（记为文档 <code>A0..A2</code>、<code>B0..B1</code>、<code>C0..C3</code>）。按最长 4 补齐成 <code>[3, 4]</code> 矩阵后，12 个槽位里足足有 <strong>3 个（25%）</strong>都是纯凑数的 <code>PAD</code>，GPU 白白算了一堆无效乘法。</p>
+
+    <p>系统里的标准解法叫做<strong>变长序列打包（Sequence Packing）</strong>：直接把三篇短文首尾相接，拼成一条没有空隙的一维长 9 数组 <code>[A0, A1, A2, B0, B1, C0, C1, C2, C3]</code>，再附带一个极小的前缀偏移数组 <code>cu_seqlens = [0, 3, 5, 9]</code>（以及 <code>max_seqlen = 4</code>）记录每篇文档的起止切片位置——<strong>无效填充瞬间清零！</strong></p>
+
+    <div class="example">
+      <span class="h">手算例子：打包之后，9 × 9 注意力矩阵里哪些格子合法、哪些会泄密？</span>
+      <p>把长 9 的打包序列直接送进自注意力，逻辑上会形成一张 $9 \times 9 = 81$ 格的得分矩阵：</p>
+      <ol>
+        <li><strong>如果粗心套用一个大下三角因果掩码：</strong>允许计算的格子数有 $\frac{9 \times 10}{2} = \mathbf{45}$ 格。问题大了——文档 B 的 <code>B0, B1</code> 会回头偷看到文档 A 的 <code>A0..A2</code>，文档 C 更会同时偷看到 A 和 B，完全串台！</li>
+        <li><strong>正确的「块对角因果掩码」规则：</strong>只有满足<strong>同一篇文档（$d_i = d_j$）且不偷看未来（$p_j \le p_i$）</strong>的配对才合法。
+          <ul>
+            <li>先按「同文档」框出对角线上的三块小方阵，逻辑格数从 81 格降为 $3^2 + 2^2 + 4^2 = \mathbf{29}$ 格；</li>
+            <li>再在每块内取下三角，真正合法的蓝色计算格只剩：
+              $$\frac{3\cdot 4}{2} + \frac{2\cdot 3}{2} + \frac{4\cdot 5}{2} = 6 + 3 + 10 = \mathbf{19}\text{ 格}$$</li>
+          </ul>
+        </li>
+        <li><strong>算清污染格数：</strong>大下三角里多出来的 $45 - 19 = \mathbf{26}$ 个格子，全都是跨文档信息泄漏的脏数据！</li>
+      </ol>
+      <p>实际工程里（Varlen Attention 内核）根本不用在显存里真建一张稠密掩码表，只需把 <code>cu_seqlens = [0, 3, 5, 9]</code> 传给核函数，内核按边界自动跳过所有跨文档块即可。</p>
+    </div>
 
     <figure class="slide-fig">
       <img src="figs/slides/l07_varlen_packing.png" alt="序列打包中的单一下三角泄漏 vs 块对角因果掩码原版对比图">
-      <figcaption><b>原版课件图（07 讲 p.17 · 打包序列的块对角因果掩码）：</b>左图直接套单个大下三角会导致橙色区跨文档信息泄漏（文档 B/C 偷看到文档 A）；右图按 <code>cu_seqlens = [0, 3, 5, 9]</code> 构造严格块对角下三角掩码。</figcaption>
+      <figcaption><b>原版课件图（07 讲 p.17 · 打包序列的块对角因果掩码）：</b>左图套用单一下三角时，左下角 26 个橙色格全部发生跨文档泄漏；右图按 $d_i = d_j \land p_j \le p_i$ 切出三个独立蓝色因果小三角（共 19 个合法格）。</figcaption>
     </figure>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 看懂左图橙色泄漏格与打包「边界三对齐」（课件 p.16–19）</span>
-      <ul>
-        <li><strong>为什么非打包不可？</strong>长度 <code>3, 2, 4</code> 的三篇短文若按最长 4 补齐成 <code>[3, 4]</code>，12 个槽位白算 3 个 <code>PAD</code>；拼成一维 9 Token 数组 <code>[A0..A2, B0..B1, C0..C3]</code> + 前缀偏移 <code>cu_seqlens = [0, 3, 5, 9]</code> 则零浪费。</li>
-        <li><strong>算准右图的有效计算格数：</strong>$9\times 9 = 81$ 个逻辑格中，先限制在同一文档内部剩 $3^2 + 2^2 + 4^2 = 29$ 格，再叠加篇内因果条件 $p_j \le p_i$ 只剩 $\frac{3\cdot 4}{2} + \frac{2\cdot 3}{2} + \frac{4\cdot 5}{2} = 6 + 3 + 10 = \mathbf{19}$ 个蓝色合法格！左图左下角那 $45 - 19 = 26$ 个橙色格全是跨文档污染！</li>
-        <li><strong>文档边界三对齐（缺一不可）：</strong>① 注意力用 <code>cu_seqlens</code> 隔离；② RoPE 位置 ID 必须按篇重启为 <code>0,1,2 | 0,1 | 0,1,2,3</code>；③ 交叉熵标签在每篇末尾（<code>A2, B1, C3</code>）必须置为 <code>-100 / ignore_index</code>（绝不能训练模型去拿第一篇结尾预测第二篇开头！）。</li>
-      </ul>
+    <h3>文档交界处的「边界三对齐」（缺一不可）</h3>
+
+    <p>只把注意力掩码隔开还不够！在打包序列的文档交界处，<strong>注意力边界、位置编码、训练标签</strong>三件事必须严丝合缝地对齐（课件 p.19）：</p>
+
+    <table>
+      <thead><tr><th>全局下标</th><th>0</th><th>1</th><th>2（A 尾）</th><th>3（B 头）</th><th>4（B 尾）</th><th>5（C 头）</th><th>6</th><th>7</th><th>8（C 尾）</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Token</strong></td><td><code>A0</code></td><td><code>A1</code></td><td><code>A2</code></td><td><code>B0</code></td><td><code>B1</code></td><td><code>C0</code></td><td><code>C1</code></td><td><code>C2</code></td><td><code>C3</code></td></tr>
+        <tr><td><strong>RoPE <code>position_id</code></strong></td><td class="num">0</td><td class="num">1</td><td class="num">2</td><td class="num"><strong>0</strong></td><td class="num">1</td><td class="num"><strong>0</strong></td><td class="num">1</td><td class="num">2</td><td class="num">3</td></tr>
+        <tr><td><strong>Next-Token 标签</strong></td><td><code>A1</code></td><td><code>A2</code></td><td><strong><code>-100</code>（屏蔽）</strong></td><td><code>B1</code></td><td><strong><code>-100</code>（屏蔽）</strong></td><td><code>C1</code></td><td><code>C2</code></td><td><code>C3</code></td><td><strong><code>-100</code>（屏蔽）</strong></td></tr>
+      </tbody>
+    </table>
+
+    <ol class="steps">
+      <li><strong>注意力块对角隔离：</strong>用 <code>cu_seqlens</code> 限制每个查询只看本篇文档的前文，杜绝跨篇偷看。</li>
+      <li><strong>RoPE 位置 ID 逐篇归零重启：</strong>新文档的第一个词（<code>B0, C0</code>）位置必须重新从 <code>0</code> 开始数，绝不能顺着全局下标编成 <code>3, 5</code>，否则 RoPE 旋转角度会错乱。</li>
+      <li><strong>篇末屏蔽 Next-Token Loss：</strong>每篇最后一个词（<code>A2, B1, C3</code>）对应的监督标签必须设为 <code>-100</code>（<code>ignore_index</code>），绝不能拿第一篇的结尾去训练模型预测第二篇风马牛不相及的开头！</li>
+    </ol>
+
+    <div class="intuition">
+      <span class="h">顺手记一笔：后面遇到的线性状态层也受边界约束</span>
+      如果模型里包含带递推记忆状态 $S_t$ 或短卷积的线性注意力层（本讲第四节会拆解），在打包序列里跨越 <code>cu_seqlens</code> 文档边界时，同样必须把状态 $S_t$ 和短卷积历史彻底清零，绝不能让上一篇文章的记忆串进下一篇！
     </div>
+
+    <h2>二、工程底座 2：把注意力拆块再拼回来的数学魔法（递归状态归并）</h2>
+
+    <p>接下来看第二个贯通第 07、08、11 三讲的底层数学武器。假设现在上下文有 10 万个历史词，单块高速缓存装不下，或者你想把这 10 万个历史 KV 拆成 2 块（甚至 8 块）分给不同线程块、不同显卡并行计算，算完再拼回最终答案。</p>
+
+    <p>听起来很自然，但一上手就会撞墙：<strong>能不能在两块 KV 上各自算完 Softmax 输出 $v(I_1)$ 和 $v(I_2)$，然后直接取平均 $\frac{1}{2}(v(I_1) + v(I_2))$？</strong></p>
+
+    <div class="example">
+      <span class="h">手算反例：为什么两块 Softmax 输出绝不能直接平均？</span>
+      <p>固定一个查询 $q$，把仅有的 2 个历史词拆成两块：$I_1 = \{1\}$（得分很大 $s_1 = 10$，值 $v_1 = 100$），$I_2 = \{2\}$（得分很小 $s_2 = 0$，值 $v_2 = 0$）。</p>
+      <ul>
+        <li><strong>正确全量 Softmax 答案：</strong>权重比是 $e^{10} : e^0 \approx 22026 : 1$，几乎全押在 $v_1$ 上，输出应为 $v(I_1 \cup I_2) \approx \mathbf{99.995}$。</li>
+        <li><strong>各自块内算 Softmax 再平均：</strong>因为块 $I_1$ 里只有 1 个元素，它自己归一化完权重是 $100\%$，得 $v(I_1) = 100$；同理块 $I_2$ 得 $v(I_2) = 0$。如果傻傻地直接平均，得到 $\frac{100 + 0}{2} = \mathbf{50}$——错得离谱！</li>
+      </ul>
+      <p><strong>错在哪里？</strong>各自归一化之后，两块都把自己的分母 $\sum e^{s_i}$ 约成 1 扔掉了，合并时根本不知道「第 1 块的分母比第 2 块大了两万多倍」！</p>
+    </div>
+
+    <p>解决办法极其优雅：每个分块算完局部输出 $v(I_j)$ 时，<strong>只需要多顺手记下 1 个标量</strong>——该块分母的对数，叫做 <strong>Log-Sum-Exp（简称 LSE）</strong>：$s(I_j) = \log\sum_{i\in I_j} e^{s_i}$（取对数是为了避免 $e^{s_i}$ 数值溢出）。只要带着这对二元组 $\mathrm{state}(I_j) = \bigl(s(I_j),\, v(I_j)\bigr)$，任意多块都能丝毫不差地拼回来！</p>
 
     <div class="prop">
-      <span class="h">核心代数 · 递归注意力状态 $\mathrm{state}(I) = \bigl(s(I), v(I)\bigr)$ 归并定理（课件 p.20–25）</span>
-      <p>固定一个查询 $q$，对任意非空可见 KV 下标集 $I$，定义对数配分函数 $s(I) = \log\sum_{i\in I} e^{s_i}$ 与局部归一化输出 $v(I) = \frac{\sum_{i\in I} e^{s_i} v_i}{\sum_{i\in I} e^{s_i}}$（单元素集初值 $s(\{i\})=s_i,\; v(\{i\})=v_i$）。对任意不相交分块 $I = \bigsqcup_j I_j$：</p>
+      <span class="h">核心代数 · 递归注意力状态 $\mathrm{state}(I) = \bigl(s(I), v(I)\bigr)$ 归并定理（课件 p.22–25）</span>
+      <p>固定一个查询 $q$，对任意非空可见 KV 下标集 $I$，定义对数配分函数与块内归一化输出：</p>
+      $$s(I) = \log\!\sum_{i\in I} e^{s_i}, \qquad v(I) = \frac{\sum_{i\in I} e^{s_i} v_i}{\sum_{i\in I} e^{s_i}}$$
+      <p>单元素集的初值为 $s(\{i\}) = s_i,\; v(\{i\}) = v_i$。将 $I$ 任意划分为互不相交的若干块 $I = \bigsqcup_j I_j$，则全局状态由各局部状态精确归并得到：</p>
       $$s(I) = \log\!\left(\sum_j \exp\bigl(s(I_j)\bigr)\right), \qquad \beta_j = \exp\bigl(s(I_j) - s(I)\bigr), \qquad v(I) = \sum_j \beta_j\, v(I_j)$$
-      <p>二元归并算子 $\oplus$ 满足<strong>交换律与结合律</strong>——无论你是顺着时间流式一块块合（FlashAttention），还是拆成 8 块交给 8 个线程块/8 张显卡并行算完再树状合（Split-KV / Ring Attention），结果在数学上与一次性全序列 Softmax <strong>逐位恒等</strong>！</p>
+      <p>把二元归并记作 $\mathrm{state}(I) \oplus \mathrm{state}(J) = \mathrm{state}(I \cup J)$：它严格满足<strong>交换律与结合律</strong>！</p>
     </div>
 
-    <h2>二、原版架构图精讲：压扁单层 KV Cache 的两条技术路线</h2>
+    <p>立刻拿刚才的反例验算一遍：$s(I_1) = 10,\; s(I_2) = 0$，合并后 $s(I) = \log(e^{10} + e^0) \approx 10.000045$，于是 $\beta_1 = e^{10 - s(I)} \approx 0.999955$，$\beta_2 = e^{0 - s(I)} \approx 0.000045$，加权得 $v(I) = \beta_1 \cdot 100 + \beta_2 \cdot 0 \approx \mathbf{99.995}$——与全量 Softmax 逐位恒等！</p>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l07_mla_absorption.png" alt="MLA 潜向量缓存与投影矩阵吸收原版原理图">
-        <figcaption><b>原版课件图（07 讲 p.30 · MLA 投影矩阵吸收）：</b>将上投影 $W_K$ 吸进左侧单步 Query、将 $W_V$ 吸进右侧注意力输出之后，推理全程无需把窄潜向量 $c_t^{KV}$ 还原成宽多头 K/V！</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l07_dsa_arch.png" alt="DeepSeek Sparse Attention (DSA) 闪电索引器加 Top-k 稀疏读取原版架构图">
-        <figcaption><b>原版课件图（07 讲 p.31 · DSA 稀疏注意力）：</b>右侧绿色 Lightning Indexer 扫过极窄索引键挑出 Top-$k$ 下标，左侧主 MQA 仅读取这 $k$ 个潜向量条目！</figcaption>
-      </figure>
+    <div class="intuition">
+      <span class="h">为什么这条公式堪称「分块注意力之母」？</span>
+      因为 $\oplus$ 满足交换律和结合律，系统工程师就获得了彻底的拆分自由：你可以按时间顺序一块接一块流式合（这就是下一讲的 <strong>FlashAttention</strong>），也可以拆成 8 块交给 8 个线程块并行算完再一把合（下一讲的 <strong>Split-KV</strong>），甚至拆到 8 张显卡上接力合（第 11 讲的 <strong>Ring Attention</strong>）——数学结果 100% 等价！
     </div>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 路线一（显式历史压缩）：从 GQA → MLA 矩阵吸收 → DSA 稀疏选读 → CSA/HCA</span>
+    <h2>三、痛点算账与路线一：显式压缩与稀疏挑读（GQA → MLA → DSA → CSA/HCA）</h2>
+
+    <p>打好两个工程底座，现在直面现代大模型最头疼的显存与带宽黑洞——<strong>KV Cache</strong>。第 01 讲已经知道，推理 Decode 阶段每生成一个新词，都得把前面攒下的全部历史 KV Cache 从显存（HBM）里完整读一遍。</p>
+
+    <p>为了把各种新架构的账算得清清楚楚，整讲统一用两把硬尺子衡量<strong>单层、可见上下文长度为 $N$、每元素占 $b$ 字节（默认 BF16 即 $b = 2$）</strong>的开销：</p>
+    <ul>
+      <li><strong>$S(N)$（显存存储字节）：</strong>这一层为了保留 $N$ 个历史词，需要常驻在显存里的总字节数（决定一张卡能同时塞下多少个并发用户）；</li>
+      <li><strong>$R(N)$（单步解码读取字节）：</strong>这一层每吐出 1 个新词，需要从慢速 HBM 里读出的总字节数（直接决定生成速度有多快）。</li>
+    </ul>
+
+    <h3>1. 起点基线：标准 GQA 为什么在 1M 上下文下彻底爆仓？</h3>
+
+    <p>早年的标准多头注意力（<strong>MHA</strong>）里，每个查询头都独享一对 $K, V$ 头；为了省显存，现代基线普遍采用<strong>分组查询注意力（GQA）</strong>——把多个查询头分成一组共享同一对 $K, V$ 头（设共有 $h_{kv}$ 个 KV 头，每头维度 $d$；当 $h_{kv}=1$ 即所有查询头共享唯一一对 KV 时，称为 <strong>MQA</strong>）。</p>
+
+    <div class="prop">
+      <span class="h">基准公式 · 标准 Full GQA 单层存储与读取（课件 p.42）</span>
+      $$S = R = 2 b N h_{kv} d$$
+      <p><strong>千万别漏掉前面的系数 2：</strong>因为 $K$ 和 $V$ 是两套独立存放的多头缓存张量！每生成一个词都要把 $N$ 个历史 $K$ 和 $V$ 全读一遍，所以 $R = S$。</p>
+    </div>
+
+    <div class="example">
+      <span class="h">触目惊心的算账：Qwen3-235B 在 1M 上下文下光 KV Cache 要占多少显存？</span>
+      <p>查课件第 63 页配置：<strong>Qwen3-235B</strong> 有 <strong>94 层</strong> Full GQA，每层已经把 KV 压到只有 $h_{kv} = 4$ 个头、$d = 128$ 维，BF16 精度（$b = 2$）。当上下文长度拉到 $1\text{M}$（$N = 1024\text{k} = 1{,}048{,}576$ 个词）时：</p>
       <ul>
-        <li><strong>看左图 MLA 为什么能既省显存又不慢（p.29–30）：</strong>每 Token 只缓存联合潜向量 $c_t^{KV} \in \R^{d_c}$（如 $512$ 维）和单头解耦 RoPE 键 $k_t^R \in \R^{d_R}$（$64$ 维）。若解码时傻乎乎地先算 $k_t = W_K c_t^{KV}$ 还原出几十个头的宽矩阵，计算和带宽全爆了。左图利用线性结合律<strong>矩阵吸收（Matrix Absorption）</strong>：
-          $$q^\top (W_K c_t^{KV}) = (W_K^\top q)^\top c_t^{KV}, \qquad \sum_t p_t (W_V c_t^{KV}) = W_V\!\left(\sum_t p_t c_t^{KV}\right)$$
-          解码时所有 Query 头共享读取同一份 $576$ 维潜缓存（直接摇身变成共享 KV 的 MQA 形态！）。唯独带相对位置旋转阵 $\mathcal{R}_{t-s}$ 的路径中间夹着随 $s$ 变化的旋转，无法把 $W_{KR}$ 吸到 $q$ 一侧，因此才单独切出极窄的 $64$ 维 $k_t^R$ 缓存！</li>
-        <li><strong>看右图 DSA 为什么把读取量 $R$ 砍掉 5 倍（p.31–32）：</strong>MLA 每吐一词仍要把 $N$ 个潜向量全读一遍（$S=R$）。右图 DSA 额外存窄索引键 $k_t^I \in \R^{d_I}$（存储 $S$ 略增），解码时先由右上角轻量<strong>闪电索引器</strong>扫一遍 $N d_I$ 算出相关性分数并经 <code>Top-k Selector</code> 挑出 $k$ 个关键历史位置，随后主注意力<strong>只从 HBM 读取这 $k$ 个位置的潜向量</strong>！<strong>CSA</strong> 再加一步 $m=4$ 的块级 Token 压缩与局部滑窗 $W=128$，把存储 $S$ 也砍掉 $m$ 倍；<strong>HCA</strong> 直接用 $m=128$ 重度压缩 + 滑窗，连索引器都省了！</li>
+        <li>单层显存：$2 \times 2\text{ B} \times 1{,}048{,}576 \times 4 \times 128 \approx 2.147\text{ GB}$（按十进制 $1\text{ GB} = 10^9\text{ B}$）；</li>
+        <li>全部 94 层合计：$94 \times 2.147\text{ GB} \approx \mathbf{201.86\text{ GB}}$！</li>
       </ul>
+      <p>这意味着哪怕<strong>只服务 1 个用户</strong>，光存他这一条对话的 KV Cache 就要吃掉将近 <strong>3 张 80 GB 显卡</strong>！而且模型每吐出 1 个字，都得从显存搬完这 201.86 GB，速度慢如蜗牛。</p>
+    </div>
+
+    <p>怎么把这 201.86 GB 一路砍下来？近两年的全部大模型架构创新，拆开来看无非走的是<strong>三条清晰路线</strong>：</p>
+
+    <div class="term-grid">
+      <div class="term-item">
+        <strong>路线一：显式压缩与稀疏挑读</strong>
+        仍然保留历史条目，但把每条压窄（MLA）、只挑关键 Top-$k$ 条读（DSA），或把多个词压成一块（CSA/HCA）。
+      </div>
+      <div class="term-item">
+        <strong>路线二：定长记忆矩阵 $O(1)$</strong>
+        不再逐词存列表，把整段历史折叠进一块固定大小的矩阵里滚动更新（DeltaNet → GDN → KDA）。
+      </div>
+      <div class="term-item">
+        <strong>路线三：跨层共享一份 KV</strong>
+        不让几十层各自重复建全局 KV，改成前半段产出共享 KV 喂给后半段（YOCO、DeepSeek-V4.1 CED）。
+      </div>
+    </div>
+
+    <h3>2. MLA（Multi-head Latent Attention）：压窄潜向量 + 矩阵吸收</h3>
+
+    <p><strong>DeepSeek-V3</strong> 提出的 <strong>MLA</strong> 思路非常直接：既然多头 $K$ 和 $V$ 高度冗余，干脆在缓存之前把每个词压缩成一条极窄的<strong>联合潜向量</strong> $c_t^{KV} \in \R^{d_c}$（例如 $d_c = 512$ 维），再配上一条全体头共享的极窄<strong>解耦位置键</strong> $k_t^R \in \R^{d_R}$（$d_R = 64$ 维）。</p>
+
+    <p>这么一来，每词只存单一联合潜缓存，不再分存 $K$ 和 $V$ 两份（<strong>绝不乘 2！</strong>）：</p>
+    $$S = R = b N (d_c + d_R)$$
+    <p>例如 DeepSeek-V3 每层每词只占 $(512 + 64) b = 576 b$ 字节（61 层在 1M 上下文下压到 <strong>73.69 GB</strong>，比 GQA 少了近三分之二）；Kimi-K3 在全局层去掉了 RoPE（NoPE），每词更进一步只占 $512 b$ 字节。</p>
+
+    <p>不过初学者马上会冒出一个尖锐疑问：<em>「等等！显存里只存了 512 维的 $c_t^{KV}$，但真正做注意力时不是得乘上投影矩阵 $k_t = W_K c_t^{KV}$ 和 $v_t = W_V c_t^{KV}$ 还原回 128 个头的宽向量吗？如果每吐 1 词都要把历史 $N$ 个潜向量展开成 $N \times 16{,}384$ 维，算力和中间显存不就又炸了吗？」</em></p>
+
+    <p>MLA 最精彩的一笔就在这里——利用最朴素的矩阵乘法结合律，做<strong>矩阵吸收（Matrix Absorption）</strong>（课件 p.30）：</p>
+    $$q^\top (W_K c_t^{KV}) = (W_K^\top q)^\top c_t^{KV}, \qquad \sum_t p_t (W_V c_t^{KV}) = W_V\!\left(\sum_t p_t c_t^{KV}\right)$$
+
+    <ul>
+      <li><strong>左侧吸收 $W_K$：</strong>不再去乘历史上 $N$ 个 $c_t^{KV}$，而是先把 $W_K^\top$ 乘到<strong>当前唯独 1 个词的查询 $q$</strong> 上得到 $q' = W_K^\top q$，然后拿 $q'$ 直接和 HBM 里 512 维的 $c_t^{KV}$ 做点积——所有查询头瞬间共享读取同一份潜缓存，<strong>在解码期自动变身为 MQA 形态！</strong></li>
+      <li><strong>右侧推迟 $W_V$：</strong>先在 512 维潜空间里用注意力权重算完加权和 $c_{\text{out}} = \sum_t p_t c_t^{KV}$（依然只有 1 条 512 维向量），最后走出注意力时再统一乘 1 次 $W_V$！</li>
+      <li><strong>为什么必须单留 64 维 RoPE 键 $k_t^R$？</strong>因为带旋转位置编码的得分形如 $q^\top \mathcal{R}_{t-s} (W_{KR} c_s)$，中间夹着随历史位置 $s$ 变化的旋转矩阵 $\mathcal{R}_{t-s}$，没法把 $W_{KR}$ 跨过旋转矩阵搬到 $q$ 那一侧合并！所以 MLA 索性把位置路径解耦出来，单独缓存一条共享的 64 维 $k_t^R$。</li>
+    </ul>
+
+    <figure>
+      <img src="figs/l07-mla-absorption.svg" alt="MLA 朴素展开与矩阵吸收数据流及解耦 RoPE 原因对比图">
+      <figcaption><b>原理图解（对应课件 07 讲 p.29–30）：</b>上方若逐词展开 $W_K, W_V$ 会让历史 KV 瞬间膨胀 32 倍；下方通过矩阵吸收，把 $W_K$ 吸进当前单步 Query、把 $W_V$ 推迟到求和之后，全程直接消费 512 维窄缓存，唯独因旋转矩阵 $\mathcal{R}_{t-s}$ 阻挡单独留出 64 维 RoPE 键。</figcaption>
+    </figure>
+
+    <h3>3. DSA（DeepSeek Sparse Attention）：存全量，但只读 Top-$k$</h3>
+
+    <p>MLA 把存储压到了 73.69 GB，但有个遗留痛点：每生成一个词，依然要把历史 $N$ 个潜向量<strong>从头到尾全读一遍</strong>（$R = S$）。可人在读一本百万字小说回答问题时，需要每写一个字就把整本小说重翻一遍吗？显然只需要先快速扫一眼目录，挑出最相关的几页精读！</p>
+
+    <p><strong>DeepSeek-V3.2</strong> 的 <strong>DSA</strong> 正是这个思路：每个历史词除了存 576 维主潜缓存，再额外存一条极窄的<strong>索引键</strong> $k_t^I \in \R^{d_I}$（例如 $d_I = 128$ 维）。</p>
+
+    <ul>
+      <li><strong>存储容量 $S$（略微变大）：</strong>因为多存了索引键，每层存储变成 $S = b N (d_c + d_R + d_I)$。在 61 层 DeepSeek-V3.2 上，1M 存储从 73.69 GB 略涨到 <strong>90.06 GB</strong>（全模型 $S = 85{,}888 N$ 字节）。</li>
+      <li><strong>解码读取 $R$（暴降 5 倍以上！）：</strong>解码时先用轻量级的<strong>闪电索引器（Lightning Indexer）</strong>极快扫一遍 $N$ 条窄索引键算出相关性，经 <code>Top-k Selector</code> 挑出得分最高的 $k$ 个历史位置（如 $k = 2048$），主注意力<strong>只从 HBM 读取这 $k$ 条潜向量</strong>：
+        $$R = b\bigl[N d_I + \min(N, k)(d_c + d_R)\bigr]$$
+        虽然存储多了点，但每步解码读取量从 73.69 GB 直接砸到 <strong>16.52 GB</strong>（带宽流量猛省 <strong>$5.45\times$</strong>！全模型 $N \ge 8\text{k}$ 时 $R = 15{,}616 N + 143{,}917{,}056$ 字节）。</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l07_dsa_arch.png" alt="DeepSeek Sparse Attention (DSA) 闪电索引器加 Top-k 稀疏读取原版架构图">
+      <figcaption><b>原版课件图（07 讲 p.31 · DSA 稀疏注意力）：</b>右下角橙色 Lightning Indexer 扫过窄索引键 $k_t^I$ 打分并送入 Top-$k$ Selector；中间主缓存 $[c_t^{KV}; k_t^R]$ 只有被选中的 $k$ 条才会被左侧 Multi-Query Attention 真正读取。</figcaption>
+    </figure>
+
+    <h3>4. CSA 与 HCA（DeepSeek-V4）：不止压宽度，还把多个词压成一块</h3>
+
+    <p>再往前走一步：MLA 压的是每个词的<strong>特征宽度</strong>，DSA 砍的是主注意力的<strong>读取条数</strong>，但历史条目总数依然和 $N$ 一样多（所以存储 $S$ 和索引扫描长度还是跟着 $N$ 涨）。<strong>DeepSeek-V4</strong> 问了一个更狠的问题：<em>能不能顺手把每 $m$ 个相邻历史词合并压缩成 1 条历史记录？</em></p>
+
+    <p>记压缩后的远期历史条目数为 $n_m = \lfloor N / m \rfloor$，同时保留最近一段不做压缩的局部滑动窗口 $w = \min(N, W)$（例如 $W = 128$）以保住近处细节（DeepSeek-V4 取 $d = 512,\; d_I = 128$）：</p>
+
+    <ul>
+      <li><strong>CSA（Compressed Sparse Attention，压缩稀疏注意力，$m = 4$）：</strong>每 4 个词压成 1 条，既砍了存储斜率又砍了索引扫描长度，再用闪电索引器挑 Top-$k$：
+        $$S = b\bigl[w d + n_m (d + d_I)\bigr] + C, \qquad R = b\bigl[w d + \min(n_m, k) d + n_m d_I\bigr] + D$$</li>
+      <li><strong>HCA（Heavily Compressed Attention，重度压缩注意力，$m = 128$）：</strong>每 128 个词重度压成 1 条！条目数已经少到百里挑一，干脆连索引器都省了，直接把所有压缩条目全读完：
+        $$S = b(w d + n_m d) + C, \qquad R = b(w d + n_m d) + D$$</li>
+    </ul>
+    <p>（注：公式末尾的小常数项 $C$ 表示块压缩器自身保留的缓冲状态字节数，$D$ 表示压缩器跨步均摊的状态读取字节数。）配合 SWA + CSA + HCA 混合，DeepSeek-V4-Flash 在 1M 上下文下把存储直接打到了 <strong>7.23 GB</strong>、单步读取仅 <strong>1.59 GB</strong>！</p>
+
+    <h2>四、路线二：定长记忆矩阵（Linear → DeltaNet → GDN → KDA）</h2>
+
+    <p>路线一再怎么压缩，历史条目终究随着对话长度 $N$ 线性增长。路线二另辟蹊径：<strong>能不能干脆不保存历史词列表，而是把看过的所有信息折叠进一块固定大小的记忆矩阵 $S_t \in \R^{d_k \times d_v}$ 里？</strong>不管句子长 4k 还是 10M，这块记忆矩阵的显存占用永远纹丝不动——严格 <strong>$O(1)$</strong>！</p>
+
+    <p>这条路线从最朴素的玩具公式进化到工业可用，经历了清晰的三级跳（课件 p.36–39）：</p>
+
+    <ol class="steps">
+      <li><strong>第 1 级 · 朴素线性注意力（只写不擦）：</strong>每来一个新词 $(k_t, v_t)$，直接把外积累加进矩阵：$S_t = S_{t-1} + k_t v_t^\top$，查询时算 $o_t = S_t^\top q_t$。痛点显而易见——就像在一块固定大小的黑板上拼命叠写一万页笔记却<strong>从来不擦黑板</strong>，写几百词后旧记忆就彻底糊成一团。</li>
+      <li><strong>第 2 级 · DeltaNet（Delta Rule 纠错写入）：</strong>写入新值 $v_t$ 之前，先拿 $k_t$ 查一下记忆矩阵现在记着什么（$S_{t-1}^\top k_t$），算出<strong>预测残差</strong> $e_t = v_t - S_{t-1}^\top k_t$，再按写入步长 $\beta_t$ 只把差值补进去：$S_t = S_{t-1} + \beta_t k_t e_t^\top$。这就好比先擦掉旧答案再覆写新答案，记忆清晰度大幅提升。</li>
+      <li><strong>第 3 级 · GDN（标量遗忘）→ KDA（逐通道精准遗忘）：</strong>为了主动腾出容量，<strong>GDN（Qwen3.8）</strong>在纠错前加了一个每头共享的标量遗忘因子 $\alpha_t \in (0, 1)$（$\bar S_t = \alpha_t S_{t-1}$），但「一刀切」标量只要设成 <code>0.5</code>，就会把该头所有特征通道统统擦掉一半。<strong>KDA（Kimi Delta Attention，Kimi-K3）</strong>升级为<strong>逐通道对角衰减 $\mathrm{Diag}(\alpha_t)$</strong>：比如可以对 3 个通道分别给保留率 <code>[0.9, 0.2, 0.8]</code>——精准擦掉过时的第 2 号特征通道，同时完好留住第 1、3 号通道里的远古记忆！</li>
+    </ol>
+
+    <div class="prop">
+      <span class="h">核心递推 · KDA（Kimi Delta Attention）四步更新与单层定长显存（课件 p.38, 45）</span>
+      $$\bar S_t = \mathrm{Diag}(\alpha_t) S_{t-1}, \qquad e_t = v_t - \bar S_t^\top k_t, \qquad S_t = \bar S_t + \beta_t k_t e_t^\top, \qquad o_t = S_t^\top q_t$$
+      <p>单层常驻状态（且每步读取量相等）仅包含 <strong>FP32 记忆矩阵</strong>（每元素 $s = 4$ 字节）与 <strong>BF16 短卷积尾巴</strong>（历史窗宽 $c = 4$ 词，$b = 2$ 字节），严格与上下文长度 $N$ 无关：</p>
+      $$A_{\text{KDA}} = s h d_k d_v + b c h (2 d_k + d_v)$$
+      <p>（注：GDN 若 $K, V$ 头数 $h_k, h_v$ 不同，则写作 $A_{\text{GDN}} = s h_v d_k d_v + b c (2 h_k d_k + h_v d_v)$。）</p>
     </div>
 
     <figure class="slide-fig">
       <img src="figs/slides/l07_kda_arch.png" alt="Kimi Delta Attention (KDA) 逐通道遗忘与纠错状态递推原版架构图">
-      <figcaption><b>原版课件图（07 讲 p.38 · Kimi Delta Attention 定长状态递推）：</b>结合短卷积（ShortConv）、逐通道对角遗忘门 $\alpha_t$ 与 Delta 纠错写入规则更新定长矩阵状态 $S_t$。</figcaption>
+      <figcaption><b>原版课件图（07 讲 p.38 · Kimi Delta Attention）：</b>左侧为包含 ShortConv、Swish、L2 归一化、低秩衰减门 $\alpha_t$、写入门 $\beta_t$ 与输出门的完整模块；右侧列出对应的四步定长矩阵状态递推式。</figcaption>
     </figure>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 路线二（定长矩阵状态 $O(1)$）：Linear → DeltaNet → GDN → KDA（课件 p.36–40）</span>
-      <ul>
-        <li><strong>为什么普通线性注意力记不住长文？</strong>朴素 $S_t = S_{t-1} + k_t v_t^\top$ 只往固定大小的矩阵里无限叠加，旧记忆擦不掉很快糊成一团。</li>
-        <li><strong>看上图 KDA 的四步精密配合：</strong>① 先用遗忘门擦除过时记忆——GDN（Qwen3.8）每头只有一个标量衰减 $\alpha_t$（擦就整头全擦），而 <strong>KDA</strong> 升级为<strong>逐通道对角衰减 $\bar S_t = \mathrm{Diag}(\alpha_t) S_{t-1}$</strong>（可以精准忘掉第 3 号特征通道的旧值，同时完好保留第 5 号通道的远古记忆！）；② 查当前记忆算预测残差 $e_t = v_t - \bar S_t^\top k_t$（<strong>Delta Rule 纠错</strong>）；③ 按步长 $\beta_t$ 写入修正量 $S_t = \bar S_t + \beta_t k_t e_t^\top$；④ 读出 $o_t = S_t^\top q_t$。无论上下文是 4k 还是 10M，该层缓存永远只是定长 FP32 矩阵 $S_t$ 加几个 Token 的 BF16 短卷积尾巴（<strong>严格 $O(1)$</strong>！注意序列打包训练时：同一文档跨执行块传递 $S_t$，<strong>跨越 <code>cu_seqlens</code> 文档边界时必须把 $S_t$ 和短卷积历史彻底清零</strong>！）。</li>
-      </ul>
+    <div class="note warn">
+      <span class="h">工程现实：为什么真实模型都做「3 : 1 混合」，而不是 100% 全换线性层？</span>
+      纯定长记忆矩阵虽然省显存，但要在百万字里精准大海捞针（比如原样复述第 38 万字处的一个 12 位订单号）仍不如显式 KV 稳妥。因此工业界普遍采用 <strong>3 层线性 + 1 层全局注意力</strong>的混合配比：<br>
+      • <strong>Qwen3.8：</strong>69 层 GDN（定长截距仅 <code>0.590 GB</code>）+ 23 层 GQA（总公式 $S = R = 94{,}208 N + 590{,}118{,}912$ 字节，1M 占 <code>99.37 GB</code>）；<br>
+      • <strong>Kimi-K3：</strong>69 层 KDA（定长截距仅 <code>0.454 GB</code>）+ 24 层无 RoPE 的 MLA（总公式 $S = R = 24{,}576 N + 454{,}459{,}392$ 字节，1M 仅占 <strong><code>26.22 GB</code></strong>）。<br>
+      <strong>切记考点：</strong>混合模型的渐近复杂度依然是 $\Theta(N)$（不是 $O(1)$！），只不过增长斜率被压到了全全局层模型的约 $1/4$！
     </div>
 
-    <h3>单层 KV 存储 $S(N)$ 与单步解码读取 $R(N)$ 闭卷公式总表</h3>
+    <h2>五、路线三：跨层共享一份 KV（YOCO 与 DeepSeek-V4.1 CED）</h2>
+
+    <p>前两条路线都是在「单层内部」精打细算。路线三跳出单层视角，瞄准了一个更大的冗余：一个 40 到 90 层的大模型，真的需要每一层都独立存一套全局历史 KV 吗？</p>
+
+    <h3>1. YOCO（You Only Cache Once）：前半产一份，后半全复用</h3>
+
+    <p><strong>YOCO</strong> 把 $L$ 层网络从腰斩成两半，且两半都严格保持因果性（不偷看未来）：</p>
+    <ul>
+      <li><strong>下半段 $L/2$ 层（Self-decoder）：</strong>只用滑窗注意力（SWA）或门控保留等局部有界层，缓存极小；走到第 $L/2$ 层出口时，把隐状态 $M$ 统一投影出<strong>唯一一份全局共享的 $\hat K, \hat V$</strong>。</li>
+      <li><strong>上半段 $L/2$ 层（Cross-decoder）：</strong>每一层自己不存任何历史 KV，只保留自己的查询 $Q$、输出投影和 FFN，全都去读中间那同一份共享 $\hat K, \hat V$ 做因果交叉注意力！</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l07_yoco_arch.png" alt="YOCO 前半自解码加后半共享全局 KV 交叉解码原版架构图">
+      <figcaption><b>原版课件图（07 讲 p.54 · YOCO 跨层共享全局 KV）：</b>左侧 $L/2$ 层 Self-decoder 产出隐状态 $M$，经中间橙色框生成唯一一份 Global K/V，供右侧全部 $L/2$ 层 Cross-decoder 共享读取。</figcaption>
+    </figure>
+
+    <div class="intuition">
+      <span class="h">白捡的超级红利：Prefill 提前退出（Early Exit），白省近一半预填充算力！</span>
+      想一下长 Prompt 预填充（Prefill）阶段需要干什么：给前 $N - 1$ 个提示词算出历史 KV，再让第 $N$ 个提示词吐出回答的第 1 个字。在 YOCO 里，<strong>上半段 $L/2$ 层根本不产生历史 KV</strong>！因此前 $N - 1$ 个提示词只要跑完下半段 $L/2$ 层、把共享 $\hat K, \hat V$ 填好，使命就彻底结束了——上半段 $L/2$ 层只需要送进<strong>最后一个提示词（第 $N$ 词）</strong>去算首字输出即可，<strong>长上下文 Prefill 计算量直接砍掉近 50%！</strong>（当然，Decode 生成新词和全位置训练时，仍需跑完整 $L$ 层。）
+    </div>
+
+    <h3>2. DeepSeek-V4.1 CED + CSA2：把共享做到极致的 1M 冠军</h3>
+
+    <p><strong>DeepSeek-V4.1</strong> 沿着 YOCO 的哲学再进一步，设计了 <strong>CED（Causal Encoder–Decoder，20 层因果编码器 + 20 层解码器）</strong>，整条主干配合 MoE FFN 与单趟多残差流（Single-Pass <strong>mHC</strong>）：</p>
+
+    <ul>
+      <li><strong>4 个全局 KV 库喂饱 38 个消费层：</strong>左侧 20 层因果编码器的最终输出 $H_E$ 只投影出 <strong>4 组全局共享 KV 库</strong>，共同服务全网 38 个全局消费层（编码器第 1–2 层仅用局部滑窗）；同时右侧 20 层解码器各自保留一块极小的局部滑窗（local SWA，$w = 128$）以保近处精度。</li>
+      <li><strong>Prefill 同样省近一半算力：</strong>预填充时右侧 20 层解码器只需回放最后 $w = 128$ 个提示词（填满局部滑窗），总计算量 $\frac{NL}{2} + \frac{wL}{2} \approx \frac{NL}{2}$（当 $N \gg w$ 时）。</li>
+      <li><strong>CSA2 三档跨层复用（把缓存复用与索引复用解耦）：</strong>全局消费层分为 <strong><code>Full</code></strong>（算主 KV 与全历史索引，并筛出共享候选池）、<strong><code>Reindex</code></strong>（直接复用 KV，仅在窄候选池内用自己的索引 Query 重排 Top-$k$）、<strong><code>Reuse</code></strong>（连 KV 带上层的 Top-$k$ 下标全套复用）三档！</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l07_ced_csa2.png" alt="DeepSeek-V4.1 CED 因果编码器-解码器与 CSA2 跨层索引复用原版架构图">
+      <figcaption><b>原版课件图（07 讲 p.58 · DeepSeek-V4.1 CED + CSA2）：</b>左侧 20 层因果编码器输出 $H_E$ 生成全局 KV 库与 CSA2 三档索引（<code>Full · Reindex · Reuse</code>），喂给右侧 20 层带局部 SWA 的解码器。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>深水区公式：CSA2 共享候选池细节、V4.1 精确字节账本与四类变体打包约束（课件 p.41, 59–62, 68）</summary>
+      <p><strong>1. CSA2 三档模式与共享候选池（p.59–60）：</strong>无论哪一档，每层都各自计算自己的主查询 $Q$ 与局部 SWA KV。第一个 <code>Full</code> 索引器扫描全历史后，不仅挑出自己的 Top-512，还把最多 <strong><code>2,048 块 × 8 = 16,384</code></strong> 个位置存进共享候选池；后续 <code>Reindex</code> 层只在 $P = \min(N, 16{,}384)$ 的有界候选池里重挑自己的 Top-512，彻底消灭重复的全历史索引扫描。</p>
+      <p><strong>2. DeepSeek-V4.1-Flash 整模型精确公式（p.62, 68）：</strong>4 个全局 KV 库、38 个全局消费层、40 个局部滑窗，设 $B = 3\lfloor N/2 \rfloor + N,\; P = \min(N, 16{,}384)$，取 $d=512, d_I=128, w=128, k=512, b=2$（$N \ge 8\text{k}$）：</p>
+      $$S = b\bigl(40 w d + B(d + d_I)\bigr) + 24{,}576, \qquad R = b\bigl(40 w d + 38 k d + d_I(B + 4P)\bigr) + 12{,}288$$
+      <p>代入 $N = 1024\text{k}$ 得 BF16 下存储 <strong><code>3.361 GB</code></strong>、单步读取 <strong><code>0.713 GB</code></strong>。若改用带缩放因子的打包量化格式（Packed Cache，压缩状态保持 FP32），整模型存储斜率更直降至<strong>每词仅 <code>890 B</code></strong>（$S_{\text{V4.1,packed}} = 890 N + 2{,}727{,}936$ 字节），1M 仅占 <strong><code>0.936 GB</code></strong>、读取 <strong><code>0.191 GB</code></strong>！</p>
+      <p><strong>3. 序列打包时各注意力变体的边界隔离约束（p.41）：</strong></p>
+      <ul>
+        <li><strong>MLA：</strong>每词存潜向量、读全量 → 限制在同文档因果范围内；</li>
+        <li><strong>DSA：</strong>存潜向量+索引、读 Top-$k$ → 必须在 <code>Top-k</code> 选词<strong>之前</strong>屏蔽跨文档候选；</li>
+        <li><strong>CSA / HCA：</strong>压缩块+局部滑窗 → 绝不允许跨越文档边界把两篇短文的词压进同一个块；</li>
+        <li><strong>GDN / KDA：</strong>定长矩阵状态 → 文档内部跨 chunk 传递 $S_t$，文档交界处强制清零 $S_t$ 与短卷积历史。</li>
+      </ul>
+    </details>
+
+    <h2>六、终极对账：六类单层公式总表与 7 大模型 1M 实测</h2>
+
+    <p>把上面三条路线的单层公式并排摆在一张表里，每一项省的是显存 $S$ 还是带宽 $R$，一眼就能看透：</p>
 
     <table>
       <thead><tr><th>层机制</th><th>单层保留缓存字节 $S(N)$</th><th>每生成 1 词读取字节 $R(N)$</th><th>代表模型与关键特征</th></tr></thead>
@@ -117,68 +323,48 @@
       </tbody>
     </table>
 
-    <h2>三、原版架构图精讲：YOCO、DeepSeek-V4.1 CED 跨层共享与 1M 上下文终极对决</h2>
-
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l07_yoco_arch.png" alt="YOCO 前半自解码加后半共享全局 KV 交叉解码原版架构图">
-        <figcaption><b>原版课件图（07 讲 p.54 · YOCO 跨层只缓存一次）：</b>底层 $L/2$ 层 Self-decoder 仅用局部有界缓存，顶层隐状态 $M$ 投射唯一一份全局 $\hat K, \hat V$ 供上层所有 Cross-decoder 共享！</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l07_ced_csa2.png" alt="DeepSeek-V4.1 CED 因果编码器-解码器与 CSA2 跨层索引复用原版架构图">
-        <figcaption><b>原版课件图（07 讲 p.58 · DeepSeek-V4.1 CED + CSA2）：</b>左侧 20 层因果编码器输出 $H_E$ 生成 4 组全局 KV 库与 CSA2 索引（<code>Full · Reindex · Reuse</code>），喂给右侧 20 层解码器。</figcaption>
-      </figure>
-    </div>
-
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 跨层共享不仅砍半了 KV，还白捡了「Prefill 提前退出」！（课件 p.53–62）</span>
-      <ul>
-        <li><strong>看左图 YOCO（You Only Cache Once）：</strong>由于后半段 $L/2$ 层 Cross-decoder 自己根本不生产历史 KV（全吃中间层 $M$ 产出的那一份共享 $\hat K, \hat V$），在<strong>长 Prompt 预填充（Prefill）</strong>时，前 $N-1$ 个 Prompt Token 跑到第 $L/2$ 层算出 $M$ 和共享 $\hat K, \hat V$ 后使命就彻底完成了——<strong>后半段 $L/2$ 层只需要输入最后第 $N$ 个 Prompt Token 的 Query 去算首字输出即可（Early Exit），Prefill 计算量直降近 50%</strong>！</li>
-        <li><strong>看右图 DeepSeek-V4.1 CED + CSA2 的精巧升级：</strong>左右两半各 20 层均保持因果性并带单趟多残差流 <strong>mHC</strong>。右侧 20 层 Decoder 同时拥有自己的局部滑窗（local SWA $w=128$）与来自左侧最终输出 $H_E$ 投射的全局 KV（共 4 个全局 KV 库服务 38 个全局消费层）。因此 Prefill 时右侧 Decoder 只需回放末尾 $w=128$ 个 Token（工作量 $\frac{NL}{2} + \frac{wL}{2} \approx \frac{NL}{2}$）！更绝的是中间橙色框的 <strong>CSA2 三档跨层复用</strong>：<code>Full</code> 层算主 KV + 全历史索引并筛出 $\le 16{,}384$ 的共享候选池；<code>Reindex</code> 层直接复用 KV、仅在窄候选池内快速重排 Top-$k$；<code>Reuse</code> 层连主 KV 带 Top-$k$ 下标全套直接复用！</li>
-      </ul>
-    </div>
+    <p>现在揭晓 1M（1024k）超长上下文的终极成绩单：从 202 GB 一路杀到不到 1 GB，跨越了整整三个数量级！</p>
 
     <figure class="slide-fig">
       <img src="figs/slides/l07_1m_reads.png" alt="各大模型在 1M 超长上下文下的单步解码 KV 读取量原版对比图">
-      <figcaption><b>原版课件图（07 讲 p.67 · 1M 上下文单 Token 解码读取量对比）：</b>从 Qwen3-235B 的 <code>201.86 GB/token</code> 跨越三个数量级一路压至 DeepSeek-V4.1-Flash 的 <code>0.71 GB</code>（量化打包后仅 <code>0.19 GB</code>）！</figcaption>
+      <figcaption><b>原版课件图（07 讲 p.67 · 1M 上下文单 Token 解码读取量对比）：</b>横轴为上下文长度（最高 1024k = 1M），纵轴为每吐出 1 个词从显存读取的字节数（GB，BF16 缓存，虚线为结构外推）。</figcaption>
     </figure>
 
-    <details class="deep-dive" open>
-      <summary><span class="dd-title">深度精学：课件第 63–68 页七大真实模型在 1M 上下文下的完整存储 $S$ 与读取 $R$ 账本</span><span class="dd-tag">完整精学</span></summary>
-      <p>把上图和课件第 65、68 页的精确数字合在一起，你可以清晰看到每一代架构技术到底砍掉了哪一块（默认 BF16 缓存，括号内为打包量化缓存）：</p>
-      <table>
-        <thead><tr><th>模型</th><th>架构组合</th><th>1M 上下文存储 $S$</th><th>单词解码读取 $R$</th><th>核心减负来源</th></tr></thead>
-        <tbody>
-          <tr><td><code>Qwen3-235B</code></td><td>94 层 Full GQA</td><td class="num">201.86 GB</td><td class="num">201.86 GB</td><td>基线：仅靠减少 KV 头数，1M 下仍需 3 张 80GB 卡光放单条 KV</td></tr>
-          <tr><td><code>Qwen3.8</code></td><td>69 GDN + 23 GQA</td><td class="num">99.37 GB</td><td class="num">99.37 GB</td><td>3/4 层换为 $O(1)$ 定长 GDN（仅占 0.59 GB 截距），斜率由 23 层 GQA 决定</td></tr>
-          <tr><td><code>DeepSeek-V3</code></td><td>61 层 MLA</td><td class="num">73.69 GB</td><td class="num">73.69 GB</td><td>潜向量 $512 + 64$ 维压缩 + 矩阵吸收</td></tr>
-          <tr><td><code>DeepSeek-V3.2</code></td><td>61 层 DSA</td><td class="num">90.06 GB</td><td class="num"><strong>16.52 GB</strong></td><td>加索引键使 $S$ 增至 90 GB，但 Top-$k$ 稀疏选读让带宽流量 $R$ 暴降 $5.45\times$！</td></tr>
-          <tr><td><code>Kimi-K3</code></td><td>69 KDA + 24 MLA</td><td class="num">26.22 GB</td><td class="num">26.22 GB</td><td>3/4 层 $O(1)$ KDA（0.454 GB 截距）+ 剩余 1/4 层紧凑无 RoPE MLA</td></tr>
-          <tr><td><code>DeepSeek-V4-Flash</code></td><td>SWA + CSA + HCA</td><td class="num">7.23 (3.70) GB</td><td class="num">1.59 (0.48) GB</td><td>块级 Token 压缩同时猛砍存储斜率与索引扫描长度</td></tr>
-          <tr><td><code>DeepSeek-V4.1-Flash</code></td><td>CED + CSA2</td><td class="num"><strong>3.36 (0.94) GB</strong></td><td class="num"><strong>0.71 (0.19) GB</strong></td><td>4 共享全局 KV 库 + CSA2 跨层索引共享 + 量化打包（每词仅增 890 B！）</td></tr>
-        </tbody>
-      </table>
-    </details>
+    <p>把上图和课件第 63–68 页的七大真实模型精确数字合在一起看（默认 BF16 缓存，括号内为打包量化缓存）：</p>
 
-    <h2>四、常见坑</h2>
+    <table>
+      <thead><tr><th>模型</th><th>架构组合</th><th>1M 上下文存储 $S$</th><th>单词解码读取 $R$</th><th>核心减负来源</th></tr></thead>
+      <tbody>
+        <tr><td><code>Qwen3-235B</code></td><td>94 层 Full GQA</td><td class="num">201.86 GB</td><td class="num">201.86 GB</td><td>基线：仅靠减少 KV 头数，1M 下仍需 3 张 80 GB 卡光放单条 KV</td></tr>
+        <tr><td><code>Qwen3.8</code></td><td>69 GDN + 23 GQA</td><td class="num">99.37 GB</td><td class="num">99.37 GB</td><td>3/4 层换为 $O(1)$ 定长 GDN（仅占 0.59 GB 截距），斜率由 23 层 GQA 决定</td></tr>
+        <tr><td><code>DeepSeek-V3</code></td><td>61 层 MLA</td><td class="num">73.69 GB</td><td class="num">73.69 GB</td><td>潜向量 $512 + 64$ 维压缩 + 矩阵吸收免展开</td></tr>
+        <tr><td><code>DeepSeek-V3.2</code></td><td>61 层 DSA</td><td class="num">90.06 GB</td><td class="num"><strong>16.52 GB</strong></td><td>加索引键使 $S$ 增至 90 GB，但 Top-$k$ 稀疏选读让带宽流量 $R$ 暴降 $5.45\times$！</td></tr>
+        <tr><td><code>Kimi-K3</code></td><td>69 KDA + 24 MLA</td><td class="num">26.22 GB</td><td class="num">26.22 GB</td><td>3/4 层 $O(1)$ KDA（0.454 GB 截距）+ 剩余 1/4 层紧凑无 RoPE MLA</td></tr>
+        <tr><td><code>DeepSeek-V4-Flash</code></td><td>SWA + CSA + HCA</td><td class="num">7.23 (3.70) GB</td><td class="num">1.59 (0.48) GB</td><td>块级 Token 压缩同时猛砍存储斜率与索引扫描长度</td></tr>
+        <tr><td><code>DeepSeek-V4.1-Flash</code></td><td>CED + CSA2</td><td class="num"><strong>3.36 (0.94) GB</strong></td><td class="num"><strong>0.71 (0.19) GB</strong></td><td>4 共享全局 KV 库 + CSA2 跨层索引共享 + 量化打包（每词仅增 890 B！）</td></tr>
+      </tbody>
+    </table>
+
+    <h2>七、常见坑</h2>
 
     <ul>
       <li><strong>GQA 忘了乘 2，或 MLA 误乘了 2。</strong>GQA 分别存 $K$ 和 $V$ 两套多头张量，必乘 2（$2bNh_{kv}d$）；MLA 存的是单一联合潜向量 $c_t^{KV}$ 加解耦键 $k_t^R$，绝不乘 2（$bN(d_c + d_R)$）。</li>
       <li><strong>以为混合线性模型（如 69 KDA + 24 MLA）总缓存是 $O(1)$。</strong>KDA 层本身是 $O(1)$ 常数截距，但只要模型里还留着 24 层全局 MLA，整模型的渐近复杂度依然是 $\Theta(N)$，只是线性增长斜率降到了全 MLA 模型的约 $24/93 \approx 1/4$！</li>
+      <li><strong>以为 DSA 既省显存容量 $S$ 又省读取带宽 $R$。</strong>DSA 为了支持闪电索引，每词还要额外存一条索引键 $d_I$，因此显存存储 $S$ 反而比 MLA <strong>略微变大</strong>（73.69 → 90.06 GB）；它真正砍掉的是每步解码的 HBM 读取流量 $R$（直降 $5.45\times$）。</li>
     </ul>
 
-    <h2>五、一页结论</h2>
+    <h2>八、本讲小结</h2>
 
     <div class="recall">
-      <h4>第 07 讲必记清单</h4>
+      <h4>第 07 讲复习清单</h4>
       <ul>
-        <li><strong>打包三对齐：</strong><code>cu_seqlens</code> 块对角因果掩码 + RoPE 位置逐篇归零 + 篇末屏蔽 Loss（线性状态层另重置 $S_t$）。</li>
-        <li><strong>注意力状态归并：</strong>$s(I) = \log\sum_j e^{s(I_j)}$，$\beta_j = e^{s(I_j)-s(I)}$，$v(I) = \sum_j \beta_j v(I_j)$。</li>
-        <li><strong>KV 账本与跨层共享：</strong>熟记 GQA / MLA / DSA / CSA / HCA / KDA 的 $S$ 与 $R$ 公式；YOCO 与 CED 共享全局 KV 并实现后半段 Prefill 提前退出。</li>
+        <li><strong>变长打包三对齐：</strong>用紧凑一维数组 + <code>cu_seqlens</code> 消灭 PAD；文档交界处必须同步落实「块对角因果掩码 + RoPE <code>position_id</code> 逐篇归零 + 篇末屏蔽 Loss（<code>-100</code>）」，线性状态层另须清零 $S_t$ 与短卷积历史。</li>
+        <li><strong>递归注意力状态归并：</strong>块状态 $\mathrm{state}(I) = (s(I), v(I))$，归并 $s(I) = \log\sum_j e^{s(I_j)}$、$\beta_j = e^{s(I_j)-s(I)}$、$v(I) = \sum_j \beta_j v(I_j)$，严格交换且结合，是 FlashAttention、Split-KV 与 Ring Attention 的共同数学基石。</li>
+        <li><strong>三条 KV 减负路线：</strong>① 显式压缩与稀疏挑读（GQA → MLA 矩阵吸收免展开 + 单留 64 维 RoPE 键 → DSA Top-$k$ 砍读取 → CSA/HCA 块压缩）；② 定长记忆矩阵（GDN 标量遗忘 → KDA 逐通道对角遗忘，单层 $O(1)$）；③ 跨层共享（YOCO 与 CED 既砍全局 KV 又在 Prefill 提前退出省近半算力）。</li>
       </ul>
     </div>
 
-    <h2>六、自测</h2>
+    <h2>九、自测</h2>
 
     <ol class="steps">
       <li>

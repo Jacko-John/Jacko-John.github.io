@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 416" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="760" height="416" fill="#fffdf8"/>
+
+  <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">为什么大消息环形广播要先切片接力？（以 k = 4 卡为例）</text>
+  <text x="380" y="44" text-anchor="middle" font-size="11.6" fill="#6b6355">每跳耗时 = 启动延迟 α + 分片字节 / 带宽 B；切片让多条链路并行接力，但切太碎会被 α 反扑</text>
+
+  <!-- TOP PANEL: S = 1 Unchunked -->
+  <rect x="20" y="56" width="720" height="106" rx="11" fill="#fdf6f2" stroke="#e3c5b8" stroke-width="1.3"/>
+  <text x="36" y="77" font-size="12.5" font-weight="700" fill="#9a422d">不分片（S = 1）：整包串行接力 k−1 = 3 跳，任一时刻只有 1 条链路在工作，另外 2 条干瞪眼</text>
+
+  <g font-size="11" fill="#4a4337" font-weight="600">
+    <text x="36" y="102">链路 R0 → R1</text>
+    <text x="36" y="126">链路 R1 → R2</text>
+    <text x="36" y="150">链路 R2 → R3</text>
+  </g>
+
+  <!-- 3 huge serial blocks (width 158 each, gap 6, x=126..612) -->
+  <rect x="126" y="87"  width="158" height="20" rx="5" fill="#a8523c"/>
+  <text x="205" y="101" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">整包 N（α + N/B）</text>
+  <rect x="290" y="87"  width="322" height="20" rx="5" fill="#f5ede7" stroke="#dfc8be" stroke-dasharray="3 2"/>
+  <text x="451" y="101" text-anchor="middle" font-size="10" fill="#9a7b70">空闲等待</text>
+
+  <rect x="126" y="111" width="158" height="20" rx="5" fill="#f5ede7" stroke="#dfc8be" stroke-dasharray="3 2"/>
+  <rect x="290" y="111" width="158" height="20" rx="5" fill="#a8523c"/>
+  <text x="369" y="125" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">整包 N（α + N/B）</text>
+  <rect x="454" y="111" width="158" height="20" rx="5" fill="#f5ede7" stroke="#dfc8be" stroke-dasharray="3 2"/>
+
+  <rect x="126" y="135" width="322" height="20" rx="5" fill="#f5ede7" stroke="#dfc8be" stroke-dasharray="3 2"/>
+  <text x="287" y="149" text-anchor="middle" font-size="10" fill="#9a7b70">干等前两跳全部传完</text>
+  <rect x="454" y="135" width="158" height="20" rx="5" fill="#a8523c"/>
+  <text x="533" y="149" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">整包 N（α + N/B）</text>
+
+  <!-- Right summary Top -->
+  <rect x="626" y="88" width="100" height="66" rx="8" fill="#ffffff" stroke="#e3c5b8"/>
+  <text x="676" y="108" text-anchor="middle" font-size="10.5" fill="#6b6355">80 MB 实算</text>
+  <text x="676" y="129" text-anchor="middle" font-size="14.5" font-weight="700" fill="#9a422d">6.03 ms</text>
+  <text x="676" y="146" text-anchor="middle" font-size="9.8" fill="#8b6659">利用率仅 33%</text>
+
+  <!-- MIDDLE PANEL: S = 4 Pipelined -->
+  <rect x="20" y="174" width="720" height="148" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="195" font-size="12.5" font-weight="700" fill="#1d5c53">切成 S = 4 片流水接力：经历「填充 → 满载 → 排空」，总计仅 S + k − 2 = 6 个短时隙！</text>
+
+  <!-- Phase markers above slots (slot x=126, w=76, gap=6 -> 6*76+5*6=486, ends at 612) -->
+  <rect x="126" y="204" width="158" height="17" rx="4" fill="#e5edf4"/>
+  <text x="205" y="216" text-anchor="middle" font-size="10" font-weight="600" fill="#2f5064">填充 Fill（拍 1–2）</text>
+  <rect x="290" y="204" width="158" height="17" rx="4" fill="#dcebe6"/>
+  <text x="369" y="216" text-anchor="middle" font-size="10" font-weight="700" fill="#184d46">3 条链路全速满载（拍 3–4）</text>
+  <rect x="454" y="204" width="158" height="17" rx="4" fill="#f7ebd4"/>
+  <text x="533" y="216" text-anchor="middle" font-size="10" font-weight="600" fill="#7a561a">排空 Drain（拍 5–6）</text>
+
+  <g font-size="11" fill="#4a4337" font-weight="600">
+    <text x="36" y="244">链路 R0 → R1</text>
+    <text x="36" y="270">链路 R1 → R2</text>
+    <text x="36" y="296">链路 R2 → R3</text>
+  </g>
+
+  <!-- Row 1: tiles 1..4 in slots 1..4 -->
+  <rect x="126" y="228" width="76" height="22" rx="4" fill="#23645c"/><text x="164" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 1</text>
+  <rect x="208" y="228" width="76" height="22" rx="4" fill="#2f5064"/><text x="246" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 2</text>
+  <rect x="290" y="228" width="76" height="22" rx="4" fill="#a8823c"/><text x="328" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 3</text>
+  <rect x="372" y="228" width="76" height="22" rx="4" fill="#a8523c"/><text x="410" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 4</text>
+  <rect x="454" y="228" width="76" height="22" rx="4" fill="#e9f1ee" stroke="#c7ddd6" stroke-dasharray="3 2"/>
+  <rect x="536" y="228" width="76" height="22" rx="4" fill="#e9f1ee" stroke="#c7ddd6" stroke-dasharray="3 2"/>
+
+  <!-- Row 2: tiles 1..4 in slots 2..5 -->
+  <rect x="126" y="254" width="76" height="22" rx="4" fill="#e9f1ee" stroke="#c7ddd6" stroke-dasharray="3 2"/>
+  <rect x="208" y="254" width="76" height="22" rx="4" fill="#23645c"/><text x="246" y="269" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 1</text>
+  <rect x="290" y="254" width="76" height="22" rx="4" fill="#2f5064"/><text x="328" y="269" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 2</text>
+  <rect x="372" y="254" width="76" height="22" rx="4" fill="#a8823c"/><text x="410" y="269" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 3</text>
+  <rect x="454" y="254" width="76" height="22" rx="4" fill="#a8523c"/><text x="492" y="269" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 4</text>
+  <rect x="536" y="254" width="76" height="22" rx="4" fill="#e9f1ee" stroke="#c7ddd6" stroke-dasharray="3 2"/>
+
+  <!-- Row 3: tiles 1..4 in slots 3..6 -->
+  <rect x="126" y="280" width="76" height="22" rx="4" fill="#e9f1ee" stroke="#c7ddd6" stroke-dasharray="3 2"/>
+  <rect x="208" y="280" width="76" height="22" rx="4" fill="#e9f1ee" stroke="#c7ddd6" stroke-dasharray="3 2"/>
+  <rect x="290" y="280" width="76" height="22" rx="4" fill="#23645c"/><text x="328" y="295" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 1</text>
+  <rect x="372" y="280" width="76" height="22" rx="4" fill="#2f5064"/><text x="410" y="295" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 2</text>
+  <rect x="454" y="280" width="76" height="22" rx="4" fill="#a8823c"/><text x="492" y="295" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 3</text>
+  <rect x="536" y="280" width="76" height="22" rx="4" fill="#a8523c"/><text x="574" y="295" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">片 4</text>
+
+  <!-- Slot labels -->
+  <g font-size="9.8" fill="#5a5142" text-anchor="middle">
+    <text x="164" y="315">拍 1</text>
+    <text x="246" y="315">拍 2</text>
+    <text x="328" y="315">拍 3</text>
+    <text x="410" y="315">拍 4</text>
+    <text x="492" y="315">拍 5</text>
+    <text x="574" y="315">拍 6</text>
+  </g>
+
+  <!-- Right summary Middle -->
+  <rect x="626" y="228" width="100" height="74" rx="8" fill="#ffffff" stroke="#b9d6cc"/>
+  <text x="676" y="248" text-anchor="middle" font-size="10.5" fill="#4a4337">每拍时长</text>
+  <text x="676" y="266" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">α + N/(SB)</text>
+  <text x="676" y="284" text-anchor="middle" font-size="10" fill="#6b6355">第 1 片需 k−1 拍</text>
+  <text x="676" y="297" text-anchor="middle" font-size="10" fill="#6b6355">余 S−1 片各 1 拍</text>
+
+  <!-- BOTTOM STRIP: Quantitative Tradeoff -->
+  <rect x="20" y="334" width="720" height="70" rx="10" fill="#fbf8f1" stroke="#dfd4c2" stroke-width="1.2"/>
+  <text x="36" y="354" font-size="11.2" font-weight="700" fill="#4a4337">课件实算对比（k = 4, N = 80 MB, B = 40 GB/s, α = 10 μs）：不能不切，也不能切太碎！</text>
+
+  <!-- 3 comparison chips -->
+  <rect x="30" y="363" width="224" height="32" rx="6" fill="#fbe2d9" stroke="#e3c5b8"/>
+  <text x="142" y="383" text-anchor="middle" font-size="10.4" fill="#9a422d"><tspan font-weight="700">S = 1：</tspan>3 拍 → <tspan font-weight="700">6.03 ms</tspan>（最慢）</text>
+
+  <rect x="268" y="363" width="224" height="32" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="380" y="383" text-anchor="middle" font-size="10.4" fill="#184d46"><tspan font-weight="700">S = 8：</tspan>10 拍 → <tspan font-weight="700">2.60 ms</tspan>（提速 2.3× ✓）</text>
+
+  <rect x="506" y="363" width="224" height="32" rx="6" fill="#f7ebd4" stroke="#a8823c"/>
+  <text x="618" y="383" text-anchor="middle" font-size="10.4" fill="#7a561a"><tspan font-weight="700">S = 64：</tspan>66 拍 → <tspan font-weight="700">2.72 ms</tspan>（α 延迟反扑）</text>
+</svg>

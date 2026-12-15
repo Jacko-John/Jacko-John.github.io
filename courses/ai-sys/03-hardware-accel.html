@@ -24,114 +24,250 @@
   <main class="content">
     <span class="lecture-tag">第 03 讲</span>
     <h1>硬件加速、Roofline 与矩阵分块</h1>
-    <p class="subtitle">在摸任何具体 GPU 或 NPU 之前，先把所有现代芯片共通的物理铁律算明白：Amdahl 上限、64B 缓存行步长、屋顶线脊点、安全双缓冲与两级分块矩阵乘。</p>
+    <p class="subtitle">在动手写 GPU 或 NPU 内核之前，先把所有现代芯片共通的物理脾气摸清楚：为什么并行总有上限、为什么换个循环顺序就慢 12 倍、怎么用屋顶线一眼看穿算子瓶颈，以及怎样把矩阵乘法的内存流量压到极致。</p>
 
     <div class="lead">
       <b>课件定位：</b><code>03-hardware-acceleration.pdf</code>（45 页）。<br>
-      <b>要能写出：</b>极简 ML 运行时四组件；Amdahl 加速比公式与端到端稀释效应；64B 缓存行连续 vs 跨步命中账本与打包（Packing）回本复用次数；<strong>Roofline 屋顶线模型</strong>与脊点 $I^\ast = P/B$；双缓冲流水线总耗时公式；<strong>矩阵乘寄存器分块 + L1 缓存分块</strong>精确访存代价公式；以及 Linear 层在 Batch=1 与 Batch=64 下的算术强度跃迁。
+      <b>读完这一讲，你会搞明白五件事：</b>① 算子内核为何吃掉 99% 耗时，以及并行加速的三道物理上限；② 64 字节缓存行如何让按列读慢 12.5 倍；③ 怎么用 Roofline 屋顶线算清算子是「算得慢」还是「搬得慢」；④ 双缓冲流水线怎样让搬数据与计算重叠；⑤ 矩阵乘法如何靠「寄存器 + L1 缓存」两级分块把内存读取砍掉几十倍。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
+    <h2>一、极简 ML 运行时与并行加速的三道紧箍咒</h2>
+
+    <p>如果让你从零手写一个能跑通深度学习训练的「最小机器学习运行时（Minimal ML Runtime）」，剥去外壳其实只需要四个零件：</p>
+
+    <div class="term-grid">
+      <div class="term-item">
+        <strong>1. 模型图执行器</strong>
+        按拓扑序把计算图里的算子一个个派发下去执行。
       </div>
-      <ul>
-        <li><strong>Amdahl 与缓存行局部性：</strong>串行占比 $s$ 将 $p$ 核加速比死死封顶在 $\frac{1}{s + (1-s)/p} \le \frac{1}{s}$。内存按 <strong>64 字节缓存行（16 个 FP32）</strong>搬运：顺行读命中同一缓存行，按列跨步读每下捅一条新缓存行（M4 Max 实测慢 $12.5\times$）；非连续视图转连续副本（Packing）需复用超过回本阈值才划算。</li>
-        <li><strong>Roofline 屋顶线模型：</strong>算术强度 $I = F/Q$（FLOP/Byte），脊点 $I^\ast = P/B$，性能上界 $\mathrm{Perf} \le \min(P,\; B \times I)$。FP32 向量加 $I = 1/12$ 永远卡带宽；$4096^2$ 线性层在 <code>Batch=1</code> 时 $I=0.5$ 卡带宽，<code>Batch=64</code> 时 $I=31.0 \gt 10$ 吃满算力（64 倍工作量仅花 3.2 倍时间）。</li>
-        <li><strong>双缓冲流水线（Double Buffering）：</strong>开辟 A/B 两块缓冲让搬运与计算并发且不发生写覆盖，3 块（Load 2ms / Compute 3ms）耗时从串行 $15\text{ ms}$ 压至 $2 + 3\times 3 = \mathbf{11\text{ ms}}$。</li>
-        <li><strong>矩阵乘两级分块账本（必考公式）：</strong>寄存器分块 $(t_i, t_j, t_k)$ 将读取从 $2n^3$ 砍至 $\frac{n^3}{t_j} + \frac{n^3}{t_i}$，占寄存器 $t_i t_k + t_j t_k + t_i t_j$（调大 $t_k$ 不降 DRAM 读取且过大会触发寄存器溢出！）；叠加上 L1 缓存分块 $(b_i, b_j)$ 后，总代价为 $C_{\text{dram}\to\text{l1}}(n^2 + \frac{n^3}{b_i}) + C_{\text{l1}\to\text{reg}}(\frac{n^3}{t_i} + \frac{n^3}{t_j})$。</li>
-      </ul>
+      <div class="term-item">
+        <strong>2. 自动微分器</strong>
+        负责构造并调度反向梯度计算（刚在第 02 讲拆过）。
+      </div>
+      <div class="term-item">
+        <strong>3. 内存分配器</strong>
+        统一向系统申请、切片并复用张量所需的内存缓冲。
+      </div>
+      <div class="term-item">
+        <strong>4. 算子内核实现</strong>
+        真正做矩阵乘、加法、归一化的底层代码——<b>吃掉 99% 的运行时间！</b>
+      </div>
     </div>
 
-    <h2>一、通用并行加速的三道紧箍咒</h2>
+    <p>既然 99% 的时间都花在算子内核上，那怎么把算子写快？不管底层换 CPU、GPU 还是 NPU，你都会先撞上三条通用硬件加速的紧箍咒。</p>
 
-    <p>课件开篇讨论了「从零搭一个最小机器学习运行时（Minimal ML Runtime）」只需四个模块：模型图执行器、自动微分器、内存分配器，以及<strong>吃掉 99% 运行时间的算子内核实现（Operator Implementation）</strong>。想把算子跑快，首先会撞上三条普适边界：</p>
+    <h3>1. 向量化（SIMD）：一条指令同时吞下 4 个数</h3>
 
-    <div class="prop">
-      <span class="h">定理 · 向量化（SIMD）、Amdahl 定律与端到端局部优化稀释（课件 p.8–11, 38）</span>
-      <ul>
-        <li><strong>SIMD 向量化：</strong>用 16 字节对齐的 <code>float4</code> 向量指令一次完成 4 个 FP32 的加载、相加与写回，把 256 元素的标量循环直接压成 64 步，分摊取指与译码开销：
-          <pre data-title="标量循环 vs 128-bit float4 SIMD 向量化加法（课件 03 p.8）"><code class="language-cpp">// 标量执行：256 次循环迭代，每次只算 1 个 float (32-bit)
+    <p>普通循环每次只算 1 个 32 位 <code>float</code>，取指和译码开销占了大头。现代处理器都支持 <strong>SIMD（Single Instruction, Multiple Data，单指令多数据）</strong>——用 16 字节对齐的 <code>float4</code> 向量指令，一拍同时加载、相加并写回 <strong>4 个连续 FP32</strong>，把 256 次标量循环直接压成 64 步：</p>
+
+    <pre data-title="标量循环 vs 128-bit float4 SIMD 向量化加法（课件 03 p.8）"><code class="language-cpp">// 标量执行：256 次循环迭代，每次只算 1 个 float (32-bit)
 for (int i = 0; i &lt; 256; ++i) {
     C[i] = A[i] + B[i];
 }
 
-// 4 路 SIMD 向量化：64 次迭代，单条指令吞吐 4 个连续 float (128-bit)
+// 4 路 SIMD 向量化：64 次迭代，单条指令同时吞吐 4 个连续 float (128-bit)
 for (int i = 0; i &lt; 256; i += 4) {
     float4 a = load_float4(&amp;A[i]);
     float4 b = load_float4(&amp;B[i]);
     store_float4(&amp;C[i], add_float4(a, b));
 }</code></pre>
-        </li>
-        <li><strong>Amdahl 定律：</strong>设串行比例为 $s$，在 $p$ 核上并行化其余 $1-s$ 部分后：
-          $$\mathrm{Speedup}(p) = \frac{1}{s + \frac{1-s}{p}} \;\xrightarrow{p\to\infty}\; \frac{1}{s}$$
-          课件算例：串行 $20\text{ ms}$ + 并行 $80\text{ ms} = 100\text{ ms}$（$s=0.2$），4 核耗时 $20 + 80/4 = 40\text{ ms}$（$2.5\times$），无穷核极限也只有 $5\times$！</li>
-        <li><strong>粒度与负载不均：</strong>小任务 <code>2 ms</code> 干活配 <code>7 ms</code> 线程启动开销（合 <code>9 ms</code>）比单核串行 <code>8 ms</code> 更慢；4 个核分到 <code>[2, 2, 2, 8] ms</code> 的不均任务，整体耗时由最慢长板 $\max = 8\text{ ms}$ 决定。</li>
-        <li><strong>端到端稀释陷阱（p.38）：</strong>原总耗时 <code>Setup 2 ms + Kernel 8 ms + Other 10 ms = 20 ms</code>。若某项优化把 Kernel 提速 $4\times$ 压到 <code>2 ms</code>，却让预处理 Setup 涨到 <code>6 ms</code>，新总耗时 $= 6 + 2 + 10 = 18\text{ ms}$，端到端仅加速 $1.11\times$！</li>
-      </ul>
+
+    <h3>2. Amdahl 定律与「端到端稀释陷阱」</h3>
+
+    <p>把一个程序丢到多核上并行，是不是核数翻倍速度就翻倍？物理规律立刻泼来一盆冷水：只要程序里还留着一小段<strong>无法并行的串行代码</strong>（占比 $s$），哪怕你雇来一万个核，总耗时也永远压不破那段串行时间！</p>
+
+    <div class="prop">
+      <span class="h">公式 · Amdahl 定律（并行加速比上限，课件 03 p.9）</span>
+      <p>设总耗时中不可并行部分占比为 $s$，其余 $1-s$ 部分均匀切给 $p$ 个核并行，则理论最高加速比为：</p>
+      $$\mathrm{Speedup}(p) = \frac{1}{s + \frac{1 - s}{p}} \;\xrightarrow{p \to \infty}\; \frac{1}{s}$$
     </div>
 
-    <h2>二、原版架构图精讲：存储层次、64B 缓存行与步长</h2>
-
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l03_xeon_hierarchy.png" alt="Intel Xeon 8558 服务器 CPU 多级存储层次原版图">
-        <figcaption><b>原版课件图（03 讲 p.12 · Xeon 8558 存储金字塔）：</b>从核内 2 KiB ZMM 寄存器、48 KB L1D、2 MB L2，到多核共享 260 MB L3 与 4 TB 主存 DRAM。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l03_cache_line.png" alt="连续访存与跨步访存对 64B 缓存行利用率的巨大差异">
-        <figcaption><b>原版课件图（03 讲 p.14 · 数据布局与缓存行命中）：</b>连续读 4 个元素仅搬 1 条缓存行；步长 16 跨步读 4 个元素被迫搬运 4 条缓存行，浪费 93.75% 带宽。</figcaption>
-      </figure>
-    </div>
-
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 为什么完全相同的加法次数，换个循环顺序就慢了 12.5 倍？</span>
+    <div class="example">
+      <span class="h">手算两笔现实账：为什么把内核提速 4 倍，整体却只快了 11%？</span>
       <ul>
-        <li><strong>看左图的容量-带宽倒金字塔：</strong>越靠近 ALU 的存储越快但越小（ZMM 向量寄存器仅 <code>2 KiB</code>，L1 数据缓存仅 <code>48 KB</code>）。任何塞不进片上缓存的张量都会跌落到慢速主存 DRAM。</li>
-        <li><strong>看右图的 64 字节缓存行（Cache Line）铁律：</strong>硬件从内存往缓存搬数据时，最小单位是一整条 <strong>64 Bytes 缓存行（恰含 16 个连续 FP32）</strong>。行优先矩阵 <code>A[H][W]</code> 中元素 <code>(i, j)</code> 的字节偏移为 <code>(W * i + j) * 4</code>。按行连续读 <code>A[i]</code> 时，搬 1 条缓存行能服务连续 16 次读取；按列跨步读 <code>A[16 * i]</code> 时，每次都跳到下一条缓存行，搬上来的 64 B 只用 4 B 就丢掉！课件在 Apple M4 Max 上实测 $4096\times 4096$ 求和：按行 <code>4.18 ms</code> vs 按列 <strong><code>52.41 ms</code>（慢 $12.5\times$）</strong>！</li>
-        <li><strong>视图（View）vs 显式打包拷贝（Packing）回本算术（p.16–17）：</strong>在 NumPy 中对 <code>(3, 4)</code> 字节步长 <code>(16, 4)</code> 的 <code>a</code> 调 <code>a.T</code>，只改元数据为形状 <code>(4, 3)</code>、步长 <code>(4, 16)</code>（零拷贝但物理非连续）；调 <code>ascontiguousarray</code> 则一次性花打包时间拷成步长 <code>(12, 4)</code> 的连续内存。设未打包跑一次核需 $2\text{ ms}$，打包一次花 $4\text{ ms}$ 且打包后每次跑核需 $1\text{ ms}$：复用 $K$ 次时 $2K \gt 4 + K \implies \mathbf{K \gt 4}$（复用 5 次及以上打包稳赚，单次调用切忌乱拷贝！）。</li>
+        <li><strong>Amdahl 上限（p.9）：</strong>总耗时 $100\text{ ms}$ 里，串行占 $20\text{ ms}$（$s = 0.2$）、并行占 $80\text{ ms}$。上 4 个核后耗时降到 $20 + 80/4 = 40\text{ ms}$（仅提速 $2.5\times$）；就算堆无穷多核，总耗时也卡死在 $20\text{ ms}$，极限加速比绝超不过 $1 / 0.2 = \mathbf{5\times}$！</li>
+        <li><strong>端到端稀释陷阱（p.38）：</strong>原程序总耗时 <code>Setup 2 ms + Kernel 8 ms + Other 10 ms = 20 ms</code>。某项激进优化把核心 Kernel 提速了整整 <strong>$4\times$</strong>（<code>8 ms → 2 ms</code>），却顺带把预处理 Setup 从 <code>2 ms</code> 拖慢到 <code>6 ms</code>。新总耗时 $= 6 + 2 + 10 = \mathbf{18\text{ ms}}$，端到端实际只加速了 $20 / 18 = \mathbf{1.11\times}$！优化永远要盯着端到端总时间看。</li>
       </ul>
     </div>
 
-    <h2>三、Roofline 屋顶线模型与安全双缓冲流水线</h2>
+    <h3>3. 粒度过细与负载不均</h3>
 
-    <div class="figrow">
-      <figure>
-        <img src="figs/roofline.svg" alt="Roofline 屋顶线模型与算子瓶颈分区">
-        <figcaption><b>原理精绘（对应 03 讲 p.19, 37）：</b>教学机（$P=1000\text{ GFLOP/s},\; B=100\text{ GB/s},\; I^\ast=10$）上向量加与 Linear 层在 Batch=1 vs 64 的位置。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l03_double_buffer.png" alt="双缓冲安全复用避免读写冲突原版时序图">
-        <figcaption><b>原版课件图（03 讲 p.24 · Double Buffering 安全复用）：</b>交替使用 Buffer A 与 Buffer B，确保 DMA 预取下一块时绝不踩脏 ALU 正在读的当前块。</figcaption>
-      </figure>
-    </div>
+    <ul>
+      <li><strong>任务太小，启动税反超干活：</strong>如果把一项单核只要 <code>8 ms</code> 的小任务硬拆给多线程，结果真正干活只花 <code>2 ms</code>，线程启动和同步开销却花掉 <code>7 ms</code>（合计 <code>9 ms</code>），并行反而比串行更慢！</li>
+      <li><strong>负载不均（木桶效应）：</strong>4 个核分到的子任务耗时分别是 <code>[2, 2, 2, 8] ms</code>，前三个核早早算完只能原地干等，整体耗时完全由最慢的长板 $\max = \mathbf{8\text{ ms}}$ 决定。</li>
+    </ul>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · Roofline 定上下限，双缓冲把理论重叠变成现实</span>
-      <ul>
-        <li><strong>左图 Roofline 判据：</strong>$T \ge \max(F/P,\; Q/B) \iff \mathrm{Perf} \le \min(P,\; B \times I)$，脊点 $I^\ast = P/B$。在 $I \lt I^\ast$ 的斜坡区（如 FP32 向量加法：<code>C[i]=A[i]+B[i]</code> 做 1 次浮点加、读写 12 字节，$I = 1/12 \approx 0.083\text{ FLOP/B}$），算力连 1% 都用不上，唯一出路是减少主存流量 $Q$；跨过 $I^\ast$ 进入平顶区后，才轮到拼峰值算力 $P$。</li>
-        <li><strong>右图双缓冲时间线（p.22–24 必算时序）：</strong>3 个数据块，每块 <code>Load = 2 ms</code>、<code>Compute = 3 ms</code>。若只有 1 个缓冲区，Load 2 必须等 Compute 1 读完才能写，被迫串行耗时 $(2+3)\times 3 = 15\text{ ms}$。右图开辟 <strong>Buffer A / Buffer B 双缓冲</strong>：<code>L1→A [0,2]</code> $\to$ <code>C1(A) [2,5]</code> 与 <code>L2→B [2,4]</code> 并行 $\to$ <strong>注意 <code>L3→A</code> 必须在 $t=4$ 等 1 ms 到 $t=5$ <code>C1</code> 释放 Buffer A 后才能安全写入 <code>[5,7]</code></strong>（同时 <code>C2(B) [5,8]</code>）$\to$ <code>C3(A) [8,11]</code>，总耗时压至 <strong>$11\text{ ms}$</strong>（通式：$T_L + N\max(T_L, T_C)$）！</li>
-      </ul>
-    </div>
+    <h2>二、存储金字塔与 64B 缓存行：换个循环顺序为什么慢 12.5 倍？</h2>
 
-    <h2>四、矩阵乘（GEMM）两级分块与严谨测速规范</h2>
+    <p>把算术单元喂饱的最大难题，往往不是「算得不够快」，而是<strong>数据从内存搬过来太慢了</strong>。为了弥合超快计算核心（ALU）和慢速大容量主存（DRAM）之间的速度鸿沟，芯片内部一层层搭起了「越小越快、越大越慢」的存储金字塔：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l03_gemm_cache_block.png" alt="矩阵乘 L1 缓存横带分块与寄存器子块复用原版架构图">
-      <figcaption><b>原版课件图（03 讲 p.34 · 矩阵乘 Cache Blocking 分块复用）：</b>将 $b_i \times n$ 的 $A$ 横带（Panel）常驻 L1 缓存，让 $b_j \times n$ 的 $B^\top$ 横带依次扫过，内部再切 $t_i \times t_j$ 喂给寄存器。</figcaption>
+      <img src="figs/slides/l03_xeon_hierarchy.png" alt="Intel Xeon 8558 服务器 CPU 多级存储层次原版图">
+      <figcaption><b>原版课件图（03 讲 p.12 · Intel Xeon 8558 存储金字塔）：</b>最靠近 ALU 的 32 个 AVX-512 ZMM 向量寄存器总共只有区区 <code>2 KiB</code>，往下依次是每核 <code>48 KB</code> L1 数据缓存（L1D）、<code>2 MB</code> L2 缓存、多核共享 <code>260 MB</code> L3 缓存，最底层是高达 <code>4 TB</code> 但延迟极高的主存 DRAM。</figcaption>
     </figure>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 一步步把 $2n^3$ 次主存读取压到极致（课件 p.27–37）</span>
+    <h3>1. 64 字节缓存行（Cache Line）铁律</h3>
+
+    <p>芯片去 DRAM 拿数据时，并不是你代码要 1 个 4 字节 <code>float</code> 它就只搬 4 字节——硬件像快递整箱配送，<strong>每次最小搬运单位是一整条 64 字节的缓存行（Cache Line），刚好打包 16 个连续的 FP32 浮点数</strong>！</p>
+
+    <p>C/C++ 和 NumPy/PyTorch 里的二维矩阵 <code>A[H][W]</code> 默认按<strong>行优先（Row-major）</strong>摊平存成一维数组，元素 <code>(i, j)</code> 的字节偏移是 <code>(W * i + j) * 4</code>。这就造成了两种循环顺序天差地别的速度：</p>
+
+    <ul>
+      <li><strong>按行连续读（<code>A[i]</code>）：</strong>硬件搬 1 条 64 B 缓存行上来，里面的 16 个连续浮点数全能顺手用上，缓存行利用率 <strong>100%</strong>！</li>
+      <li><strong>按列跨步读（如步长 16，<code>A[16 * i]</code>）：</strong>每读 1 个数都直接跳过一整条缓存行、捅醒一条全新的缓存行！搬上来的 64 字节里只用 4 字节、白扔 60 字节，<strong>浪费掉 93.75% 的内存带宽</strong>！</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l03_cache_line.png" alt="连续访存与跨步访存对 64B 缓存行利用率的巨大差异">
+      <figcaption><b>原版课件图（03 讲 p.14 · 缓存行利用率对比）：</b>同样读 4 个 FP32 元素，左图连续读 <code>A[0..3]</code> 只搬 1 条缓存行；右图步长 16 跨步读 <code>A[0, 16, 32, 48]</code> 被迫搬运 4 条缓存行！课件在 Apple M4 Max 上实测 $4096\times 4096$ 矩阵求和：按行仅 <code>4.18 ms</code>，按列暴涨至 <strong><code>52.41 ms</code>（慢 $12.5\times$）</strong>！</figcaption>
+    </figure>
+
+    <h3>2. 零拷贝视图（View）vs 显式打包（Packing）的回本账</h3>
+
+    <p>既然跨步读这么慢，那遇到转置矩阵 <code>a.T</code> 时，是不是该立刻把它拷成物理连续的新数组呢？先别急——拷贝本身也要花时间，得算一笔回本账：</p>
+
+    <div class="example">
+      <span class="h">手算回本账：转置视图到底复用几次，打包拷贝才划算？（课件 03 p.16–17）</span>
+      <p>在 NumPy 里，一个形状 <code>(3, 4)</code> 的 FP32 数组 <code>a</code>，字节步长是 <code>(16, 4)</code>。调用 <code>a.T</code> 不会搬任何字节，只改一下元数据把形状变成 <code>(4, 3)</code>、步长变成 <code>(4, 16)</code>（零拷贝的<strong>视图 View</strong>，但按行遍历时会跨步）；调用 <code>np.ascontiguousarray(a.T)</code> 则会花一次拷贝时间，重排成步长 <code>(12, 4)</code> 的物理连续数组（<strong>打包 Packing</strong>）。</p>
+      <p><strong>算账：</strong>假设用未打包视图跑一次算子花 $2\text{ ms}$；打包一次花 $4\text{ ms}$，打包后每次跑算子只要 $1\text{ ms}$。若这份数据要被重复使用 $K$ 次，打包更省时间的条件是：</p>
+      $$2K \gt 4 + K \implies \mathbf{K \gt 4}$$
+      <p>结论：只有当复用次数 <strong>$K \ge 5$</strong> 时打包才稳赚；如果只算 1 次就扔掉，千万别瞎拷贝！</p>
+    </div>
+
+    <h2>三、Roofline 屋顶线模型：一眼看穿「算得慢」还是「搬得慢」</h2>
+
+    <p>拿到一个具体算子（比如向量加法、全连接层），怎么在动手优化之前，一眼判断它到底卡在芯片算力上、还是卡在内存带宽上？系统工程师人手一把尺子——<strong>Roofline（屋顶线）模型</strong>。</p>
+
+    <p>思想朴素得惊人：假设一个算子一共要做 $F$ 次浮点运算（FLOPs），最少需要从主存搬运 $Q$ 字节数据。在一台峰值算力为 $P$（FLOP/s）、峰值内存带宽为 $B$（Bytes/s）的机器上，耗时 $T$ 绝不可能短于「纯计算下界 $F/P$」或「纯搬运下界 $Q/B$」中更慢的那一个：</p>
+
+    $$T \ge \max\!\left(\frac{F}{P},\; \frac{Q}{B}\right)$$
+
+    <p>用总计算量 $F$ 除以耗时 $T$ 得到实际吞吐 $\mathrm{Perf} = F / T$，立刻引出整个模型最核心的指标——<strong>算术强度（Arithmetic Intensity）$I = F / Q$</strong>，它衡量的是<strong>「每从慢速主存搬运 1 字节数据，芯片能趁机干多少次浮点运算」</strong>：</p>
+
+    <div class="prop">
+      <span class="h">核心公式 · Roofline 屋顶线与脊点（课件 03 p.18–20）</span>
+      $$I = \frac{F}{Q}\;(\text{FLOP/Byte}), \qquad I^\ast = \frac{P}{B}, \qquad \mathrm{Perf} \le \min(P,\; B \times I)$$
       <ul>
-        <li><strong>第 0 级（朴素无复用）：</strong>算 $n\times n$ 的 $C = A B^\top$（总计算量 $F = 2n^3$），每算一个输出点都从 DRAM 重读整行 $A$ 与 $B$，总读取 $2n^3$ 元素，代价 $2n^3 C_{\text{dram}\to\text{reg}}$。</li>
-        <li><strong>第 1 级（纯寄存器分块 $t_i \times t_j$，内积步长 $t_k$）：</strong>在寄存器里锁定 $t_i \times t_j$ 输出块。每步读入 $t_i \times t_k$ 的 $A$（被 $t_j$ 列共享）和 $t_j \times t_k$ 的 $B$（被 $t_i$ 行共享），DRAM 读取骤降至 $\frac{n^3}{t_j} + \frac{n^3}{t_i}$，需占用寄存器 $t_i t_k + t_j t_k + t_i t_j$ 个元素。<strong>闭卷高频陷阱：式子里 DRAM 读取量与 $t_k$ 无关！盲目加大 $t_k$ 不会省一次 DRAM 读取，反而会撑爆寄存器堆引发致命的 Register Spilling（溢出退回栈内存）！</strong></li>
-        <li><strong>第 2 级（上图 L1 缓存分块 + 寄存器分块）：</strong>如上图所示，L1 缓存只需装下 $(b_i + b_j)n$ 个元素（一条 $A$ 横带加一条 $B$ 横带）。外层固定 $A$ 的一条 $b_i \times n$ 横带装进 L1 后，内层把整个 $B$ 扫完才换下一条 $A$ 横带——因此<strong>整张矩阵 $A$ 从 DRAM 到 L1 只被读了区区 $n^2$ 个元素（仅读 1 遍！）</strong>，而 $B$ 在每个外层横带扫一遍共读 $\frac{n}{b_i}\cdot n^2 = \frac{n^3}{b_i}$。合起来得到全课经典的两级访存总成本公式：
-          $$\mathrm{Cost} = C_{\text{dram}\to\text{l1}}\!\left(n^2 + \frac{n^3}{b_i}\right) + C_{\text{l1}\to\text{reg}}\!\left(\frac{n^3}{t_i} + \frac{n^3}{t_j}\right)$$
-        </li>
+        <li><strong>$I \lt I^\ast$（左侧斜坡 · 访存受限 Memory-Bound）：</strong>每搬 1 字节干的活太少，算术单元大部分时间在干等数据！此时拼命升级算力毫无用处，<strong>唯一出路是减少主存流量 $Q$</strong>（算子融合、缓存分块、降精度）。</li>
+        <li><strong>$I \ge I^\ast$（右侧平顶 · 计算受限 Compute-Bound）：</strong>数据搬进来能反复复用很多次，芯片算力吃满，性能撞上水平屋顶 $P$。</li>
       </ul>
-      <pre data-title="L1 缓存横带分块 + 寄存器微内核两级分块矩阵乘 C = A * B^T（课件 03 p.31–35）"><code class="language-cpp">// 外两层：L1 Cache Blocking，每次将 A 的 [bi x n] 横带锁定在 L1 中（整张 A 仅从 DRAM 读 1 遍！）
+    </div>
+
+    <p>在双对数坐标纸上画出 $\min(P, B\times I)$，它长得就像一间房子的斜坡屋顶和平顶，斜坡与平顶相交的拐点就是硬件的<strong>脊点（Ridge Point）$I^\ast = P/B$</strong>。来看课件的教学机（峰值算力 $P = 1000\text{ GFLOP/s}$，峰值带宽 $B = 100\text{ GB/s}$，故脊点 $I^\ast = 10\text{ FLOP/Byte}$）：</p>
+
+    <figure>
+      <img src="figs/roofline.svg" alt="Roofline 屋顶线模型与教学机上向量加法、Linear Batch=1 与 Batch=64 的落点">
+      <figcaption><b>原理精绘（对应 03 讲 p.19, 37）：</b>教学机（$P=1000\text{ GFLOP/s},\; B=100\text{ GB/s},\; I^\ast=10$）的屋顶线。最左侧的 FP32 向量加法连 1% 的算力都吃不到；而同一个 Linear 层，把 Batch 从 1 提到 64 就能直接从访存斜坡跃上计算平顶！</figcaption>
+    </figure>
+
+    <p>先随手核对最左边的<strong>FP32 向量加法</strong> <code>C[i] = A[i] + B[i]</code>：每个元素只做 <strong>1 次浮点加</strong>，却要读 <code>A[i]</code>（4 B）、读 <code>B[i]</code>（4 B）、写 <code>C[i]</code>（4 B）共 <strong>12 字节</strong>，算术强度只有 $I = 1/12 \approx \mathbf{0.083\text{ FLOP/B}} \ll 10$！吞吐死死卡在 $100 \times 0.083 \approx 8.3\text{ GFLOP/s}$，不到峰值算力的 1%。</p>
+
+    <div class="example">
+      <span class="h">核心算账：同一个 Linear 层，为什么 <code>Batch = 1</code> 卡成狗、<code>Batch = 64</code> 却吃满算力？（课件 p.36–37）</span>
+      <p>考察神经网络最常见的线性层 <code>Y = X @ W.T</code>，权重 $W$ 为 $4096 \times 4096$ FP32（单张权重占 $4096^2 \times 4\text{ B} = \mathbf{64\text{ MiB}} \approx 67.11\text{ MB}$），跑在上面那台教学机（$P = 1000\text{ GFLOP/s},\; B = 100\text{ GB/s},\; I^\ast = 10$）上：</p>
+      <ul>
+        <li><strong>情况 1：<code>Batch = 1</code>（输入 $X: 1\times 4096$，酷似大模型逐字 Decode）：</strong><br>
+          每次乘加计 2 FLOPs，总计算量 $F = 2 \times 1 \times 4096^2 = \mathbf{33.55\text{ MFLOP}}$；理想最小流量（读 $X$、读 $W$、写 $Y$）$Q_{\min} = 4 \times (4096 + 4096^2 + 4096) = \mathbf{64.03\text{ MiB}}$（$67.14\text{ MB}$，99.95% 都在搬权重 $W$！）。<br>
+          算术强度 $I = 33.55 / 67.14 = \mathbf{0.50\text{ FLOP/B}} \ll 10$ → 严重<strong>访存受限</strong>，最高吞吐仅 $50\text{ GFLOP/s}$（只用了 5% 算力），最短耗时 $T \ge 67.14\text{ MB} / 100\text{ GB/s} = \mathbf{0.671\text{ ms}}$。</li>
+        <li><strong>情况 2：<code>Batch = 64</code>（输入 $X: 64\times 4096$，酷似批处理 / Prefill）：</strong><br>
+          同样只从主存把 64 MiB 的权重 $W$ 读进来<strong>一遍</strong>，却同时服务 64 条样本！计算量暴涨 64 倍至 $F = 2 \times 64 \times 4096^2 = \mathbf{2.1475\text{ GFLOP}}$，而总流量只微增至 $Q_{\min} = 4 \times (64\times 4096 + 4096^2 + 64\times 4096) = \mathbf{66.00\text{ MiB}}$（$69.21\text{ MB}$）！<br>
+          算术强度一举跃升至 $I = 2.1475 / 0.06921 = \mathbf{31.03\text{ FLOP/B}} \gt 10$ → 跨过脊点进入<strong>计算受限区</strong>，吃满峰值 <strong>$1000\text{ GFLOP/s}$</strong>，最短耗时 $T \ge 2.1475 / 1000 = \mathbf{2.148\text{ ms}}$！</li>
+      </ul>
+      <table>
+        <thead><tr><th>输入形状 $X$</th><th>FLOPs $F$</th><th>理想最小流量 $Q_{\min}$</th><th>算术强度 $I$</th><th>屋顶线上界与理论最短耗时</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Batch = 1</strong> ($1\times 4096$)</td><td class="num">$33.55\text{ MFLOP}$</td><td class="num">$64.03\text{ MiB}$ ($67.14\text{ MB}$)</td><td class="num">$0.50\text{ FLOP/B}$</td><td><strong>访存受限</strong>（$\le 50\text{ GFLOP/s}$），$T \ge 0.671\text{ ms}$</td></tr>
+          <tr><td><strong>Batch = 64</strong> ($64\times 4096$)</td><td class="num">$2.1475\text{ GFLOP}$</td><td class="num">$66.00\text{ MiB}$ ($69.21\text{ MB}$)</td><td class="num">$31.03\text{ FLOP/B}$</td><td><strong>计算受限</strong>（$= 1000\text{ GFLOP/s}$），$T \ge 2.148\text{ ms}$</td></tr>
+        </tbody>
+      </table>
+      <p><strong>震撼结论：</strong>工作量翻了整整 <strong>64 倍</strong>，理论耗时却只从 $0.671\text{ ms}$ 涨到 $2.148\text{ ms}$（仅 <strong>3.2 倍</strong>）！这就是深度学习系统死磕大 Batch 和权重复用的物理底气。</p>
+    </div>
+
+    <h2>四、双缓冲流水线（Double Buffering）：让搬运与计算同时跑</h2>
+
+    <p>细心的同学可能已经察觉 Roofline 隐藏着一个理想假设：公式 $T \ge \max(F/P,\; Q/B)$ 取的是计算和搬运两者的<strong>最大值</strong>，而不是两者之和！要做到「取最大值」，就必须让<strong>搬运单元（DMA）搬下一块数据时，计算单元（ALU）正在算当前这一块</strong>。</p>
+
+    <p>拿课件的经典算例走一遍：假设要处理 3 个数据块，每块搬运耗时 $T_L = 2\text{ ms}$，计算耗时 $T_C = 3\text{ ms}$。</p>
+
+    <ul>
+      <li><strong>单缓冲（只有 1 个中转盒 Buffer A）：</strong>搬入 <code>L1</code> 后，<code>C1</code> 正在读 Buffer A，此时 <code>L2</code> 绝对不敢往 Buffer A 里写，否则会把 <code>C1</code> 正在算的数据踩坏！结果搬运和计算只能你等我、我等你地严格串行，总耗时 $3 \times (2 + 3) = \mathbf{15\text{ ms}}$。</li>
+      <li><strong>双缓冲（开辟 Buffer A / Buffer B 两块独立中转区）：</strong>让搬运和计算交替错开使用 A/B 两个盒子！<code>C1</code> 算 A 的同时，后台马不停蹄把第 2 块 <code>L2</code> 预取进 B；等 <code>C1</code> 在 $t=5$ 算完交出 ALU 并释放 A，<code>C2</code> 立刻接手算 B，同时 <code>L3</code> 安全搬进 A！总耗时直接压到 <strong>$11\text{ ms}$</strong>！</li>
+    </ul>
+
+    <figure>
+      <img src="figs/l03-double-buffer-timeline.svg" alt="单缓冲 15ms 串行与双缓冲 11ms 安全流水线对比时间轴">
+      <figcaption><b>原理图解（对应课件 03 p.22–24）：</b>盯紧 <code>t = 4 → 5</code> 那 1 ms 的等待——虽然 <code>L2</code> 在 $t=4$ 就搬完了，但 <code>L3 → A</code> 必须等 <code>C1</code> 在 $t=5$ 彻底读完释放 Buffer A 后才敢覆写（防写覆盖脏数据），而 <code>C2</code> 也须等 ALU 算完 <code>C1</code> 才能启动。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">公式 · 双缓冲流水线总耗时与两条安全铁律</span>
+      <p>对 $N$ 个耗时相同的连续数据块（每块搬运 $T_L$、计算 $T_C$），瓶颈阶段连续满跑 $N$ 次，首尾多露出一次非瓶颈阶段的填满/排空时间：</p>
+      $$T_{\text{double}} = N \max(T_L, T_C) + \min(T_L, T_C) = \begin{cases} T_L + N T_C & (T_C \ge T_L\text{，计算是瓶颈}) \\ N T_L + T_C & (T_L \ge T_C\text{，搬运是瓶颈}) \end{cases}$$
+      <p><strong>两条必须死守的同步铁律：</strong>① 必须等本块 <code>Load</code> 彻底完成，<code>Compute</code> 才许读（防写后读 RAW）；② 必须等上一轮 <code>Compute</code> 彻底读完释放缓冲，下一轮 <code>Load</code> 才许覆写同一块缓冲（防读后写 WAR）。</p>
+    </div>
+
+    <h2>五、矩阵乘（GEMM）两级分块：把 2n³ 流量层层压到极致</h2>
+
+    <p>现在把存储金字塔和算术强度两把武器合体，拿深度学习里最耗时的核心算子——$n\times n$ 方阵乘法 $C = A B^\top$（总计算量 $F = 2n^3$）来动大手术，看看怎么分三级台阶把它从龟速改造成工业级高速内核。</p>
+
+    <h3>第 0 级：朴素 3 重循环——为什么搬了 $2n^3$ 个数？</h3>
+
+    <p>先写出任何人闭眼都能写出来的最朴素矩阵乘法：</p>
+
+    <pre data-title="第 0 级：朴素 3 重循环矩阵乘 C = A * B^T（毫无缓存复用）"><code class="language-cpp">// 每算出 1 个输出 C[i][j]，都要从 DRAM 读整行 A[i][:] 和整行 B[j][:]
+for (int i = 0; i &lt; n; ++i) {
+    for (int j = 0; j &lt; n; ++j) {
+        float acc = 0.0f;
+        for (int k = 0; k &lt; n; ++k) {
+            acc += A[i][k] * B[j][k];   // 每次乘加读 2 个数，共 n^3 次循环 → 读 2n^3 个数！
+        }
+        C[i][j] = acc;
+    }
+}</code></pre>
+
+    <p>算一笔触目惊心的账：$C$ 一共有 $n^2$ 个输出元素，每算 1 个元素都要从慢速主存 DRAM 读 $n$ 个 $A$ 和 $n$ 个 $B$（共 $2n$ 个数），于是总读取量高达 <strong>$2n^3$ 个元素</strong>，访存总代价 $2n^3 C_{\text{dram}\to\text{reg}}$！可 $A$ 和 $B$ 两张矩阵加起来明明总共才 $2n^2$ 个数——我们竟然把每个数从慢速内存里重复搬了整整 <strong>$n$ 遍</strong>！</p>
+
+    <h3>第 1 级：寄存器分块 $(t_i, t_j, t_k)$——把读取量砍到 $\frac{n^3}{t_j} + \frac{n^3}{t_i}$</h3>
+
+    <p>既然每次只算 1 个输出点太浪费，干脆一口气在速度最快的片上<strong>寄存器堆</strong>里锁住一小块 $t_i \times t_j$ 的输出累加器 <code>acc[ti][tj]</code>！</p>
+
+    <p>沿着公共内积维 $k$，每次步进 $t_k$ 格：把一小块 $t_i \times t_k$ 的 $A$（<code>a_reg</code>）和一小块 $t_j \times t_k$ 的 $B$（<code>b_reg</code>）搬进寄存器，在寄存器内部做完 $t_i \times t_j \times t_k$ 次乘加：</p>
+
+    <ul>
+      <li>搬进寄存器的每一个 $A$ 元素，立刻被同行里的 <strong>$t_j$ 列输出</strong>反复共享 $\implies$ $A$ 的总读取量从 $n^3$ 暴降至 <strong>$n^3 / t_j$</strong>；</li>
+      <li>搬进寄存器的每一个 $B$ 元素，立刻被同列里的 <strong>$t_i$ 行输出</strong>反复共享 $\implies$ $B$ 的总读取量从 $n^3$ 暴降至 <strong>$n^3 / t_i$</strong>；</li>
+      <li>合并起来总读取量骤降为 <strong>$\frac{n^3}{t_j} + \frac{n^3}{t_i}$</strong>，同时总共占用 <strong>$t_i t_j + t_i t_k + t_j t_k$</strong> 个寄存器。</li>
+    </ul>
+
+    <div class="note warn">
+      <span class="h">闭卷高频陷阱：为什么盲目调大 $t_k$ 省不了一次 DRAM 读取，反而会害死性能？</span>
+      盯紧刚推导出的读取公式 $\frac{n^3}{t_j} + \frac{n^3}{t_i}$——<strong>$t_k$ 压根没出现在里面！</strong>因为 $k$ 每次跨大 $t_k$ 倍，外层循环次数虽少了 $t_k$ 倍，但每步读入的小块面积也宽了 $t_k$ 倍，两者相乘刚好抵消！相反，寄存器占用量 $t_i t_j + (t_i + t_j)t_k$ 却会随着 $t_k$ 线性暴涨——一旦撑爆芯片有限的物理寄存器堆，编译器被迫把变量吐回慢速栈内存，触发致命的<strong>寄存器溢出（Register Spilling）</strong>！
+    </div>
+
+    <h3>第 2 级：叠加 L1 缓存横带分块 $(b_i, b_j)$——整张 $A$ 只从主存读 1 遍！</h3>
+
+    <p>片上寄存器虽然极快，但容量太小（如 Xeon 只有 2 KiB），$t_i, t_j$ 撑死取到 6 或 8，于是 $\frac{n^3}{t_i} + \frac{n^3}{t_j}$ 次读取如果依然直奔慢速 DRAM，还是会卡带宽。</p>
+
+    <p>终极杀招是在 DRAM 和寄存器之间，再架一层 <strong>L1 高速缓存横带分块（Cache Blocking）</strong>：</p>
+
+    <ol class="steps">
+      <li>把 $A$ 切成若干条高 $b_i$、宽 $n$ 的横带（Panel），把 $B$ 切成高 $b_j$、宽 $n$ 的横带。只要 L1 缓存能同时装下 1 条 $A$ 横带 + 1 条 $B$ 横带——即占用 <strong>$(b_i + b_j)n$ 个元素</strong>——它们就能稳稳待在高速 L1 里。</li>
+      <li>最外层循环固定住 $A$ 的某一条 $b_i \times n$ 横带搬进 L1，让内层循环一口气把 $B$ 的全部横带依次扫完，算完后再换下一条 $A$ 横带！</li>
+      <li><strong>算总账（惊艳时刻）：</strong>整张矩阵 $A$ 从慢速 DRAM 到 L1 <strong>只被读了区区 $n^2$ 个元素（仅读 1 遍！）</strong>；矩阵 $B$ 则随着外层 $n / b_i$ 条 $A$ 横带被完整扫过 $n / b_i$ 遍，从 DRAM 读入 $\frac{n}{b_i} \cdot n^2 = \mathbf{\frac{n^3}{b_i}}$ 个元素。而在 L1 内部，刚才的 $(t_i, t_j, t_k)$ 寄存器微内核只需以极便宜的片上代价 $C_{\text{l1}\to\text{reg}}$ 从 L1 读数据！</li>
+    </ol>
+
+    <div class="prop">
+      <span class="h">经典公式 · 两级分块 GEMM 访存总代价（课件 03 p.34–35，必背！）</span>
+      $$\mathrm{Cost} = C_{\text{dram}\to\text{l1}}\!\left(n^2 + \frac{n^3}{b_i}\right) + C_{\text{l1}\to\text{reg}}\!\left(\frac{n^3}{t_i} + \frac{n^3}{t_j}\right)$$
+      <p>容量硬约束：① L1 缓存装得下 $(b_i + b_j)n$ 个元素；② 物理寄存器堆装得下 $t_i t_j + t_i t_k + t_j t_k$ 个元素。</p>
+    </div>
+
+    <figure>
+      <img src="figs/l03-gemm-tiling-hierarchy.svg" alt="矩阵乘 L1 横带分块与寄存器微内核两级几何切分及三层存储搬运账本">
+      <figcaption><b>原理图解（对应课件 03 p.31–35）：</b>左上为矩阵几何切分，右上放大展示寄存器微内核复用与 $t_k$ 溢出警告，底部串起 DRAM → L1 → 寄存器的完整搬运账本。</figcaption>
+    </figure>
+
+    <pre data-title="L1 缓存横带分块 + 寄存器微内核两级分块矩阵乘 C = A * B^T（课件 03 p.31–35）"><code class="language-cpp">// 外两层：L1 Cache Blocking，每次把 A 的 [bi x n] 横带锁定在 L1 中（整张 A 仅从 DRAM 读 1 遍！）
 for (int i0 = 0; i0 &lt; n; i0 += bi) {
     // 将 A[i0 : i0+bi, 0 : n] 预热/驻留至 L1 Cache
     for (int j0 = 0; j0 &lt; n; j0 += bj) {
@@ -151,42 +287,48 @@ for (int i0 = 0; i0 &lt; n; i0 += bi) {
         }
     }
 }</code></pre>
-    </div>
 
-    <details class="deep-dive" open>
-      <summary><span class="dd-title">深度精学：Linear 层 Batch=1 vs 64 完整账本、热/冷缓存测速六步法与卷积/Strassen 拓展（课件 p.36–43）</span><span class="dd-tag">完整精学</span></summary>
-      <p><strong>1. Linear 层 <code>Y = X @ W.T</code>（$W: 4096\times 4096$ FP32 $= 64\text{ MiB} \approx 67.11\text{ MB}$）在教学机（$P=1000\text{ GFLOP/s}, B=100\text{ GB/s}$）上的定量对比：</strong></p>
-      <table>
-        <thead><tr><th>输入形状 $X$</th><th>FLOPs $F$</th><th>理想最小访存 $Q_{\min}$</th><th>算术强度 $I$</th><th>屋顶线上界与理论最短耗时</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Batch = 1</strong> ($1\times 4096$)</td><td class="num">$33.55\text{ MFLOP}$</td><td class="num">$64.03\text{ MiB}$ ($67.14\text{ MB}$)</td><td class="num">$0.50\text{ FLOP/B}$</td><td><strong>访存受限</strong>（$\le 50\text{ GFLOP/s}$），$T \ge 0.671\text{ ms}$</td></tr>
-          <tr><td><strong>Batch = 64</strong> ($64\times 4096$)</td><td class="num">$2.1475\text{ GFLOP}$</td><td class="num">$66.00\text{ MiB}$ ($69.21\text{ MB}$)</td><td class="num">$31.03\text{ FLOP/B}$</td><td><strong>计算受限</strong>（$= 1000\text{ GFLOP/s}$），$T \ge 2.148\text{ ms}$</td></tr>
-        </tbody>
-      </table>
-      <p><strong>2. 可复现性能测量（Benchmarking）的六条军规（课件 p.39–41）：</strong>① 固定输入与随机种子；② 先校验输出数值正确性；③ 预热（Warmup）稳定硬件频率并完成首次分配；④ <strong>显式控制缓存状态（Hot Cache vs Cold Cache）</strong>——课件 CPU 求和实验证明，连续重复跑同一个小数组测出的是驻留在 L2/L3 里的“热缓存”速度，若要测算子首次触碰 DRAM 的“冷缓存”真实耗时，必须在每次计时前横扫一块远大于末级缓存（LLC）的清缓存缓冲区；⑤ 异步加速器停止计时前必须显式同步；⑥ 多次测量汇报中位数（Median）与方差/分位区间。</p>
-      <p><strong>3. 卷积滑窗复用与 Strassen 算法（p.42–43）：</strong>标准二维卷积同样存在空间滑窗相邻位置共享输入像素、跨通道共享卷积核的大量复用机会（可通过 <code>im2col</code> 转化为分块 GEMM 或直接寄存器滑窗分块）；Strassen 分治矩阵乘把 $2\times 2$ 分块的 8 次子矩阵乘法降为 7 次，渐近复杂度降至 $\Theta(n^{\log_2 7}) \approx \Theta(n^{2.807})$，但因额外加减法、工作区内存开销及现代 Tensor Core 对标准稠密分块 GEMM 的极端硬件加速，在深度学习系统里极少使用。</p>
+    <h2>六、怎么严谨测速？热/冷缓存军规与算法拓展</h2>
+
+    <p>做系统优化最怕「测出一组假快的数字糊弄自己」。课件第 39–41 页总结了一套可复现性能测量（Benchmarking）的<strong>六条军规</strong>：</p>
+
+    <ol class="steps">
+      <li><strong>固定输入与随机种子：</strong>确保前后对比跑的是完全一致的数据分布与形状。</li>
+      <li><strong>先校验数值正确性：</strong>算得再快，只要结果不对就等于零分。</li>
+      <li><strong>必须先预热（Warmup）：</strong>跳过前几轮，让芯片升到稳定睿频并完成首次内存分配与指令缓存加载。</li>
+      <li><strong>显式控制缓存状态（Hot Cache vs Cold Cache）：</strong>这是 CPU 测速最容易闹乌龙的地方！如果你在循环里连续 100 次重复对同一个小数组求和，数据从第 2 次起一直暖烘烘地躺在 L2/L3 缓存里（测出来是虚高的「热缓存」速度）；如果你想测算子首次从慢速 DRAM 读数据的真实「冷缓存」耗时，<strong>每次计时前必须先横扫一块远大于末级缓存（LLC）的清缓存大数组</strong>，把旧数据彻底挤出缓存！</li>
+      <li><strong>异步设备停表前必须同步：</strong>GPU/NPU 往往是 CPU 发完指令立刻返回，不显式同步测到的只是发令延迟而非真实运行时间。</li>
+      <li><strong>多次重复汇报中位数（Median）与分位区间：</strong>单次测速极易受后台进程抖动干扰，看中位数和波动范围才靠谱。</li>
+    </ol>
+
+    <details class="extend">
+      <summary>视野拓展：二维卷积的滑窗复用与 Strassen 分治矩阵乘（课件 03 p.42–43）</summary>
+      <ul>
+        <li><strong>二维卷积的数据复用：</strong>与矩阵乘一样，标准 2D 卷积也藏着两重巨大复用机会——空间上相邻滑窗高度共享同一批输入像素，通道维度上又共享同一组卷积核权重。工业界要么通过 <code>im2col</code> 把卷积重排成大矩阵直接喂给上面的分块 GEMM，要么直接做寄存器级滑窗分块减少额外拷贝。</li>
+        <li><strong>为什么大模型几乎不用 Strassen 矩阵乘？</strong>Strassen 分治算法巧妙地把 $2\times 2$ 分块矩阵乘原本的 8 次子乘法降成 7 次，把渐近时间复杂度从 $\Theta(n^3)$ 压到了 $\Theta(n^{\log_2 7}) \approx \Theta(n^{2.807})$。但在真实深度学习系统里极少使用，因为：① 它引入了大量额外矩阵加减法与中间工作区内存开销，且数值稳定性略差；② 现代芯片的 SIMD 与矩阵加速单元（如 Tensor Core）对规则稠密分块 GEMM 做到了极致硬件压榨，实际耗时远超理论复杂度略低的 Strassen。</li>
+      </ul>
     </details>
 
-    <h2>五、常见坑</h2>
+    <h2>七、初学者最容易踩的两个坑</h2>
 
     <ul>
-      <li><strong>算矩阵乘 FLOPs 漏乘系数 2，或算向量加法流量漏算写回 <code>C</code> 的那一份。</strong>一次乘加计 2 FLOPs；<code>C[i] = A[i] + B[i]</code> 是<strong>两读一写共 $3 \times 4 = 12$ 字节</strong>，算术强度是 $1/12$ 而不是 $1/8$。</li>
-      <li><strong>以为分块尺寸 $b_i, t_i$ 越大性能一定越好。</strong>一旦 $(b_i + b_j)n$ 超出 L1 容量或 $t_i t_k + t_j t_k + t_i t_j$ 超出物理寄存器数，缓存抖动（Thrashing）和寄存器溢出（Spilling）会让性能瞬间跌下悬崖。</li>
+      <li><strong>算矩阵乘 FLOPs 漏乘系数 2，或算向量加法流量漏算写回 <code>C</code> 的那一份。</strong>记住：一次乘加（FMA）计 <strong>2 FLOPs</strong>；<code>C[i] = A[i] + B[i]</code> 是<strong>两读一写共 $3 \times 4 = 12$ 字节</strong>，算术强度是 $1/12$ 而不是 $1/8$。</li>
+      <li><strong>以为分块尺寸 $b_i, t_i$ 越大性能就一定越好。</strong>一旦 $(b_i + b_j)n$ 超过 L1 缓存容量就会触发惨烈的<strong>缓存抖动（Cache Thrashing）</strong>，一旦 $t_i t_j + (t_i + t_j)t_k$ 超过物理寄存器上限就会触发<strong>寄存器溢出（Register Spilling）</strong>，性能会瞬间断崖式暴跌。</li>
     </ul>
 
-    <h2>六、一页结论</h2>
+    <h2>八、本讲小结</h2>
 
     <div class="recall">
-      <h4>第 03 讲必记清单</h4>
+      <h4>第 03 讲复习清单</h4>
       <ul>
-        <li><strong>Amdahl：</strong>$\mathrm{Speedup}(p) = \frac{1}{s + (1-s)/p} \le \frac{1}{s}$；<strong>打包回本：</strong>$K \cdot t_{\text{unpacked}} \gt t_{\text{pack}} + K \cdot t_{\text{packed}}$。</li>
-        <li><strong>Roofline：</strong>$I = F/Q$，$I^\ast = P/B$，$\mathrm{Perf} \le \min(P,\; B\cdot I)$。</li>
-        <li><strong>双缓冲流水：</strong>$N$ 个同构块耗时 $T = T_{\text{first-fill}} + N\max(T_{\text{stage}})$，至少需 2 个独立缓冲区防读写冲突。</li>
-        <li><strong>两级分块 GEMM：</strong>DRAM $\to$ L1 读 $n^2 + \frac{n^3}{b_i}$，L1 $\to$ 寄存器读 $\frac{n^3}{t_i} + \frac{n^3}{t_j}$，寄存器占用 $t_i t_k + t_j t_k + t_i t_j$。</li>
+        <li><strong>并行与布局：</strong>ML 运行时 99% 耗时在算子；Amdahl 上限 $\frac{1}{s + (1-s)/p} \le \frac{1}{s}$；64 B 缓存行装 16 个 FP32（连续读 vs 跨步读可差 $12.5\times$）；打包回本需满足 $K \cdot t_{\text{unpacked}} \gt t_{\text{pack}} + K \cdot t_{\text{packed}}$。</li>
+        <li><strong>Roofline 屋顶线：</strong>算术强度 $I = F/Q$，脊点 $I^\ast = P/B$，性能上界 $\mathrm{Perf} \le \min(P,\; B\cdot I)$；Linear 权重 $4096^2$ 从 Batch=1（$I=0.50$ 卡带宽）跃至 Batch=64（$I=31.03$ 吃满算力），64 倍工作量仅花 3.2 倍耗时。</li>
+        <li><strong>双缓冲流水线：</strong>开辟 A/B 两块缓冲防读写踩踏，$N$ 块总耗时 $N\max(T_L, T_C) + \min(T_L, T_C)$；死守「搬完才读（RAW）」与「算完释放才覆写（WAR）」。</li>
+        <li><strong>两级分块 GEMM：</strong>DRAM $\to$ L1 读 $n^2 + \frac{n^3}{b_i}$，L1 $\to$ 寄存器读 $\frac{n^3}{t_i} + \frac{n^3}{t_j}$，寄存器占用 $t_i t_j + (t_i + t_j)t_k$（调大 $t_k$ 不省主存流量反致溢出）。</li>
       </ul>
     </div>
 
-    <h2>七、自测</h2>
+    <h2>九、自测</h2>
 
     <ol class="steps">
       <li>
@@ -198,7 +340,7 @@ for (int i0 = 0; i0 &lt; n; i0 += bi) {
       <li>
         <p>有 5 个连续数据块，每块搬运（Load）需 $4\text{ ms}$，计算（Compute）需 $3\text{ ms}$。求单缓冲串行总耗时与双缓冲流水总耗时。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>单缓冲串行：$5 \times (4 + 3) = 35\text{ ms}$。双缓冲流水：瓶颈在搬运 $4\text{ ms}$，前 5 块连续搬运耗时 $5 \times 4 = 20\text{ ms}$（前 4 块的计算全部藏在后一块搬运期间），最后第 5 块搬完再花 $3\text{ ms}$ 算完，总耗时 $= 20 + 3 = \mathbf{23\text{ ms}}$。</p>
+          <p>单缓冲串行：$5 \times (4 + 3) = \mathbf{35\text{ ms}}$。双缓冲流水：瓶颈在搬运 $T_L = 4\text{ ms} \gt T_C = 3\text{ ms}$，代入 $N\max(T_L, T_C) + \min(T_L, T_C) = 5 \times 4 + 3 = \mathbf{23\text{ ms}}$（前 4 块的计算全部藏在后一块搬运期间，最后第 5 块搬完再花 $3\text{ ms}$ 算完）。</p>
         </details>
       </li>
       <li>

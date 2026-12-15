@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="ar-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="ar-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="ar-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#6b6355"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="390" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">序列并行（SP）魔术：为什么通信零增加，Norm 激活显存却直砍 4 倍？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.6" fill="#6b6355">以 4 张卡（p = 4）、单个前向子层完整激活 M = 16 MiB 为例（课件第 11 讲 p.18 原算例）</text>
+
+  <!-- TOP CARD: Classic TP -->
+  <rect x="18" y="60" width="724" height="148" rx="12" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
+  <text x="34" y="83" font-size="13" font-weight="700" fill="#9a422d">经典 TP：Norm / 残差区每卡傻存 16 MiB 完整副本，出线性层一次 All-Reduce 吐 24 MiB</text>
+
+  <!-- Boxes Row 1 (y=98..154) -->
+  <!-- Norm Box (Bloated) -->
+  <rect x="34" y="98" width="124" height="54" rx="8" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.5"/>
+  <text x="96" y="118" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8b3b27">RMSNorm / 残差</text>
+  <text x="96" y="135" text-anchor="middle" font-size="10.8" fill="#9a422d">形状 [S, H]</text>
+  <text x="96" y="148" text-anchor="middle" font-size="10.5" font-weight="700" fill="#a8523c">每卡存 16 MiB ✗</text>
+
+  <line x1="158" y1="125" x2="184" y2="125" stroke="#6b6355" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+
+  <!-- f (Identity) -->
+  <rect x="188" y="102" width="84" height="46" rx="7" fill="#ffffff" stroke="#c8baa4" stroke-width="1.3" stroke-dasharray="3 2"/>
+  <text x="230" y="122" text-anchor="middle" font-size="11.2" font-weight="700" fill="#4a4337">算子 f</text>
+  <text x="230" y="139" text-anchor="middle" font-size="10.2" fill="#6b6355">直通 · 0 MiB</text>
+
+  <line x1="272" y1="125" x2="298" y2="125" stroke="#6b6355" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+
+  <!-- TP Compute Box -->
+  <rect x="302" y="98" width="166" height="54" rx="8" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="385" y="118" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2f5064">TP 矩阵计算区</text>
+  <text x="385" y="135" text-anchor="middle" font-size="10.5" fill="#465866">列切 FC1 → 本地 GeLU</text>
+  <text x="385" y="148" text-anchor="middle" font-size="10.5" fill="#465866">→ 行切 FC2（产部分和）</text>
+
+  <line x1="468" y1="125" x2="494" y2="125" stroke="#a8523c" stroke-width="1.8" marker-end="url(#ar-red)"/>
+
+  <!-- f_bar (All-Reduce) -->
+  <rect x="498" y="98" width="114" height="54" rx="8" fill="#a8523c"/>
+  <line x1="517.5" y1="106.5" x2="523" y2="106.5" stroke="#ffffff" stroke-width="1.3"/>
+  <text x="555" y="118" text-anchor="middle" font-size="11.3" font-weight="700" fill="#ffffff">f : All-Reduce</text>
+  <text x="555" y="133" text-anchor="middle" font-size="10.2" fill="#fcebe5">(RS + AG 捆一起)</text>
+  <text x="555" y="147" text-anchor="middle" font-size="10.6" font-weight="700" fill="#fffdf8">单卡发 24 MiB</text>
+
+  <line x1="612" y1="125" x2="636" y2="125" stroke="#6b6355" stroke-width="1.6" marker-end="url(#ar-muted)"/>
+
+  <!-- Out Norm -->
+  <rect x="640" y="102" width="88" height="46" rx="7" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.3"/>
+  <text x="684" y="122" text-anchor="middle" font-size="10.8" font-weight="700" fill="#8b3b27">下一层 Norm</text>
+  <text x="684" y="139" text-anchor="middle" font-size="10.2" fill="#9a422d">仍存 16 MiB</text>
+
+  <!-- Summary pill Top -->
+  <rect x="34" y="168" width="694" height="28" rx="6" fill="#f7dfd6"/>
+  <text x="381" y="186" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8b3b27">账本总结：单卡前向通信 = 0 + 24 = 24 MiB    |    Norm / 残差区每卡保存激活 = 16 MiB（4 张卡重复存了 4 份！）</text>
+
+  <!-- BOTTOM CARD: TP + SP -->
+  <rect x="18" y="224" width="724" height="150" rx="12" fill="#f3f9f7" stroke="#b9d6cc" stroke-width="1.4"/>
+  <text x="34" y="247" font-size="13" font-weight="700" fill="#1d5c53">开启 SP（TP + SP）：把 All-Reduce 拆到线性层两侧，Norm 仅存 4 MiB 分片，通信照旧 24 MiB！</text>
+
+  <!-- Norm Box (Sharded) -->
+  <rect x="34" y="262" width="124" height="54" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.5"/>
+  <text x="96" y="282" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">RMSNorm / 残差</text>
+  <text x="96" y="299" text-anchor="middle" font-size="10.8" fill="#1d5c53">按 Token 切 [S/4, H]</text>
+  <text x="96" y="312" text-anchor="middle" font-size="10.5" font-weight="700" fill="#23645c">每卡仅存 4 MiB ✓</text>
+
+  <line x1="158" y1="289" x2="180" y2="289" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+
+  <!-- g (All-Gather) -->
+  <rect x="184" y="262" width="102" height="54" rx="8" fill="#23645c"/>
+  <text x="235" y="281" text-anchor="middle" font-size="11.3" font-weight="700" fill="#ffffff">g : All-Gather</text>
+  <text x="235" y="297" text-anchor="middle" font-size="10.1" fill="#dcebe6">拼回完整序列</text>
+  <text x="235" y="311" text-anchor="middle" font-size="10.6" font-weight="700" fill="#fffdf8">单卡发 12 MiB</text>
+
+  <line x1="286" y1="289" x2="306" y2="289" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+
+  <!-- TP Compute Box -->
+  <rect x="310" y="262" width="156" height="54" rx="8" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="388" y="282" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2f5064">TP 矩阵计算区</text>
+  <text x="388" y="299" text-anchor="middle" font-size="10.5" fill="#465866">列切 FC1 → 本地 GeLU</text>
+  <text x="388" y="312" text-anchor="middle" font-size="10.5" fill="#465866">→ 行切 FC2（产部分和）</text>
+
+  <line x1="466" y1="289" x2="486" y2="289" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+
+  <!-- g_bar (Reduce-Scatter) -->
+  <rect x="490" y="262" width="124" height="54" rx="8" fill="#23645c"/>
+  <line x1="499.5" y1="270.5" x2="507" y2="270.5" stroke="#ffffff" stroke-width="1.3"/>
+  <text x="552" y="282" text-anchor="middle" font-size="11.2" font-weight="700" fill="#ffffff">g : Reduce-Scatter</text>
+  <text x="552" y="297" text-anchor="middle" font-size="10.1" fill="#dcebe6">求和并按 Token 切分</text>
+  <text x="552" y="311" text-anchor="middle" font-size="10.6" font-weight="700" fill="#fffdf8">单卡发 12 MiB</text>
+
+  <line x1="614" y1="289" x2="636" y2="289" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+
+  <!-- Out Norm Sharded -->
+  <rect x="640" y="266" width="88" height="46" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="684" y="286" text-anchor="middle" font-size="10.8" font-weight="700" fill="#184d46">下一层 Norm</text>
+  <text x="684" y="303" text-anchor="middle" font-size="10.2" fill="#1d5c53">仅存 4 MiB ✓</text>
+
+  <!-- Summary pill Bottom -->
+  <rect x="34" y="332" width="694" height="28" rx="6" fill="#dcebe6"/>
+  <text x="381" y="350" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">账本总结：单卡前向通信 = 12 + 12 = 24 MiB（分毫不增！）  |  Norm / 残差激活直降为 4 MiB（立省 4 倍显存）</text>
+</svg>

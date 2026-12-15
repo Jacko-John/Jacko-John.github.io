@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 448" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="760" height="448" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">DDP 与 ZeRO-1 / 2 / 3 对比：4 张卡如何把 16M 显存逐级瘦身？</text>
+  <text x="380" y="44" text-anchor="middle" font-size="11.5" fill="#6b6355">以 M 参数混合精度 Adam（总状态 16M 字节）跑在 k = 4 张卡为例；记通信比例系数 q = (k−1)/k</text>
+
+  <!-- Legend -->
+  <g font-size="11" fill="#4a4337">
+    <rect x="44"  y="56" width="14" height="12" rx="3" fill="#23645c"/>
+    <text x="64"  y="66">BF16 参数 P（2M）</text>
+
+    <rect x="192" y="56" width="14" height="12" rx="3" fill="#2f5064"/>
+    <text x="212" y="66">BF16 梯度 G（2M）</text>
+
+    <rect x="342" y="56" width="14" height="12" rx="3" fill="#c49234"/>
+    <text x="362" y="66">FP32 优化器状态 O（12M，占 75%！）</text>
+
+    <rect x="576" y="56" width="14" height="12" rx="3" fill="#f6f2ea" stroke="#bfb29c" stroke-dasharray="3 2"/>
+    <text x="596" y="66">已切给其他卡（本卡免存）</text>
+  </g>
+
+  <!-- Column headers -->
+  <g font-size="10.8" font-weight="700" fill="#6b6355">
+    <text x="34"  y="90">并行策略</text>
+    <text x="142" y="90">单张卡常驻显存条（按 k = 4 等比例绘制，满条 = 16M）</text>
+    <text x="484" y="90">单卡常驻公式</text>
+    <text x="614" y="90">每步单卡通信量</text>
+  </g>
+  <line x1="20" y1="96" x2="740" y2="96" stroke="#e2d8c9" stroke-width="1.2"/>
+
+  <!-- Scale helper: bar x=142..462 (width = 320px => 20px per 1M!) -->
+
+  <!-- ==================== ROW 1: DDP ==================== -->
+  <rect x="20" y="104" width="720" height="74" rx="10" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.2"/>
+  <text x="34" y="135" font-size="13.5" font-weight="700" fill="#9a422d">DDP</text>
+  <text x="34" y="153" font-size="10.5" fill="#7d5c50">全部状态全复制</text>
+
+  <!-- Bar: P 2M (40px) + G 2M (40px) + O 12M (240px) = 320px -->
+  <rect x="142" y="128" width="40"  height="28" rx="4" fill="#23645c"/>
+  <text x="162" y="146" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
+
+  <rect x="183" y="128" width="40"  height="28" rx="4" fill="#2f5064"/>
+  <text x="203" y="146" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">G 2M</text>
+
+  <rect x="224" y="128" width="238" height="28" rx="4" fill="#c49234"/>
+  <text x="343" y="146" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">优化器 O（主权重 4M + m 4M + v 4M = 12M）</text>
+
+  <text x="302" y="121" text-anchor="middle" font-size="10" fill="#9a422d">每张卡都在重复存同一套 16M（极度冗余）</text>
+
+  <text x="484" y="137" font-size="13" font-weight="700" fill="#1f1d18">16M</text>
+  <text x="484" y="155" font-size="10.5" fill="#6b6355">k=4 时：16.0M</text>
+
+  <rect x="612" y="119" width="114" height="24" rx="12" fill="#f1ece3" stroke="#d5c8b4"/>
+  <text x="669" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="#4a4337">4qM（1.0×）</text>
+  <text x="669" y="158" text-anchor="middle" font-size="10" fill="#6b6355">All-Reduce 梯度</text>
+
+  <!-- ==================== ROW 2: ZeRO-1 ==================== -->
+  <rect x="20" y="186" width="720" height="74" rx="10" fill="#fbfaf6" stroke="#e2d8c9" stroke-width="1.2"/>
+  <text x="34" y="217" font-size="13.5" font-weight="700" fill="#2f5064">ZeRO-1</text>
+  <text x="34" y="235" font-size="10.5" fill="#5a6570">切开优化器 O</text>
+
+  <!-- Bar: P 2M (40) + G 2M (40) + O/4 3M (60) = 140px; saved 180px -->
+  <rect x="142" y="210" width="40"  height="28" rx="4" fill="#23645c"/>
+  <text x="162" y="228" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
+
+  <rect x="183" y="210" width="40"  height="28" rx="4" fill="#2f5064"/>
+  <text x="203" y="228" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">G 2M</text>
+
+  <rect x="224" y="210" width="60"  height="28" rx="4" fill="#c49234"/>
+  <text x="254" y="228" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">O/4 (3M)</text>
+
+  <rect x="288" y="210" width="174" height="28" rx="4" fill="#f6f2ea" stroke="#c8baa4" stroke-dasharray="4 3"/>
+  <text x="375" y="228" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d5c53">省下 9M（−56%）</text>
+
+  <text x="484" y="219" font-size="12.5" font-weight="700" fill="#1f1d18">4M + 12M/k</text>
+  <text x="484" y="237" font-size="10.5" fill="#6b6355">k=4 时：7.0M</text>
+
+  <rect x="612" y="201" width="114" height="24" rx="12" fill="#dcebe6" stroke="#23645c"/>
+  <text x="669" y="217" text-anchor="middle" font-size="11" font-weight="700" fill="#184d46">4qM（不增 ✓）</text>
+  <text x="669" y="240" text-anchor="middle" font-size="10" fill="#1d5c53">RS 梯度 + AG 参数</text>
+
+  <!-- ==================== ROW 3: ZeRO-2 ==================== -->
+  <rect x="20" y="268" width="720" height="74" rx="10" fill="#fbfaf6" stroke="#e2d8c9" stroke-width="1.2"/>
+  <text x="34" y="299" font-size="13.5" font-weight="700" fill="#23645c">ZeRO-2</text>
+  <text x="34" y="317" font-size="10.5" fill="#4f6c66">再切开梯度 G</text>
+
+  <!-- Bar: P 2M (40) + G/4 0.5M (12px visible) + O/4 3M (60) = 112px; saved 208px -->
+  <rect x="142" y="292" width="40"  height="28" rx="4" fill="#23645c"/>
+  <text x="162" y="310" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">P 2M</text>
+
+  <rect x="183" y="292" width="12"  height="28" rx="3" fill="#2f5064"/>
+  <line x1="189" y1="292" x2="189" y2="283" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="196" y="281" text-anchor="middle" font-size="9.8" font-weight="700" fill="#2f5064">G/4 (0.5M)</text>
+
+  <rect x="196" y="292" width="60"  height="28" rx="4" fill="#c49234"/>
+  <text x="226" y="310" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">O/4 (3M)</text>
+
+  <rect x="260" y="292" width="202" height="28" rx="4" fill="#f6f2ea" stroke="#c8baa4" stroke-dasharray="4 3"/>
+  <text x="361" y="310" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d5c53">省下 10.5M（−66%）</text>
+
+  <text x="484" y="301" font-size="12.5" font-weight="700" fill="#1f1d18">2M + 14M/k</text>
+  <text x="484" y="319" font-size="10.5" fill="#6b6355">k=4 时：5.5M</text>
+
+  <rect x="612" y="283" width="114" height="24" rx="12" fill="#dcebe6" stroke="#23645c"/>
+  <text x="669" y="299" text-anchor="middle" font-size="11" font-weight="700" fill="#184d46">4qM（不增 ✓）</text>
+  <text x="669" y="322" text-anchor="middle" font-size="10" fill="#1d5c53">边算反向边 RS 释放</text>
+
+  <!-- ==================== ROW 4: ZeRO-3 / FSDP ==================== -->
+  <rect x="20" y="350" width="720" height="84" rx="10" fill="#f2f8f6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="34" y="382" font-size="13.5" font-weight="700" fill="#184d46">ZeRO-3</text>
+  <text x="34" y="399" font-size="10.5" font-weight="600" fill="#1d5c53">PyTorch FSDP</text>
+  <text x="34" y="415" font-size="10" fill="#4f6c66">参数 P 也全切开</text>
+
+  <!-- Bar: P/4 (12) + G/4 (12) + O/4 (60) = 84px -->
+  <rect x="142" y="378" width="12"  height="28" rx="3" fill="#23645c"/>
+  <line x1="148" y1="378" x2="148" y2="369" stroke="#23645c" stroke-width="1.2"/>
+  <text x="148" y="366" text-anchor="middle" font-size="9.6" font-weight="700" fill="#184d46">P/4</text>
+
+  <rect x="155" y="378" width="12"  height="28" rx="3" fill="#2f5064"/>
+  <line x1="161" y1="378" x2="177" y2="369" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="184" y="366" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2f5064">G/4</text>
+
+  <rect x="168" y="378" width="60"  height="28" rx="4" fill="#c49234"/>
+  <text x="198" y="396" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">O/4 (3M)</text>
+
+  <rect x="232" y="378" width="230" height="28" rx="4" fill="#ffffff" stroke="#8db8ab" stroke-dasharray="4 3"/>
+  <text x="347" y="396" text-anchor="middle" font-size="10.8" font-weight="700" fill="#184d46">省下 12M（常驻直降为 1/k！）</text>
+  <text x="302" y="422" text-anchor="middle" font-size="9.8" fill="#4f6c66">用哪层现拼哪层参数（All-Gather），算完立刻扔掉临时完整权重</text>
+
+  <text x="484" y="388" font-size="13" font-weight="700" fill="#184d46">16M / k</text>
+  <text x="484" y="406" font-size="10.5" fill="#1d5c53">k=4 时：4.0M</text>
+
+  <rect x="612" y="369" width="114" height="24" rx="12" fill="#f7ebd4" stroke="#a8823c"/>
+  <text x="669" y="385" text-anchor="middle" font-size="11" font-weight="700" fill="#7a561a">6qM（1.5×）</text>
+  <text x="669" y="406" text-anchor="middle" font-size="9.8" fill="#7a561a">前/反向各多 1 次 AG</text>
+  <text x="669" y="420" text-anchor="middle" font-size="9.5" fill="#7a561a">（+50% 通信换显存）</text>
+</svg>

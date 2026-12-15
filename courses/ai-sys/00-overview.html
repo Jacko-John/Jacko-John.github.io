@@ -24,67 +24,89 @@
   <main class="content">
     <span class="lecture-tag">第 00 讲</span>
     <h1>总纲：这门课在讲什么</h1>
-    <p class="subtitle">一门把「模型数学」落地到「硅片算力、片上缓冲与千卡解耦集群」的硬核系统课。先把版图、课件边界与双轨学法摊开。</p>
+    <p class="subtitle">先别急着背术语。花五分钟看懂这门课的版图、课件边界和四条主线，后面十二讲你就不会迷路。</p>
 
     <div class="lead">
-      <b>课程：</b>System for Artificial Intelligence（人工智能系统），2026 年秋，上海创智学院（Shanghai Innovation Institute），冯思远（助教：殷子珺、于康；课程致谢 CMU 15-442/642 陈天奇与贾志豪、NUS CS6216 Yao Lu）。<br>
-      <b>成绩：</b>考勤 10%（首次无故缺勤警告，第二次扣半，第三次清零）+ 两次大作业 40%（各 20%）+ <strong>期末闭卷笔试 50%（严禁使用 AI 工具或任何电子设备）</strong>。<br>
-      <b>本讲义范围：</b>严格覆盖当前目录已发布的 <strong>13 份 PDF 课件</strong>（<code>00-course-introduction.pdf</code> 至最新加入的 <code>12-llm-serving-1.pdf</code>，共计 <strong>818 页</strong>），内嵌 <strong>71 幅原版高清课件架构图</strong>与 9 幅手绘原理图。
+      <b>课程信息：</b>System for Artificial Intelligence（人工智能系统），2026 年秋，上海创智学院（Shanghai Innovation Institute），冯思远（助教：殷子珺、于康；课程致谢 CMU 15-442/642 陈天奇与贾志豪、NUS CS6216 Yao Lu）。<br>
+      <b>考核方式：</b>考勤 10%（首次无故缺勤警告，第二次扣半，第三次清零）+ 两次大作业 40%（各 20%）+ <strong>期末闭卷笔试 50%（严禁使用 AI 工具或电子设备）</strong>。<br>
+      <b>本讲义范围：</b>完整覆盖当前已发布的 <strong>13 份 PDF 课件</strong>（<code>00-course-introduction.pdf</code> 至 <code>12-llm-serving-1.pdf</code>，共 818 页），按「会写一点 PyTorch、没碰过系统底层」的起点从零讲起。
     </div>
 
-    <h2>一、课件给了什么，没给什么（精确到页）</h2>
+    <h2>一、为什么这门课看起来内容很杂，其实只围绕一个矛盾？</h2>
 
-    <p>全学期共 16 周（10 月 1 日国庆停课一次，共 15 次课）。随着今天（12 月 10 日）<code>12-llm-serving-1.pdf</code> 的加入，你手上的课件已经推进到<strong>第 13 周（五大模块）</strong>；仅剩最后三次课（12 月 17/24 日 <em>Serving Techniques II, III</em> 与 12 月 31 日 <em>Post-Training Techniques</em>）尚未发布课件。老规矩：已给的 818 页我们连图带推导榨干吃透，未给的绝不臆造。</p>
+    <p>如果你第一次翻开这门课的大纲，可能会觉得跨度太吓人了：一会儿是微积分求导，一会儿是 CUDA C++ 和昇腾芯片，一会儿是编译器，后半学期又突然跳到几百张 GPU 分布式训练和在线对话服务。</p>
+
+    <p>其实把这些主题串在一起的底层矛盾非常朴素：<strong>芯片做矩阵乘法的算力涨得太快，而把数据从显存搬到芯片、或者跨机器传数据的速度远远没跟上</strong>。再加上如今的大模型动辄几百亿、上千亿参数，单张显卡的显存根本装不下。</p>
+
+    <p>所以，不管哪一讲，你都可以带着同一个问题去读：<strong>这一讲的方法，到底在帮我们省哪一笔搬运、省哪一块显存，或者藏住哪一段等待？</strong></p>
+
+    <h2>二、用人话串起全课四条主线</h2>
+
+    <h3>主线 1：把模型数学变成高效计算图（第 01、02、06 讲）</h3>
+    <p>你在 PyTorch 里写完几行前向计算，框架怎么自动且高效地算出十亿个参数的梯度？为什么训练比推理费那么多显存？以及编译器（如 <code>torch.compile</code>、TVM、Triton）怎么把零散的小算子融合成一个内核、砍掉多余的显存读写？这三讲把「代码到算子」的桥梁彻底打通。</p>
+
+    <h3>主线 2：把单张芯片的带宽和算力吃满（第 03、04、05、08 讲）</h3>
+    <p>同样是算矩阵乘法，为什么随手写的三重循环比顶尖算子慢几十倍？我们先学所有芯片共通的物理尺子——缓存行、屋顶线模型和双缓冲（第 03 讲），再分别亲手上手 <strong>NVIDIA GPU / CUDA</strong>（第 04 讲）和 <strong>华为昇腾 NPU / Ascend C</strong>（第 05 讲），最后在第 08 讲看这两大单卡集大成作品：让注意力不再写爆显存的 <strong>FlashAttention</strong>，和消灭推理显存碎片的 <strong>PagedAttention</strong>。</p>
+
+    <h3>主线 3：单卡装不下时，怎么把大模型切到多机多卡训练（第 07、09、10、11 讲）</h3>
+    <p>一个几百亿参数的大模型，光训练状态就需要几百甚至上千 GB 显存。第 09 讲先搞懂多张卡之间怎么高速对话（机内 NVSwitch、跨机 RDMA 以及各类集合通信算法）；第 10–11 讲则一步步拆解工业界常见的并行切分方法：切数据（DP / ZeRO / FSDP2）、按层切（流水线并行 PP）、把单层大矩阵切开（张量并行 TP / 序列并行 SP）、把超长句子切开（上下文并行 CP），以及给 MoE 稀疏专家专用的专家并行（EP）。</p>
+
+    <h3>主线 4：大模型上线后，怎么又快又省地服务海量用户（第 07、08、12 讲）</h3>
+    <p>训练只追求「日夜不停把语料吃完」，但在线聊天服务面对的是屏幕前实时等待的用户：既不能让用户点完回车半天不出第一个字，也不能吐字一卡一卡的。第 07 讲从模型架构层面大幅压缩历史记忆（KV Cache），第 12 讲则从系统调度层面连续做四场手术：连续批处理插空、把「读题」和「逐字作答」拆到两拨机器、把注意力和 MoE 专家解耦，以及跨请求复用公共提示词缓存。</p>
+
+    <h2>三、课件给了什么、没给什么（精确边界）</h2>
+
+    <p>全学期共 16 周（10 月 1 日国庆停课一次，共 15 次课）。当前目录已收齐前 13 周全部 13 份 PDF 课件，仅最后三次课尚未发布课件：</p>
 
     <table>
-      <thead><tr><th>教学周与模块</th><th>大纲主题</th><th>本地 PDF 课件（页数）</th><th>本讲义</th></tr></thead>
+      <thead><tr><th>模块</th><th>教学周与大纲主题</th><th>本地 PDF 课件（页数）</th><th>对应讲义</th></tr></thead>
       <tbody>
         <tr>
-          <td>前置工具</td>
-          <td>浮点格式非结合律、容量进制、矩阵乘 2MNK、张量步长与整除对齐</td>
+          <td>前置补丁</td>
+          <td>浮点精度与非结合律、容量进制、矩阵乘 2MNK、张量步长与安全 Softmax</td>
           <td>散见各讲算例</td>
           <td><a href="0A-hardware-math.html">0A</a></td>
         </tr>
         <tr>
           <td rowspan="2">模块一<br>框架与自动微分</td>
-          <td>Sep 17 · AI 系统导论、深度学习与 MLSys 四层架构栈</td>
+          <td>Sep 17 · AI 系统导论、现代大模型特征与系统四层栈</td>
           <td><code>00</code>（34 页）+ <code>01</code>（52 页）</td>
           <td><a href="01-mlsys-intro.html">01</a></td>
         </tr>
         <tr>
-          <td>Sep 24 · 计算图、前向/反向自动微分、PyTorch 动态求导引擎</td>
+          <td>Sep 24 · 计算图、前向/反向自动微分与 PyTorch 动态求导引擎</td>
           <td><code>02-automatic-differentiation</code>（47 页）</td>
           <td><a href="02-autodiff.html">02</a></td>
         </tr>
         <tr>
           <td rowspan="4">模块二<br>单卡硬件与编译</td>
-          <td>Oct 08 · 通用硬件加速、Roofline 模型、双缓冲与两级分块 GEMM</td>
+          <td>Oct 08 · 通用硬件加速、缓存行、Roofline 模型、双缓冲与矩阵分块</td>
           <td><code>03-hardware-acceleration</code>（45 页）</td>
           <td><a href="03-hardware-accel.html">03</a></td>
         </tr>
         <tr>
-          <td>Oct 15 · GPU SIMT 架构（H100）与 CUDA 编程、访存、同步与归约</td>
+          <td>Oct 15 · GPU 架构（H100）、CUDA 编程、合并访存、Bank 冲突与归约</td>
           <td><code>04-cuda-programming</code>（134 页）</td>
           <td><a href="04-cuda.html">04</a></td>
         </tr>
         <tr>
-          <td>Oct 22 · 昇腾 NPU 架构（910B/950）与 Ascend C 三级队列流水</td>
+          <td>Oct 22 · 昇腾 NPU 架构（910B/950）与 Ascend C 三级流水线</td>
           <td><code>05-ascend-programming</code>（43 页）</td>
           <td><a href="05-ascend.html">05</a></td>
         </tr>
         <tr>
-          <td>Oct 29 · 机器学习编译（图融合、内存规划、DSL、Megakernel、CAKE）</td>
+          <td>Oct 29 · 机器学习编译（图融合、内存复用、张量化、内核 DSL 与前沿编译器）</td>
           <td><code>06-ml-compilation</code>（70 页）</td>
           <td><a href="06-compilation.html">06</a></td>
         </tr>
         <tr>
           <td rowspan="2">模块三<br>大模型与注意力内核</td>
-          <td>Nov 05 (上) · 序列打包、注意力状态代数、架构演进与 1M KV 账本</td>
+          <td>Nov 05 (上) · 序列打包、注意力状态归并、KV Cache 压缩演进与 1M 账本</td>
           <td><code>07-introduction-llm</code>（70 页）</td>
           <td><a href="07-llm-arch.html">07</a></td>
         </tr>
         <tr>
-          <td>Nov 05 (下) · FlashAttention 1–4、FLA、FlashInfer 与 PagedAttention</td>
+          <td>Nov 05 (下) · FlashAttention 演进、线性注意力分块、Split-KV 与 PagedAttention</td>
           <td><code>08-attention-optimizations</code>（53 页）</td>
           <td><a href="08-attention-opt.html">08</a></td>
         </tr>
@@ -95,7 +117,7 @@
           <td><a href="09-collectives.html">09</a></td>
         </tr>
         <tr>
-          <td>Nov 19–Dec 03 (上) · DDP、16M 状态、ZeRO 1–3、FSDP2 与流水线并行 PP</td>
+          <td>Nov 19–Dec 03 (上) · DDP、16M 显存账本、ZeRO/FSDP2 与流水线并行</td>
           <td><code>10-model-parallelism-1</code>（116 页）</td>
           <td><a href="10-dp-zero-pp.html">10</a></td>
         </tr>
@@ -106,43 +128,39 @@
         </tr>
         <tr>
           <td rowspan="2">模块五<br>大模型推理服务</td>
-          <td><strong>Dec 10 · LLMs: Serving Techniques I（连续批处理、PD/AF 分离、前缀缓存）</strong></td>
-          <td><strong><code>12-llm-serving-1</code>（44 页，新增！）</strong></td>
+          <td><strong>Dec 10 · LLMs: Serving Techniques I（连续批处理、PD/AF 分离与前缀缓存）</strong></td>
+          <td><strong><code>12-llm-serving-1</code>（44 页，新增）</strong></td>
           <td><strong><a href="12-serving-1.html">12</a></strong></td>
         </tr>
         <tr>
           <td>Dec 17 / Dec 24 · LLMs: Serving Techniques II, III（推测解码等后续专题）</td>
           <td class="num">无课件</td>
-          <td>待新课件发布后扩展</td>
+          <td>待课件发布后补充</td>
         </tr>
         <tr>
           <td>模块六（未发课件）</td>
           <td>Dec 31 · LLMs: Post-Training Techniques</td>
           <td class="num">无课件</td>
-          <td>不涉及</td>
+          <td>暂不涉及</td>
         </tr>
       </tbody>
     </table>
 
-    <h2>二、贯穿 818 页课件的四条主线</h2>
-
-    <h3>主线一：把数学变成融合计算图（01、02、06 讲）</h3>
-    <p>反向自动微分用逆拓扑序传播伴随值 $\bar v_i = \sum_{j\in\text{out}(i)} \bar v_{i\to j}$，以 $O(C_f)$ 时间换出全量参数梯度，代价是前向激活必须驻留到反向消费完毕。编译器（<code>torch.compile</code>、TVM <code>Relax+TIR</code>、Triton/TileLang/cuTile）则在图级把访存受限链条融合成单内核、复用非重叠活跃区间缓冲，在循环级把分块映射到 Tensor Core / Cube 指令，直至用事件张量 <code>ETensor</code> 把整步解码编进单颗常驻 Megakernel。</p>
-
-    <h3>主线二：冲破单卡 Roofline 带宽墙（03、04、05、08 讲）</h3>
-    <p>根据 $\mathrm{Perf} \le \min(P,\; B \times I)$，算术强度 $I = F/Q$ 跨不过脊点 $I^\ast = P/B$ 就只能干等显存。GPU 靠 32 线程 Warp 零开销切换藏延迟、32B 扇区合并读、<code>tile[32][33]</code> 消除 32 路共享内存 Bank 冲突与双屏障分块 GEMM；昇腾 NPU 靠 AIC/AIV 专用存储通路（950 打通 <code>L0C ↔ UB</code> 直连）与 <code>TQue</code> 三级双缓冲队列（<code>EnQue/DeQue</code> 防 RAW、<code>FreeTensor/AllocTensor</code> 防 WAR）。集大成者正是 <strong>FlashAttention 1–4</strong>（Q 外层并行 + Sliced-Q + 片上在线 LSE 归并 + 反向重算，不向 HBM 落盘一字节 $N\times N$ 矩阵）与 <strong>PagedAttention</strong>（虚拟块表彻底消灭外部碎片，显存利用率从 $20\%\text{–}38\%$ 跃至 $96.3\%$）。</p>
-
-    <h3>主线三：5D 并行切开万亿训练状态与超长序列（07、09、10、11 讲）</h3>
-    <p>混合精度 Adam 每个参数占 <strong><code>16 Bytes</code> 状态</strong>，长上下文激活与 KV Cache 动辄数百 GB。依托 $\alpha\text{–}\beta$ 互联模型与核心拆分恒等式 <code>All-Reduce = Reduce-Scatter + All-Gather</code>：<strong>ZeRO 1–3 / FSDP2</strong> 切分 $16M$ 状态；<strong>流水线并行 PP（1F1B / Zero-Bubble）</strong> 跨机切层并把激活封顶在 $p$ 份、用本地权重梯度 <code>W</code> 填平 $\frac{p-1}{m}$ 气泡；机内 NVSwitch 域跑 <strong>Megatron 列+行切 TP 与序列并行 SP</strong>（通信零增长砍激活）；超长上下文叠加 <strong>Ring Attention / Ulysses CP</strong>；稀疏 MoE 在 $fk \lt p-1$ 时用 <code>All-to-All</code> <strong>专家并行 EP</strong> 省下数倍通信。</p>
-
-    <h3>主线四：在线推理服务的迭代调度、跨集群解耦与 KV 池化（07、08、12 讲）</h3>
-    <p>在线服务同时受 <strong>TTFT（Prefill）</strong> 与 <strong>TPOT（Decode）</strong> 双 SLO 约束。架构层用 GQA / MLA 矩阵吸收 / DSA 稀疏索引 / KDA 线性状态 / YOCO &amp; CED 跨层共享把 1M 上下文单步读取从 <code>202 GB</code> 压到 <code>0.19 GB</code>；系统调度层用 <strong>Continuous Batching</strong> 在每步迭代边界插空复用槽位，用 <strong>PD 分离</strong>隔离长 Prefill 对 Decode 的干扰并按专家 GEMM 脊点配比卡数（DeepSeek-V3 <code>32 卡 Prefill : 320 卡 Decode</code>），用 <strong>AF 分离与 EaaS</strong> 把守 KV 的 Attention 与凑大 GEMM 的 Expert 彻底解耦并用乒乓微批次掩盖通信，最后用 <strong>Prefix Cache 与 Mooncake</strong> 全局复用公共前缀物理 KV 块。</p>
-
-    <h2>三、双轨怎么学：两套时间预算方案</h2>
+    <h2>四、推荐的阅读顺序与考前复习法</h2>
 
     <ol class="steps">
-      <li><strong>完整精学路线（平时跟课 / 深入做系统科研，保持右上角「完整精学」激活）：</strong>按 <code>01 → 12</code> 顺序通读。每遇到灰底蓝边的 <strong>「完整精学」深潜框</strong>与黄顶的 <strong>「架构图看图指南」</strong>，对照原版课件图把每一个箭头、代码行和手算表格走完——整套读完相当于把 CMU 15-442 + 前沿大模型系统论文完整啃了一遍。</li>
-      <li><strong>重点速通路线（考前 2–3 天闭卷冲刺，点击右上角切换「重点速通」）：</strong>先扫每讲顶部的绿色 <strong>「3 分钟重点速通卡」</strong>，只精算正文里的 <code>.prop</code> 核心公式与数值例题，做完每讲末尾的 3 道折叠自测题，最后背熟 <a href="99-cheatsheet.html">99 考前速查卡</a>。</li>
+      <li>
+        <strong>第一次通读（保持顶栏「基础主线」模式）：</strong>
+        花 15 分钟先过一遍 <a href="0A-hardware-math.html">0A 前置补丁</a>，然后按 <code>01 → 12</code> 顺着读。每一讲都把最核心的直觉、小例子、基础代码和精选架构图放在主线上，遇到默认收起的「进阶拓展」框可以先跳过，等主线读顺了再点开看。
+      </li>
+      <li>
+        <strong>边读边动手算每讲末尾的自测题：</strong>
+        这门课闭卷最爱考的是「给几个硬件参数，算显存占多少、带宽够不够、要几张卡、哪种通信更快」。每讲最后都配了 3 道紧贴课件原题的自测，盖住答案自己算一遍，比死背概念管用得多。
+      </li>
+      <li>
+        <strong>考前两三天总复盘（切换「含进阶拓展」+ 背熟 99 速查卡）：</strong>
+        点击顶栏「含进阶拓展」补齐各讲高阶细节与代码改错题，最后用 <a href="99-cheatsheet.html">99 考前速查卡</a> 把全学期公式和账本过一遍，上考场就心里有底了。
+      </li>
     </ol>
 
     <div class="pager"></div>

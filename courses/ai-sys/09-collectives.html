@@ -24,171 +24,414 @@
   <main class="content">
     <span class="lecture-tag">第 09 讲</span>
     <h1>分布式互联与集合通信算法</h1>
-    <p class="subtitle">走出单卡的第一课。看懂 DGX NVSwitch 与 GPUDirect RDMA 拓扑，算透 $\alpha\text{–}\beta$ 模型与四种 All-Reduce 算法的胜负交叉点。</p>
+    <p class="subtitle">前面八讲都在折腾同一张显卡里的事；从这一讲开始，我们正式迈入多机多卡的世界——先搞明白几张甚至几千张 GPU 之间怎么连线、怎么说话，以及怎么把几百 MB 的梯度传得飞快。</p>
 
     <div class="lead">
-      <b>课件定位：</b><code>09-collective-communications.pdf</code>（59 页）。<br>
-      <b>要能写出：</b><code>rank</code> vs <code>local_rank</code>、NVSwitch 无阻塞交换网与 GPUDirect RDMA 路径；点对点 <strong>$\alpha\text{–}\beta$ 延迟带宽模型</strong>；8 种集合通信原语的精确输入输出语义；流水线环形广播 $(S+k-2)(\alpha + \frac{N}{SB})$ 及最优分片权衡；<strong>4 种 All-Reduce 算法耗时公式与 4 KB vs 400 MB 胜负反转</strong>；节点边界分层 All-Reduce；以及 NCCL <strong><code>algbw</code> 与 <code>busbw</code> 换算公式</strong>。
+      <b>课件定位：</b><code>09-collective-communications.pdf</code>（59 页，分布式训练的底层交通规则）。<br>
+      <b>读完这一讲，你会搞明白四件事：</b>① 同一台机器里的 8 张卡和隔着网线的两台机器分别怎么互联，以及怎么用 $\alpha\text{–}\beta$ 模型算一次传输耗时；② 最核心的 4 个全员集合通信原语（尤其是 <code>All-Reduce = Reduce-Scatter + All-Gather</code>）；③ 为什么大消息要切片流水传、四种 All-Reduce 在 4 KB 与 400 MB 上为何胜负反转；④ 跨机分层规约、计算通信重叠与 NCCL <code>algbw / busbw</code> 怎么算。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
+    <h2>一、多机多卡怎么连线：机内 NVSwitch、机间 RDMA 与 α–β 模型</h2>
+
+    <h3>1. 先认两个最基本的门牌号：<code>rank</code> 与 <code>local_rank</code></h3>
+
+    <p>当你用 PyTorch 启动一个多卡训练任务（比如 2 台服务器、每台 8 张 GPU，总共 16 张卡）时，框架会为每张 GPU 启动一个独立的 Python 进程，并把它们编进同一个<strong>进程组（Process Group）</strong>。每个进程靠三张「门牌」认出自己是谁：</p>
+
+    <div class="term-grid">
+      <div class="term-item">
+        <strong><code>world_size</code>（总卡数 $k$）</strong>
+        当前参与协作的 GPU 总数。例如 2 台 × 8 卡机群里，<code>world_size = 16</code>。
       </div>
-      <ul>
-        <li><strong>硬件互联与 $\alpha\text{–}\beta$ 模型：</strong>机内靠 <strong>NVSwitch</strong> 提供数百 GB/s 全互联，机间靠 <strong>GPUDirect RDMA</strong> 让网卡经 PCIe 直读显存绕开 CPU 内存暂存（但仍比机内慢约 10 倍）。发 $M$ 字节耗时 $T \approx \alpha + M/B$：小消息卡启动延迟 $\alpha$，大消息卡带宽 $B$。</li>
-        <li><strong>黄金等价式与 <code>All-to-All</code> 区分：</strong><strong><code>All-Reduce = Reduce-Scatter + All-Gather</code></strong>（ZeRO 与 SP 的基石！）；注意 <code>All-Gather</code> 是复制拼齐（体积 $\times k$），而 <strong><code>All-to-All</code> 是分布式矩阵转置</strong>（各卡互发对应分片，不求和、总体积不变）。</li>
-        <li><strong>四种 All-Reduce 大小消息胜负手（必考计算！）：</strong>$k$ 卡每卡 $N$ 字节——<strong>递归倍增（Recursive Doubling）</strong>耗时 $\log_2(k)(\alpha + \frac{N}{B})$，仅 $\log_2 k$ 次启动，<strong>赢下 4 KB 小消息</strong>；<strong>Ring All-Reduce</strong> 耗时 $2(k-1)\alpha + \frac{2(k-1)N}{kB}$，带宽项与卡数无关，<strong>赢下 400 MB 大消息</strong>！跨机共享慢网卡时用<strong>机内 RS → 跨机 AR → 机内 AG</strong> 分层规约把跨机流量砍掉机内卡数倍。</li>
-        <li><strong>NCCL 两大带宽指标：</strong>算法带宽 $\mathrm{algbw} = N/T$；All-Reduce 总线带宽 $\mathrm{busbw} = \mathrm{algbw} \times \frac{2(k-1)}{k}$（用来和硬件单向物理线速 $B$ 直接对比！RS 与 AG 的修正系数则为 $\frac{k-1}{k}$）。</li>
-      </ul>
+      <div class="term-item">
+        <strong><code>rank</code>（全局编号）</strong>
+        每张卡在全集群里的唯一编号，范围 <code>0 .. k-1</code>（本例为 <code>0..15</code>），通信时点名发给谁就看它。
+      </div>
+      <div class="term-item">
+        <strong><code>local_rank</code>（本机卡号）</strong>
+        在「自己所在这台服务器」里的槽位编号，两台机器上都是 <code>0..7</code>，用来传给 <code>set_device(local_rank)</code> 绑定对应物理显卡。
+      </div>
     </div>
 
-    <h2>一、原版架构图精讲：NVSwitch、GPUDirect RDMA 与 $\alpha\text{–}\beta$ 模型</h2>
+    <h3>2. 机内互联（Scale-up）：为什么 8 张卡要接在 NVSwitch 上？</h3>
 
-    <p>在 <code>torch.distributed</code> / MPI 的进程组（Process Group）中，全局第 $r$ 号卡由 <code>rank</code> $\in \{0\dots k-1\}$ 唯一标识，本机内卡号则叫 <code>local_rank</code>。多卡之间怎么连线，直接决定了通信天花板：</p>
+    <p>如果一台服务器里插了 8 张 GPU，最容易想到的连法是「相邻显卡两两拉根直连线（Direct Links）」。但这样马上会遇到尴尬：如果 0 号卡要和斜对角的 7 号卡传数据，它俩之间没有直连线，只能借中间的卡绕道转发，或者只能蹭到一部分链路，不同卡对之间的有效带宽参差不齐。</p>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l09_nvswitch.png" alt="DGX H100/H200 NVSwitch 全互联拓扑原版架构图">
-        <figcaption><b>原版课件图（09 讲 p.8 · DGX H100/H200 NVSwitch 拓扑）：</b>机内 8 张 GPU 全部接入多颗 NVSwitch 交换芯片构成全对全无阻塞网络，同时配 8 张 ConnectX-7 高速网卡对外。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l09_gpudirect_rdma.png" alt="主机内存暂存 vs GPUDirect RDMA 零拷贝直通原版对比图">
-        <figcaption><b>原版课件图（09 讲 p.10 · GPUDirect RDMA）：</b>左图传统路径需先拷回 Host Memory 再发网卡；右图 RDMA 让网卡经 PCIe Switch 直接读写 GPU HBM！</figcaption>
-      </figure>
-    </div>
+    <p>高端 GPU 服务器（如 NVIDIA DGX H100 / H200）的解法很彻底：在主板底部放几颗专用的高速交换芯片——<strong>NVSwitch</strong>，把机内 8 张 GPU 全部接到这组交换芯片上，构成一张<strong>全对全无阻塞（Non-blocking）高速网</strong>。无论哪两张卡单聊，还是 8 张卡同时群聊，都能吃满数百 GB/s 的全对分带宽！</p>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 看懂机内 Scale-up 与机间 Scale-out 的物理差距（课件 p.6–12）</span>
-      <ul>
-        <li><strong>为什么不用点对点直连网格而要用左图的 NVSwitch？</strong>如果不用交换芯片只靠卡间直连线（Direct Links），不相邻的两张卡通信就得借中间卡转发或只能走一部分链路，有效带宽随配对不同而缩水；接入 <strong>NVSwitch</strong> 后，机内任意两卡或全卡集合通信都能吃满数百 GB/s 的全对分带宽！</li>
-        <li><strong>看右图 GPUDirect RDMA 省掉了哪一跳：</strong>跨机器走网卡（NIC）时，左图 <code>GPU → PCIe → CPU Host Memory Staging → PCIe → NIC</code> 让数据在 PCIe 上白跑两趟且烧 CPU 带宽；右图开启 <strong>GPUDirect RDMA</strong> 后，路径简化为 <code>GPU → PCIe Switch → NIC → 网络交换机 → 对端 NIC → PCIe → 对端 GPU</code>。</li>
-        <li><strong>$\alpha\text{–}\beta$ 模型算账（p.11–12，十进制 $1\text{ MB}=10^6\text{ B}, 1\text{ GB}=10^9\text{ B}$）：</strong>单次点对点耗时 $T \approx \alpha + \frac{M}{B}$。一条 <code>400 Gbit/s</code>（裸速 $50\text{ GB/s}$）链路扣掉协议头后实测有效带宽 $B = 40\text{ GB/s}$，固定启动延迟 $\alpha = 10\,\mu\text{s}$：发 $1\text{ MB}$ 需 $10 + 25 = \mathbf{35\,\mu\text{s}}$（启动占近三成）；发 $100\text{ MB}$ 需 $0.01 + 2.50 = \mathbf{2.51\text{ ms}}$（完全由带宽主导）。</li>
-      </ul>
-    </div>
+    <figure class="slide-fig">
+      <img src="figs/slides/l09_nvswitch.png" alt="DGX H100/H200 机内 NVSwitch 全互联拓扑与简化星型连接原版图">
+      <figcaption><b>原版课件图（09 讲 p.8 · DGX H100/H200 拓扑）：</b>左图绿色方块是 8 张 GPU，底部 4 颗青色芯片是 NVSwitch（负责机内超高速互联），GPU 上方还各配了 1 张橙色 ConnectX-7 高速网卡用于对外跨机通信；右图把它抽象成逻辑视图——8 张卡经中央 NVSwitch 等距全互联。</figcaption>
+    </figure>
 
-    <h2>二、八大集合通信原语与流水线环形广播</h2>
+    <h3>3. 机间互联（Scale-out）：GPUDirect RDMA 省掉了哪一跳？</h3>
 
-    <p>记住 8 个标准集合原语的精确语义（4 卡各持 <code>[A0..A3] .. [D0..D3]</code>，第 $j$ 片跨卡和记为 $S_j$）：</p>
+    <p>一旦模型大到单台 8 卡机器装不下，就必须拉网线跨机器通信（走网卡 NIC + 外部交换机）。但传统的发包路径极其绕路：</p>
+
     <ul>
-      <li><strong>单根节点型（4 个）：</strong><code>Broadcast</code>（Root 整包复制给全员）、<code>Scatter</code>（Root 拆片一人一片）、<code>Gather</code>（各卡一片汇到 Root 拼接，不求和）、<code>Reduce</code>（各卡逐元素求和，结果仅留在 Root）。</li>
-      <li><strong>全员对称型（4 个，大模型天天用！）：</strong>
-        <ul>
-          <li><strong><code>All-Gather</code>：</strong>不求和，每卡都拼齐 <code>[X0, X1, X2, X3]</code>；</li>
-          <li><strong><code>Reduce-Scatter</code>：</strong>先跨卡求和再拆片，<strong>Rank $j$ 只拿到第 $j$ 片的完整和 $S_j$</strong>（如 <code>[1..4]+[10..40]+[100..400]+[1000..4000] →</code> Rank 0..3 各持 <code>1111, 2222, 3333, 4444</code>）；</li>
-          <li><strong><code>All-Reduce</code>：</strong>求和且每卡都拿到全套 $[S_0, S_1, S_2, S_3]$（等价于 <code>Reduce-Scatter + All-Gather</code>！）；</li>
-          <li><strong><code>All-to-All</code>：</strong>不求和，Rank $i$ 把第 $j$ 片发给 Rank $j$（分布式矩阵转置，MoE EP 与 Ulysses CP 核心原语）。</li>
-        </ul>
-      </li>
+      <li><strong>传统主机内存暂存（Host Staging）：</strong><code>GPU 显存 → PCIe → CPU 主机内存暂存 → 再过 PCIe → 网卡 NIC</code>。数据在较慢的 PCIe 总线上白跑两趟，还要白白消耗 CPU 主机内存带宽和操作系统干预开销。</li>
+      <li><strong>GPUDirect RDMA（远程直接内存访问）：</strong>允许本机网卡绕过 CPU 主机内存，经 PCIe Switch <strong>直接读写 GPU 显存</strong>！整条跨机通路压短为：<code>GPU → PCIe Switch → 网卡 NIC → 网络交换机 → 对端 NIC → PCIe → 对端 GPU</code>。</li>
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l09_tiled_bcast.png" alt="分片流水线环形广播填充与排空时隙原版示意图">
-      <figcaption><b>原版课件图（09 讲 p.36 · 分片流水线广播）：</b>将大消息切成 $S$ 个小 Tile 后，环上多条链路同时接力工作，总时隙仅为 $S + k - 2$ 拍！</figcaption>
+      <img src="figs/slides/l09_gpudirect_rdma.png" alt="传统 Host Memory 暂存路径与 GPUDirect RDMA 显存直通网卡原版对比图">
+      <figcaption><b>原版课件图（09 讲 p.10 · GPUDirect RDMA）：</b>上方传统路径必须借道 CPU Host memory 中转；下方开启 GPUDirect RDMA 后，网卡直接访问 GPU 显存，大幅降低延迟并解放 CPU 内存带宽。</figcaption>
     </figure>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 分片流水广播为什么既不能不分片，也不能切太碎？（课件 p.26–37）</span>
-      <ul>
-        <li>整包串行接力 $k-1$ 跳时，任何时刻只有 1 条链路在干活，耗时 $(k-1)(\alpha + N/B)$。上图把 $N$ 切成 $S$ 片（每片 $N/S$）：第 1 片花 $k-1$ 拍流到队尾，随后其余 $S-1$ 片每拍到达一片，共经历 <strong>$S + k - 2$ 个时隙</strong>：
-          $$T(S) \approx (S + k - 2)\!\left(\alpha + \frac{N}{S B}\right)$$
-        </li>
-        <li><strong>课件定量极值（$k=4, N=80\text{ MB}, B=40\text{ GB/s}, \alpha=10\,\mu\text{s}$）：</strong>$S=1$ 整包串行需 <code>6.03 ms</code>；切 <strong>$S=8$ 片</strong>压至 <strong><code>2.60 ms</code></strong>；若狂切成 $S=64$ 片，66 次启动延迟反扑使耗时反弹回 <code>2.7225 ms</code>！</li>
-      </ul>
+    <div class="intuition">
+      <span class="h">刻在骨子里的数量级差距：机内快，跨机慢约 10 倍！</span>
+      即便开了 GPUDirect RDMA，外部网线（如每卡一根 <code>400 Gbit/s</code> InfiniBand / RoCE 网卡，理论单向裸速 <code>50 GB/s</code>）也远不如机内 NVSwitch（H100 单卡单向 <code>450 GB/s</code>），<strong>跨机带宽通常比机内慢将近 10 倍</strong>。整套分布式并行设计的灵魂，就是尽量把高流量通信留在机内，把跨机流量压到最低。
     </div>
 
-    <h2>三、原版架构图精讲：四种 All-Reduce 对决与跨机分层规约</h2>
+    <h3>4. 一把尺子量所有传输：点对点 $\alpha\text{–}\beta$ 模型</h3>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l09_ring_phases.png" alt="Ring All-Reduce 两阶段 Reduce-Scatter 加 All-Gather 原版图">
-        <figcaption><b>原版课件图（09 讲 p.39 · Ring All-Reduce 两阶段）：</b>前 $k-1$ 轮边传边加完成 Reduce-Scatter，后 $k-1$ 轮只传不加完成 All-Gather，单卡总发 $2\frac{k-1}{k}N$。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l09_rec_doubling.png" alt="递归倍增蝶形交换在 log2(k) 轮内完成 All-Reduce 原版图">
-        <figcaption><b>原版课件图（09 讲 p.47 · Recursive Doubling 递归倍增）：</b>第 1 轮距离 1 配对交换整包，第 2 轮距离 2 配对交换部分和，仅需 $\log_2 k = 2$ 轮即大功告成！</figcaption>
-      </figure>
-    </div>
-
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 4 KB 小消息 vs 400 MB 大消息的惊天逆转（课件 p.38–49）</span>
-      <ul>
-        <li>把 4 种算法放在同一张成绩单上（$k=2^q$ 卡，每卡每轮 1 发 1 收，带宽 $B$）：
-          <ol>
-            <li><strong>朴素全交换：</strong>$(k-1)(\alpha + N/B)$（每卡向其余 $k-1$ 卡全发一遍整包，最笨）；</li>
-            <li><strong>左图 Ring All-Reduce：</strong>$2(k-1)\alpha + \frac{2(k-1)N}{kB}$——每轮只发 $N/k$ 小片，单卡总发送量 $\le 2N$ 与卡数无关（<strong>大消息带宽绝对王者</strong>），但要经历 $2(k-1)$ 轮启动；</li>
-            <li><strong>整包树形（Tree Reduce + Broadcast）：</strong>$2\log_2(k)(\alpha + N/B)$；</li>
-            <li><strong>右图递归倍增（Recursive Doubling）：</strong>$\log_2(k)(\alpha + N/B)$——轮数最少仅 $\log_2 k$（<strong>小消息延迟绝对王者</strong>），但每轮传整包 $N$，大消息浪费 $\frac{1}{2}\log_2 k$ 倍带宽！</li>
-          </ol>
-        </li>
-        <li><strong>课件第 49 页实算数字（$k=4, B=40\text{ GB/s}, \alpha=10\,\mu\text{s}$）：</strong>在 <strong>$N = 4\text{ KB}$</strong> 时，右图递归倍增仅 <strong><code>20.20 μs</code></strong> 夺冠，左图 Ring 因 6 次启动高达 <strong><code>60.15 μs</code></strong> 垫底；在 <strong>$N = 400\text{ MB}$</strong> 时，左图 Ring 仅 <strong><code>15.06 ms</code></strong> 夺冠，右图递归倍增需 <strong><code>20.02 ms</code></strong>（树形 <code>40.04 ms</code>）！</li>
-      </ul>
-    </div>
-
-    <figure class="slide-fig">
-      <img src="figs/slides/l09_hierarchical_ar.png" alt="跨节点边界分层 All-Reduce 大幅削减跨机慢网卡流量原版图">
-      <figcaption><b>原版课件图（09 讲 p.51 · 节点边界分层 All-Reduce）：</b>当本机 4 张 GPU 共用一张慢速跨机网卡时，按「机内 Reduce-Scatter → 跨机同号卡 All-Reduce $N/4$ 分片 → 机内 All-Gather」三步将跨机流量立砍 4 倍！</figcaption>
-    </figure>
+    <p>把一大堆硬件细节收束成一个人人会算的公式：把 $M$ 字节数据从一张卡发到另一张卡，到底要多久？通信系统里用最经典的 <strong>$\alpha\text{–}\beta$ 延迟-带宽模型</strong>（其中 $\beta = 1/B$ 表示传输 1 字节所需时间）：</p>
 
     <div class="prop">
-      <span class="h">必背指标 · 计算通信重叠与 NCCL <code>algbw</code> vs <code>busbw</code>（课件 p.53–55）</span>
-      <p><strong>1. 独立流重叠：</strong>计算 <code>6 ms</code> 与无依赖后台通信 <code>4 ms</code> 串行需 <code>10 ms</code>，在 PyTorch 中开启异步通信句柄 <code>async_op=True</code>（使用独立 NCCL 通信流）后，端到端耗时压至 $\max(6, 4) = \mathbf{6\text{ ms}}$：</p>
-      <pre data-title="torch.distributed 进程组初始化与异步 All-Reduce 计算通信重叠（课件 09 p.7, 53–54）"><code class="language-python">import os
+      <span class="h">公式 · 点对点通信 $\alpha\text{–}\beta$ 模型（课件 09 p.11–12）</span>
+      $$T(M) \approx \alpha + \frac{M}{B}$$
+      <p>其中 $\alpha$ 是<strong>固定启动延迟（Latency）</strong>（不管发 1 字节还是 100 MB，建立通信、发指令、信号过线都得交一次「起步价」）；$B$ 是链路的<strong>实测有效带宽（Bandwidth）</strong>。注意本讲全部算例统一使用十进制单位：$1\text{ MB} = 10^6\text{ B},\; 1\text{ GB} = 10^9\text{ B}$。</p>
+    </div>
+
+    <div class="example">
+      <span class="h">手算例子：1 MB 小消息 vs 100 MB 大消息，时间都花在哪了？（课件 p.12）</span>
+      <p>假设两台机器之间有一根标称 <code>400 Gbit/s</code> 的高速网卡。先做一道必考单位换算：1 字节 = 8 比特，所以理论裸速只有 $400 / 8 = \mathbf{50\text{ GB/s}}$；再扣掉网络协议头和包封装开销，实测有效带宽约为 $B = \mathbf{40\text{ GB/s}}$，每次启动延迟 $\alpha = \mathbf{10\,\mu\text{s}}$：</p>
+      <ul>
+        <li><strong>发 $M = 1\text{ MB}$：</strong>传输耗时 $\frac{10^6}{40\times 10^9} = 25\,\mu\text{s}$，总耗时 $T = 10 + 25 = \mathbf{35\,\mu\text{s}}$——光起步价 $\alpha$ 就吃掉了将近 <strong>29%</strong> 的时间！如果发更小的 4 KB 消息，几乎 99% 都在交起步价。</li>
+        <li><strong>发 $M = 100\text{ MB}$：</strong>传输耗时 $\frac{10^8}{40\times 10^9} = 2.50\text{ ms}$，总耗时 $T = 0.01 + 2.50 = \mathbf{2.51\text{ ms}}$——启动延迟还不到 0.4%，耗时几乎 100% 由带宽 $B$ 决定。</li>
+      </ul>
+      <p><strong>核心直觉：</strong>小消息是「延迟受限（Latency-bound）」，核心是少发几次；大消息是「带宽受限（Bandwidth-bound）」，核心是少搬总字节、吃满线速！</p>
+    </div>
+
+    <h2>二、八大集合通信原语：一张图记住「四大金刚」</h2>
+
+    <p>训练模型时，我们很少手动写「Rank 0 发给 Rank 1，Rank 2 发给 Rank 3」这种零碎的点对点代码，而是直接调用高层的<strong>集合通信原语（Collective Primitives）</strong>——让整个进程组里的所有卡按固定规则集体协作。</p>
+
+    <p>标准集合通信一共有 <strong>8 个原语</strong>，分成「单根节点型（4 个）」和「全员对称型（4 个）」。先用一张简明对照表扫过比较直白的 4 个单根原语（假设 0 号卡是 Root 班长）：</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>单根原语</th>
+          <th>一句话动作</th>
+          <th>数据变化（4 卡示意）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>Broadcast</code>（广播）</td>
+          <td>班长把同一整包数据复制发给全班每个人</td>
+          <td>Root 持 <code>X</code> → 4 卡全拿到完整 <code>X</code></td>
+        </tr>
+        <tr>
+          <td><code>Scatter</code>（散播）</td>
+          <td>班长把手里的一整包切成 4 片，每人分 1 片</td>
+          <td>Root 持 <code>[A0,A1,A2,A3]</code> → Rank $j$ 只拿到 <code>Aj</code></td>
+        </tr>
+        <tr>
+          <td><code>Gather</code>（聚集）</td>
+          <td><code>Scatter</code> 的逆操作：每人把 1 片交回班长拼齐（<strong>不求和</strong>）</td>
+          <td>Rank $j$ 持 <code>Aj</code> → Root 拼成 <code>[A0,A1,A2,A3]</code></td>
+        </tr>
+        <tr>
+          <td><code>Reduce</code>（规约）</td>
+          <td>大家各交一份同形状数组，逐元素相加后<strong>只留在班长手里</strong></td>
+          <td>4 卡各持 $X_i$ → 仅 Root 拿到总和 $\sum_i X_i$</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>真正撑起现代大模型分布式训练（DDP、ZeRO/FSDP、张量并行、专家并行）半壁江山的，是另外 <strong>4 个全员对称原语</strong>——没有班长，所有卡地位完全平等。别背定义，直接看下面 4 张卡上的具体数字变化：</p>
+
+    <div class="example">
+      <span class="h">4 卡数字实演：一眼区分 RS、AG、AR 与 All-to-All</span>
+      <p>设 4 张卡（Rank 0..3）初始各自拿着一个包含 4 片的数组（总计每卡 $N$ 字节）：</p>
+      <ul>
+        <li><code>Rank 0: [   1,    2,    3,    4]</code></li>
+        <li><code>Rank 1: [  10,   20,   30,   40]</code></li>
+        <li><code>Rank 2: [ 100,  200,  300,  400]</code></li>
+        <li><code>Rank 3: [1000, 2000, 3000, 4000]</code></li>
+      </ul>
+      <p>现在分别对它们做 4 种操作，看每张卡最后手里剩什么：</p>
+      <ol>
+        <li><strong><code>Reduce-Scatter</code>（先按列求和，再每人只留自己那一列）：</strong><br>
+          第 0 列总和 $1+10+100+1000 = 1111$ 归 Rank 0，第 1 列总和 $2222$ 归 Rank 1，以此类推 → 四张卡分别只拿到 <code>[1111]</code>、<code>[2222]</code>、<code>[3333]</code>、<code>[4444]</code>（每卡数据量缩成原来的 $1/4$！）。</li>
+        <li><strong><code>All-Gather</code>（不求和，大家把自己那一片抄送给所有人拼齐）：</strong><br>
+          接在上面 <code>Reduce-Scatter</code> 后面跑一次 <code>All-Gather</code>，每张卡就会把四张卡的 <code>1111, 2222, 3333, 4444</code> 拼成完整的 <code>[1111, 2222, 3333, 4444]</code>！</li>
+        <li><strong><code>All-Reduce</code>（全员求和，且每张卡都拿到完整总和）：</strong><br>
+          起点是初始 4 个数组，终点是每张卡都拿到 <code>[1111, 2222, 3333, 4444]</code>——你立刻发现了整门分布式系统里最重要的一条<strong>黄金等价式</strong>：
+          $$\texttt{All-Reduce} \;=\; \texttt{Reduce-Scatter} \;+\; \texttt{All-Gather}$$
+          下一讲的 ZeRO 显存切分和后面的序列并行，全都是把 <code>All-Reduce</code> 拆成这两半来变魔术的！</li>
+        <li><strong><code>All-to-All</code>（分布式矩阵转置，只互换、绝不求和！）：</strong><br>
+          规则极其干净：<strong>Rank $i$ 把自己手里的第 $j$ 片，直接发给 Rank $j$</strong>。结果 Rank 0 收到第 0 列 <code>[1, 10, 100, 1000]</code>，Rank 1 收到第 1 列 <code>[2, 20, 200, 2000]</code>，Rank 2 收到 <code>[3, 30, 300, 3000]</code>，Rank 3 收到 <code>[4, 40, 400, 4000]</code>！把 4 张卡竖着排成一个 $4\times 4$ 矩阵，<code>All-to-All</code> 干的就是把整个矩阵沿着对角线转置过来。（后面第 11 讲给多卡分配 MoE 专家或切长上下文时，全靠它把数据精准派发给对应显卡！）</li>
+      </ol>
+    </div>
+
+    <figure>
+      <img src="figs/l09-collectives-4cards.svg" alt="4张GPU在Reduce-Scatter、All-Gather、All-Reduce与All-to-All前后的数据变化图解">
+      <figcaption><b>原理图解：</b>上半部分直观印证黄金拆解式 <code>All-Reduce = Reduce-Scatter + All-Gather</code>；下半部分并排对比最容易搞混的两位——<code>All-Gather</code> 会把输出体积膨胀 $k$ 倍，而 <code>All-to-All</code> 像按颜色做矩阵转置，输出体积仍保持 $N$ 字节不变。</figcaption>
+    </figure>
+
+    <h2>三、为什么大消息要切片传？流水线环形广播</h2>
+
+    <p>明白了集合通信「要算什么」，接下来看底层算法「怎么传才最快」。先拿最简单的 <code>Broadcast</code>（Rank 0 把 $N$ 字节发给其余 $k-1$ 张卡）热身。</p>
+
+    <p>假设 4 张卡连成一条接力链 <code>R0 → R1 → R2 → R3</code>，每条单向链路带宽都是 $B$，启动延迟都是 $\alpha$，且每张卡可以<strong>同时一边收前一张卡的数据、一边向后一张卡发数据（全双工）</strong>。</p>
+
+    <ol class="steps">
+      <li>
+        <strong>笨办法：整包接力（不分片 $S = 1$）。</strong>
+        R0 必须把整整 $N$ 字节全发完，R1 才开始往 R2 发；R1 发完，R2 才往 R3 发。整趟要串行跑 $k - 1$ 跳，任一时刻只有 1 条链路在干活，另外 $k - 2$ 条链路全在干瞪眼：
+        $$T_{\text{serial}} = (k - 1)\!\left(\alpha + \frac{N}{B}\right)$$
+      </li>
+      <li>
+        <strong>聪明办法：把消息切成 $S$ 个小片（Tile）流水接力！</strong>
+        每片只有 $N / S$ 字节。第 1 拍 R0 发「片 1」给 R1；第 2 拍 R1 把「片 1」传给 R2 的<strong>同一瞬间</strong>，R0 已经紧接着把「片 2」发给 R1 了！<br>
+        数一下总拍数：第 1 片从头传到尾需要 $k - 1$ 拍（填充流水线）；之后剩下的 $S - 1$ 片每隔 1 拍就有一片抵达终点 R3。总计只要 <strong>$(k - 1) + (S - 1) = S + k - 2$ 个短时隙</strong>！
+      </li>
+    </ol>
+
+    <div class="prop">
+      <span class="h">公式 · 流水线环形广播耗时（课件 09 p.36–37）</span>
+      $$T(S) \approx (S + k - 2)\!\left(\alpha + \frac{N}{S B}\right)$$
+      <p>如果忽略启动延迟（$\alpha = 0$），当分片数 $S \to \infty$ 时，$T(S) = \frac{S+k-2}{S}\frac{N}{B} \to \frac{N}{B}$——几乎逼近单条链路的物理理论极速！但在真实硬件里 $\alpha &gt; 0$，把 $S$ 切得太碎会让启动次数 $(S + k - 2)\alpha$ 暴涨，反而把耗时拖慢。</p>
+    </div>
+
+    <figure>
+      <img src="figs/l09-tiled-broadcast.svg" alt="不分片整包串行广播与S=4切片流水线广播时隙对比示意图">
+      <figcaption><b>原理图解（对应课件 09 p.36–37）：</b>上栏 $S=1$ 时 3 条链路轮流闲置；中栏切为 $S=4$ 片后，第 3、4 拍实现 3 条链路全速满载，总计仅需 $S + k - 2 = 6$ 拍；底栏给出课件 80 MB 实算的「不切太慢、切太碎反扑」对比。</figcaption>
+    </figure>
+
+    <div class="example">
+      <span class="h">手算验证：切 1 片、8 片、64 片，为什么 64 片反而更慢？（课件 p.37）</span>
+      <p>代入课件参数：$k = 4$ 张卡，$N = 80\text{ MB}$，$B = 40\text{ GB/s}$（传整包 $N/B = 2.0\text{ ms}$），$\alpha = 10\,\mu\text{s} = 0.01\text{ ms}$：</p>
+      <ul>
+        <li><strong>$S = 1$（不分片）：</strong>$(1 + 4 - 2) \times (0.01 + 2.0) = 3 \times 2.01 = \mathbf{6.03\text{ ms}}$（链路利用率只有 $1/3$）。</li>
+        <li><strong>$S = 8$（适中切片）：</strong>共 $8 + 2 = 10$ 拍，每片传输 $2.0 / 8 = 0.25\text{ ms}$，总耗时 $10 \times (0.01 + 0.25) = \mathbf{2.60\text{ ms}}$（一下子快了 2.3 倍！）。</li>
+        <li><strong>$S = 64$（切得太碎）：</strong>共 $64 + 2 = 66$ 拍，每片传输缩到 $0.03125\text{ ms}$，但 66 次启动延迟单独就要 $0.66\text{ ms}$！总耗时反弹回 $66 \times (0.01 + 0.03125) = \mathbf{2.7225\text{ ms}}$！</li>
+      </ul>
+    </div>
+
+    <details class="extend">
+      <summary>数学小彩蛋：最优分片数 $S^\ast$ 的闭式解怎么求？</summary>
+      <p>把公式展开成关于 $S$ 的函数：$T(S) = (k-2)\alpha + \frac{N}{B} + S\alpha + \frac{(k-2)N}{SB}$。对最后两项用高中均值不等式（$a + b \ge 2\sqrt{ab}$），当 $S\alpha = \frac{(k-2)N}{SB}$ 时耗时取严格最小值：</p>
+      $$S^\ast = \sqrt{\frac{(k - 2) N}{\alpha B}}$$
+      <p>把上面的 80 MB 算例代进去：$S^\ast = \sqrt{\frac{2 \times 8\times 10^7}{10^{-5} \times 4\times 10^{10}}} = \sqrt{400} = \mathbf{20}$ 片，此时理论最低耗时 $T(20) = 22 \times (0.01 + 0.1) = \mathbf{2.42\text{ ms}}$。这正好印证了「切 8 片接近谷底，切 64 片已经越过谷底开始反弹」！</p>
+    </details>
+
+    <h2>四、四种 All-Reduce 终极对决：4 KB 小消息 vs 400 MB 大消息</h2>
+
+    <p>现在来到整讲最精彩、也最爱考的核心战役：训练大模型时每一步都要把 $k$ 张卡算出的梯度（每卡 $N$ 字节）做一次 <strong><code>All-Reduce</code></strong>。同样设定 $k = 2^q$ 张卡，每张卡每轮最多同时发 1 份、收 1 份，单向链路带宽 $B$、启动延迟 $\alpha$。业界有四种经典算法，谁才是真正的王者？</p>
+
+    <h3>1. 四位选手依次登场</h3>
+
+    <ol class="steps">
+      <li>
+        <strong>朴素全交换（Naive Direct Exchange）：</strong>
+        每张卡把自己的整包 $N$ 字节轮流发给其余 $k - 1$ 张卡，收齐后本地求和。一共 $k - 1$ 轮，每轮传整包 $N$：
+        $$T_{\text{naive}} = (k - 1)\!\left(\alpha + \frac{N}{B}\right)$$
+        卡数一多，启动次数和总发送量一起爆炸，纯粹拿来当垫底基线。
+      </li>
+      <li>
+        <strong>环形算法（Ring All-Reduce）：大消息带宽绝对王者！</strong>
+        把 $k$ 张卡首尾相接排成一圈，把每卡的 $N$ 字节均切成 $k$ 个大小为 $N/k$ 的小块，严格按前面那条黄金拆解式分两阶段跑：
+        <ul>
+          <li><strong>阶段 1 · Reduce-Scatter（$k - 1$ 轮）：</strong>每轮每张卡只向下一家发 1 个 $N/k$ 小块，同时收上一家发来的 1 个小块并<strong>累加到自己对应位置</strong>。跑完 $k - 1$ 轮，每张卡手里恰好握有某 1 个位置的完整全局总和！</li>
+          <li><strong>阶段 2 · All-Gather（$k - 1$ 轮）：</strong>再沿环传 $k - 1$ 轮，这次<strong>只拷贝不相加</strong>，把自己算好的完整那一块顺着环扩散给所有人。</li>
+        </ul>
+        总轮数是 $2(k - 1)$ 轮，但每轮只发 $N/k$ 字节！所以单张卡总发送字节数是 $2\frac{k-1}{k}N$——<strong>哪怕集群扩大到 1000 张卡，每张卡总发送量也永远不超过 $2N$，带宽耗时居然与卡数 $k$ 无关！</strong>
+        $$T_{\text{ring}} = 2(k - 1)\alpha + \frac{2(k - 1)}{k}\frac{N}{B}$$
+      </li>
+      <li>
+        <strong>整包树形算法（Tree Reduce + Broadcast）：</strong>
+        先把所有卡组织成一棵二叉树：花 $\log_2 k$ 轮两两归约到根节点，再花 $\log_2 k$ 轮从根节点广播回所有卡。总共 $2\log_2 k$ 轮，如果不做流水切片、每轮都传整包 $N$：
+        $$T_{\text{tree}} = 2\log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
+      </li>
+      <li>
+        <strong>递归倍增（Recursive Doubling）：小消息延迟绝对王者！</strong>
+        树形算法一上一下还要跑 $2\log_2 k$ 轮，能不能把轮数再砍一半？能！让所有卡在每一轮里<strong>成对互换整包部分和并各自相加</strong>，配对距离按 $1, 2, 4, \dots, k/2$ 每次翻倍（蝶形通信）：
+        <ul>
+          <li>第 1 轮（距离 1）：<code>R0↔R1</code>、<code>R2↔R3</code> 互换相加，每张卡立刻集齐 2 张卡的和；</li>
+          <li>第 2 轮（距离 2）：<code>R0↔R2</code>、<code>R1↔R3</code> 互换相加，每张卡立刻集齐全部 4 张卡的总和！</li>
+        </ul>
+        一共<strong>只需要 $\log_2 k$ 轮</strong>（启动次数达到理论下限！），代价是每轮都得传整包 $N$：
+        $$T_{\text{rd}} = \log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
+      </li>
+    </ol>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l09_ring_phases.png" alt="Ring All-Reduce 分 Reduce-Scatter 与 All-Gather 两阶段各跑 k-1 轮原版图">
+      <figcaption><b>原版课件图（09 讲 p.39 · Ring All-Reduce）：</b>$k=4$ 时每块大小 $N/4$，先沿环跑 3 轮 Reduce-Scatter，再跑 3 轮 All-Gather；每张卡单步发 $N/4$，总计发 $6 \times N/4 = 1.5N$。</figcaption>
+    </figure>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l09_rec_doubling.png" alt="递归倍增蝶形交换在 log2(k) 轮内完成 4 卡 All-Reduce 原版图">
+      <figcaption><b>原版课件图（09 讲 p.47 · 递归倍增 Recursive Doubling）：</b>初始 4 卡持 <code>1, 10, 100, 1000</code>；第 1 轮相邻互换得到 <code>11, 11, 1100, 1100</code>（集齐 2 份贡献）；第 2 轮跨距 2 互换，4 张卡同时拿到完整 <code>1111</code>，仅用 2 轮！</figcaption>
+    </figure>
+
+    <h3>2. 同一张成绩单上的惊天逆转：4 KB vs 400 MB</h3>
+
+    <p>把四位选手的公式放在一起，直接代入课件第 49 页的真实参数（$k = 4,\; B = 40\text{ GB/s},\; \alpha = 10\,\mu\text{s}$），看看小消息和大消息时排名会怎么彻底颠倒：</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>All-Reduce 算法</th>
+          <th>耗时公式（$k = 2^q$）</th>
+          <th>$k=4$ 启动轮数</th>
+          <th>小消息 $N = 4\text{ KB}$<br><small>($N/B = 0.1\,\mu\text{s}$)</small></th>
+          <th>大消息 $N = 400\text{ MB}$<br><small>($N/B = 10\text{ ms}$)</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>递归倍增 (RD)</strong></td>
+          <td>$\log_2(k)\!\left(\alpha + \dfrac{N}{B}\right)$</td>
+          <td class="num">2 轮（最少）</td>
+          <td class="num"><strong>20.20 μs（冠军 ✓）</strong></td>
+          <td class="num">20.02 ms</td>
+        </tr>
+        <tr>
+          <td><strong>Ring 环形</strong></td>
+          <td>$2(k-1)\alpha + \dfrac{2(k-1)N}{kB}$</td>
+          <td class="num">6 轮（最多）</td>
+          <td class="num">60.15 μs（垫底 ✗）</td>
+          <td class="num"><strong>15.06 ms（冠军 ✓）</strong></td>
+        </tr>
+        <tr>
+          <td><strong>朴素全交换</strong></td>
+          <td>$(k-1)\!\left(\alpha + \dfrac{N}{B}\right)$</td>
+          <td class="num">3 轮</td>
+          <td class="num">30.30 μs</td>
+          <td class="num">30.03 ms</td>
+        </tr>
+        <tr>
+          <td><strong>整包树形 (Tree)</strong></td>
+          <td>$2\log_2(k)\!\left(\alpha + \dfrac{N}{B}\right)$</td>
+          <td class="num">4 轮</td>
+          <td class="num">40.40 μs</td>
+          <td class="num">40.04 ms（垫底 ✗）</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="intuition">
+      <span class="h">为什么会两极反转？回看第一节的 $\alpha\text{–}\beta$ 铁律！</span>
+      <ul>
+        <li><strong>传 4 KB 小消息时（延迟主导）：</strong>传输本身只需 $0.1\,\mu\text{s}$，谁启动次数少谁就赢。递归倍增只交 <strong>2 次</strong>起步价（<code>20.20 μs</code>），而 Ring 傻傻绕环启动了 <strong>6 次</strong>（<code>60.15 μs</code>），慢了整整 3 倍！</li>
+        <li><strong>传 400 MB 大消息时（带宽主导）：</strong>起步价几乎可以忽略，谁发送的总字节少谁就赢。Ring 每张卡只发了 $1.5N = 600\text{ MB}$（<code>15.06 ms</code>），递归倍增要发 $2N = 800\text{ MB}$（<code>20.02 ms</code>），整包树形甚至发了 $4N$（<code>40.04 ms</code>）！而且如果集群扩到 64 卡，递归倍增每卡要发 $6N$，Ring 依然死守 $\lt 2N$——差距会越拉越恐怖！</li>
+      </ul>
+      <p>所以真实的通信库（如 NVIDIA NCCL）绝不死磕单一算法，而是按消息大小和卡数自动切换：小消息用低延迟的树/蝶形算法，大消息果断切回 Ring（或双二叉树流水线）。</p>
+    </div>
+
+    <h2>五、跨机通信怎么救？分层规约、计算重叠与 NCCL 带宽账</h2>
+
+    <h3>1. 跨机分层 All-Reduce：别让 4 张卡挤在慢网卡上全量对发！</h3>
+
+    <p>如果现在有 2 台服务器、每台 4 张卡（共 8 张卡），机内 NVSwitch 飞快，但跨机网卡慢 10 倍。如果直接把 8 张卡无视机器边界拉成一个大环，慢速跨机链路会被迫反复搬运大量数据，拖垮全局速度。</p>
+
+    <p>聪明的做法是顺着物理机器边界做<strong>分层 All-Reduce（Hierarchical All-Reduce）</strong>，再一次祭出黄金拆解式：</p>
+
+    <ol class="steps">
+      <li><strong>第一步（机内快网）：本地 <code>Reduce-Scatter</code>。</strong>每台机器内部先用飞快的 NVSwitch 把本机 4 张卡的数据求和并切分，完成后每张卡手里只剩 <strong>$N / 4$ 字节</strong>的本机部分和。</li>
+      <li><strong>第二步（跨机慢网）：跨节点同号卡 <code>All-Reduce</code>。</strong>两台机器上相同本地卡号的显卡配对（Node 0 的 0 号卡 ↔ Node 1 的 0 号卡，1 ↔ 1，2 ↔ 2，3 ↔ 3），每对跨网线只同步这 <strong>$N / 4$ 字节</strong>！跨机总流量瞬间砍掉了 <strong>4 倍</strong>（一般地，每机 $g$ 张卡就立省 $g$ 倍跨机流量）！</li>
+      <li><strong>第三步（机内快网）：本地 <code>All-Gather</code>。</strong>每台机器内部再跑一次飞快的 NVSwitch <code>All-Gather</code>，把完整全局总和拼齐发给本机 4 张卡。</li>
+    </ol>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l09_hierarchical_ar.png" alt="跨节点边界分层 All-Reduce 三阶段削减跨机流量原版示意图">
+      <figcaption><b>原版课件图（09 讲 p.51 · 节点边界分层 All-Reduce）：</b>先在 Node 0 和 Node 1 内部各自做 Local Reduce-Scatter（压到每卡 $N/4$），再跨机按相同分片编号配对做 All-Reduce，最后各自机内 Local All-Gather 复原完整 $N$ 字节。</figcaption>
+    </figure>
+
+    <h3>2. 藏掉通信耗时：用独立 CUDA 流做计算-通信重叠</h3>
+
+    <p>即使算法已经最快了，如果 GPU 非得「算完 → 停下来等通信 → 再算下一块」，算力还是在干等。假设当前矩阵计算要 <strong><code>6 ms</code></strong>，后台有一项无数据依赖的梯度同步要 <strong><code>4 ms</code></strong>：</p>
+
+    <ul>
+      <li><strong>串行等待：</strong>端到端耗时 $= 6 + 4 = \mathbf{10\text{ ms}}$；</li>
+      <li><strong>异步重叠（Computation–Communication Overlap）：</strong>在 PyTorch 里传一个参数 <code>async_op=True</code>，NCCL 就会把通信丢到一条<strong>独立的通信 CUDA Stream</strong> 上后台偷偷跑，主计算流立刻往下算矩阵乘！端到端耗时直接压到 $\max(6, 4) = \mathbf{6\text{ ms}}$，通信耗时被完全藏进了计算背后！</li>
+    </ul>
+
+    <pre data-title="torch.distributed 进程组初始化与异步 All-Reduce 重叠示例（课件 09 p.7, 53–54）"><code class="language-python">import os
 import torch
 import torch.distributed as dist
 
-# 1. 绑定本机 GPU (local_rank) 并建立全局 NCCL 通信组 (rank in 0..world_size-1)
+# 1. 绑定本机物理 GPU (local_rank)，建立全集群 NCCL 通信组 (rank in 0..world_size-1)
 local_rank = int(os.environ["LOCAL_RANK"])
 torch.cuda.set_device(local_rank)
 dist.init_process_group(backend="nccl")
 
-# 2. 异步集合通信（底层在独立 NCCL CUDA Stream 上并发执行，绝不阻塞当前计算流！）
+# 2. 发起异步 All-Reduce（在独立 NCCL 通信流后台执行，绝不阻塞当前计算流！）
 handle = dist.all_reduce(grad_bucket, op=dist.ReduceOp.AVG, async_op=True)
-next_out = local_heavy_gemm(x, w)   # 6 ms 矩阵乘与后台 4 ms All-Reduce 并行重叠 → 总耗时 max(6, 4) = 6 ms
-handle.wait()                       # 真正要消费 grad_bucket 前再同步等待通信完成</code></pre>
-      <p><strong>2. 算法带宽与总线带宽：</strong>对每卡大小 $N$ 的张量做集合通信实测耗时 $T$：</p>
-      $$\mathrm{algbw} = \frac{N}{T}, \qquad \mathrm{busbw}_{\text{All-Reduce}} = \mathrm{algbw} \times \frac{2(k - 1)}{k}$$
-      <p>（例：$k=4, N=400\text{ MB}, T=20\text{ ms} \implies \mathrm{algbw} = 20\text{ GB/s}$，而折算到单卡物理发送量的 $\mathrm{busbw} = 20 \times \frac{6}{4} = \mathbf{30\text{ GB/s}}$！对于单向只走一程的 <code>Reduce-Scatter</code> 或 <code>All-Gather</code>，系数去掉 2 即 $\mathrm{busbw} = \mathrm{algbw} \times \frac{k-1}{k}$。）</p>
+next_out = local_heavy_gemm(x, w)   # 6 ms 计算与后台 4 ms 通信并行重叠 → 总耗时 max(6, 4) = 6 ms
+handle.wait()                       # 等真正要消费 grad_bucket 更新参数前，再同步等待它就绪</code></pre>
+
+    <h3>3. 怎么验收集群网速？看懂 NCCL 的 <code>algbw</code> 与 <code>busbw</code></h3>
+
+    <p>跑完集群测速工具（如 <code>nccl-tests</code>），屏幕上会同时吐出两个带宽数字：<strong><code>algbw</code>（算法带宽）</strong>和 <strong><code>busbw</code>（总线带宽）</strong>。很多初学者直接拿 <code>algbw</code> 去跟网卡标称的 <code>50 GB/s</code> 比，一看「才跑出 20 GB/s，是不是网线插坏了？」——其实你算错了标尺！</p>
+
+    <div class="prop">
+      <span class="h">公式 · NCCL 算法带宽与总线带宽换算（课件 09 p.55）</span>
+      <p>对每张卡大小为 $N$ 字节的张量做一次集合通信，实测耗时 $T$：</p>
+      $$\mathrm{algbw} = \frac{N}{T}$$
+      $$\mathrm{busbw}_{\text{All-Reduce}} = \mathrm{algbw} \times \frac{2(k - 1)}{k}, \qquad \mathrm{busbw}_{\text{RS / AG}} = \mathrm{algbw} \times \frac{k - 1}{k}$$
+      <p><strong>为什么必须乘这个系数？</strong><code>algbw</code> 只用张量体积 $N$ 除以时间 $T$，但完成一次 <code>All-Reduce</code> 时，哪怕用最优的 Ring 算法，每张卡实际往外发的物理字节数也是 $\frac{2(k-1)}{k}N$（几乎是 $2N$，一趟 RS 加一趟 AG）！只有折算成<strong>每张卡实际跑在物理链路上的流量速率 <code>busbw</code></strong>，才能拿去和硬件单向物理线速 $B$ 直接对比（验证链路有没有跑满）。而单向只走一程的 <code>Reduce-Scatter</code> 或 <code>All-Gather</code> 每卡只发 $\frac{k-1}{k}N$，所以系数去掉 2。</p>
     </div>
 
-    <h2>四、常见坑</h2>
+    <div class="example">
+      <span class="h">手算验证：<code>algbw = 20 GB/s</code> 居然已经跑满 75% 有效线速！（课件 p.55）</span>
+      <p>$k = 4$ 张卡对 $N = 400\text{ MB}$ 张量跑一次 <code>All-Reduce</code>，实测耗时 $T = 20\text{ ms}$：</p>
+      <ul>
+        <li>算法带宽：$\mathrm{algbw} = \frac{400\text{ MB}}{20\text{ ms}} = \mathbf{20\text{ GB/s}}$；</li>
+        <li>总线带宽：$\mathrm{busbw} = 20 \times \frac{2(4 - 1)}{4} = 20 \times 1.5 = \mathbf{30\text{ GB/s}}$！</li>
+      </ul>
+      <p>对比有效线速 $B = 40\text{ GB/s}$，链路利用率高达 $30 / 40 = 75\%$，绝不是只用了 $20 / 40 = 50\%$！</p>
+    </div>
+
+    <h2>六、初学者最容易踩的三个坑</h2>
 
     <ul>
-      <li><strong>混淆 <code>All-Gather</code> 与 <code>All-to-All</code> 的输出大小和发送字节数。</strong>设输入每卡 $N$ 字节：<code>All-Gather</code> 输出膨胀为 $kN$ 字节（单卡收 $(k-1)N$）；<code>All-to-All</code> 每卡切成 $k$ 个 $N/k$ 小块互换，输出仍是 $N$ 字节，单卡仅向外发送 $\frac{k-1}{k}N$ 字节！</li>
-      <li><strong>算 $\alpha\text{–}\beta$ 带宽时忘了把网口 <code>Gbit/s</code> 除以 8 换算成 <code>GB/s</code>。</strong><code>400 Gbit/s</code> 网口理论峰值是 $400 / 8 = 50\text{ GB/s}$，绝不是 $400\text{ GB/s}$！</li>
+      <li><strong>把 <code>All-Gather</code> 和 <code>All-to-All</code> 混为一谈。</strong>设每卡输入 $N$ 字节：<code>All-Gather</code> 是「人人复制全员数据」，每卡输出会膨胀成 <strong>$kN$ 字节</strong>（单卡净收 $(k-1)N$）；<code>All-to-All</code> 是「切 $k$ 块按对角转置互换」，每卡输出<strong>依然是 $N$ 字节</strong>，单卡只向外发送 $\frac{k-1}{k}N$ 字节（自己对角那块留在本地不发）！</li>
+      <li><strong>算 $\alpha\text{–}\beta$ 带宽时忘了把网口 <code>Gbit/s</code> 除以 8。</strong>网卡厂商永远按比特（<code>bit</code>，小写 <code>b</code>）标速率，显存和张量体积按字节（<code>Byte</code>，大写 <code>B</code>）算。<code>400 Gbit/s</code> 的物理峰值是 $400 / 8 = \mathbf{50\text{ GB/s}}$，绝不是 <code>400 GB/s</code>！</li>
+      <li><strong>拿 <code>algbw</code> 直接和物理网卡带宽比利用率。</strong>在多卡 <code>All-Reduce</code> 下，当 $k$ 较大时 $\frac{2(k-1)}{k} \approx 2$，所以 <code>algbw</code> 的理论天花板永远只有物理线速的一半左右；判断硬件带宽吃没吃满，必须看 <strong><code>busbw</code></strong>！</li>
     </ul>
 
-    <h2>五、一页结论</h2>
+    <h2>七、本讲小结</h2>
 
     <div class="recall">
-      <h4>第 09 讲必记清单</h4>
+      <h4>第 09 讲复习清单</h4>
       <ul>
-        <li><strong>点对点与流水广播：</strong>$T = \alpha + M/B$；环形 $S$ 分片广播 $(S+k-2)(\alpha + \frac{N}{SB})$。</li>
-        <li><strong>All-Reduce 对决：</strong>$\text{AR} = \text{RS} + \text{AG}$；Ring 为 $2(k-1)\alpha + \frac{2(k-1)N}{kB}$（大消息最优），递归倍增为 $\log_2(k)(\alpha + \frac{N}{B})$（小消息最优）；跨机配分层 RS→AR→AG。</li>
-        <li><strong>NCCL 带宽：</strong>$\mathrm{algbw} = N/T$，$\mathrm{busbw}_{\text{AR}} = \mathrm{algbw} \cdot \frac{2(k-1)}{k}$。</li>
+        <li><strong>互联与 $\alpha\text{–}\beta$ 模型：</strong>机内靠 <strong>NVSwitch</strong> 全互联（数百 GB/s），机间靠 <strong>GPUDirect RDMA</strong> 绕开 CPU Host 内存（仍慢约 10 倍）；点对点耗时 $T \approx \alpha + M/B$（小消息卡 $\alpha$，大消息卡 $B$，切记 <code>Gbit/s ÷ 8 = GB/s</code>）。</li>
+        <li><strong>集合原语与流水广播：</strong>核心拆解 <strong><code>All-Reduce = Reduce-Scatter + All-Gather</code></strong>；<code>All-to-All</code> 是分布式转置（体积不变）；环形 $S$ 分片广播耗时 $(S+k-2)(\alpha + \frac{N}{SB})$，不能不分片也不能切太碎。</li>
+        <li><strong>All-Reduce 对决与分层：</strong><strong>递归倍增</strong> $\log_2(k)(\alpha + \frac{N}{B})$ 启动最少，赢下 4 KB 小消息；<strong>Ring</strong> $2(k-1)\alpha + \frac{2(k-1)N}{kB}$ 每卡总发 $\le 2N$ 与卡数无关，赢下 400 MB 大消息；跨机采用<strong>机内 RS → 跨机 AR → 机内 AG</strong> 削减慢网流量。</li>
+        <li><strong>重叠与带宽指标：</strong>独立通信流（<code>async_op=True</code>）将串行 $t_c + t_m$ 压至 $\max(t_c, t_m)$；$\mathrm{algbw} = N/T$，$\mathrm{busbw}_{\text{AR}} = \mathrm{algbw}\cdot\frac{2(k-1)}{k}$（RS/AG 乘 $\frac{k-1}{k}$）。</li>
       </ul>
     </div>
 
-    <h2>六、自测</h2>
+    <h2>八、自测</h2>
 
     <ol class="steps">
       <li>
-        <p>$k = 8$ 张 GPU 对 $N = 800\text{ MB}$ 梯度做 Ring All-Reduce，$B = 50\text{ GB/s},\; \alpha = 15\,\mu\text{s}$。求单卡发送总字节、理论总耗时及对应的 <code>algbw</code> 与 <code>busbw</code>。</p>
+        <p>$k = 8$ 张 GPU 对每卡 $N = 800\text{ MB}$ 的梯度做 Ring All-Reduce，设链路有效带宽 $B = 50\text{ GB/s}$、启动延迟 $\alpha = 15\,\mu\text{s}$。求单张卡发送的总字节数、理论总耗时，以及实测对应的 <code>algbw</code> 与 <code>busbw</code>。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>单卡发送 $= 2 \times \frac{7}{8} \times 800 = \mathbf{1400\text{ MB}}$；总耗时 $T = 14\times 0.015 + \frac{1400}{50000}\times 1000 = 0.21 + 28.0 = \mathbf{28.21\text{ ms}}$；$\mathrm{algbw} = 800 / 28.21 \approx \mathbf{28.36\text{ GB/s}}$，$\mathrm{busbw} = 28.36 \times \frac{14}{8} \approx \mathbf{49.63\text{ GB/s}}$。</p>
+          <p>• <strong>单卡总发送量：</strong>$2 \times \frac{k-1}{k} N = 2 \times \frac{7}{8} \times 800 = \mathbf{1400\text{ MB}}$。<br>
+          • <strong>理论总耗时：</strong>启动项 $= 2(k-1)\alpha = 14 \times 0.015\text{ ms} = 0.21\text{ ms}$；带宽项 $= \frac{1400\text{ MB}}{50\text{ GB/s}} = \frac{1.4}{50}\text{ s} = 28.0\text{ ms}$；故 $T = 0.21 + 28.0 = \mathbf{28.21\text{ ms}}$。<br>
+          • <strong>两大带宽指标：</strong>$\mathrm{algbw} = \frac{800\text{ MB}}{28.21\text{ ms}} \approx \mathbf{28.36\text{ GB/s}}$；$\mathrm{busbw} = 28.36 \times \frac{2\times 7}{8} = 28.36 \times 1.75 \approx \mathbf{49.63\text{ GB/s}}$（几乎吃满 <code>50 GB/s</code> 物理线速！）。</p>
         </details>
       </li>
       <li>
-        <p>同上条件（$k=8, B=50\text{ GB/s}, \alpha=15\,\mu\text{s}$），求递归倍增与 Ring All-Reduce 耗时相等的临界消息大小 $N^\ast$（MB）。</p>
+        <p>延续上一题条件（$k = 8,\; B = 50\text{ GB/s},\; \alpha = 15\,\mu\text{s}$），求「递归倍增」与「Ring All-Reduce」耗时刚好打平的临界消息大小 $N^\ast$（单位：MB）。消息小于和大于 $N^\ast$ 时分别该选谁？</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>$3\alpha + \frac{3N^\ast}{B} = 14\alpha + \frac{1.75 N^\ast}{B} \implies 1.25 \frac{N^\ast}{B} = 11\alpha \implies N^\ast = 8.8 \alpha B = 8.8 \times 15\times 10^{-6} \times 5\times 10^{10} = \mathbf{6.6\text{ MB}}$。</p>
+          <p>令两者耗时公式相等（$\log_2 8 = 3$，$2(k-1) = 14$，$\frac{2(k-1)}{k} = 1.75$）：<br>
+          $$3\alpha + \frac{3N^\ast}{B} = 14\alpha + \frac{1.75 N^\ast}{B} \implies 1.25 \frac{N^\ast}{B} = 11\alpha \implies N^\ast = 8.8\,\alpha B$$
+          代入数值：$N^\ast = 8.8 \times (15\times 10^{-6}\text{ s}) \times (5\times 10^{10}\text{ B/s}) = 6.6\times 10^6\text{ B} = \mathbf{6.6\text{ MB}}$。<br>
+          当 $N &lt; 6.6\text{ MB}$ 时选<strong>递归倍增</strong>（省启动延迟）；当 $N &gt; 6.6\text{ MB}$ 时选<strong>Ring All-Reduce</strong>（省传输字节）。</p>
         </details>
       </li>
       <li>
-        <p>4 卡数组分别为 <code>[0,1,2,3], [10,11,12,13], [20,21,22,23], [30,31,32,33]</code>，写出 <code>Reduce-Scatter</code> 后与 <code>All-to-All</code> 后 Rank 2 持有的结果。</p>
+        <p>4 张卡初始各自持有数组 <code>[0,1,2,3]</code>、<code>[10,11,12,13]</code>、<code>[20,21,22,23]</code>、<code>[30,31,32,33]</code>。分别写出执行 <code>Reduce-Scatter</code> 后和执行 <code>All-to-All</code> 后，Rank 2 手里拿到的结果。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p><code>Reduce-Scatter</code> 后 Rank 2 持 <code>[2+12+22+32] = [68]</code>；<code>All-to-All</code> 后 Rank 2 持 <code>[2, 12, 22, 32]</code>。</p>
+          <p>• <strong><code>Reduce-Scatter</code> 后：</strong>Rank 2 只拿到第 2 列（下标 2）的跨卡总和，即 <code>[2 + 12 + 22 + 32] = [68]</code>。<br>
+          • <strong><code>All-to-All</code> 后：</strong>不求和，4 张卡各自把下标 2 的元素发给 Rank 2，故 Rank 2 拿到 <code>[2, 12, 22, 32]</code>。</p>
         </details>
       </li>
     </ol>

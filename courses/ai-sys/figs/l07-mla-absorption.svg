@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 442" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="a-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="a-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="442" fill="#fffdf8"/>
+
+  <!-- Title & Subtitle -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">MLA「矩阵吸收」原理：推理时为什么不用展开窄潜向量？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.5" fill="#6b6355">以 DeepSeek-V3 为例：每词仅缓存 512 维潜向量 c 与 64 维 RoPE 键，相比多头 K / V（各 16,384 维）大幅压缩</text>
+
+  <!-- TOP PANEL: Naive Expansion -->
+  <rect x="20" y="58" width="720" height="126" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.3"/>
+  <text x="36" y="80" font-size="12.8" font-weight="700" fill="#9a422d">朴素展开做法（不吸收）：每吐 1 个词都把历史 N 个潜向量还原成宽多头 K, V</text>
+
+  <!-- Naive Box 1 -->
+  <rect x="36" y="92" width="154" height="46" rx="8" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.4"/>
+  <text x="113" y="112" text-anchor="middle" font-size="11.8" font-weight="700" fill="#7d5b1e">HBM 窄潜缓存 c_t</text>
+  <text x="113" y="129" text-anchor="middle" font-size="10.5" fill="#6b6355">N × 512 维</text>
+
+  <!-- Naive Arrow 1 -->
+  <line x1="190" y1="115" x2="266" y2="115" stroke="#a8523c" stroke-width="1.8" marker-end="url(#a-red)"/>
+  <text x="228" y="106" text-anchor="middle" font-size="10.6" font-weight="700" fill="#9a422d">× W_K, W_V</text>
+  <text x="228" y="131" text-anchor="middle" font-size="10" fill="#8b3b27">逐词展开 N 遍</text>
+
+  <!-- Naive Box 2 (Exploded KV) -->
+  <rect x="272" y="92" width="228" height="46" rx="8" fill="#fbeae4" stroke="#a8523c" stroke-width="1.6"/>
+  <text x="386" y="112" text-anchor="middle" font-size="11.8" font-weight="700" fill="#9a422d">临时还原出庞大的多头 K, V</text>
+  <text x="386" y="129" text-anchor="middle" font-size="10.5" fill="#8b3b27">各 N × 16,384 维（膨胀 32 倍！）</text>
+
+  <!-- Naive Arrow 2 -->
+  <line x1="500" y1="115" x2="564" y2="115" stroke="#a8523c" stroke-width="1.8" marker-end="url(#a-red)"/>
+  <text x="532" y="106" text-anchor="middle" font-size="10.3" fill="#8b3b27">点积 + 加权</text>
+
+  <!-- Naive Box 3 -->
+  <rect x="570" y="92" width="154" height="46" rx="8" fill="#ffffff" stroke="#a8523c" stroke-width="1.3"/>
+  <text x="647" y="112" text-anchor="middle" font-size="11.8" font-weight="700" fill="#1f1d18">多头注意力输出 o</text>
+  <text x="647" y="129" text-anchor="middle" font-size="10.5" fill="#6b6355">1 × 16,384 维</text>
+
+  <!-- Naive Bottom Pill -->
+  <rect x="116" y="149" width="528" height="23" rx="11.5" fill="#f7dfd6" stroke="#a8523c" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="380" y="164.5" text-anchor="middle" font-size="10.8" font-weight="700" fill="#9a422d">痛点：虽然 KV 存得小了，但解码时逐词展开大矩阵，算力与中间显存瞬间被打回原形！</text>
+
+  <!-- BOTTOM PANEL: Matrix Absorption -->
+  <rect x="20" y="198" width="720" height="230" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="220" font-size="12.8" font-weight="700" fill="#1d5c53">矩阵吸收做法（利用结合律）：把 W_K 吸进左侧单步 q，把 W_V 推迟到右侧输出后</text>
+
+  <text x="36" y="240" font-size="11.2" font-weight="700" fill="#184d46">① 内容路径（Content Path，无旋转矩阵阻挡 → 全程在 512 维潜空间完成，绝不展开）：</text>
+
+  <!-- Absorb Box 1 -->
+  <rect x="36" y="250" width="142" height="56" rx="8" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="107" y="268" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">左侧吸收 W_K</text>
+  <text x="107" y="284" text-anchor="middle" font-size="11" font-weight="600" fill="#23645c">q' = W_K^T q</text>
+  <text x="107" y="299" text-anchor="middle" font-size="10" fill="#6b6355">仅对当前 1 词算！</text>
+
+  <line x1="178" y1="278" x2="206" y2="278" stroke="#23645c" stroke-width="1.8" marker-end="url(#a-teal)"/>
+
+  <!-- Absorb Box 2 -->
+  <rect x="212" y="250" width="178" height="56" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.7"/>
+  <text x="301" y="268" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">直读 HBM 潜缓存 c_t</text>
+  <text x="301" y="284" text-anchor="middle" font-size="11" font-weight="600" fill="#1d5c53">得分 s_t = (q')^T c_t</text>
+  <text x="301" y="299" text-anchor="middle" font-size="10" fill="#2e5750">全体头共享 512 维（MQA）</text>
+
+  <line x1="390" y1="278" x2="418" y2="278" stroke="#23645c" stroke-width="1.8" marker-end="url(#a-teal)"/>
+
+  <!-- Absorb Box 3 -->
+  <rect x="424" y="250" width="134" height="56" rx="8" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="491" y="268" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">潜空间加权求和</text>
+  <text x="491" y="284" text-anchor="middle" font-size="11" font-weight="600" fill="#23645c">c_out = Σ p_t c_t</text>
+  <text x="491" y="299" text-anchor="middle" font-size="10" fill="#6b6355">结果仍是 512 维</text>
+
+  <line x1="558" y1="278" x2="586" y2="278" stroke="#23645c" stroke-width="1.8" marker-end="url(#a-teal)"/>
+
+  <!-- Absorb Box 4 -->
+  <rect x="592" y="250" width="132" height="56" rx="8" fill="#ffffff" stroke="#23645c" stroke-width="1.4"/>
+  <text x="658" y="268" text-anchor="middle" font-size="11.5" font-weight="700" fill="#184d46">右侧补乘 W_V</text>
+  <text x="658" y="284" text-anchor="middle" font-size="11" font-weight="600" fill="#23645c">o = W_V · c_out</text>
+  <text x="658" y="299" text-anchor="middle" font-size="10" fill="#6b6355">最后仅算 1 次！</text>
+
+  <!-- RoPE Decoupled Box -->
+  <rect x="36" y="319" width="688" height="62" rx="8" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.3"/>
+  <text x="50" y="338" font-size="11.3" font-weight="700" fill="#7d5b1e">② 为什么还要单独留 64 维 RoPE 键 k_t^R？（位置路径无法吸收）</text>
+  <text x="50" y="356" font-size="10.7" fill="#5a4a2a">带位置编码的点积形如 q^T · R_(t−s) · (W_KR c_s)，中间夹着随历史位置 s 变化的旋转矩阵 R_(t−s)，无法把 W_KR 跨过去吸进 q。</text>
+  <text x="50" y="372" font-size="10.7" fill="#5a4a2a">解法：把位置信息解耦出来，单独缓存一条全体头共享的极窄 64 维键 k_t^R，与 512 维内容潜向量 c_t 拼在一起参与点积。</text>
+
+  <!-- Conclusion bar -->
+  <rect x="36" y="392" width="688" height="25" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="1"/>
+  <text x="380" y="408.5" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">最终账本：每词只存/只读单一联合缓存 (512 + 64) = 576 维（绝不乘 2！）→  S = R = b · N · (d_c + d_R)</text>
+</svg>

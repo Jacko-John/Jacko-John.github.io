@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="ar-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="ar-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="ar-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#6b6355"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="420" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">前缀缓存铁律：为什么只改 1 个词「X」，后面一模一样的 Block 3 也彻底作废？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.6" fill="#6b6355">物理块大小 B = 4 个词（仅缓存满块 · 课件第 12 讲 p.41 原题）</text>
+
+  <!-- ROW 1: Cached Request A -->
+  <rect x="20" y="60" width="720" height="90" rx="11" fill="#f7f4ec" stroke="#d9cdb9" stroke-width="1.3"/>
+  <text x="36" y="82" font-size="12.2" font-weight="700" fill="#4a4337">已缓存 · 请求 A（物理 KV 块在显存池中就绪）</text>
+
+  <!-- Block 1 A -->
+  <rect x="44" y="94" width="186" height="44" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="137" y="111" text-anchor="middle" font-size="10.2" font-weight="600" fill="#1d5c53">Block 1 · Hash₁ = H("abcd")</text>
+  <text x="137" y="130" text-anchor="middle" font-size="13.5" font-weight="700" fill="#184d46">[ a  b  c  d ]</text>
+
+  <line x1="230" y1="116" x2="262" y2="116" stroke="#6b6355" stroke-width="1.6" marker-end="url(#ar-m)"/>
+
+  <!-- Block 2 A -->
+  <rect x="268" y="94" width="204" height="44" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="370" y="111" text-anchor="middle" font-size="10.2" font-weight="600" fill="#2f5064">Block 2 · Hash₂ = H(Hash₁, "efgh")</text>
+  <text x="370" y="130" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f1d18">[ e  f  g  h ]</text>
+
+  <line x1="472" y1="116" x2="504" y2="116" stroke="#6b6355" stroke-width="1.6" marker-end="url(#ar-m)"/>
+
+  <!-- Block 3 A -->
+  <rect x="510" y="94" width="206" height="44" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="613" y="111" text-anchor="middle" font-size="10.2" font-weight="600" fill="#2f5064">Block 3 · Hash₃ = H(Hash₂, "ijkl")</text>
+  <text x="613" y="130" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f1d18">[ i  j  k  l ]</text>
+
+  <!-- Vertical comparison corridor (spacious y=150..194) -->
+  <line x1="137" y1="150" x2="137" y2="192" stroke="#23645c" stroke-width="2" marker-end="url(#ar-t)"/>
+  <rect x="92" y="159" width="90" height="20" rx="10" fill="#23645c"/>
+  <text x="137" y="173" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">哈希命中 ✓</text>
+
+  <line x1="370" y1="150" x2="370" y2="192" stroke="#a8523c" stroke-width="2" stroke-dasharray="4 2" marker-end="url(#ar-r)"/>
+  <rect x="316" y="159" width="108" height="20" rx="10" fill="#a8523c"/>
+  <text x="370" y="173" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">第 8 词变动 ✗</text>
+
+  <line x1="613" y1="150" x2="613" y2="192" stroke="#a8523c" stroke-width="2" stroke-dasharray="4 2" marker-end="url(#ar-r)"/>
+  <rect x="546" y="159" width="134" height="20" rx="10" fill="#a8523c"/>
+  <text x="613" y="173" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">链式哈希断链 ✗ 禁复用</text>
+
+  <!-- ROW 2: New Request B -->
+  <rect x="20" y="198" width="720" height="122" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
+  <text x="36" y="220" font-size="12.2" font-weight="700" fill="#8b3b27">新到达 · 请求 B（仅第 8 个词由 h 变为 X，第 3 块文字仍为 ijkl）</text>
+
+  <!-- Block 1 B (REUSED!) -->
+  <rect x="44" y="232" width="186" height="46" rx="7" fill="#23645c"/>
+  <text x="137" y="249" text-anchor="middle" font-size="10.2" font-weight="600" fill="#dcebe6">直接复用 A 的物理块（0 计算）</text>
+  <text x="137" y="269" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">[ a  b  c  d ]</text>
+
+  <line x1="230" y1="255" x2="262" y2="255" stroke="#a8523c" stroke-width="1.8" marker-end="url(#ar-r)"/>
+
+  <!-- Block 2 B (MISS!) -->
+  <rect x="268" y="232" width="204" height="46" rx="7" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.8"/>
+  <text x="370" y="249" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">Hash₂' ≠ Hash₂ → 必须重算</text>
+  <!-- Evenly centered token group: [ e  f  g  [X] ] -->
+  <text x="352" y="269" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f1d18">[ e  f  g</text>
+  <rect x="383" y="254" width="21" height="19" rx="4" fill="#a8523c"/>
+  <text x="393.5" y="268.5" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">X</text>
+  <text x="411" y="269" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1f1d18">]</text>
+
+  <!-- Causal contamination curved arrow from X to Block 3 B -->
+  <path d="M394,280 Q498,312 602,282" fill="none" stroke="#a8523c" stroke-width="2.1" marker-end="url(#ar-r)"/>
+  <text x="502" y="311" text-anchor="middle" font-size="10.8" font-weight="700" fill="#9a422d">因果注意力污染：位置 9..12 会注意到 X，第 2..96 层 KV 全变！</text>
+
+  <!-- Block 3 B (INVALID!) -->
+  <rect x="510" y="232" width="206" height="46" rx="7" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.8" stroke-dasharray="5 3"/>
+  <text x="613" y="249" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">Hash₃' = H(Hash₂', "ijkl") 失配!</text>
+  <text x="613" y="269" text-anchor="middle" font-size="13.5" font-weight="700" fill="#8b3b27">[ i  j  k  l ]  (必须重算)</text>
+
+  <!-- Bottom takeaway banner -->
+  <rect x="20" y="334" width="720" height="72" rx="10" fill="#fbf5e6" stroke="#dfc99e" stroke-width="1.3"/>
+  <text x="36" y="356" font-size="12" font-weight="700" fill="#7a561a">结论（严格从头连续匹配）：请求 B 只能复用 4 个词（Block 1: abcd），Block 2 与 Block 3 全部重算！</text>
+  <text x="36" y="376" font-size="10.7" fill="#5a5142">• 机制根源：第 2 层及以上的隐状态都混合了之前全部历史词，前面改一词，后块文字再相同，K/V 数值也已彻底不同。</text>
+  <text x="36" y="394" font-size="10.7" fill="#5a5142">• 系统实现：物理块用链式前缀哈希 Hash_k = Hash(Hash_{k-1}, tokens_k) 索引——前块断链，后块自动失效。</text>
+</svg>

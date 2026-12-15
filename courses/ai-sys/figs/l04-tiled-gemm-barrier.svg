@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 356" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="760" height="356" fill="#fffdf8"/>
+
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">分块矩阵乘循环里，为什么必须放两个 __syncthreads()？</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">同一线程块里多个 Warp 进度不同步，且每一轮循环都重复使用同一块共享内存 As / Bs</text>
+
+  <!-- TOP: Without 2nd Barrier (BUG!) -->
+  <rect x="20" y="60" width="720" height="132" rx="11" fill="#fdf6f2" stroke="#e3c5b8" stroke-width="1.4"/>
+  <text x="36" y="82" font-size="12.8" font-weight="700" fill="#9a422d">✗ 漏掉第 2 个屏障：快 Warp 提前进下一轮覆写共享内存，把慢 Warp 正在用的数据踩坏（WAR 冲突）！</text>
+
+  <text x="36" y="114" font-size="11.5" font-weight="600" fill="#4a4337">快 Warp</text>
+  <text x="36" y="154" font-size="11.5" font-weight="600" fill="#4a4337">慢 Warp</text>
+
+  <rect x="108" y="96" width="110" height="28" rx="6" fill="#dcebe6" stroke="#23645c"/>
+  <text x="163" y="114" text-anchor="middle" font-size="11" fill="#184d46">搬入本轮块 (值=1)</text>
+
+  <!-- Barrier 1 line -->
+  <line x1="230" y1="90" x2="230" y2="170" stroke="#23645c" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="230" y="183" text-anchor="middle" font-size="10.2" font-weight="700" fill="#23645c">屏障 1</text>
+
+  <rect x="242" y="96" width="118" height="28" rx="6" fill="#e8ecf1" stroke="#2f5064"/>
+  <text x="301" y="114" text-anchor="middle" font-size="11" fill="#2f5064">快速算完本轮乘加</text>
+
+  <rect x="372" y="96" width="194" height="28" rx="6" fill="#a8523c"/>
+  <text x="469" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">冲进下一轮：覆写共享槽位为 9！</text>
+
+  <rect x="108" y="136" width="110" height="28" rx="6" fill="#dcebe6" stroke="#23645c"/>
+  <text x="163" y="154" text-anchor="middle" font-size="11" fill="#184d46">搬入本轮块 (值=1)</text>
+
+  <rect x="242" y="136" width="160" height="28" rx="6" fill="#e8ecf1" stroke="#2f5064"/>
+  <text x="322" y="154" text-anchor="middle" font-size="11" fill="#2f5064">还在慢慢算本轮 (读值=1)</text>
+
+  <rect x="406" y="136" width="194" height="28" rx="6" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.5"/>
+  <text x="503" y="154" text-anchor="middle" font-size="11" font-weight="700" fill="#9a422d">⚡ 惨案：把新值 9 当成 1 算进去！</text>
+
+  <line x1="458" y1="124" x2="458" y2="136" stroke="#a8523c" stroke-width="2.2"/>
+
+  <!-- BOTTOM: With 2 Barriers (SAFE!) -->
+  <rect x="20" y="206" width="720" height="136" rx="11" fill="#f3f9f7" stroke="#b9d6cc" stroke-width="1.4"/>
+  <text x="36" y="228" font-size="12.8" font-weight="700" fill="#1d5c53">✓ 补齐双屏障：屏障 1 防「没搬完就读 (RAW)」，屏障 2 防「没读完就覆写 (WAR)」</text>
+
+  <text x="36" y="262" font-size="11.5" font-weight="600" fill="#4a4337">快 Warp</text>
+  <text x="36" y="302" font-size="11.5" font-weight="600" fill="#4a4337">慢 Warp</text>
+
+  <rect x="108" y="244" width="110" height="28" rx="6" fill="#dcebe6" stroke="#23645c"/>
+  <text x="163" y="262" text-anchor="middle" font-size="11" fill="#184d46">搬入本轮块 (值=1)</text>
+  <rect x="108" y="284" width="110" height="28" rx="6" fill="#dcebe6" stroke="#23645c"/>
+  <text x="163" y="302" text-anchor="middle" font-size="11" fill="#184d46">搬入本轮块 (值=1)</text>
+
+  <!-- Barrier 1 -->
+  <line x1="230" y1="236" x2="230" y2="318" stroke="#23645c" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <text x="230" y="332" text-anchor="middle" font-size="10.5" font-weight="700" fill="#23645c">屏障 1（防 RAW）</text>
+
+  <rect x="242" y="244" width="118" height="28" rx="6" fill="#e8ecf1" stroke="#2f5064"/>
+  <text x="301" y="262" text-anchor="middle" font-size="11" fill="#2f5064">快速算完本轮</text>
+  <rect x="364" y="244" width="120" height="28" rx="6" fill="#f3efe5" stroke="#c8baa4" stroke-dasharray="3 2"/>
+  <text x="424" y="262" text-anchor="middle" font-size="10.8" fill="#6b6355">在屏障 2 原地等慢人</text>
+
+  <rect x="242" y="284" width="242" height="28" rx="6" fill="#e8ecf1" stroke="#2f5064"/>
+  <text x="363" y="302" text-anchor="middle" font-size="11" fill="#2f5064">安全读完本轮全部数据 (值=1) ✓</text>
+
+  <!-- Barrier 2 -->
+  <line x1="498" y1="236" x2="498" y2="318" stroke="#a8823c" stroke-width="2.2" stroke-dasharray="4 3"/>
+  <text x="498" y="332" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8b5e1a">屏障 2（防 WAR）</text>
+
+  <rect x="512" y="244" width="206" height="28" rx="6" fill="#23645c"/>
+  <text x="615" y="262" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">全员放行：安全覆写下一轮 (值=9)</text>
+  <rect x="512" y="284" width="206" height="28" rx="6" fill="#23645c"/>
+  <text x="615" y="302" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">全员放行：安全覆写下一轮 (值=9)</text>
+</svg>

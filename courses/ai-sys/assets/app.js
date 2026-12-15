@@ -55,33 +55,33 @@ const CHAPTERS = [
 
   const applyMode = (mode) => {
     document.documentElement.setAttribute("data-mode", mode);
-    const dives = document.querySelectorAll("details.deep-dive");
-    dives.forEach(d => {
-      if (mode === "fast") d.removeAttribute("open");
-      else d.setAttribute("open", "");
+    const panels = document.querySelectorAll("details.extend, details.deep-dive");
+    panels.forEach(d => {
+      if (mode === "full") d.setAttribute("open", "");
+      else d.removeAttribute("open");
     });
     document.querySelectorAll(".mode-switch button").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.mode === mode);
     });
   };
 
-  let savedMode = "full";
-  try { savedMode = localStorage.getItem("aisys_study_mode") || "full"; } catch (e) {}
+  let savedMode = "core";
+  try { savedMode = localStorage.getItem("aisys_reading_mode") || "core"; } catch (e) {}
 
   if (topbar && !topbar.querySelector(".mode-switch")) {
     const spacer = document.createElement("span");
     spacer.className = "spacer";
     const sw = document.createElement("div");
     sw.className = "mode-switch";
-    sw.title = "切换完整精学（展开所有推导、代码与进阶架构图）与重点速通（仅保留核心主线、关键架构图与结论）";
+    sw.title = "切换基础主线（默认收起进阶拓展，顺畅入门）与含进阶拓展（展开所有前沿与高阶细节）";
     sw.innerHTML = `
-      <button type="button" data-mode="full">完整精学（全图+深潜）</button>
-      <button type="button" data-mode="fast">重点速通（抓核心）</button>
+      <button type="button" data-mode="core">基础主线</button>
+      <button type="button" data-mode="full">含进阶拓展</button>
     `;
     sw.querySelectorAll("button").forEach(btn => {
       btn.addEventListener("click", () => {
         const m = btn.dataset.mode;
-        try { localStorage.setItem("aisys_study_mode", m); } catch (e) {}
+        try { localStorage.setItem("aisys_reading_mode", m); } catch (e) {}
         applyMode(m);
       });
     });

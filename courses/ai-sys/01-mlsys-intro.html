@@ -24,173 +24,316 @@
   <main class="content">
     <span class="lecture-tag">第 01 讲</span>
     <h1>深度学习与机器学习系统全景</h1>
-    <p class="subtitle">模型算法只是冰山浮出水面的一百行 Python；托住它的，是水下十万行管自动求导、编译融合、分布式通信与硬件内核的系统代码。</p>
+    <p class="subtitle">你写过 PyTorch 里的 <code>loss.backward()</code>，但想过按下回车后显卡里究竟发生了什么吗？这一讲先把「百行 Python」下面那层黑箱打开。</p>
 
     <div class="lead">
       <b>课件定位：</b><code>00-course-introduction.pdf</code>（34 页）+ <code>01-introduction-to-mlsys.pdf</code>（52 页）。<br>
-      <b>这一讲解决什么：</b>回答三个立身问题——① 为什么做 AI 必须懂系统（迭代速度、真金白银与规模扩展效率三本账）；② 从 CNN/RNN 到现代 Decoder-only、MLA/DSA/KDA/CSA/HCA 与 DeepSeekMoE 在系统眼里究竟改了哪条数据通路；③ 现代机器学习系统的四层抽象栈以及 <code>torch.compile</code> 是怎么跨层打通它们的。
+      <b>读完这一讲，你会搞明白四件事：</b>① 为什么做 AI 非得懂系统（时间、预算和显存三笔账）；② 模型训练和推理在系统眼里到底怎么跑；③ 现代大模型（Transformer 与 MoE）哪些地方最卡硬件；④ 一行 <code>torch.compile</code> 到底是怎么帮代码提速的。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
-      </div>
+    <h2>一、为什么要懂 AI 系统：先算三笔现实账</h2>
+
+    <p>写过一点 PyTorch 的同学大概都有过这种错觉：定义一个神经网络好像只要几十、上百行 Python 代码就搞定了。但真正把大模型训起来、上线给上百万人用，背后托住这百行 Python 的，往往是几十万行负责自动求导、编译优化、显卡内核和多机通信的系统代码。</p>
+
+    <p>系统代码写得好不好，不是「锦上添花」，而是直接决定三笔硬账：</p>
+
+    <ol class="steps">
+      <li>
+        <strong>实验速度账（更快试错）：</strong>
+        假设你想验证一个新模型想法，跑一轮完整训练需要 3 天，一个月（30 天）最多只能试 10 个点子。如果系统优化把单轮压到 1 天，同样一个月就能试 30 个点子——科研和工程的迭代速度直接翻三倍。
+      </li>
+      <li>
+        <strong>算力预算账（真金白银）：</strong>
+        高端 GPU 服务器贵得惊人。按课件给出的参考价格，一台 8 卡 <strong>H200 服务器</strong>采购价约 <strong>500 万元</strong>（月租约 <strong>12 万元</strong>）；新一代 8 卡 <strong>B300 服务器</strong>采购价高达 <strong>1400 万元</strong>（月租约 <strong>35 万元</strong>）。<br>
+        哪怕只是一个租了 10 台服务器的小团队，系统优化只要把训练时间砍掉 <strong>20%</strong>，在 H200 上每月就能省下 <strong>24 万元</strong>（$120\text{ 万} \to 96\text{ 万}$），在 B300 上每月直接省出 <strong>70 万元</strong>（$350\text{ 万} \to 280\text{ 万}$）。
+      </li>
+      <li>
+        <strong>显存墙与多卡扩展账（从「跑不动」到「跑得值」）：</strong>
+        假设训练一个大模型总共需要 <strong>200 GB</strong> 显存，而单张 GPU 只有 <strong>80 GB</strong>。不靠分布式系统把数据切开，代码连第一行都跑不起来，直接报 <code>CUDA Out of Memory (OOM)</code>；把它均匀拆到 8 张卡上，每卡只占 <strong>25 GB</strong> 就能顺利开跑。
+      </li>
+    </ol>
+
+    <p>不过，多插几张显卡并不是免费午餐。现实中把卡数翻 8 倍，训练速度几乎不可能刚好翻 8 倍。为了衡量「多花的显卡到底值不值」，系统里用一个核心指标——<strong>扩展效率（Scaling Efficiency）</strong>：</p>
+
+    <div class="prop">
+      <span class="h">公式 · 多卡扩展效率（Scaling Efficiency）</span>
+      <p>当集群规模从 $N_1$ 张卡扩大到 $N_2$ 张卡，系统总吞吐（每秒处理的样本或词数）从 $X_1$ 涨到 $X_2$ 时：</p>
+      $$\eta = \frac{X_2 / X_1}{N_2 / N_1}$$
+      <p>理想情况下 $\eta = 100\%$（卡数翻几倍，速度就翻几倍）；现实中几乎总小于 $100\%$。</p>
+    </div>
+
+    <div class="example">
+      <span class="h">手算例子：卡数翻 8 倍，另一半算力去哪了？</span>
+      <p>某训练任务从 $N_1 = 8$ 张卡扩展到 $N_2 = 64$ 张卡（卡数变为 $64/8 = 8$ 倍），实测总吞吐只涨到了原来的 $4$ 倍，那么扩展效率就是：</p>
+      $$\eta = \frac{4}{8} = 50\%$$
+      <p>也就是说，多买的显卡里有一半的算力白白浪费了。吃掉这 50% 的元凶归根结底只有三样：<strong>① 卡间通信开销</strong>（大家停下来等彼此同步数据）、<strong>② 同步与流水空闲</strong>（前一张卡没算完，后一张卡只能干等，业内常叫「气泡 / Bubble」）、<strong>③ 负载不均</strong>（有的卡分到长句子忙得要死，有的卡早就闲着了）。整门课后半段都在和这三件事作斗争。</p>
+    </div>
+
+    <details class="extend">
+      <summary>十年开源 AI 系统演进时间线（2015–2025，了解生态全貌）</summary>
+      <p>课件第 00 讲第 21 页串起了过去十年最具代表性的 11 个开源系统，按解决的痛点刚好分成四代：</p>
       <ul>
-        <li><strong>三大价值与扩展效率：</strong>加速科研迭代、节省昂贵算力（H200 服务器月租约 12 万、B300 约 35 万）、突破单卡显存墙。从 $N_1$ 卡扩至 $N_2$ 卡，吞吐从 $X_1$ 涨至 $X_2$，扩展效率 $\eta = \frac{X_2/X_1}{N_2/N_1}$（受通信、流水/同步空泡与负载不均三大因素制约）。</li>
-        <li><strong>现代大模型结构基线：</strong>Decoder-only 自回归 Transformer（RMSNorm + Q/K 旋转位置编码 RoPE + 因果注意力 + SwiGLU FFN）；训练/Prefill 在序列维全并行，Decode 逐词串行并反复读写 KV Cache；MoE 靠路由器选 Top-$K_r$ 路由专家 + 常驻共享专家，<strong>省计算 FLOPs 但不省总权重显存</strong>。</li>
-        <li><strong>MLSys 四层栈：</strong>① 自动微分（Autodiff）$\to$ ② 计算图编译优化（Graph Opt）$\to$ ③ 并行与分布式执行（Distributed）$\to$ ④ 硬件加速（GPU / 昇腾 NPU）。</li>
-        <li><strong><code>torch.compile</code> 三级流水与回本步数：</strong><code>TorchDynamo（捕获 FX 图 + Guards 守卫）→ AOTAutograd（提前构建前反向图）→ TorchInductor（生成融合 Triton/C++ 内核）</code>。动态控制流致 <strong>Graph Break（图断裂）</strong>；输入形状变化致 <strong>Guard 失效重编译</strong>；编译回本调用数 $= \lceil T_{\text{compile}} / (t_{\text{eager}} - t_{\text{compiled}}) \rceil$。</li>
+        <li><strong>第一代 · 通用框架期：</strong><strong>TensorFlow</strong>（2015，静态数据流图）、<strong>PyTorch</strong>（2017，灵活的动态图）、<strong>HuggingFace Transformers</strong>（2018，统一模型仓库与接口）。</li>
+        <li><strong>第二代 · 大模型分布式训练期：</strong><strong>Megatron-LM</strong>（2019，把单层大矩阵切到多卡上算）与 <strong>DeepSpeed</strong>（2020，消除多卡之间的冗余显存备份）。</li>
+        <li><strong>第三代 · 硬件感知算子革命：</strong><strong>FlashAttention</strong>（2022，把注意力算子搬到芯片内部高速缓存分块算，大幅减少显存读写）。</li>
+        <li><strong>第四代 · 大规模推理服务与后训练期：</strong><strong>vLLM</strong>（2023，显存分页管理）、<strong>SGLang</strong>（2023，复用公共提示词前缀）、<strong>Mooncake</strong>（2024，以 KV Cache 为中心的分布式推理）、<strong>verl</strong>（2024，强化学习后训练框架）与 <strong>DeepEP</strong>（2025，MoE 专家通信库）。</li>
+      </ul>
+    </details>
+
+    <h2>二、系统眼里，训练和推理到底在做什么？</h2>
+
+    <p>不管是只有 1 个参数的玩具公式，还是拥有几千亿参数的大语言模型，只要把华丽的网络结构剥干净，每一次「训练一步」走的都是完全相同的四个动作。</p>
+
+    <div class="example">
+      <span class="h">手算闭环：用「只有 1 个参数」的模型走完一步训练（课件 01 p.7）</span>
+      <p>设最简单的线性模型 $\hat y = w x$，用平方损失 $L = \frac{1}{2}(\hat y - y)^2$ 衡量预测值 $\hat y$ 和真实标签 $y$ 的差距。给定一条样本 $x = 2,\; y = 6$，初始权重 $w = 1$，学习率 $\eta = 0.1$：</p>
+      <ol>
+        <li><strong>前向计算（Forward）：</strong>把输入塞进去算预测值和误差。<br>
+          $\hat y = 1 \times 2 = 2$，$L = \frac{1}{2}(2 - 6)^2 = 8$。</li>
+        <li><strong>反向传播（Backward）：</strong>按微积分链式法则倒推「权重往哪边改能让误差变小」。<br>
+          $\frac{\dd L}{\dd \hat y} = \hat y - y = -4$，$\frac{\dd \hat y}{\dd w} = x = 2 \implies \frac{\dd L}{\dd w} = (-4)\times 2 = -8$。</li>
+        <li><strong>优化器更新（Optimizer Step）：</strong>沿着负梯度方向迈出一小步。<br>
+          $w \leftarrow w - \eta \frac{\dd L}{\dd w} = 1 - 0.1\times(-8) = 1.8$。</li>
+        <li><strong>验证效果：</strong>用新权重重算一遍，$\hat y = 1.8 \times 2 = 3.6$，新损失降到 $L = \frac{1}{2}(3.6 - 6)^2 = 2.88 \lt 8$——确实更准了。</li>
+      </ol>
+      <p>至于<strong>推理（Inference）</strong>就更简单：模型已经训好了，固定住权重 $w$，只跑第 1 步前向，根本不算梯度也不改参数。</p>
+    </div>
+
+    <div class="intuition">
+      <span class="h">对接你写过的 PyTorch：两个底层抽象</span>
+      <p>上面四步放到系统底层，框架根本不关心你写的是图像分类还是聊天机器人，它眼里只有两样东西：</p>
+      <ul>
+        <li><strong>张量（Tensor）：</strong>不只是多维数组，在系统里每个张量都绑着三张关键标签——<code>shape</code>（形状）、<code>dtype</code>（数值精度，如 FP32 占 4 字节、BF16 占 2 字节）和 <code>device</code>（存在 CPU 内存还是 GPU 显存里）。</li>
+        <li><strong>计算图（Computation Graph）：</strong>把模型里一步步的运算画成一张<strong>有向无环图（DAG）</strong>——圆圈是算子（矩阵乘、加法、激活函数），箭头表示数据流动和先后依赖。后面讲的自动求导、编译融合和分布式切分，全都是在这张图上做文章。</li>
       </ul>
     </div>
 
-    <h2>一、为什么需要 AI 系统：三本硬账</h2>
+    <h2>三、现代大模型在系统眼里长什么样？</h2>
 
-    <p>现代 AI 建立在三根支柱上：<strong>算法研究（ML Research）+ 数据（Data）+ 算力（Compute）</strong>。机器学习系统（ML Systems）就是横在「一百行 Python 模型定义」和「底层硅片集群」之间的十万行 C++/CUDA 桥梁。课件用三个非常具体的数字告诉我们，这座桥修得好不好，直接决定能不能上牌桌：</p>
+    <p>现在你看到的 ChatGPT、DeepSeek、Qwen 几乎清一色都是 <strong>Transformer</strong> 架构，而不是早年的 CNN 或 RNN。从系统视角看，原因非常朴素：</p>
 
-    <ol class="steps">
-      <li><strong>更快验证想法（迭代速度账）：</strong>如果跑一轮实验要 3 天，一个月（30 天）只能试 10 个想法；系统优化把单轮压到 1 天，同样一个月就能试 30 个想法——科研试错吞吐直接翻三倍。</li>
-      <li><strong>把贵得吓人的算力花在刀刃上（真金白银账）：</strong>按课件给出的服务器参考成本，一台 8 卡 <strong>H200 服务器</strong>采购价约 <strong>500 万元</strong>（月租约 <strong>12 万元/月</strong>）；新一代 <strong>B300 服务器</strong>采购价高达 <strong>1400 万元</strong>（月租约 <strong>35 万元/月</strong>）。哪怕只是一个 10 台服务器的小团队，系统优化砍掉 <strong>20%</strong> 的运行时间，在 H200 上每月就能省出 <strong>24 万元</strong>算力（$120\text{万} \to 96\text{万}$），在 B300 上每月直接释放约 <strong>70 万元</strong>容量（$350\text{万} \to 280\text{万}$）。</li>
-      <li><strong>让单卡根本不可能跑起来的大模型变成可能（规模与扩展效率账）：</strong>假设训练总状态需要 <strong>200 GB</strong>，而单张 GPU 只有 <strong>80 GB</strong> 显存，不靠系统切分连启动都会直接 OOM；把它均匀切到 8 张卡上，每卡只占 <strong>25 GB</strong> 就能跑通。但堆卡不是免费午餐——如果从 8 卡扩到 64 卡（卡数 $\times 8$），吞吐只涨了 $\times 4$，<strong>扩展效率（Scaling Efficiency）就只有 $4 / 8 = 50\%$</strong>。吃掉另外一半算力的三大元凶，正是全课后半段要死磕的：<strong>通信开销、流水/同步空闲等待（Idle Bubble）、以及负载不均（Load Imbalance）</strong>。</li>
+    <ul>
+      <li><strong>RNN 天生卡并行：</strong>RNN 读句子像玩传话筒，第 $t$ 个词的隐状态 $h_t = g(h_{t-1}, x_t)$ 必须死等第 $t-1$ 个词算完。句子有 1000 个词，就得严格串行跑 1000 步，显卡里几千个计算核心大多在干瞪眼。</li>
+      <li><strong>Transformer 擅长大矩阵并行：</strong>在训练和阅读提示词时，整段句子都在手里，自注意力可以直接把全部词拼成大矩阵，一次性喂给 GPU 并行算完。</li>
+    </ul>
+
+    <h3>1. 现代大模型的标准积木：Decoder-only Transformer</h3>
+
+    <p>与 2017 年原版论文不同，现代主流大语言模型（LLM）都简化成了单栈的 <strong>Decoder-only（仅解码器）自回归架构</strong>——任务很简单，就是「根据前面已经出现的词 $x_1, \dots, x_t$，预测下一个词 $x_{t+1}$ 的概率分布」。</p>
+
+    <p>把一大串层拆开，每一层重复的积木（Transformer Block）其实只干两件事：</p>
+    <ol>
+      <li><strong>注意力子块（词与词之间交换信息）：</strong>先把输入向量做一次归一化（现代模型用计算更轻、省访存的 <code>RMSNorm</code>），再线性投影出查询 $Q$、键 $K$、值 $V$，只给 $Q$ 和 $K$ 加上旋转位置编码（<code>RoPE</code>）标记词的先后位置，然后做带下三角遮罩的因果自注意力（只许看前面的词，不许偷看后面的词），最后加回残差通道。</li>
+      <li><strong>前馈网络子块（每个词各自提炼特征）：</strong>再过一次 <code>RMSNorm</code>，进入前馈层（现代模型常用门控激活 <code>SwiGLU</code>，由三个线性变换矩阵组成），再加回残差通道。</li>
     </ol>
-
-    <details class="deep-dive" open>
-      <summary><span class="dd-title">深度精学：十年开源 AI 系统演进时间线与单参数梯度下降手算闭环（课件 00 p.21 &amp; 01 p.7）</span><span class="dd-tag">完整精学</span></summary>
-      <p><strong>1. 从单机框架到模型-系统深度协同的十年脉络（2015–2025）：</strong><br>
-      课件第 00 讲第 21 页串起了过去十年决定行业走向的 11 个标志性系统：① 通用自动求导框架期：<strong>TensorFlow</strong>（2015.11，静态数据流图）、<strong>PyTorch</strong>（2017.01，动态即时图）、<strong>HuggingFace Transformers</strong>（2018.11，统一模型生态）；② 大模型分布式训练破局期：<strong>Megatron-LM</strong>（2019.09，层内张量并行与流水并行）与 <strong>DeepSpeed</strong>（2020.02，ZeRO 零冗余状态切分）；③ 硬件感知算子革命：<strong>FlashAttention</strong>（2022.05，片上 SRAM 在线分块注意力）；④ 大规模推理服务爆发期：<strong>vLLM</strong>（2023.06，PagedAttention 虚拟分页）、<strong>SGLang</strong>（2023.12，RadixAttention 前缀复用与结构化生成）、<strong>Mooncake</strong>（2024.06，以 KV Cache 为中心的 PD 分离架构）；⑤ 后训练与细粒度通信新纪元：<strong>verl</strong>（2024.10，强化学习后训练混合引擎）与 <strong>DeepEP</strong>（2025.02，MoE 低延迟高吞吐专家并行通信库）。</p>
-      <p><strong>2. 单参数模型一步训练的完整数值闭环（课件 01 p.7）：</strong><br>
-      剥掉复杂层结构，任何训练迭代都是同一套四步闭环。设模型为 $\hat y = w x$，平方损失 $L = \frac{1}{2}(\hat y - y)^2$，样本 $x = 2,\; y = 6$，初始权重 $w = 1$，学习率 $\eta = 0.1$：<br>
-      • <strong>前向计算（Forward）：</strong>$\hat y = 1 \times 2 = 2$，损失 $L = \frac{1}{2}(2 - 6)^2 = 8$。<br>
-      • <strong>反向传播（Backward）：</strong>由链式法则，$\frac{\dd L}{\dd \hat y} = \hat y - y = -4$，$\frac{\dd \hat y}{\dd w} = x = 2 \implies \frac{\dd L}{\dd w} = (-4)\times 2 = -8$。<br>
-      • <strong>优化器更新（Optimizer Step）：</strong>$w \leftarrow w - \eta \frac{\dd L}{\dd w} = 1 - 0.1\times(-8) = 1.8$。<br>
-      • <strong>更新后验证：</strong>新预测 $\hat y = 1.8 \times 2 = 3.6$，新损失降至 $L = \frac{1}{2}(3.6 - 6)^2 = 2.88 \lt 8$。推理（Inference）则是固定训练好的 $w$，只跑第一步前向。</p>
-    </details>
-
-    <h2>二、原版架构图精讲：从 Decoder-only 到前沿混合注意力与 MoE</h2>
-
-    <p>系统眼里，所有神经网络都是由<strong>张量（Tensor = <code>shape + dtype + device</code>）</strong>在<strong>计算图（有向无环图 DAG：节点为输入/算子，有向边为数据与执行依赖）</strong>上的流动。为什么 CNN 和 RNN 没能成为百亿大模型的主干？因为 CNN 滑窗感受野受限，而 <strong>RNN 每一步 $h_t = g(h_{t-1}, x_t)$ 存在跨时间步的 $O(T)$ 严格串行依赖链</strong>，序列内部无法并行，数千个 GPU 核心只能干等；而 Transformer 的自注意力在训练和 Prefill 期已知全部输入位置，直接把整段序列变成高度并行的大矩阵乘！</p>
 
     <figure class="slide-fig">
       <img src="figs/slides/l01_decoder_transformer.png" alt="现代 Decoder-only 自回归 Transformer 标准架构图">
-      <figcaption><b>原版课件图（01 讲 p.22 · 现代 Decoder-only 自回归架构）：</b>相比 2017 原版 Encoder-Decoder 与 2018 双向 BERT，现代 LLM 全面转向 Pre-RMSNorm + RoPE + 因果自注意力 + SwiGLU 的单栈自回归解码器。</figcaption>
+      <figcaption><b>原版课件图（01 讲 p.22）：</b>左侧是重复堆叠的单个 Transformer Block（注意力子块 + 前馈子块，各带一条残差旁路）；右侧是顶层输出头，把最后一层的向量投影到词表大小，给出下一个词的概率分布 $p(x_{t+1}\mid x_1,\dots,x_t)$。</figcaption>
     </figure>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 逐框认清现代 LLM 的标准积木</span>
-      <ul>
-        <li><strong>自底向上看主干流：</strong>输入 Token IDs 经 <code>Embedding</code> 查表变成隐状态向量，连续穿过 $N$ 层相同的 Transformer Block，最后经顶层 <code>RMSNorm → Linear (LM Head) → Softmax</code> 预测下一个词的概率分布（训练时标签整体左移一位做 Shifted Cross-Entropy）。</li>
-        <li><strong>单层内部的两个残差子块：</strong>① <strong>注意力子块</strong>：先过前置 <code>RMSNorm</code>（比传统 LayerNorm 省掉减均值与偏置，更省访存），线性投射出 $Q, K, V$ 后<strong>仅对 $Q$ 和 $K$ 施加旋转位置编码（RoPE）</strong>，再做带下三角掩码的 <code>Causal Self-Attention</code> 与输出投影，加回残差流；② <strong>前馈子块</strong>：再过一次 <code>RMSNorm</code>，进入门控激活前馈层 <strong><code>SwiGLU FFN</code></strong>（含 Gate、Up、Down 三个矩阵，这也是为什么第 11 讲算激活宽度时 SwiGLU 项是 $2I$！），再加回残差流。</li>
-        <li><strong>Prefill 与 Decode 的物理分野（p.24）：</strong>预填充（Prefill）一次性并行吃进整段 Prompt 并把每层算出的 $K, V$ 填入显存 <strong>KV Cache</strong>；自回归解码（Decode）每次只喂入最新生成的 1 个词，把新 $k_t, v_t$ 追加到缓存末尾，再把整条历史 KV Cache 全读出来算注意力。</li>
-      </ul>
+    <h3>2. 推理的物理分野：Prefill（读题）vs Decode（逐字作答）</h3>
+
+    <p>写过推理脚本的同学可能会觉得奇怪：生成回答时不都是在调同一个 <code>model.forward()</code> 吗，为什么 AI 系统论文总把推理硬生生拆成 <strong>Prefill</strong> 和 <strong>Decode</strong> 两个词？</p>
+
+    <p>因为这两个阶段给显卡带来的压力完全是两个极端。想象你给模型发了一段很长的提问，让它写一段回答：</p>
+
+    <ul>
+      <li><strong>Prefill（预填充）：</strong>你的提问一开始就整段摆在桌上。模型把所有提问词<strong>一次性并行</strong>塞进 GPU 做大矩阵乘法，顺手把每一层算出来的历史键和值存进显存备忘录——这就是大名鼎鼎的 <strong>KV Cache</strong>——然后吐出回答的第 1 个词。这个阶段算得非常痛快，GPU 算力能吃得很满。</li>
+      <li><strong>Decode（解码）：</strong>从第 2 个词开始，必须等上一个词吐出来，才能把它喂回去算下一个词，彻底退化成<strong>逐词串行</strong>。每生成 1 个新词，GPU 都要把<strong>几十 GB 的模型权重 + 前面攒下的全部历史 KV Cache</strong> 从显存里完整读一遍，却只给这 1 个词做极少的算术。这个阶段几乎全在等显存搬数据，芯片算力大部分时间都在空转！</li>
+    </ul>
+
+    <figure>
+      <img src="figs/l01-prefill-vs-decode.svg" alt="Prefill 预填充与 Decode 解码两阶段对比示意图">
+      <figcaption><b>原理图解：</b>Prefill 是一次性吃进整段提问的「大矩阵乘」（算力受限），Decode 是每步只喂 1 个新词却要重读全部权重与历史 KV Cache 的「矩阵乘向量」（显存带宽受限）。</figcaption>
+    </figure>
+
+    <h3>3. MoE（混合专家）模型：省计算，但不省显存</h3>
+
+    <p>如果想让模型装下更多知识，最直接的办法是把参数量做大。但普通「稠密模型（Dense）」每扩大 10 倍参数，处理每个词的计算量也会跟着暴涨 10 倍，推理根本慢到没法用。</p>
+
+    <p><strong>MoE（Mixture of Experts，混合专家）</strong>给出了一个非常聪明的折中：把每一层里那个巨大的前馈网络（FFN），拆成几十上百个彼此独立的小 FFN（称为「专家」），并在前面装一个轻量级的<strong>路由器（Router）</strong>。每个词进来时，路由器迅速打分，只挑出最适合处理这个词的少数几个专家（Top-$K_r$）来干活，其他专家直接跳过不算。</p>
+
+    <p>在 DeepSeek-V3 等现代 MoE 设计里，还会把专家分成两组：左边几个<strong>共享专家（Shared Experts）</strong>对所有词永远开启，兜底语法和通用常识；右边大批<strong>路由专家（Routed Experts）</strong>按需点名激活。</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l01_deepseek_moe.png" alt="DeepSeekMoE 常驻共享专家加 Top-K 路由专家架构图">
+      <figcaption><b>原版课件图（01 讲 p.35）：</b>左图展示 MoE 替换了原 Transformer 中的 FFN 层；右图展示单个词的向量 $u_t$ 同时经过橙色常驻共享专家，以及经 Router 选中的少数几个蓝色路由专家（其余未连线的蓝色专家本次直接跳过），最后加权求和输出。</figcaption>
+    </figure>
+
+    <div class="note warn">
+      <span class="h">初学者必记的系统铁律：MoE 省算力，绝不省显存！</span>
+      虽然单个词只激活了一小部分专家（单 Token 计算量大幅下降），但在运行之前，系统根本不知道下一个词会被路由给哪几位专家。因此，<strong>所有共享专家 + 所有未被选中的路由专家，全部权重都必须老老实实常驻在显卡显存里</strong>。算模型需要几张卡装权重时，永远按<strong>总参数量</strong>算，不能按激活参数量算！
     </div>
 
-    <div class="figrow">
+    <details class="extend">
+      <summary>前沿鸟瞰：为什么后来又冒出 MLA、DSA、KDA、DeepSeek-V4 这些新名字？（第 07 讲详拆）</summary>
+      <p>上面刚看到，Decode 阶段每吐一个词都要把历史 KV Cache 全读一遍。当上下文拉长到几万甚至上百万词时，KV Cache 会迅速撑爆显存和带宽。近两年的大模型架构创新，很大一部分就是在想办法把 KV Cache 压小：</p>
+      <ul>
+        <li><strong>减少或压缩 KV：</strong>如减少 KV 头数的 <strong>GQA / MQA</strong>，以及把 K/V 压成更窄潜向量的 <strong>MLA</strong>；</li>
+        <li><strong>只挑关键历史读：</strong>如用轻量索引器只读最相关 Top-$k$ 历史条目的稀疏注意力 <strong>DSA</strong>；</li>
+        <li><strong>换成固定大小的记忆矩阵：</strong>如让历史记忆长度不再随句子变长的线性注意力变体 <strong>KDA</strong>；</li>
+        <li><strong>混合拼装：</strong>例如下图展示的 DeepSeek-V4，交替使用压缩稀疏注意力（CSA/HCA）、DeepSeekMoE，外围用多路残差混合（mHC），顶层挂接一次预测多个词的 MTP 模块。</li>
+      </ul>
+      <p>这些缩写现在只需要知道<strong>「它们都是为了砍 KV Cache 和加速推理而生的」</strong>，完全不用死记，第 <a href="07-llm-arch.html">07 讲</a> 会一个个从零推导。</p>
       <figure class="slide-fig">
         <img src="figs/slides/l01_deepseek_v4.png" alt="DeepSeek-V4 混合稀疏压缩注意力与多残差流架构图">
-        <figcaption><b>原版课件图（01 讲 p.32 · DeepSeek-V4 宏观架构）：</b>融合 CSA/HCA 混合注意力、DeepSeekMoE、mHC 多残差流混合与顶部 MTP 多词预测模块。</figcaption>
+        <figcaption><b>原版课件图（01 讲 p.32 · DeepSeek-V4 宏观架构）：</b>仅作全景预览，核心结构细节将在第 07 讲展开。</figcaption>
       </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l01_deepseek_moe.png" alt="DeepSeekMoE 常驻共享专家加 Top-K 路由专家架构图">
-        <figcaption><b>原版课件图（01 讲 p.35 · DeepSeekMoE 架构）：</b>用细粒度常驻 Shared Experts 兜底共性知识，Router 为每个 Token 动态挑出 Top-$K_r$ 个 Routed Experts。</figcaption>
-      </figure>
+    </details>
+
+    <h2>四、AI 系统的四层架构栈：全课地图</h2>
+
+    <p>把上面提到的所有问题收拾整齐，整个机器学习系统（MLSys）就像一栋四层楼，每一层各管一摊事，刚好严丝合缝地对应我们这门课接下来的全部章节：</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l01_mlsys_stack.png" alt="机器学习系统四层全局架构栈">
+      <figcaption><b>原版课件图（01 讲 p.37）：</b>最顶层是你写的 ML 模型，最底层是 NVIDIA GPU、华为昇腾 NPU 和手机等真实硬件，中间由四层系统软件打通。</figcaption>
+    </figure>
+
+    <div class="term-grid">
+      <div class="term-item">
+        <strong>1. 自动微分（Autodiff）</strong>
+        你只需写前向计算，系统自动帮你构造反向梯度计算。对应 <a href="02-autodiff.html">第 02 讲</a>。
+      </div>
+      <div class="term-item">
+        <strong>2. 计算图优化（Graph Opt）</strong>
+        把零散算子合并、消除重复计算、复用临时显存。对应 <a href="06-compilation.html">第 06 讲</a>。
+      </div>
+      <div class="term-item">
+        <strong>3. 并行与分布式执行</strong>
+        单卡装不下或算不快时，把训练和推理切到多机多卡上协同跑。对应 <a href="09-collectives.html">第 09–12 讲</a>。
+      </div>
+      <div class="term-item">
+        <strong>4. 硬件加速（Hardware）</strong>
+        顺着芯片的缓存与计算单元脾气，写出吃满带宽和算力的高速内核。对应 <a href="03-hardware-accel.html">第 03–05、08 讲</a>。
+      </div>
     </div>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 前沿大模型在注意力与 FFN 上做了哪两刀大改？（第 07、11 讲铺垫）</span>
-      <ul>
-        <li><strong>第一刀砍向爆炸的 KV Cache（左图及 p.25–33）：</strong>从标准多头 MHA（4Q 对 4KV）一路演化出：① 减 KV 头数的 <strong>GQA / MQA</strong>；② 压低秩潜向量的 <strong>MLA</strong>；③ 用轻量闪电索引器（Lightning Indexer）挑 Top-$k$ 历史条目的 <strong>DSA</strong>；④ 线性定长矩阵状态递推的 <strong>KDA</strong>（在 Kimi Linear 中按 <code>3 层 KDA + 1 层 MLA</code> 交替堆叠）；⑤ 左图展示的 <strong>DeepSeek-V4</strong>：交替堆叠带索引器的块压缩稀疏注意力（<strong>CSA</strong>）与大压缩比免索引重压缩注意力（<strong>HCA</strong>），外围包裹 <strong>mHC（多路残差流混合连接）</strong>并在顶层挂接 <strong>MTP（Multi-Token Prediction，一次辅助预测未来多个 Token，既加速收敛又能给推理投机采样当草稿头）</strong>！</li>
-        <li><strong>第二刀砍向稠密 FFN 的计算成本（右图 p.34–35）：</strong>把一个巨大的稠密 FFN 拆成几十上百个小专家。在 <strong>DeepSeekMoE</strong>（右图）中，输入隐状态 $u_t$ 分成两路：左侧 $N_s$ 个<strong>共享专家（Shared Experts，橙色）</strong>对所有 Token 永远激活；右侧 $N_r$ 个<strong>路由专家（Routed Experts，蓝色）</strong>经 Router 打分后只激活被连线选中的 Top-$K_r$ 个（如图中带 $\times$ 门控权重的 $2$ 号与 $N_r$ 号），其余未连线的蓝色专家（如 $1$、$3$ 号）直接跳过不算，最后把两路输出加权汇总。<strong>系统铁律：MoE 把「模型总参数容量」与「单 Token 激活 FLOPs」彻底解耦——算得快了，但显存里照样得装下全部橙+蓝专家（含未激活路由专家）的总权重！</strong></li>
-      </ul>
-    </div>
+    <h2>五、实战拆解：<code>torch.compile</code> 是怎么跨层提速的？</h2>
 
-    <h2>三、机器学习系统四层架构栈与 <code>torch.compile</code> 跨层流水线</h2>
+    <p>光看四层楼可能还是有点抽象。我们直接拿 PyTorch 2.0 之后最常用的一行魔法 <code>@torch.compile</code> 当解剖样本——只要在函数头上贴这一行装饰器，很多代码什么都不用改就能快一截。它到底干了什么？</p>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l01_mlsys_stack.png" alt="机器学习系统四层全局架构栈">
-        <figcaption><b>原版课件图（01 讲 p.37 · MLSys 四层架构栈）：</b>从顶层 ML Models 经自动微分、图优化、并行调度直达多后端异构硬件。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l01_torch_compile.png" alt="torch.compile 三阶段编译流水线架构图">
-        <figcaption><b>原版课件图（01 讲 p.43 · <code>torch.compile</code> 流水线）：</b>TorchDynamo 捕获 FX 图与守卫，AOTAutograd 展开前反向图，TorchInductor 生成融合内核。</figcaption>
-      </figure>
-    </div>
+    <h3>1. 先看懂核心收益：算子融合到底省在哪？</h3>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 四层系统栈如何分工，<code>torch.compile</code> 又如何跨层打通？</span>
-      <ul>
-        <li><strong>左图四层栈精准对应全课目录：</strong>第 1 层 <strong>Automatic Differentiation</strong>（第 02 讲）把前向模型自动扩展出反向梯度计算；第 2 层 <strong>Graph Optimization</strong>（第 06 讲）做算子融合、死代码消除与内存复用；第 3 层 <strong>Parallel &amp; Distributed Execution</strong>（第 09–12 讲）把大模型与海量请求切到多机多卡上协同运转；第 4 层 <strong>Hardware Acceleration</strong>（第 03–05、08 讲）针对 NVIDIA GPU、华为昇腾 NPU 及端侧芯片编写极致分块内核。</li>
-        <li><strong>右图 <code>torch.compile</code> 的三级接力（p.43–46）：</strong>
-          <ol>
-            <li><strong>TorchDynamo（前端图捕获 + Guards）：</strong>在 Python 字节码层拦截张量运算生成 FX 图，并挂上前提校验条件 <strong>Guards</strong>（检查输入 <code>shape / dtype / device</code> 及分支条件）。后续调用先极速验 Guard：命中直接走编译快路径；<strong>Guard 失效则被迫触发重编译（Recompilation）</strong>。</li>
-            <li><strong>AOTAutograd（Ahead-of-Time 自动微分）：</strong>不等真正跑 <code>backward()</code>，在编译期提前把前向图和反向伴随图一并追踪出来，显式打通前反向保存张量（Saved Tensors）规划，让反向算子也能参与融合。</li>
-            <li><strong>TorchInductor（后端代码生成）：</strong>把图降级生成融合的 Triton（GPU）或 C++/OpenMP（CPU）内核。例如将 <code>u = x + b; y = relu(u)</code> 合成为单内核 <code>y[i] = max(x[i] + b[i], 0)</code>，彻底省去中间张量 <code>u</code> 写回 HBM 再读出的冤枉路！</li>
-          </ol>
-        </li>
-      </ul>
-    </div>
+    <p>看下面这两行你在 PyTorch 里肯定写过的代码，假设 <code>x</code> 和 <code>b</code> 都是包含 $N$ 个数的长向量：</p>
 
-    <div class="prop">
-      <span class="h">必考权衡 · 图断裂（Graph Breaks）与编译摊销回本调用数（课件 01 p.45–46）</span>
-      <p><strong>1. 图断裂（Graph Break）：</strong>当代码里写了依赖张量运行时具体数值的 Python 分支（如 <code>if x.sum() &gt; 0:</code>）或不支持的外部 C 调用时，Dynamo 无法用单张静态图覆盖，只能将其劈成 <code>编译子图 1 → 回退 Python 解释器求条件 → 编译子图 2</code>。图断裂既阻断了跨断裂点的算子融合，又迫使断裂处所有活跃张量重新落盘显存：</p>
-      <pre data-title="torch.compile 算子融合 vs 动态控制流引发图断裂（课件 01 p.43–45）"><code class="language-python">import torch
+    <pre data-title="两行极简逐元素操作"><code class="language-python">u = x + b           # 第 1 步：向量加法
+y = torch.relu(u)   # 第 2 步：负数置零 max(u, 0)</code></pre>
 
-# ✅ 理想单图捕获：TorchInductor 自动融合为单内核 y[i] = max(x[i] + b[i], 0)，免除中间张量落盘 HBM
+    <p>在 PyTorch 默认的 <strong>Eager 模式（逐行即时执行）</strong>下，Python 读到第一行 <code>x + b</code> 时，根本不知道下一行要干嘛，只好老老实实向 GPU 发一个「加法内核」：从显存（HBM）把 <code>x</code> 和 <code>b</code> 搬进芯片，算完后把结果 <code>u</code> <strong>写回显存</strong>；接着 Python 读到第二行，再发一个「ReLU 内核」，把刚刚写下去的 <code>u</code> <strong>又从显存搬回芯片</strong>，取完最大值再把 <code>y</code> 写回显存。</p>
+
+    <p>注意看：加法和取最大值的计算次数简单到瞬间算完，真正耗时的是<strong>在慢速显存里来回搬运数据</strong>！中间张量 <code>u</code> 刚写进显存就被下一行马上读回来，纯属多跑一趟冤枉路。</p>
+
+    <p><strong>算子融合（Operator Fusion）</strong>做的事情非常直白：把两步合成一个 GPU 内核，读一次 <code>x, b</code> 进来，趁热在芯片内部极快的寄存器里直接算完 <code>max(x[i] + b[i], 0)</code>，直接写出 <code>y</code>。数学运算一次没少，但显存搬运量从 $5N$ 直接砍到 $3N$（省掉 40% 流量），还少了一次内核启动开销！</p>
+
+    <figure>
+      <img src="figs/l01-fusion-hbm.svg" alt="未融合逐行执行与算子融合的显存读写次数对比图">
+      <figcaption><b>原理图解：</b>对于计算极轻的逐元素操作，瓶颈在显存读写带宽而非算术次数；融合砍掉了中间结果 <code>u</code> 落盘显存再读回的冤枉路。</figcaption>
+    </figure>
+
+    <h3>2. <code>torch.compile</code> 背后的三级接力</h3>
+
+    <p>为了让「逐行执行的 Python」也能自动享受算子融合，<code>torch.compile</code> 在幕后搭了一条三级流水线：</p>
+
+    <ol class="steps">
+      <li>
+        <strong>TorchDynamo（抓图 + 立守卫）：</strong>
+        它在 Python 字节码层面拦截你的张量运算，把一整段连续计算打包成一张静态的 <strong>FX 计算图</strong>。因为 Python 太灵活了，它还会附带一张前提检查清单——<strong>Guards（守卫）</strong>，记下这次输入的 <code>shape / dtype / device</code> 等条件。下次再调这个函数，先极速核对 Guard：条件全对上，就直接走编译好的高速通道。
+      </li>
+      <li>
+        <strong>AOTAutograd（提前画好反向图）：</strong>
+        AOT 是 Ahead-of-Time（提前）的缩写。它不等真正执行 <code>loss.backward()</code>，在编译期就把前向图和反向求导图一并展开，这样不仅前向能融合，反向传播的算子也能一起融合并规划好哪些中间激活需要保留。
+      </li>
+      <li>
+        <strong>TorchInductor（生成融合内核代码）：</strong>
+        拿到完整的计算图后，由后端代码生成器自动把融合后的操作翻译成真正跑在 GPU 上的 <strong>Triton</strong> 内核（或在 CPU 上生成 C++/OpenMP 代码）。
+      </li>
+    </ol>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l01_torch_compile.png" alt="torch.compile 三阶段编译流水线架构图">
+      <figcaption><b>原版课件图（01 讲 p.43）：</b>Python 代码依次流经 TorchDynamo（抓图与守卫）→ AOTAutograd（展开前反向图）→ TorchInductor（生成可执行融合内核）。</figcaption>
+    </figure>
+
+    <h3>3. 两个最常见的翻车现场：图断裂 vs 守卫失效</h3>
+
+    <p>很多同学第一次用 <code>torch.compile</code> 会发现「怎么不但没变快，反而更卡了？」通常就是踩中了下面这两个坑：</p>
+
+    <pre data-title="理想单图融合 vs 动态控制流引发图断裂（课件 01 p.43–45）"><code class="language-python">import torch
+
+# ✅ 理想情况：没有数据依赖的分支，整段抓成 1 张图，自动融合为单个高速内核
 @torch.compile
 def fused_add_relu(x: torch.Tensor, b: torch.Tensor) -&gt; torch.Tensor:
     u = x + b
     return torch.relu(u)
 
-# ⚠️ 图断裂（Graph Break）：Python if 依赖运行时标量值，单张 FX 图被劈成两半并回退解释器！
+# ⚠️ 翻车现场：Python 的 if 依赖张量算出来的具体数值，引发「图断裂（Graph Break）」！
 @torch.compile
 def broken_step(x: torch.Tensor, w: torch.Tensor) -&gt; torch.Tensor:
-    h = x @ w                        # [子图 1] 编译执行，但 h 被迫写回 HBM 显存
-    if h.sum().item() &gt; 0:           # ⚡ Graph Break! 同步 GPU→CPU 求布尔条件
-        return torch.relu(h)         # [子图 2a] 重新启动第二个内核
-    return -h                        # [子图 2b] 另一分支首次命中时还会触发额外编译</code></pre>
-      <p><strong>2. 编译回本调用数（Break-even Calls）：</strong>首次调用需额外支付捕获与编译时间 $T_{\text{compile}}$，此后每次调用比 Eager 模式节省 $\Delta t = t_{\text{eager}} - t_{\text{compiled}}$。因此必须至少连续命中同一套 Guard 运行</p>
-      $$N_{\text{break-even}} = \left\lceil \frac{T_{\text{compile}}}{t_{\text{eager}} - t_{\text{compiled}}} \right\rceil$$
-      <p>次才能赚回编译成本！（另外两项重要的跨层优化是：把几十个小算子塞进单个持久内核的 <strong>Mega-Kernel</strong>，以及让后台集合通信与前台矩阵乘并发跑的<strong>计算-通信重叠 Computation–Communication Overlap</strong>。）</p>
-    </div>
-
-    <h2>四、常见坑</h2>
+    h = x @ w                        # [子图 1] 编译执行，被迫把中间结果 h 写回显存
+    if h.sum().item() &gt; 0:           # ⚡ 图断裂！必须暂停 GPU，回退 Python 解释器判断真假
+        return torch.relu(h)         # [子图 2a] 重新启动第二个编译内核
+    return -h                        # [子图 2b] 走到另一条分支时还要重新编译</code></pre>
 
     <ul>
-      <li><strong>以为扩展效率 100% 是理所当然的。</strong>卡数翻 $k$ 倍，吞吐往往不到 $k$ 倍；分析瓶颈时永远按「通信时间未掩盖、同步/流水气泡空闲、热专家或长短序列负载不均」三项逐一排查。</li>
-      <li><strong>混淆 Graph Break（图断裂）与 Guard Failure（守卫失效重编译）。</strong>前者发生在<strong>单次执行内部</strong>（一张图碎成多段 + Python 回退）；后者发生在<strong>跨多次调用之间</strong>（输入 shape 等前提改变，整段子图重新编译，导致延迟突刺）。</li>
-      <li><strong>以为 MoE 既省计算又省显存。</strong>MoE 每个 Token 只激活少量专家，省的是<strong>单 Token 计算 FLOPs</strong>；但所有未激活专家的权重和优化器状态都必须驻留在集群显存里，<strong>显存容量永远按总参数量记账</strong>！</li>
+      <li><strong>图断裂（Graph Break）——发生在「单次调用内部」：</strong>遇到像 <code>if h.sum().item() &gt; 0:</code> 这种「只有真正算完才知道走哪条分支」的 Python 逻辑，或者不认识的外部 C 扩展时，TorchDynamo 没法用一张图包住全程，只能把它劈成几段子图，中间退回 Python 解释器。断裂处没法跨段融合，活跃张量也只能老实写回显存。</li>
+      <li><strong>守卫失效重编译（Guard Failure）——发生在「多次调用之间」：</strong>假设每次喂进来的文本序列长度都不一样（输入 <code>shape</code> 步步变化），而且没有启用动态形状或按长度分桶，那么每次调用都会撞破上次立下的 shape Guard，触发重新编译——每一步都交一次秒级编译税，最终速度比不用编译慢得多。</li>
     </ul>
 
-    <h2>五、一页结论</h2>
+    <h3>4. 什么时候编译才划算？算一笔回本账</h3>
+
+    <p>编译本身不是免费的：第一次调用时，抓图和生成内核要多花一笔一次性开销 $T_{\text{compile}}$（通常是几百毫秒到几秒）；之后每次稳定命中 Guard，单步耗时从 $t_{\text{eager}}$ 降到 $t_{\text{compiled}}$，每步省下 $\Delta t = t_{\text{eager}} - t_{\text{compiled}}$。</p>
+
+    <div class="prop">
+      <span class="h">公式 · 编译回本调用数（Break-even Calls，课件 01 p.46）</span>
+      $$N_{\text{break-even}} = \left\lceil \frac{T_{\text{compile}}}{t_{\text{eager}} - t_{\text{compiled}}} \right\rceil$$
+      <p>只有当这段代码以相同 Guard 条件连续运行至少 $N_{\text{break-even}}$ 次时，省下来的运行时间才足以盖过首次编译花掉的时间。</p>
+    </div>
+
+    <p>顺带提一句，除了把零散算子融成小内核，现代 AI 系统还会用两种更大胆的跨层优化思路：把整段推理的几十个算子塞进一个常驻内核的 <strong>Mega-Kernel</strong>，以及让后台多卡通信和前台矩阵计算同时跑的<strong>计算-通信重叠（Computation–Communication Overlap）</strong>——后面的章节会逐个拆开来看。</p>
+
+    <h2>六、初学者最容易踩的三个坑</h2>
+
+    <ul>
+      <li><strong>以为卡数翻倍，速度就该翻倍。</strong>扩展效率 $\eta = \frac{X_2/X_1}{N_2/N_1}$ 往往低于 100%；分析慢在哪时，固定沿着「通信耗时、同步/流水气泡、负载不均」三方向查。</li>
+      <li><strong>把「图断裂」和「守卫失效」混为一谈。</strong>图断裂是<strong>单次执行里面</strong>一张图被动态分支劈碎；守卫失效是<strong>跨多次调用时</strong>输入形状等前提变了，逼得整段图反复重编译。</li>
+      <li><strong>以为 MoE 既省算力又省显存。</strong>MoE 只省单次计算量（每个词只算少数专家），但全部专家的权重都得留在显存里待命，显存永远按<strong>总参数量</strong>算。</li>
+    </ul>
+
+    <h2>七、本讲小结</h2>
 
     <div class="recall">
-      <h4>第 01 讲必记清单</h4>
+      <h4>第 01 讲复习清单</h4>
       <ul>
-        <li><strong>扩展效率：</strong>从 $N_1$ 卡扩至 $N_2$ 卡，吞吐从 $X_1$ 变为 $X_2$，则 $\eta = \frac{X_2 / X_1}{N_2 / N_1}$。</li>
-        <li><strong>训练 vs 推理两阶段：</strong>训练与 Prefill 在序列维并行（大矩阵乘，偏算力受限）；自回归 Decode 逐 Token 生成并反复读取历史 KV Cache 与全部权重（矩阵乘向量，强访存带宽受限）。</li>
-        <li><strong>四层栈与 <code>torch.compile</code>：</strong>自动微分 / 图编译优化 / 分布式并行 / 硬件加速；<code>TorchDynamo (FX + Guards) → AOTAutograd (Fwd+Bwd) → TorchInductor (融合内核)</code>；回本步数 $= \lceil T_{\text{compile}} / \Delta t \rceil$。</li>
+        <li><strong>扩展效率：</strong>$N_1 \to N_2$ 卡、吞吐 $X_1 \to X_2$，则 $\eta = \frac{X_2 / X_1}{N_2 / N_1}$（受通信、空闲气泡、负载不均制约）。</li>
+        <li><strong>训练 vs 推理两阶段：</strong>训练每步走「前向 → 反向 → 更新」；推理分 <strong>Prefill</strong>（整段并行大矩阵乘，建 KV Cache，吃算力）与 <strong>Decode</strong>（逐词串行，重读权重与全部历史 KV Cache，卡显存带宽）。MoE 省单词计算量，不省总权重显存。</li>
+        <li><strong>四层系统栈：</strong>自动微分 → 图编译优化 → 并行与分布式 → 硬件加速。</li>
+        <li><strong><code>torch.compile</code>：</strong><code>TorchDynamo（FX 图 + Guards）→ AOTAutograd（前反向图）→ TorchInductor（融合内核）</code>；融合靠砍掉中间张量的显存读写提速；回本步数 $N_{\text{break-even}} = \lceil T_{\text{compile}} / (t_{\text{eager}} - t_{\text{compiled}}) \rceil$。</li>
       </ul>
     </div>
 
-    <h2>六、自测</h2>
+    <h2>八、自测</h2>
 
     <ol class="steps">
       <li>
         <p>某团队租用 20 台 B300 服务器（每台月租 35 万元）进行预训练。通过算子融合与通信重叠，端到端训练耗时缩短了 15%。这一个月相当于释放了多少预算的算力？若把集群从 16 卡扩展到 128 卡后吞吐提升了 6 倍，扩展效率是多少？</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>月总成本为 $20 \times 35 = 700$ 万元，缩短 15% 耗时相当于释放了 $700 \times 15\% = 105$ 万元的算力容量。卡数倍数为 $128 / 16 = 8$ 倍，吞吐倍数为 $6$ 倍，故扩展效率为 $6 / 8 = 75\%$。</p>
+          <p>月总成本为 $20 \times 35 = 700$ 万元，缩短 15% 耗时相当于释放了 $700 \times 15\% = \mathbf{105\text{ 万元}}$ 的算力容量。<br>
+          卡数倍数为 $128 / 16 = 8$ 倍，吞吐倍数为 $6$ 倍，故扩展效率 $\eta = 6 / 8 = \mathbf{75\%}$。</p>
         </details>
       </li>
       <li>
-        <p>开启 <code>torch.compile</code> 后，首次运行多花了 $1.8\text{ s}$ 编译，之后每步训练从 $45\text{ ms}$ 降到 $30\text{ ms}$。问跑多少步能回本？如果数据集里每个 batch 的序列长度都不一样且未做分桶填充或动态形状标记，会发生什么？</p>
+        <p>开启 <code>torch.compile</code> 后，首次运行多花了 $1.8\text{ s}$ 编译，之后每步训练从 $45\text{ ms}$ 降到 $30\text{ ms}$。问跑多少步能回本？如果数据集里每个 batch 的序列长度都不一样且未做分桶或动态形状标记，会发生什么？</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>每步节省 $\Delta t = 45 - 30 = 15\text{ ms}$，回本步数 $= 1800\text{ ms} / 15\text{ ms} = 120$ 步。若每个 batch 长度都变且未开动态形状支持或分桶，每次调用都会触发 TorchDynamo 的 shape Guard 失效，步步重编译（每步都交一次秒级编译税），导致实际速度远慢于 Eager 模式。</p>
+          <p>每步节省 $\Delta t = 45 - 30 = 15\text{ ms}$，回本步数 $= \lceil 1800 / 15 \rceil = \mathbf{120}$ 步。<br>
+          若每个 batch 长度都不同且未开动态形状支持，每次调用都会让 TorchDynamo 的 shape Guard 失效，步步触发重编译（每步都交一次秒级编译税），实际速度反而远慢于默认 Eager 模式。</p>
         </details>
       </li>
       <li>
-        <p>解释为什么 <code>Add + ReLU</code> 融合到同一个 GPU 内核里能显著加速，尽管加法和取正数的总算术运算次数一次都没少？</p>
+        <p>解释为什么把 <code>u = x + b</code> 和 <code>y = relu(u)</code> 融合到同一个 GPU 内核里能显著加速，尽管加法和取最大值的总算术运算次数一次都没少？</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>这两个逐元素算子的计算量极小，瓶颈完全在 HBM 显存读写带宽上。未融合时：<code>Add</code> 读 <code>x, b</code> 写中间张量 <code>u</code>（3 次显存访问），<code>ReLU</code> 再读 <code>u</code> 写 <code>y</code>（2 次显存访问），共 $5N$ 个元素流量；融合后只读 <code>x, b</code> 一次、在寄存器内算完 <code>max(x+b, 0)</code> 直接写 <code>y</code>，降为 $3N$ 个元素流量，砍掉了中间张量 <code>u</code> 的一次完整 HBM 读写往返与一次内核启动开销。</p>
+          <p>这两个逐元素操作的计算极其简单，瓶颈完全卡在 GPU 显存（HBM）的读写带宽上。未融合时：<code>Add</code> 读 <code>x, b</code> 写 <code>u</code>（3 次访问），<code>ReLU</code> 再读 <code>u</code> 写 <code>y</code>（2 次访问），共搬运 $5N$ 个元素；融合后只读 <code>x, b</code> 一次、在芯片寄存器里直接算完 <code>max(x+b, 0)</code> 写 <code>y</code>，降为 $3N$ 个元素，省掉了中间张量 <code>u</code> 的一次完整显存读写往返与一次内核启动开销。</p>
         </details>
       </li>
     </ol>

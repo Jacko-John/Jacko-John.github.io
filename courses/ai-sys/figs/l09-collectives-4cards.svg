@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 478" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#8b5e1a"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="478" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">一张图看懂四大集合通信：4 张 GPU 前后数据怎么变？</text>
+  <text x="380" y="44" text-anchor="middle" font-size="11.6" fill="#6b6355">记住两条铁律：① All-Reduce = Reduce-Scatter + All-Gather；② All-to-All 是「只互换、不求和」的矩阵转置</text>
+
+  <!-- ==================== TOP CARD: RS + AG = AR ==================== -->
+  <rect x="18" y="56" width="724" height="222" rx="11" fill="#f3f9f7" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="34" y="78" font-size="12.8" font-weight="700" fill="#1d5c53">一、黄金拆解式：All-Reduce（全员求和） =  Reduce-Scatter（按列求和并拆片） +  All-Gather（拼齐广播）</text>
+
+  <!-- Stage A: Initial 4x4 -->
+  <text x="135" y="100" text-anchor="middle" font-size="11.2" font-weight="600" fill="#4a4337">初始状态（每卡 4 片，共 N 字节）</text>
+
+  <!-- Rank labels Stage A -->
+  <text x="34" y="127" font-size="11" font-weight="600" fill="#5a5142">R0</text>
+  <text x="34" y="161" font-size="11" font-weight="600" fill="#5a5142">R1</text>
+  <text x="34" y="195" font-size="11" font-weight="600" fill="#5a5142">R2</text>
+  <text x="34" y="229" font-size="11" font-weight="600" fill="#5a5142">R3</text>
+
+  <!-- Row 0: 1, 2, 3, 4 -->
+  <rect x="54"  y="110" width="38" height="26" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1"/>
+  <rect x="95"  y="110" width="38" height="26" rx="4" fill="#e5edf4" stroke="#2f5064" stroke-width="1"/>
+  <rect x="136" y="110" width="38" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c" stroke-width="1"/>
+  <rect x="177" y="110" width="38" height="26" rx="4" fill="#f9e2da" stroke="#a8523c" stroke-width="1"/>
+  <text x="73"  y="127" text-anchor="middle" font-size="11" font-weight="600" fill="#184d46">1</text>
+  <text x="114" y="127" text-anchor="middle" font-size="11" font-weight="600" fill="#2f5064">2</text>
+  <text x="155" y="127" text-anchor="middle" font-size="11" font-weight="600" fill="#7a561a">3</text>
+  <text x="196" y="127" text-anchor="middle" font-size="11" font-weight="600" fill="#9a422d">4</text>
+
+  <!-- Row 1: 10, 20, 30, 40 -->
+  <rect x="54"  y="144" width="38" height="26" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1"/>
+  <rect x="95"  y="144" width="38" height="26" rx="4" fill="#e5edf4" stroke="#2f5064" stroke-width="1"/>
+  <rect x="136" y="144" width="38" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c" stroke-width="1"/>
+  <rect x="177" y="144" width="38" height="26" rx="4" fill="#f9e2da" stroke="#a8523c" stroke-width="1"/>
+  <text x="73"  y="161" text-anchor="middle" font-size="11" font-weight="600" fill="#184d46">10</text>
+  <text x="114" y="161" text-anchor="middle" font-size="11" font-weight="600" fill="#2f5064">20</text>
+  <text x="155" y="161" text-anchor="middle" font-size="11" font-weight="600" fill="#7a561a">30</text>
+  <text x="196" y="161" text-anchor="middle" font-size="11" font-weight="600" fill="#9a422d">40</text>
+
+  <!-- Row 2: 100, 200, 300, 400 -->
+  <rect x="54"  y="178" width="38" height="26" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1"/>
+  <rect x="95"  y="178" width="38" height="26" rx="4" fill="#e5edf4" stroke="#2f5064" stroke-width="1"/>
+  <rect x="136" y="178" width="38" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c" stroke-width="1"/>
+  <rect x="177" y="178" width="38" height="26" rx="4" fill="#f9e2da" stroke="#a8523c" stroke-width="1"/>
+  <text x="73"  y="195" text-anchor="middle" font-size="10.5" font-weight="600" fill="#184d46">100</text>
+  <text x="114" y="195" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2f5064">200</text>
+  <text x="155" y="195" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7a561a">300</text>
+  <text x="196" y="195" text-anchor="middle" font-size="10.5" font-weight="600" fill="#9a422d">400</text>
+
+  <!-- Row 3: 1000, 2000, 3000, 4000 -->
+  <rect x="54"  y="212" width="38" height="26" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1"/>
+  <rect x="95"  y="212" width="38" height="26" rx="4" fill="#e5edf4" stroke="#2f5064" stroke-width="1"/>
+  <rect x="136" y="212" width="38" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c" stroke-width="1"/>
+  <rect x="177" y="212" width="38" height="26" rx="4" fill="#f9e2da" stroke="#a8523c" stroke-width="1"/>
+  <text x="73"  y="229" text-anchor="middle" font-size="10" font-weight="600" fill="#184d46">1000</text>
+  <text x="114" y="229" text-anchor="middle" font-size="10" font-weight="600" fill="#2f5064">2000</text>
+  <text x="155" y="229" text-anchor="middle" font-size="10" font-weight="600" fill="#7a561a">3000</text>
+  <text x="196" y="229" text-anchor="middle" font-size="10" font-weight="600" fill="#9a422d">4000</text>
+
+  <!-- Arrow 1: Reduce-Scatter -->
+  <line x1="222" y1="174" x2="316" y2="174" stroke="#23645c" stroke-width="2.2" marker-end="url(#arr-teal)"/>
+  <rect x="221" y="143" width="96" height="21" rx="10" fill="#23645c"/>
+  <text x="269" y="157" text-anchor="middle" font-size="9.8" font-weight="700" fill="#ffffff">Reduce-Scatter</text>
+  <text x="270" y="191" text-anchor="middle" font-size="10" fill="#4a4337">按列求和</text>
+  <text x="270" y="205" text-anchor="middle" font-size="10" fill="#4a4337">各留 1 片</text>
+
+  <!-- Stage B: After Reduce-Scatter -->
+  <text x="376" y="100" text-anchor="middle" font-size="11.2" font-weight="600" fill="#4a4337">中间态（每卡 N/4）</text>
+
+  <text x="328" y="127" font-size="11" font-weight="600" fill="#5a5142">R0</text>
+  <text x="328" y="161" font-size="11" font-weight="600" fill="#5a5142">R1</text>
+  <text x="328" y="195" font-size="11" font-weight="600" fill="#5a5142">R2</text>
+  <text x="328" y="229" font-size="11" font-weight="600" fill="#5a5142">R3</text>
+
+  <rect x="348" y="110" width="70" height="26" rx="5" fill="#23645c"/>
+  <text x="383" y="127" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">1111</text>
+
+  <rect x="348" y="144" width="70" height="26" rx="5" fill="#2f5064"/>
+  <text x="383" y="161" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">2222</text>
+
+  <rect x="348" y="178" width="70" height="26" rx="5" fill="#a8823c"/>
+  <text x="383" y="195" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">3333</text>
+
+  <rect x="348" y="212" width="70" height="26" rx="5" fill="#a8523c"/>
+  <text x="383" y="229" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">4444</text>
+
+  <!-- Arrow 2: All-Gather -->
+  <line x1="428" y1="174" x2="516" y2="174" stroke="#23645c" stroke-width="2.2" marker-end="url(#arr-teal)"/>
+  <rect x="435" y="143" width="70" height="21" rx="10" fill="#2f5064"/>
+  <text x="470" y="157" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">All-Gather</text>
+  <text x="472" y="191" text-anchor="middle" font-size="10" fill="#4a4337">只拷不加</text>
+  <text x="472" y="205" text-anchor="middle" font-size="10" fill="#4a4337">每人拼齐</text>
+
+  <!-- Stage C: Final All-Reduce -->
+  <text x="634" y="100" text-anchor="middle" font-size="11.2" font-weight="600" fill="#184d46">All-Reduce 终点（每卡 N 字节）</text>
+
+  <text x="528" y="127" font-size="11" font-weight="600" fill="#5a5142">R0</text>
+  <text x="528" y="161" font-size="11" font-weight="600" fill="#5a5142">R1</text>
+  <text x="528" y="195" font-size="11" font-weight="600" fill="#5a5142">R2</text>
+  <text x="528" y="229" font-size="11" font-weight="600" fill="#5a5142">R3</text>
+
+  <!-- 4 rows of [1111, 2222, 3333, 4444] -->
+  <g font-size="10.2" font-weight="700" text-anchor="middle">
+    <!-- Row 0 -->
+    <rect x="548" y="110" width="42" height="26" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="569" y="127" fill="#184d46">1111</text>
+    <rect x="593" y="110" width="42" height="26" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="614" y="127" fill="#2f5064">2222</text>
+    <rect x="638" y="110" width="42" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="659" y="127" fill="#7a561a">3333</text>
+    <rect x="683" y="110" width="42" height="26" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="704" y="127" fill="#9a422d">4444</text>
+    <!-- Row 1 -->
+    <rect x="548" y="144" width="42" height="26" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="569" y="161" fill="#184d46">1111</text>
+    <rect x="593" y="144" width="42" height="26" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="614" y="161" fill="#2f5064">2222</text>
+    <rect x="638" y="144" width="42" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="659" y="161" fill="#7a561a">3333</text>
+    <rect x="683" y="144" width="42" height="26" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="704" y="161" fill="#9a422d">4444</text>
+    <!-- Row 2 -->
+    <rect x="548" y="178" width="42" height="26" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="569" y="195" fill="#184d46">1111</text>
+    <rect x="593" y="178" width="42" height="26" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="614" y="195" fill="#2f5064">2222</text>
+    <rect x="638" y="178" width="42" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="659" y="195" fill="#7a561a">3333</text>
+    <rect x="683" y="178" width="42" height="26" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="704" y="195" fill="#9a422d">4444</text>
+    <!-- Row 3 -->
+    <rect x="548" y="212" width="42" height="26" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="569" y="229" fill="#184d46">1111</text>
+    <rect x="593" y="212" width="42" height="26" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="614" y="229" fill="#2f5064">2222</text>
+    <rect x="638" y="212" width="42" height="26" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="659" y="229" fill="#7a561a">3333</text>
+    <rect x="683" y="212" width="42" height="26" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="704" y="229" fill="#9a422d">4444</text>
+  </g>
+
+  <!-- Bottom summary line in Top Card -->
+  <path d="M135,244 L135,256 L634,256 L634,244" fill="none" stroke="#23645c" stroke-width="1.3" stroke-dasharray="4 3"/>
+  <rect x="266" y="246" width="236" height="22" rx="11" fill="#dcebe6" stroke="#23645c" stroke-width="1"/>
+  <text x="384" y="261" text-anchor="middle" font-size="10.8" font-weight="700" fill="#184d46">完整 All-Reduce = 先 RS + 再 AG</text>
+
+  <!-- ==================== BOTTOM CARD: AG vs All-to-All ==================== -->
+  <rect x="18" y="290" width="724" height="176" rx="11" fill="#fdf8ee" stroke="#e2cea3" stroke-width="1.3"/>
+  <text x="34" y="311" font-size="12.8" font-weight="700" fill="#7a561a">二、极易混淆辨析：All-Gather（复制拼齐，体积 ×k） vs  All-to-All（分布式转置，体积不变）</text>
+
+  <!-- Vertical divider -->
+  <line x1="330" y1="322" x2="330" y2="454" stroke="#dfd4c2" stroke-width="1.3" stroke-dasharray="4 3"/>
+
+  <!-- LEFT HALF: All-Gather -->
+  <text x="174" y="332" text-anchor="middle" font-size="11.2" font-weight="700" fill="#2f5064">All-Gather：每卡交 1 片 → 全员拼出 k 片</text>
+
+  <g font-size="10.5" font-weight="600" text-anchor="middle">
+    <!-- Input 1 piece each -->
+    <text x="38" y="357" fill="#5a5142">R0</text>
+    <rect x="52" y="342" width="36" height="21" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="70" y="357" fill="#184d46">X0</text>
+    <text x="38" y="382" fill="#5a5142">R1</text>
+    <rect x="52" y="367" width="36" height="21" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="70" y="382" fill="#2f5064">X1</text>
+    <text x="38" y="407" fill="#5a5142">R2</text>
+    <rect x="52" y="392" width="36" height="21" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="70" y="407" fill="#7a561a">X2</text>
+    <text x="38" y="432" fill="#5a5142">R3</text>
+    <rect x="52" y="417" width="36" height="21" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="70" y="432" fill="#9a422d">X3</text>
+
+    <!-- Arrow AG -->
+    <line x1="96" y1="390" x2="148" y2="390" stroke="#2f5064" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+    <text x="122" y="382" font-size="10" font-weight="700" fill="#2f5064">AG</text>
+
+    <!-- Output 4 pieces each -->
+    <rect x="160" y="342" width="36" height="21" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="178" y="357" fill="#184d46">X0</text>
+    <rect x="199" y="342" width="36" height="21" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="217" y="357" fill="#2f5064">X1</text>
+    <rect x="238" y="342" width="36" height="21" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="256" y="357" fill="#7a561a">X2</text>
+    <rect x="277" y="342" width="36" height="21" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="295" y="357" fill="#9a422d">X3</text>
+
+    <rect x="160" y="367" width="36" height="21" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="178" y="382" fill="#184d46">X0</text>
+    <rect x="199" y="367" width="36" height="21" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="217" y="382" fill="#2f5064">X1</text>
+    <rect x="238" y="367" width="36" height="21" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="256" y="382" fill="#7a561a">X2</text>
+    <rect x="277" y="367" width="36" height="21" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="295" y="382" fill="#9a422d">X3</text>
+
+    <rect x="160" y="392" width="36" height="21" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="178" y="407" fill="#184d46">X0</text>
+    <rect x="199" y="392" width="36" height="21" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="217" y="407" fill="#2f5064">X1</text>
+    <rect x="238" y="392" width="36" height="21" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="256" y="407" fill="#7a561a">X2</text>
+    <rect x="277" y="392" width="36" height="21" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="295" y="407" fill="#9a422d">X3</text>
+
+    <rect x="160" y="417" width="36" height="21" rx="4" fill="#dcebe6" stroke="#23645c"/><text x="178" y="432" fill="#184d46">X0</text>
+    <rect x="199" y="417" width="36" height="21" rx="4" fill="#e5edf4" stroke="#2f5064"/><text x="217" y="432" fill="#2f5064">X1</text>
+    <rect x="238" y="417" width="36" height="21" rx="4" fill="#f7ebd4" stroke="#a8823c"/><text x="256" y="432" fill="#7a561a">X2</text>
+    <rect x="277" y="417" width="36" height="21" rx="4" fill="#f9e2da" stroke="#a8523c"/><text x="295" y="432" fill="#9a422d">X3</text>
+  </g>
+  <text x="174" y="456" text-anchor="middle" font-size="10.2" fill="#5a5142">每卡输入 N → 输出膨胀为 kN（单卡收 (k−1)N）</text>
+
+  <!-- RIGHT HALF: All-to-All -->
+  <text x="538" y="332" text-anchor="middle" font-size="11.2" font-weight="700" fill="#8b5e1a">All-to-All：按列颜色发给对应卡（行列转置！）</text>
+
+  <g font-size="9.5" font-weight="600" text-anchor="middle">
+    <!-- Input 4x4 (columns colored) -->
+    <text x="348" y="357" font-size="10.5" fill="#5a5142">R0</text>
+    <rect x="362" y="342" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="380" y="356" fill="#184d46">1</text>
+    <rect x="400" y="342" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="418" y="356" fill="#2f5064">2</text>
+    <rect x="438" y="342" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="456" y="356" fill="#7a561a">3</text>
+    <rect x="476" y="342" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="494" y="356" fill="#9a422d">4</text>
+
+    <text x="348" y="382" font-size="10.5" fill="#5a5142">R1</text>
+    <rect x="362" y="367" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="380" y="381" fill="#184d46">10</text>
+    <rect x="400" y="367" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="418" y="381" fill="#2f5064">20</text>
+    <rect x="438" y="367" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="456" y="381" fill="#7a561a">30</text>
+    <rect x="476" y="367" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="494" y="381" fill="#9a422d">40</text>
+
+    <text x="348" y="407" font-size="10.5" fill="#5a5142">R2</text>
+    <rect x="362" y="392" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="380" y="406" fill="#184d46">100</text>
+    <rect x="400" y="392" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="418" y="406" fill="#2f5064">200</text>
+    <rect x="438" y="392" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="456" y="406" fill="#7a561a">300</text>
+    <rect x="476" y="392" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="494" y="406" fill="#9a422d">400</text>
+
+    <text x="348" y="432" font-size="10.5" fill="#5a5142">R3</text>
+    <rect x="362" y="417" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="380" y="431" fill="#184d46">1000</text>
+    <rect x="400" y="417" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="418" y="431" fill="#2f5064">2000</text>
+    <rect x="438" y="417" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="456" y="431" fill="#7a561a">3000</text>
+    <rect x="476" y="417" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="494" y="431" fill="#9a422d">4000</text>
+
+    <!-- Arrow A2A -->
+    <line x1="520" y1="390" x2="564" y2="390" stroke="#8b5e1a" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+    <text x="542" y="382" font-size="10" font-weight="700" fill="#8b5e1a">A2A</text>
+
+    <!-- Output 4x4 (rows colored = transposed!) -->
+    <rect x="574" y="342" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="592" y="356" fill="#184d46">1</text>
+    <rect x="612" y="342" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="630" y="356" fill="#184d46">10</text>
+    <rect x="650" y="342" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="668" y="356" fill="#184d46">100</text>
+    <rect x="688" y="342" width="36" height="21" rx="3.5" fill="#dcebe6" stroke="#23645c"/><text x="706" y="356" fill="#184d46">1000</text>
+
+    <rect x="574" y="367" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="592" y="381" fill="#2f5064">2</text>
+    <rect x="612" y="367" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="630" y="381" fill="#2f5064">20</text>
+    <rect x="650" y="367" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="668" y="381" fill="#2f5064">200</text>
+    <rect x="688" y="367" width="36" height="21" rx="3.5" fill="#e5edf4" stroke="#2f5064"/><text x="706" y="381" fill="#2f5064">2000</text>
+
+    <rect x="574" y="392" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="592" y="406" fill="#7a561a">3</text>
+    <rect x="612" y="392" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="630" y="406" fill="#7a561a">30</text>
+    <rect x="650" y="392" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="668" y="406" fill="#7a561a">300</text>
+    <rect x="688" y="392" width="36" height="21" rx="3.5" fill="#f7ebd4" stroke="#a8823c"/><text x="706" y="406" fill="#7a561a">3000</text>
+
+    <rect x="574" y="417" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="592" y="431" fill="#9a422d">4</text>
+    <rect x="612" y="417" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="630" y="431" fill="#9a422d">40</text>
+    <rect x="650" y="417" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="668" y="431" fill="#9a422d">400</text>
+    <rect x="688" y="417" width="36" height="21" rx="3.5" fill="#f9e2da" stroke="#a8523c"/><text x="706" y="431" fill="#9a422d">4000</text>
+  </g>
+  <text x="538" y="456" text-anchor="middle" font-size="10.2" fill="#5a5142">每卡输出仍为 N 字节（仅向外发 (k−1)/k · N，保留本卡对角片）</text>
+</svg>

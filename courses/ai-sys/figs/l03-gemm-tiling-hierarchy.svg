@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="g-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="g-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8823c"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="424" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">矩阵乘 C = A · Bᵀ 两级分块：L1 横带 + 寄存器微内核</text>
+  <text x="380" y="44" text-anchor="middle" font-size="11.6" fill="#6b6355">外层把 A 的 bᵢ×n 横带钉在 L1 缓存（整张 A 从主存只读 1 遍），内层切 tᵢ×tⱼ 子块喂给寄存器极致复用</text>
+
+  <!-- TOP LEFT: Matrix geometry A * B^T = C -->
+  <rect x="16" y="58" width="444" height="192" rx="10" fill="#faf6ee" stroke="#dfd4c2" stroke-width="1.2"/>
+  <text x="32" y="79" font-size="11.5" font-weight="700" fill="#5a5142">① 几何切分（L1 横带 bᵢ, bⱼ 与内部寄存器小块 tᵢ, tⱼ, tₖ）</text>
+
+  <!-- Matrix A (x=34, y=106, w=104, h=104) -->
+  <rect x="34" y="106" width="104" height="104" rx="3" fill="#ffffff" stroke="#8a7f6d" stroke-width="1.3"/>
+  <rect x="34" y="132" width="104" height="28" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <rect x="74" y="138" width="16" height="12" fill="#23645c"/>
+  <text x="86" y="99" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">A (n × n)</text>
+  <text x="27" y="150" text-anchor="end" font-size="10.5" font-weight="700" fill="#1d5c53">bᵢ</text>
+  <text x="86" y="227" text-anchor="middle" font-size="10.2" fill="#1d5c53">L1 锁定 bᵢ×n 横带</text>
+  <text x="86" y="241" text-anchor="middle" font-size="9.5" fill="#6b6355">深绿块 = tᵢ×tₖ</text>
+
+  <!-- Multiply symbol -->
+  <text x="155" y="164" text-anchor="middle" font-size="16" font-weight="700" fill="#6b6355">×</text>
+
+  <!-- Matrix B^T (x=172, y=106, w=104, h=104) -->
+  <rect x="172" y="106" width="104" height="104" rx="3" fill="#ffffff" stroke="#8a7f6d" stroke-width="1.3"/>
+  <rect x="212" y="106" width="28" height="104" fill="#faeacc" stroke="#a8823c" stroke-width="1.3"/>
+  <rect x="220" y="146" width="12" height="16" fill="#b36b18"/>
+  <text x="224" y="99" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">Bᵀ (n × n)</text>
+  <text x="226" y="122" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8b5e1a">bⱼ</text>
+  <text x="224" y="227" text-anchor="middle" font-size="10.2" fill="#8b5e1a">依次扫过 bⱼ×n 横带</text>
+  <text x="224" y="241" text-anchor="middle" font-size="9.5" fill="#6b6355">深橙块 = tₖ×tⱼ</text>
+
+  <!-- Equals symbol -->
+  <text x="294" y="164" text-anchor="middle" font-size="16" font-weight="700" fill="#6b6355">=</text>
+
+  <!-- Matrix C (x=312, y=106, w=104, h=104) -->
+  <rect x="312" y="106" width="104" height="104" rx="3" fill="#ffffff" stroke="#8a7f6d" stroke-width="1.3"/>
+  <rect x="352" y="132" width="28" height="28" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.3"/>
+  <rect x="360" y="138" width="12" height="12" fill="#a8523c"/>
+  <text x="364" y="99" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1f1d18">C (n × n)</text>
+  <text x="364" y="227" text-anchor="middle" font-size="10.2" fill="#2f5064">产出 bᵢ×bⱼ 大块</text>
+  <text x="364" y="241" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a8523c">红块 = 寄存器 acc[tᵢ][tⱼ]</text>
+
+  <!-- TOP RIGHT: Zoom-in Register Micro-kernel -->
+  <rect x="472" y="58" width="272" height="192" rx="10" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.3"/>
+  <text x="486" y="79" font-size="11.5" font-weight="700" fill="#9a422d">② 放大看：寄存器微内核复用的秘密</text>
+
+  <rect x="488" y="98" width="52" height="36" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="514" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#184d46">a_reg</text>
+  <text x="514" y="128" text-anchor="middle" font-size="9.5" fill="#1d5c53">tᵢ × tₖ</text>
+
+  <text x="551" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="#6b6355">×</text>
+
+  <rect x="562" y="98" width="52" height="36" rx="5" fill="#faeacc" stroke="#a8823c" stroke-width="1.3"/>
+  <text x="588" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8b5e1a">b_reg</text>
+  <text x="588" y="128" text-anchor="middle" font-size="9.5" fill="#8b5e1a">tⱼ × tₖ</text>
+
+  <text x="625" y="120" text-anchor="middle" font-size="12" font-weight="700" fill="#6b6355">→</text>
+
+  <rect x="636" y="94" width="94" height="44" rx="6" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.5"/>
+  <text x="683" y="113" text-anchor="middle" font-size="10.8" font-weight="700" fill="#9a422d">累加器 acc</text>
+  <text x="683" y="129" text-anchor="middle" font-size="10" fill="#7c2f1d">tᵢ × tⱼ 常驻寄存器</text>
+
+  <text x="486" y="159" font-size="10.6" fill="#4a4337">• 每个 A 元素复用于 tⱼ 列 → 读降为 n³/tⱼ</text>
+  <text x="486" y="177" font-size="10.6" fill="#4a4337">• 每个 B 元素复用于 tᵢ 行 → 读降为 n³/tᵢ</text>
+  <text x="486" y="196" font-size="10.6" font-weight="600" fill="#1f1d18">• 寄存器占用：tᵢtⱼ + (tᵢ + tⱼ) tₖ</text>
+  <rect x="486" y="208" width="244" height="29" rx="6" fill="#f7dfd6" stroke="#a8523c" stroke-width="1"/>
+  <text x="608" y="227" text-anchor="middle" font-size="10.4" font-weight="700" fill="#9a422d">⚠ 调大 tₖ 不省主存读取，反致寄存器溢出！</text>
+
+  <!-- BOTTOM: 3-Tier Data Movement Cost Chain -->
+  <rect x="16" y="264" width="728" height="146" rx="10" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="32" y="284" font-size="11.8" font-weight="700" fill="#1d5c53">③ 两级存储搬运账本（把朴素 2n³ 次慢速主存读取层层拦截在高速片上存储）</text>
+
+  <!-- Tier 1: DRAM -->
+  <rect x="30" y="296" width="154" height="68" rx="8" fill="#ebe3d5" stroke="#b9ab94" stroke-width="1.3"/>
+  <text x="107" y="317" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3a3328">DRAM 主存</text>
+  <text x="107" y="336" text-anchor="middle" font-size="10.2" fill="#5a5142">存完整 A, B, C (3n²)</text>
+  <text x="107" y="352" text-anchor="middle" font-size="10" fill="#8b5e1a">容量大 · 延迟高带宽慢</text>
+
+  <!-- Arrow 1: DRAM -> L1 -->
+  <line x1="184" y1="330" x2="286" y2="330" stroke="#23645c" stroke-width="2.2" marker-end="url(#g-teal)"/>
+  <text x="235" y="312" text-anchor="middle" font-size="10.6" font-weight="700" fill="#1d5c53">A 仅读 1 遍：n²</text>
+  <text x="235" y="349" text-anchor="middle" font-size="10.6" font-weight="700" fill="#8b5e1a">B 读 n/bᵢ 遍：n³/bᵢ</text>
+  <text x="235" y="363" text-anchor="middle" font-size="9.5" fill="#6b6355">单价 C<tspan baseline-shift="sub" font-size="7.8">dram→l1</tspan></text>
+
+  <!-- Tier 2: L1 Cache -->
+  <rect x="292" y="296" width="174" height="68" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.5"/>
+  <text x="379" y="317" text-anchor="middle" font-size="12.5" font-weight="700" fill="#184d46">L1 高速缓存</text>
+  <text x="379" y="336" text-anchor="middle" font-size="10.2" fill="#1d5c53">需装下 (bᵢ + bⱼ) n 元素</text>
+  <text x="379" y="352" text-anchor="middle" font-size="10" fill="#5a5142">1 条 A 横带 + 1 条 B 横带</text>
+
+  <!-- Arrow 2: L1 -> Registers -->
+  <line x1="466" y1="330" x2="564" y2="330" stroke="#a8823c" stroke-width="2.2" marker-end="url(#g-amber)"/>
+  <text x="515" y="312" text-anchor="middle" font-size="10.6" font-weight="700" fill="#8b5e1a">A 读：n³/tⱼ</text>
+  <text x="515" y="349" text-anchor="middle" font-size="10.6" font-weight="700" fill="#8b5e1a">B 读：n³/tᵢ</text>
+  <text x="515" y="363" text-anchor="middle" font-size="9.5" fill="#6b6355">单价 C<tspan baseline-shift="sub" font-size="7.8">l1→reg</tspan></text>
+
+  <!-- Tier 3: Registers -->
+  <rect x="570" y="296" width="158" height="68" rx="8" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.5"/>
+  <text x="649" y="317" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9a422d">片上寄存器 + ALU</text>
+  <text x="649" y="336" text-anchor="middle" font-size="10.2" fill="#7c2f1d">占 tᵢtⱼ + (tᵢ+tⱼ)tₖ 寄存器</text>
+  <text x="649" y="352" text-anchor="middle" font-size="10" fill="#5a5142">直接喂乘加（总 2n³ FLOP）</text>
+
+  <!-- Total Cost Formula Bar -->
+  <rect x="30" y="374" width="698" height="27" rx="6" fill="#ffffff" stroke="#b9d6cc" stroke-width="1"/>
+  <text x="379" y="391" text-anchor="middle" font-size="11.3" font-weight="700" fill="#184d46">总访存代价：Cost = C<tspan baseline-shift="sub" font-size="8.2">dram→l1</tspan> · ( n² + n³ / bᵢ )  +  C<tspan baseline-shift="sub" font-size="8.2">l1→reg</tspan> · ( n³ / tᵢ + n³ / tⱼ )</text>
+</svg>

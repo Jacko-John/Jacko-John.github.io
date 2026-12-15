@@ -1,19 +1,19 @@
 {
   "section": "courses",
-  "updated_at": "2026-12-12",
+  "updated_at": "2026-12-15",
   "stats": {
     "courses": 3,
     "lectures": 40,
-    "figures": 101
+    "figures": 110
   },
   "recent": [
     {
       "kind": "course",
       "id": "ai-sys",
       "title": "人工智能系统（System for AI）",
-      "summary": "横跨自动微分、GPU/昇腾 NPU 微架构与算子分块、机器学习编译优化、大模型注意力演进、千卡 5D 并行训练与连续批处理/PD 分离推理服务。",
+      "summary": "面向写过一点 PyTorch、但未接触过系统底层的同学：循序渐进讲透自动微分、GPU/昇腾 NPU 编程、机器学习编译、FlashAttention/PagedAttention、多卡并行训练与在线推理服务。",
       "href": "ai-sys/index.html",
-      "updated_at": "2026-12-12",
+      "updated_at": "2026-12-15",
       "lectures": 15,
       "tags": [
         "mlsys",

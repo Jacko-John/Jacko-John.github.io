@@ -24,101 +24,252 @@
   <main class="content">
     <span class="lecture-tag">第 10 讲</span>
     <h1>数据并行、ZeRO/FSDP 与流水线并行</h1>
-    <p class="subtitle">全课第二大鸿篇（116 页）。逐图拆解 DDP 梯度桶重叠、<code>16M</code> 状态与 ZeRO 1–3、PyTorch FSDP2 <code>DTensor</code> 动态峰值账本，以及 1F1B 到 Zero-Bubble 的流水线演化。</p>
+    <p class="subtitle">上一讲学会了多卡怎么发消息，这一讲正式把它们用起来训大模型！从最直觉的「一人一份模型（DDP）」讲起，看它为什么会撑爆显存，再用 ZeRO/FSDP 把状态切开、用流水线并行把层切开。</p>
 
     <div class="lead">
-      <b>课件定位：</b><code>10-model-parallelism-1.pdf</code>（116 页，涵盖 DDP、ZeRO 1–3 全步追踪、PyTorch FSDP1/FSDP2 工程内幕与 Pipeline Parallelism）。<br>
-      <b>要能写出：</b>DDP 反向分桶重叠与不等批次未加权平均错误、梯度累积 <code>no_sync()</code>；<strong>混合精度 Adam <code>16M</code> 字节组成</strong>；<strong>ZeRO-1/2/3 常驻显存与通信字节精确表</strong>；FSDP1 <code>FlatParameter</code> vs FSDP2 <code>DTensor</code> 及<strong>动态峰值显存时间线（含反向预取 $+2\text{ GB}$ 权衡）</strong>；以及流水线 <strong>GPipe / 1F1B / Interleaved 1F1B / Zero-Bubble</strong> 气泡率与峰值激活公式。
+      <b>课件定位：</b><code>10-model-parallelism-1.pdf</code>（116 页，分布式训练核心大章）。<br>
+      <b>我们按三条清晰递进的主线走完它：</b>① <strong>数据并行 DDP</strong>（反向分桶异步重叠与两个实战坑）；② <strong><code>16M</code> 显存账本 → ZeRO 1/2/3 → PyTorch FSDP2 动态峰值显存</strong>（一步步算清为什么峰值不在 $16M/k$）；③ <strong>流水线并行 PP</strong>（从 GPipe 到 1F1B、交错流水线与 Zero-Bubble 消气泡）。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
-      </div>
+    <h2>一、数据并行 DDP：人多力量大，但三个坑必须先填平</h2>
+
+    <p>刚拿到一台 8 卡服务器，想让训练快 8 倍，任何人第一反应都会想到<strong>数据并行（Distributed Data Parallel，简称 DDP）</strong>：每张卡放一份一模一样的完整模型，把一个大 Batch 的训练数据均切成 8 份，8 张卡各自算前向和反向；反向算完后，用上一讲的 <strong><code>All-Reduce</code> 把 8 份梯度求个平均</strong>，最后每张卡用完全相同的平均梯度更新权重——这样下一轮开始时，8 张卡上的模型依然 100% 同步！</p>
+
+    <p>想法极其朴素，但直接这么写会立刻撞上三个现实问题：</p>
+
+    <h3>1. 痛点一：等全网反向全算完再发通信太慢了 → 反向梯度分桶重叠（Bucketing）</h3>
+
+    <p>假设一个 4 层网络 <code>L1 → L2 → L3 → L4</code>，反向传播是<strong>倒着算的</strong>：先算出最后一层 <code>L4</code> 的梯度 <code>G4</code>，再算 <code>L3</code>，最后算 <code>L1</code>。在算 <code>L3, L2, L1</code> 的漫长时间里，<code>G4</code> 早就已经就绪躺在显存里了——干嘛非要傻等 <code>L1</code> 算完再统一发通信？</p>
+
+    <p>那是不是每算完一个小张量（比如一个几 KB 的 Bias 向量）就立刻单独发一次 <code>All-Reduce</code>？<strong>绝对不行！</strong>回想第 09 讲的 $\alpha\text{–}\beta$ 模型：如果把模型拆成几百个几 KB 的小张量挨个发，几百次启动延迟 $\alpha$ 会直接把通信拖死，根本跑不出 Ring 算法的大消息带宽！</p>
+
+    <p>PyTorch DDP 的解法两全其美——<strong>梯度分桶（Gradient Bucketing）</strong>：按反向执行的倒序，把相邻几层的梯度打包成一个几十 MB（默认约 25 MB）的连续大桶（Bucket）。只要一个桶里的全部梯度刚算齐，就<strong>立刻在后台通信流上发起异步 <code>All-Reduce</code></strong>，同时主计算流不停歇地继续算前面层的反向！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l10_ddp_buckets.png" alt="DDP 在反向传播过程中对已就绪梯度桶异步发起 All-Reduce 实现计算通信重叠原版图">
+      <figcaption><b>原版课件图（10 讲 p.13 · DDP 梯度分桶重叠）：</b>反向从 <code>L4 → L1</code> 依次推进；<code>L4</code> 刚算完就立刻在通信流上发 <code>All-Reduce(G4)</code>，与 <code>L3</code> 的反向计算并行重叠，等最后一个桶 <code>G1</code> 同步完直接执行 <code>Optimizer step</code>。</figcaption>
+    </figure>
+
+    <h3>2. 痛点二：各卡样本数不等时，直接算术平均会算错梯度！</h3>
+
+    <p>平时大家常随口说「DDP 就是把各卡梯度加起来除以卡数 $k$」。注意：<strong>这只在每张卡的样本数（或有效 Token 数）严格相等时才成立！</strong></p>
+
+    <div class="example">
+      <span class="h">手算打假：样本数不等时，简单求平均错得离谱！（课件 10 p.15）</span>
+      <p>假设两张卡上每个样本的损失对权重求导后，各卡算出的本卡<strong>平均梯度</strong>如下：</p>
       <ul>
-        <li><strong>DDP 三要点：</strong>① 反向边算边对就绪梯度桶（Buckets）异步发 <code>All-Reduce</code> 重叠通信；② 各卡微批次样本数不等时直接算术平均会算错（必须按样本数加权！）；③ 梯度累积前 $m-1$ 步必套 <code>ddp.no_sync()</code> 免白跑通信。</li>
-        <li><strong><code>16M</code> 铁律与 ZeRO 三阶段：</strong>BF16 参数 $2M +$ BF16 梯度 $2M +$ FP32 主权重 $4M +$ Adam $m(4M) + v(4M) = \mathbf{16M}$ 字节（MoE 按<strong>总参数</strong>计！）。单卡常驻：ZeRO-1 为 $4M + \frac{12M}{k}$、ZeRO-2 为 $2M + \frac{14M}{k}$（通信皆同 DDP 的 $4qM$）；<strong>ZeRO-3 / FSDP</strong> 为 $\frac{16M}{k}$（前反向各多一次 <code>All-Gather</code>，通信 $6qM = 1.5\times$）。</li>
-        <li><strong>FSDP2 动态峰值显存（必考大题！）：</strong>FSDP2 用自底向上 <code>fully_shard</code> + 逐参数 <code>DTensor Shard(0)</code>。<strong>峰值绝不是 $\frac{16M}{k}$，而是出现在反向第一层 <code>BD</code></strong>：<code>常驻分片 + 全网保存激活 + 当前层完整权重 + 当前层完整梯度 + 通信工作区</code>（若开启<strong>反向预取 Backward Prefetch</strong> 掩盖通信，场上并存两层完整权重，峰值再涨一层权重！）。</li>
-        <li><strong>流水线并行 PP：</strong>步耗时 $(m+p-1)(t_f+t_b)$，气泡开销比 $\frac{p-1}{m}$（Interleaved 切 $v$ 段降为 $\frac{p-1}{mv}$，P2P 通信 $\times v$）。<strong>1F1B 与 GPipe 耗时完全相同，但把峰值驻留激活从 $m$ 份死死锁在 $p$ 份</strong>；<strong>Zero-Bubble</strong> 将反向拆为关键路径输入梯度 <code>B</code> 与延迟填气泡的本地权重梯度 <code>W</code>。</li>
+        <li>Rank 0 只分到 <strong>2 条样本</strong>，本卡平均梯度 $= 2$（两条样本梯度之和 $= 2 \times 2 = 4$）；</li>
+        <li>Rank 1 分到 <strong>6 条样本</strong>，本卡平均梯度 $= 6$（六条样本梯度之和 $= 6 \times 6 = 36$）。</li>
       </ul>
+      <p>如果把 8 条样本合在一起算真正的全局平均梯度，结果应该是：</p>
+      $$g_{\text{true}} = \frac{2 \times 2 + 6 \times 6}{2 + 6} = \frac{40}{8} = \mathbf{5}$$
+      <p>但如果偷懒直接把两张卡的梯度做算术平均，得到 $\frac{2 + 6}{2} = \mathbf{4} \ne 5$！每条样本的权重被暗中扭曲了。因此在变长序列打包或尾部样本数不齐时，必须按<strong>各卡实际样本/有效 Token 数加权求和</strong>再除以全局总数。</p>
     </div>
 
-    <h2>一、原版架构图精讲：DDP 梯度分桶重叠与 <code>16M</code> ZeRO 三阶段</h2>
+    <h3>3. 痛点三：梯度累积时忘了关同步，白跑 $m - 1$ 次通信！</h3>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l10_ddp_buckets.png" alt="DDP 在反向传播过程中异步归约已就绪梯度桶原版时序图">
-        <figcaption><b>原版课件图（10 讲 p.13 · DDP 梯度桶通信重叠）：</b>反向从 <code>L4 → L1</code> 倒推，<code>G4</code> 一算完即在通信流上发异步 <code>All-Reduce(G4)</code>，与 <code>L3, L2</code> 的反向计算并行重叠！</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l10_zero_matrix.png" alt="ZeRO 1/2/3 三阶段消除冗余训练状态矩阵原版对比图">
-        <figcaption><b>原版课件图（10 讲 p.26 · ZeRO 三阶段切分矩阵）：</b>从 DDP 全复制，逐步切开占 75% 大头的优化器状态（ZeRO-1）、梯度（ZeRO-2）直至模型参数本身（ZeRO-3）。</figcaption>
-      </figure>
-    </div>
+    <p>显存不够塞大 Batch 时，PyTorch 开发者常写<strong>梯度累积（Gradient Accumulation）</strong>：连续跑 $m$ 个微批次（Micro-batches），把梯度累加在 <code>.grad</code> 里，最后统一调一次 <code>optimizer.step()</code>。</p>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 从左图的反向重叠，到右图的 <code>16M</code> 零冗余切分（课件 p.7–65）</span>
-      <ul>
-        <li><strong>看左图 DDP 为什么要“分桶（Bucketing）”？</strong>结合第 09 讲 $\alpha\text{–}\beta$ 模型：若每算完一个小 Bias 张量（几 KB）就单独发一次 <code>All-Reduce</code>，会被几百次启动延迟 $\alpha$ 拖死；把相邻几层凑成几十 MB 的 Bucket 一起发，既吃满 Ring 大消息带宽，又跟前序层的反向计算完美重叠！（注意两个陷阱：① 若 Rank 0 有 2 样本均梯度 2、Rank 1 有 6 样本均梯度 6，真全局均值为 $\frac{2\cdot 2 + 6\cdot 6}{8} = \mathbf{5} \ne \frac{2+6}{2}=4$；② 累积 $m$ 个微批次时前 $m-1$ 步必包 <code>with ddp.no_sync():</code>，损失除以 $m$，仅最后一步触发分桶通信）：
-          <pre data-title="DDP 微批次梯度累积与 no_sync() 标准范式（课件 10 p.16）"><code class="language-python">from contextlib import nullcontext
+    <p>但如果你在 DDP 里直接写循环调 $m$ 次 <code>loss.backward()</code>，DDP 根本不知道你在做梯度累积——<strong>它会傻乎乎地在每一步 <code>backward()</code> 时都触发一次全网 <code>All-Reduce</code></strong>，前 $m - 1$ 次通信纯属浪费！正确范式是前 $m - 1$ 步用 <code>ddp_model.no_sync()</code> 暂时屏蔽通信钩子，只留最后一步同步，并且别忘了把每步 <code>loss</code> 除以 $m$（因为 <code>.grad</code> 默认执行 <code>+=</code> 直接累加）：</p>
+
+    <pre data-title="DDP 微批次梯度累积与 no_sync() 标准写法（课件 10 p.16）"><code class="language-python">from contextlib import nullcontext
 
 optimizer.zero_grad(set_to_none=True)
-for step, (x_mb, y_mb) in enumerate(micro_batches):   # 共累积 m 个微批次
+for step, (x_mb, y_mb) in enumerate(micro_batches):     # 共累积 m 个微批次
     is_last = (step == m - 1)
-    sync_ctx = nullcontext() if is_last else ddp_model.no_sync()  # 前 m-1 步关掉反向分桶 All-Reduce！
+    sync_ctx = nullcontext() if is_last else ddp_model.no_sync()  # 前 m-1 步关闭反向分桶 All-Reduce！
     with sync_ctx:
-        loss = criterion(ddp_model(x_mb), y_mb) / m   # 必除以 m！因为 .grad 采用 += 直接相加
-        loss.backward()                               # 仅第 m-1 步边算反向边异步触发 All-Reduce
+        loss = criterion(ddp_model(x_mb), y_mb) / m     # 必须除以 m，确保累计后是 m 步的平均梯度
+        loss.backward()                                 # 仅在最后一步 (step == m-1) 边算反向边触发 All-Reduce
 optimizer.step()</code></pre>
-        </li>
-        <li><strong>看右图 <code>16M</code> 账本与 ZeRO 通信秘密：</strong><code>BF16 参数(2M) + BF16 梯度(2M) + FP32 主权重(4M) + FP32 m(4M) + FP32 v(4M) = 16M</code> 字节（<code>Qwen3-8B</code> 需 <code>131.2 GB</code>；<code>Qwen3-32B</code> 需 <strong><code>524.8 GB</code></strong>；MoE <code>Qwen3-235B-A22B</code> 按总参数计需 <strong><code>3,760 GB</code></strong>！）。记 $q = \frac{k-1}{k}$，$P=G=2M$：
-          <ul>
-            <li><strong>ZeRO-1</strong>（常驻 $4M + \frac{12M}{k}$）：反向用 <code>Reduce-Scatter</code> 把每片平均梯度只发给该片优化器宿主卡更新，更新完再用 <code>All-Gather</code> 广播新 BF16 参数——通信量 $qG + qP = 4qM$，<strong>与 DDP 一字节不差</strong>！</li>
-            <li><strong>ZeRO-2</strong>（常驻 $2M + \frac{14M}{k}$）：反向每算完一层就<strong>立刻流式 <code>Reduce-Scatter</code> 并当场释放非本卡负责的梯度副本</strong>，通信仍为 $4qM$！</li>
-            <li><strong>ZeRO-3</strong>（常驻 $\frac{16M}{k}$）：平时每卡只存 $1/k$ 参数；前向用一层 <code>All-Gather</code> 一层、用完即扔；反向再用一层 <code>All-Gather</code> 一层、算完梯度 <code>Reduce-Scatter</code>——多了一次前向参数收集，通信量变为 $q(G + 2P) = \mathbf{6qM}$（<strong>DDP 的 $1.5\times$</strong>）。在 8 张 H200（状态预算 <code>120 GB</code>）训 <code>Qwen3-32B</code> 时，ZeRO-2 仍需 $65.6 + 57.4 = 123.0\text{ GB}$（超限！），唯有 ZeRO-3（$65.6\text{ GB}$）能轻松装下！</li>
-          </ul>
-        </li>
-      </ul>
+
+    <h2>二、为什么 DDP 会显存爆炸？先算透 <code>16M</code> 账本</h2>
+
+    <p>DDP 既快又简单，但它有一个致命硬伤：<strong>每张 GPU 上都完整复制了一份模型、梯度和优化器状态</strong>。只要单张卡装不下这一整套「训练状态」，插 1000 张卡跑 DDP 也照样第一秒就报 <code>OOM</code>！</p>
+
+    <p>到底有多占显存？很多初学者以为「一个 8B（80 亿参数）的模型用 BF16 存，不就 $8 \times 2 = 16\text{ GB}$ 吗，一张 80 GB 显卡绰绰有余呀？」——<strong>错！那是只跑推理的账；一开训练（混合精度 Adam 优化器），显存瞬间暴涨 8 倍！</strong></p>
+
+    <p>我们把一个拥有 $M$ 个参数的模型，在工业界标准的 <strong>BF16 混合精度 + Adam 优化器</strong>下要存的 5 笔硬账一笔一笔加出来：</p>
+
+    <div class="prop">
+      <span class="h">铁律 · 混合精度 Adam 的 <code>16M</code> 显存账本（课件 10 p.20–24）</span>
+      <table>
+        <thead>
+          <tr>
+            <th>训练状态条目</th>
+            <th>数值精度</th>
+            <th>每参数字节</th>
+            <th>总占用</th>
+            <th>为什么非存它不可？</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. 模型权重 $P$</strong></td>
+            <td>BF16</td>
+            <td class="num">2 B</td>
+            <td class="num"><code>2M</code></td>
+            <td>前向和反向矩阵乘跑得飞快的低精度副本</td>
+          </tr>
+          <tr>
+            <td><strong>2. 模型梯度 $G$</strong></td>
+            <td>BF16</td>
+            <td class="num">2 B</td>
+            <td class="num"><code>2M</code></td>
+            <td>反向传播算出来的梯度，用于通信和更新</td>
+          </tr>
+          <tr>
+            <td><strong>3. 主权重（Master Weights）</strong></td>
+            <td>FP32</td>
+            <td class="num">4 B</td>
+            <td class="num"><code>4M</code></td>
+            <td>学习率极小，直接往 BF16 上加微小更新会被舍入吃掉！</td>
+          </tr>
+          <tr>
+            <td><strong>4. Adam 一阶动量 $m$</strong></td>
+            <td>FP32</td>
+            <td class="num">4 B</td>
+            <td class="num"><code>4M</code></td>
+            <td>记录历史梯度的指数滑动平均（需高精度防下溢）</td>
+          </tr>
+          <tr>
+            <td><strong>5. Adam 二阶动量 $v$</strong></td>
+            <td>FP32</td>
+            <td class="num">4 B</td>
+            <td class="num"><code>4M</code></td>
+            <td>记录历史梯度平方的滑动平均</td>
+          </tr>
+          <tr>
+            <td><strong>合计（仅模型状态，不含激活！）</strong></td>
+            <td>混合精度</td>
+            <td class="num"><strong>16 B</strong></td>
+            <td class="num"><strong><code>16M</code></strong></td>
+            <td><strong>光优化器状态（3+4+5 = <code>12M</code>）就吃掉了整整 75%！</strong></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
-    <h2>二、原版架构图精讲：PyTorch FSDP2 <code>DTensor</code> 与动态峰值显存账本</h2>
-
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l10_fsdp2_dtensor.png" alt="FSDP2 使用 DTensor 在第 0 维逐参数切分原版示意图">
-        <figcaption><b>原版课件图（10 讲 p.71 · FSDP2 逐参数 <code>DTensor</code> 切分）：</b>告别 FSDP1 把多个参数硬拍平拼接的 <code>FlatParameter</code>，FSDP2 保持每个参数独立的 <code>Shard(0)</code> 语义。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l10_fsdp2_prefetch_peak.png" alt="FSDP2 反向预取用额外一层完整权重显存换取通信重叠原版时序图">
-        <figcaption><b>原版课件图（10 讲 p.83 · FSDP2 反向预取时间线）：</b>在执行 <code>Backward D</code> 的同时后台提前 <code>All-Gather C</code> 的完整权重，用 <code>+1 层完整权重</code> 显存换掉关键路径通信停顿！</figcaption>
-      </figure>
-    </div>
-
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · FSDP2 为什么比 FSDP1 好用？动态峰值显存到底怎么算？（课件 p.66–94）</span>
+    <div class="example">
+      <span class="h">真实大模型算账：80 GB / 141 GB 显卡到底能装多大？（课件 10 p.22）</span>
+      <p>直接拿 <code>16 Bytes × 总参数量</code> 往真实模型上套（注意十进制与精确参数量，以及 <strong>MoE 必须按总参数量算</strong>！）：</p>
       <ul>
-        <li><strong>看左图 FSDP1 vs FSDP2：</strong>FSDP1 把组内所有权重拍扁成一根一维 <code>FlatParameter</code> 再均切，遇到参数冻结、不同 dtype 混合、逐张量量化或保存加载 Checkpoint 时极其痛苦；左图 <strong>FSDP2</strong> 采用自底向上调用 <code>fully_shard(block)</code>（<strong>先子块、最后根模型！</strong>），每个参数都是标准的 <code>DTensor</code>（全局看 <code>weight.shape</code> 完整，本地看 <code>weight.to_local().shape</code> 第 0 维除以 $k$），同组内的多个 <code>DTensor</code> 仍共享同一次打包集合通信！</li>
-        <li><strong>看右图与课件 p.80–84 的「4 层 × 1B = 4B 模型在 4 卡上」精确动态峰值账本（闭卷王牌题）：</strong>设常驻状态分片 $\frac{16\times 4}{4} = 16\text{ GB}$，固定通信工作区 <code>1 GB</code>，每层前向保存激活 <code>1 GB</code>，单层完整 BF16 权重 <code>2 GB</code>，单层完整 BF16 梯度 <code>2 GB</code>：
-          <ul>
-            <li><strong>前向逐层爬坡：</strong><code>FA = 16 + 1(W) + 2(P_A) + 1(A_A) = 20 GB</code> $\to$ 释放 $P_A$ 聚 $P_B$ 再攒 $A_B$ 得 <code>FB = 21 GB</code> $\to$ <code>FC = 22 GB</code> $\to$ <code>FD = 23 GB</code>（前向攒齐 4 层激活共 <code>4 GB</code>）。</li>
-            <li><strong>反向首层 <code>BD</code> 登顶：</strong>算最后一层 D 反向时，<code>16(常驻) + 4(四层激活) + 2(完整 P_D) + 2(完整未切分 G_D) + 1(工作区) =</code> <strong><code>25 GB</code>（无预取峰值）</strong>！</li>
-            <li><strong>开启右图的反向预取（Backward Prefetch）：</strong>为了在算 <code>Backward D</code> 时把 <code>Gather C</code> 藏在底下，场上必须同时驻留 <code>P_D (2 GB)</code> 和预取进来的 <code>P_C (2 GB)</code>，<strong>全场最高峰升至 <code>27 GB</code></strong>！</li>
-          </ul>
-        </li>
+        <li><strong><code>Qwen3-8B</code>（8.2B 参数）：</strong>仅模型状态就需要 $16 \times 8.2 = \mathbf{131.2\text{ GB}}$——单张 80 GB H100 直接爆掉！</li>
+        <li><strong><code>Qwen3-32B</code>（32.8B 参数）：</strong>模型状态高达 $16 \times 32.8 = \mathbf{524.8\text{ GB}}$——连单张 141 GB 的 H200 也完全装不下！</li>
+        <li><strong>MoE <code>Qwen3-235B-A22B</code>（激活仅 22B，总参数 235B）：</strong>所有专家权重、梯度和优化器状态全要驻留更新，模型状态高达 $16 \times 235 = \mathbf{3{,}760\text{ GB}}$！</li>
       </ul>
     </div>
 
-    <details class="deep-dive" open>
-      <summary><span class="dd-title">深度精学：FSDP2 五大工程实战细节（梯度累积暴涨、HSDP 混合分片、<code>meta</code> 零内存初始化与粒度权衡，p.86–94）</span><span class="dd-tag">完整精学</span></summary>
+    <h2>三、ZeRO 1/2/3 三步瘦身：把重复存的 <code>16M</code> 逐级切开</h2>
+
+    <p>盯着 DDP 里的 $k$ 张卡看，你会发现一件极度浪费的事：<strong>每张卡都在重复存同一套高达 <code>16M</code> 的状态，最后用同样的平均梯度算出完全一样的更新结果！</strong></p>
+
+    <p>微软提出的 <strong>ZeRO（Zero Redundancy Optimizer，零冗余优化器）</strong>思路一针见血：既然 $k$ 张卡反正都在同一个集群里，干嘛每张卡都存整套 <code>16M</code>？<strong>按卡数 $k$ 把冗余状态切开，每人只保管 $1/k$！</strong>下面记 BF16 参数体积 $P = 2M$、梯度体积 $G = 2M$，通信比例系数 $q = \frac{k-1}{k}$。先记住 DDP 的基线通信量：每步对 $G$ 做一次 Ring <code>All-Reduce</code>，每张卡共发送 $2qG = \mathbf{4qM}$ 字节。</p>
+
+    <ol class="steps">
+      <li>
+        <strong>ZeRO-1：先对占 75% 的最大头下手——切分优化器状态（<code>12M → 12M/k</code>）！</strong>
+        <ul>
+          <li><strong>怎么干活？</strong>祭出第 09 讲的黄金拆解式 <strong><code>All-Reduce = Reduce-Scatter + All-Gather</code></strong>！反向算完梯度后，不再做 <code>All-Reduce</code>，而是只做一半——<strong><code>Reduce-Scatter</code></strong>（发送 $qG = 2qM$）：让每张卡只拿到「归自己管的那 $1/k$ 参数」的完整平均梯度 → 每张卡只用自己保管的那 $1/k$ 优化器状态更新这一小片权重 → 最后跑一次 <strong><code>All-Gather</code></strong>（发送 $qP = 2qM$），把大家各自更新好的 BF16 新权重拼齐广播回所有人！</li>
+          <li><strong>算账：</strong>单卡常驻骤降至 $4M + \frac{12M}{k}$；每步通信量 $= qG + qP = \mathbf{4qM}$——<strong>通信量跟 DDP 比一字节都没增加，纯白嫖显存！</strong></li>
+        </ul>
+      </li>
+      <li>
+        <strong>ZeRO-2：再把梯度也切开（<code>2M → 2M/k</code>）！</strong>
+        <ul>
+          <li><strong>怎么干活？</strong>其实反向算到某一层时，非本卡负责的那部分梯度在算完 <code>Reduce-Scatter</code> 交给宿主卡之后，对本卡就已经彻底没用了！ZeRO-2 改成<strong>边算反向、边对就绪层流式发起 <code>Reduce-Scatter</code>，交完货当场释放非本卡的梯度显存</strong>。</li>
+          <li><strong>算账：</strong>单卡常驻再降至 $2M + \frac{14M}{k}$；通信量依然是 <strong><code>4qM</code>（一字节不增）</strong>！</li>
+        </ul>
+      </li>
+      <li>
+        <strong>ZeRO-3（PyTorch FSDP）：连模型参数 $P$ 本身也切开（全员 <code>16M / k</code>）！</strong>
+        <ul>
+          <li><strong>怎么干活？</strong>平时每张卡只存 $1/k$ 的参数、$1/k$ 的梯度和 $1/k$ 的优化器状态。需要算某一层的前向时，临时发起一次 <strong><code>All-Gather</code></strong>（发送 $qP$）把这一层的完整权重从全网拼出来，算完这一层<strong>立刻把不属于自己的权重扔掉</strong>！等到反向传播再路过这一层时，因为前面已经扔了，只好再 <strong><code>All-Gather</code></strong> 一次（再发 $qP$）拼出权重算梯度，算完立刻 <strong><code>Reduce-Scatter</code></strong>（发 $qG$）释放梯度和临时权重。</li>
+          <li><strong>算账：</strong>单卡常驻彻底缩到理论极限 <strong>$\frac{16M}{k}$</strong>！代价是多出前向那一趟参数 <code>All-Gather</code>，单步通信量变为 $q(G + 2P) = \mathbf{6qM}$——刚好是 DDP 的 <strong>$1.5\times$</strong>（多花 50% 通信换取能装下超大模型）。</li>
+        </ul>
+      </li>
+    </ol>
+
+    <figure>
+      <img src="figs/l10-zero-memory-comm.svg" alt="DDP与ZeRO-1/2/3在4张卡上的单卡常驻显存切分与通信量对比示意图">
+      <figcaption><b>原理图解（整合课件 10 p.26–65）：</b>按 $k=4$ 等比例画出单卡常驻状态如何从 DDP 的 <code>16M</code> 逐级瘦身到 ZeRO-3 的 <code>4M</code>；右侧清晰标出 ZeRO-1 和 ZeRO-2 通信量与 DDP 完全持平（<code>4qM</code>），仅 ZeRO-3 因前向多一次 <code>All-Gather</code> 上升至 <code>6qM (1.5×)</code>。</figcaption>
+    </figure>
+
+    <div class="example">
+      <span class="h">实战选型算账：8 张 H200 训 <code>Qwen3-32B</code>，ZeRO-2 够用吗？（课件 10 p.58）</span>
+      <p>已知 <code>Qwen3-32B</code> 总状态 $16M = 524.8\text{ GB}$（其中 $P = G = 2M = 65.6\text{ GB}$，优化器 $12M = 393.6\text{ GB}$）。假设每张 H200（141 GB）扣掉激活与框架缓冲后，留给模型状态的预算是 <strong><code>120 GB</code></strong>，放到 $k = 8$ 张卡上：</p>
+      <ul>
+        <li><strong>DDP：</strong><code>524.8 GB</code>（直接爆掉）；</li>
+        <li><strong>ZeRO-1：</strong>$4M + \frac{12M}{8} = 131.2 + 49.2 = \mathbf{180.4\text{ GB}}$（超限）；</li>
+        <li><strong>ZeRO-2：</strong>$2M + \frac{14M}{8} = 65.6 + \frac{459.2}{8} = 65.6 + 57.4 = \mathbf{123.0\text{ GB}}$——依然超过 <code>120 GB</code> 预算，装不下！</li>
+        <li><strong>ZeRO-3 / FSDP：</strong>$\frac{524.8}{8} = \mathbf{65.6\text{ GB}}$——轻松装下，还留出宽裕空间给激活与预取！</li>
+      </ul>
+    </div>
+
+    <h2>四、PyTorch FSDP2 与动态峰值显存账本：为什么峰值不是 <code>16M/k</code>？</h2>
+
+    <p>PyTorch 官方把 ZeRO-3 的思想做成了内置分布式框架 <strong>FSDP（Fully Sharded Data Parallel）</strong>，目前最新一代是 <strong>FSDP2</strong>。</p>
+
+    <h3>1. FSDP2 为什么比老一代 FSDP1 好用得多？</h3>
+
+    <p>老一代 <strong>FSDP1</strong> 的做法很粗暴：把一个模块里所有形状各异的参数矩阵强行拉直、拼接成一根巨大的一维 <strong><code>FlatParameter</code></strong>，再一刀刀均切给各张卡。一旦你想冻结其中某几层参数、混用不同 dtype、做逐张量量化或者保存加载 Checkpoint，这根「大香肠」就会让你痛不欲生。</p>
+
+    <p><strong>FSDP2</strong> 彻底告别了 <code>FlatParameter</code>，改用 PyTorch 原生的分布式张量 <strong><code>DTensor</code></strong>：对每个参数<strong>各自独立在第 0 维做切分（<code>Shard(0)</code>）</strong>！你在代码里看全局形状 <code>weight.shape</code> 依然是完整的原始矩阵，调 <code>weight.to_local().shape</code> 则能清楚看到本卡物理存着第 0 维除以 $k$ 的分片——而且属于同一个 FSDP 分组的多个 <code>DTensor</code>，在底层依然会自动打包成一次集合通信，完全不损失通信效率！</p>
+
+    <p>使用 FSDP2 时有一个必记的顺序口诀：<strong>自底向上调用 <code>fully_shard</code></strong>——先给模型里的每一个 Transformer 子块（<code>for block in model.layers: fully_shard(block)</code>）套壳切分，最后再给根模型 <code>fully_shard(model)</code> 套壳。这样前反向才能一层一层按需 <code>All-Gather</code>，而不是把整个模型一次性全拼出来撑爆显存！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l10_fsdp2_dtensor.png" alt="FSDP2 使用 DTensor 在第 0 维独立切分每个参数张量原版示意图">
+      <figcaption><b>原版课件图（10 讲 p.71 · FSDP2 逐参数 <code>DTensor</code> 切分）：</b>两个参数 <code>A [4, 2]</code> 和 <code>B [2, 2]</code> 各自保持独立张量语义并沿第 0 维切分到 2 张卡上，Rank 0 和 Rank 1 本地分别持有 <code>[2, 2]</code> 与 <code>[1, 2]</code>，互不粘连。</figcaption>
+    </figure>
+
+    <h3>2. 必考王牌算账：FSDP2 动态峰值显存时间线</h3>
+
+    <p>学会了 ZeRO-3 的 $\frac{16M}{k}$ 之后，初学者最容易掉进一个大坑：以为训练全程的峰值显存就是 $\frac{16M}{k}$。<strong>大错特错！</strong>$\frac{16M}{k}$ 只是静止不跑时的「常驻底薪」；一旦开跑，前向每一层都要把中间激活存下来留给反向，而且算到哪一层就得临时 <code>All-Gather</code> 出那一层的完整权重和完整梯度！</p>
+
+    <div class="example">
+      <span class="h">手算全过程：4 层 × 1B = 4B 模型跑在 4 张卡，显存一步步怎么爬到顶？（课件 10 p.80–84）</span>
+      <p>设定非常清爽的整数参数：</p>
+      <ul>
+        <li>模型共 4 层（记为 <code>A, B, C, D</code>），每层 <code>1B</code> 参数，总参数 $M = 4\text{B}$，跑在 $k = 4$ 张卡上；</li>
+        <li><strong>常驻分片底薪：</strong>$\frac{16 \times 4}{4} = \mathbf{16\text{ GB}}$；</li>
+        <li><strong>固定通信工作区（Workspace）：</strong><strong><code>1 GB</code></strong>；</li>
+        <li><strong>每层前向保存激活：</strong><strong><code>1 GB / 层</code></strong>（4 层全存齐共 <code>4 GB</code>）；</li>
+        <li><strong>单层完整 BF16 权重 $P_{\text{layer}}$：</strong>$1\text{B} \times 2\text{ B} = \mathbf{2\text{ GB}}$；<strong>单层完整 BF16 梯度 $G_{\text{layer}}$：</strong><strong><code>2 GB</code></strong>。</li>
+      </ul>
+      <p>现在按时间顺序一步步记账：</p>
       <ol>
-        <li><strong>跨 CUDA 流安全缓冲复用（p.86）：</strong>通信流与计算流异步并发，一块临时权重缓冲必须通过 CUDA Event 确认计算流上的消费者内核已真正跑完，才允许下一轮通信流覆写。</li>
-        <li><strong>跳过梯度同步会暂留完整大梯度（p.88）：</strong>微批次累积时调 <code>model.set_requires_gradient_sync(False)</code> 跳过 <code>Reduce-Scatter</code>，此时本卡无法把梯度切回 $1/k$ 分片保存，必须在显存里留住<strong>完整的未切分梯度</strong>（如 1B 参数 FP32 梯度从 <code>0.5 GB</code> 分片暴涨 8 倍至 <code>4 GB</code>！）。</li>
-        <li><strong>混合分片 HSDP（Hybrid Sharding，p.89）：</strong>传入二维 <code>DeviceMesh (replicate, shard)</code>——机内 4/8 卡走飞快的 NVSwitch 做 ZeRO-3 分片，跨机之间只做低频 DDP <code>All-Reduce</code>，兼顾单机装大模型与跨机少通信！</li>
-        <li><strong><code>meta</code> 设备零 OOM 初始化 + <code>DCP</code>（p.90–91）：</strong>百亿模型如果在每张卡 CPU/GPU 上先 <code>Model()</code> 实例化完整权重再切分，还没切就已经 OOM 了！标准流程：<code>with torch.device("meta"): model = Model()</code>（0 字节只建形状）$\to$ 逐层 <code>fully_shard</code> $\to$ <code>model.to_empty(device="cuda")</code>（每卡只分配 $1/k$ 显存）$\to$ 用 <code>torch.distributed.checkpoint (DCP)</code> 并行读入各自权重分片。</li>
-        <li><strong>分片组大小（Group Granularity）的 $\alpha\text{–}\beta$ 权衡（p.92）：</strong>组切得越小（每半层一组），瞬时展开的完整权重峰值显存越小，但集合通信次数变多、累计启动延迟 $\alpha$ 变大；组切得太大，启动次数少，但瞬时完整权重显存暴涨。</li>
+        <li><strong>前向第 1 层 <code>FA</code>：</strong>拼出 $P_A$（<code>2 GB</code>）、算出并保存激活 $A_A$（<code>1 GB</code>）→ $16 + 1(\text{WS}) + 2(P_A) + 1(A_A) = \mathbf{20\text{ GB}}$。算完立刻扔掉 $P_A$！</li>
+        <li><strong>前向 <code>FB → FC → FD</code>：</strong>每前进一层，临时完整权重始终只有当前这一层的 <code>2 GB</code>（用完即扔），但保存下来的激活越攒越多（<code>1 → 2 → 3 → 4 GB</code>）：<br>
+          <code>FB = 21 GB</code> → <code>FC = 22 GB</code> → <strong><code>FD = 23 GB</code></strong>（此时 4 层激活 <code>4 GB</code> 全攒齐了！）。</li>
+        <li><strong>反向首层 <code>BD</code>（无预取的全场最高峰！）：</strong>开始算最后一层 D 的反向——4 层激活 <code>4 GB</code> <strong>一份都还没释放</strong>，同时场上既有完整权重 $P_D$（<code>2 GB</code>），又新算出了尚未 <code>Reduce-Scatter</code> 切走的<strong>完整梯度 $G_D$（<code>2 GB</code>）</strong>！全部加起来：
+          $$\text{Peak}_{\text{no-prefetch}} = 16(\text{常驻}) + 4(\text{4层激活}) + 2(P_D) + 2(G_D) + 1(\text{WS}) = \mathbf{25\text{ GB}}$$
+          （等 <code>BD</code> 算完，释放 $A_D$、$P_D$ 并 <code>RS</code> 释放 $G_D$ 非本卡部分，后面的 <code>BC → BB → BA</code> 就会一路下坡！）</li>
+        <li><strong>如果再开启「反向预取（Backward Prefetch）」呢？</strong>为了不让 GPU 算完 <code>BD</code> 后干等 <code>All-Gather(P_C)</code>，FSDP2 会在算 <code>BD</code> 的同时，提前在后台通信流里把上一层的完整权重 $P_C$（<code>2 GB</code>）拉进显存！于是场上同时并存 <strong>两层完整权重（$P_D$ 和 $P_C$）</strong>，<strong>全场峰值再涨 2 GB，登顶 <code>27 GB</code>！</strong></li>
       </ol>
-      <pre data-title="PyTorch FSDP2 meta 零显存建图、自底向上 fully_shard 与混合精度配置（课件 10 p.73, 87–91）"><code class="language-python">import torch
+    </div>
+
+    <figure>
+      <img src="figs/l10-fsdp2-peak-timeline.svg" alt="FSDP2 4层模型从常驻16GB逐层爬坡到反向首层BD 25GB及开预取27GB的堆叠柱状图">
+      <figcaption><b>原理图解（对应课件 10 p.80–84）：</b>每一根柱子精确拆解了常驻分片、工作区、累积激活、当前层权重/梯度与反向预取权重。一眼记住：峰值永远出现在<strong>反向最开始那一层</strong>，而且开反向预取会用「多占 1 层完整权重显存」换取隐藏通信延迟。</figcaption>
+    </figure>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l10_fsdp2_prefetch_peak.png" alt="FSDP2 反向预取在计算 Backward B 时后台提前 All-Gather A 权重实现重叠原版时序图">
+      <figcaption><b>原版课件图（10 讲 p.83 · 反向预取的显存-时间权衡）：</b>以相邻两层 <code>B</code> 和 <code>A</code> 为例，计算流跑 <code>Backward B</code> 时，通信流后台提前执行 <code>All-Gather A</code>，无缝衔接 <code>Backward A</code>；代价是这一刻显存里同时驻留了 <code>A</code> 和 <code>B</code> 两层的完整权重。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>工程实战必备：FSDP2 五大落地细节（缓冲复用、梯度累积陷阱、HSDP、<code>meta</code> 零 OOM 初始化与完整代码，p.86–94）</summary>
+      <p>真正用 FSDP2 训百亿模型时，还有五件绕不开的工程细节：</p>
+      <ol>
+        <li><strong>跨 CUDA 流安全缓冲复用（p.86）：</strong>通信流与计算流异步并发，一块临时权重缓冲必须通过 <strong>CUDA Event</strong> 确认计算流上的消费者内核真正跑完了，才允许通信流下一轮覆写它（否则会撞出脏权重）。</li>
+        <li><strong>跳过梯度同步会暂留完整大梯度（p.88）：</strong>在 FSDP2 里做梯度累积时，如果调用 <code>model.set_requires_gradient_sync(False)</code> 跳过 <code>Reduce-Scatter</code>，因为不切分归约，本卡必须在显存里留住<strong>完整的未切分梯度</strong>！例如 1B 参数的 FP32 梯度在 8 卡上原本只存 <code>0.5 GB</code> 分片，关掉同步瞬间暴涨 8 倍到 <strong><code>4 GB</code></strong>！</li>
+        <li><strong>混合分片 HSDP（Hybrid Sharding，p.89）：</strong>传入二维 <code>DeviceMesh (replicate, shard)</code>——在每台机器内部的 4/8 张卡之间走飞快的 NVSwitch 做 ZeRO-3 分片（解决装不下），而在不同机器之间只做低频的 DDP <code>All-Reduce</code>（避开跨机慢网卡反复 <code>All-Gather</code> 权重）！</li>
+        <li><strong><code>meta</code> 设备零 OOM 初始化 + <code>DCP</code>（p.90–91）：</strong>百亿模型如果先在每张卡的 CPU/GPU 上 <code>Model()</code> 实例化完整权重再切分，还没切就已经 OOM 了！标准四步法：<code>with torch.device("meta"): model = Model()</code>（0 字节只建壳子）→ 自底向上 <code>fully_shard</code> → <code>model.to_empty(device="cuda")</code>（每卡仅分配 $1/k$ 物理显存）→ 用 <code>torch.distributed.checkpoint (DCP)</code> 并行读入各自权重分片。</li>
+        <li><strong>分片粒度（Group Granularity）的 $\alpha\text{–}\beta$ 权衡（p.92）：</strong>每组切得越小（比如半层一组），单次展开的完整权重峰值显存越小，但集合通信次数变多、累计启动延迟 $\alpha$ 变大；每组太大，通信启动次数少，但瞬时完整权重显存暴涨。</li>
+      </ol>
+      <pre data-title="PyTorch FSDP2 meta 零显存建图、自底向上 fully_shard 与 DCP 加载（课件 10 p.73, 87–91）"><code class="language-python">import torch
 from torch.distributed.fsdp import fully_shard, MixedPrecisionPolicy
 import torch.distributed.checkpoint as dcp
 
@@ -141,67 +292,126 @@ model.to_empty(device="cuda")
 dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/step_10000")</code></pre>
     </details>
 
-    <h2>三、原版架构图精讲：流水线并行（PP）从 1F1B 到 Zero-Bubble</h2>
+    <h2>五、流水线并行 PP：按层切模型，从 GPipe 一路卷到 Zero-Bubble</h2>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l10_1f1b_steady.png" alt="1F1B 流水线稳态交替执行将保存激活上限锁定在 p 份原版时序图">
-        <figcaption><b>原版课件图（10 讲 p.104 · 1F1B 稳态调度）：</b>$p=4, m=8$ 时，Stage 0 预热 4 个前向后立即进入 <code>1B + 1F</code> 交替，每跑完一个 <code>B</code> 释放一份激活，峰值永远锁在 $p=4$ 份（而 GPipe 高达 $m=8$ 份）！</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l10_zero_bubble.png" alt="Zero-Bubble 流水线将反向拆为关键输入梯度 B 与填气泡权重梯度 W 原版时序图">
-        <figcaption><b>原版课件图（10 讲 p.109 · Zero-Bubble 零气泡调度）：</b>把反向拆成蓝绿色 <code>B</code>（输入梯度，优先发给上游）与橙色 <code>W</code>（本地权重梯度，延迟填入气泡空隙），把气泡几乎彻底抹平！</figcaption>
-      </figure>
-    </div>
+    <p>前面的 DDP 和 ZeRO/FSDP 都是在「数据维度」和「状态切分」上做文章，每层计算依然需要全员参与。如果集群跨了好多台机器，机间网速较慢，还可以换一种非常直觉的切法——<strong>流水线并行（Pipeline Parallelism，简称 PP）</strong>：把一个 64 层的大模型按层横着切给 $p = 4$ 张卡（Stage 0 管 1–16 层，Stage 1 管 17–32 层……），相邻两张卡之间只用点对点（P2P）传递极小的层间激活值和梯度！</p>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 气泡公式、1F1B 省激活原理与 Zero-Bubble 的拆分秘诀（课件 p.96–114）</span>
+    <h3>1. 朴素切层为什么会有「气泡」？两个公式千万别混分母！</h3>
+
+    <p>如果把一个大 Batch 整包塞进 Stage 0：Stage 0 算的时候，Stage 1, 2, 3 全在干等；传到 Stage 1 时，另外三张卡又在干等——任一时刻全集群有 $75\%$ 的显卡都在空转！</p>
+
+    <p>就像第 09 讲的流水线广播一样，解法是把一个大 Batch 切成 <strong>$m$ 个微批次（Micro-batches）</strong>连续送进流水线，等 $m$ 个微批次全算完前反向后，再统一做一次梯度更新。但无论怎么切，开头「填满流水线」和结尾「排空流水线」时，各卡总免不了有一段空闲等待时间，业内形象地叫它<strong>流水线气泡（Pipeline Bubble）</strong>。</p>
+
+    <div class="prop">
+      <span class="h">公式 · 流水线步耗时与两个气泡指标（课件 10 p.99，切勿混用分母！）</span>
+      <p>设 $p$ 个计算均衡的流水级、$m$ 个微批次，每级单个微批次前向耗时 $t_f$、反向耗时 $t_b$：</p>
       <ul>
-        <li><strong>步耗时与两个气泡指标（切勿混用分母！p.99）：</strong>$p$ 个均衡级、$m$ 个微批次，单步总耗时 $T_{\text{step}} = (m + p - 1)(t_f + t_b)$。<strong>气泡开销比（Bubble Overhead，除以纯计算）</strong> $= \frac{p-1}{m}$；<strong>气泡空闲占比（Idle Fraction，除以总步时）</strong> $= \frac{p-1}{m+p-1}$。</li>
-        <li><strong>看左图 1F1B 为什么救了显存：</strong>GPipe 等全部 $m$ 个前向跑完才跑反向，所有级都得憋着 $m$ 份激活（$m=32$ 就爆了）。左图 <strong>1F1B</strong> 让第 $s$ 级（$s=0\dots p-1$）在预热期只跑 $p - s$ 个前向（<code>Stage 0: 4, Stage 1: 3, Stage 2: 2, Stage 3: 1</code>），一旦 <code>B1</code> 传到就立刻做 1 个反向释放旧激活、再接 1 个新前向——<strong>步耗时与 GPipe 完全相同，峰值保存激活封顶在 $\le p$ 份（与 $m$ 无关！）</strong>。再叠加 <strong>Interleaved 1F1B</strong>（每卡放 $v$ 段不相邻层块），单块时间缩为 $1/v$，气泡比再降至 $\frac{p-1}{mv}$（代价是跨卡 P2P 流量翻 $v$ 倍）。</li>
-        <li><strong>看右图 Zero-Bubble（<code>ZB1P / ZB2P / ZBV</code>）的精妙刀法（p.108–111）：</strong>线性层反向其实干两件独立的事：① 算对输入的梯度 <code>B</code>（$dX = dY\,W^\top$，<strong>上游 Stage 正干等着它才能开算，在关键路径上！</strong>）；② 算对本层权重的梯度 <code>W</code>（$dW = X^\top dY$，<strong>纯本地归约，没有任何其他卡在等它！</strong>）。右图优先只跑 <code>B</code> 把上游迅速解锁，把拆出来的橙色 <code>W</code> 像俄罗斯方块一样精准塞进原本空转的流水气泡槽位里！代价是前向激活 $X$ 必须一直留到被推迟的 <code>W</code> 算完才能释放（显存占用高于普通 1F1B，且依赖 $t_F, t_B, t_W$ 耗时均衡）。</li>
+        <li><strong>单步总耗时：</strong>$T_{\text{step}} = (m + p - 1)(t_f + t_b)$（其中每张卡真正干活的时间是 $m(t_f + t_b)$，空闲气泡时间是 $(p - 1)(t_f + t_b)$）。</li>
+        <li><strong>气泡开销比（Bubble Overhead = 气泡 ÷ 纯计算）：</strong>
+          $$\text{Bubble Overhead} = \frac{p - 1}{m}$$
+        </li>
+        <li><strong>气泡空闲占比（Idle Fraction = 气泡 ÷ 总步耗时）：</strong>
+          $$\text{Idle Fraction} = \frac{p - 1}{m + p - 1}$$
+        </li>
       </ul>
+      <p>一眼看出规律：微批次数 $m$ 切得远大于流水级数 $p$（$m \gg p$）时，气泡比例就会被压得很小！</p>
     </div>
 
-    <h2>四、常见坑</h2>
+    <h3>2. 四代流水线调度演进：先救显存，再砍气泡</h3>
 
-    <ul>
-      <li><strong>把「气泡开销比 $\frac{p-1}{m}$」和「空闲时间占比 $\frac{p-1}{m+p-1}$」代错公式。</strong>看清题干问的是 <code>Bubble / Compute</code> 还是 <code>Bubble / Total Step Time</code>！</li>
-      <li><strong>算 FSDP 显存时漏掉前向逐层累积的激活值或通信工作区。</strong>切分参数只缩减了 $16M$ 模型状态，<strong>每层的前向保存激活在纯 FSDP 下并没有被切分</strong>（除非配合重计算或第 11 讲的 TP+SP / CP！）。</li>
-    </ul>
-
-    <h2>五、一页结论</h2>
-
-    <div class="recall">
-      <h4>第 10 讲必记清单</h4>
-      <ul>
-        <li><strong><code>16M</code> 与 ZeRO：</strong>$2M+2M+4M+4M+4M = 16M$；ZeRO-1 ($4M+12M/k$)、ZeRO-2 ($2M+14M/k$) 通信均为 $4qM$；ZeRO-3/FSDP ($16M/k$) 通信为 $6qM = 1.5\times$。</li>
-        <li><strong>FSDP2 峰值：</strong>反向第一层 $=\text{常驻分片} + \text{全网激活} + P_{\text{layer}} + G_{\text{layer}} + \text{Workspace}$（反向预取再 $+P_{\text{prev}}$）。</li>
-        <li><strong>PP 流水线：</strong>$T_{\text{step}}=(m+p-1)(t_f+t_b)$，气泡比 $\frac{p-1}{m}$（Interleaved $\frac{p-1}{mv}$）；峰值激活 GPipe 为 $m$、1F1B 为 $p$；Zero-Bubble 拆 <code>B</code> 与延迟 <code>W</code>。</li>
-      </ul>
-    </div>
-
-    <h2>六、自测</h2>
+    <p>既然 $m$ 越大、气泡越小，那把 $m$ 设成 32 或 64 不就万事大吉了？——别急，真正跑起来会立刻暴露出显存灾难，由此引出了流水线并行的四步演化：</p>
 
     <ol class="steps">
       <li>
-        <p>$k = 16$ 张 GPU 训 $M = 16\text{B}$ 稠密模型（BF16 混合精度 Adam），求 DDP、ZeRO-1、ZeRO-2、ZeRO-3 单卡常驻状态（GB）与单步单卡通信发送量（GB）。</p>
+        <strong>第一代 · GPipe（先跑完所有 $m$ 个前向，再跑 $m$ 个反向）：</strong>
+        最直白的排班：Stage 0 先一口气把微批次 <code>F1, F2, ..., Fm</code> 全算完，再等最后一级反向传回来算 <code>Bm, ..., B1</code>。问题是<strong>在反向回来之前，所有微批次的中间激活都必须死死留在显存里</strong>！峰值保存激活份数 $= \mathbf{m}$ 份——为了压气泡把 $m$ 调大到 32 或 64，显存立刻炸掉！
+      </li>
+      <li>
+        <strong>第二代 · 1F1B（One Forward, One Backward）：步耗时不变，峰值激活锁死在 $p$ 份！</strong>
+        既然早算完的微批次 1 早就到达最后一级了，何必非要等全部 $m$ 个前向跑完才开始反向？1F1B 改成<strong>「预热 + 稳态 1B1F 交替 + 排空」</strong>三段式：
+        <ul>
+          <li><strong>预热期（Warmup）：</strong>第 $s$ 级（$s = 0 \dots p-1$）只预热跑 <strong>$p - s$ 个前向</strong>就立刻刹车（例如 $p = 4$ 时，Stage 0 跑 4 个，Stage 1 跑 3 个，Stage 2 跑 2 个，Stage 3 只跑 1 个！）。</li>
+          <li><strong>稳态期（Steady）：</strong>一旦微批次 1 的反向 <code>B1</code> 传回来，立刻执行 1 个反向（<strong>当场释放 1 份旧激活！</strong>），再紧接着算 1 个新前向（新占 1 份激活），一进一出保持守恒！</li>
+        </ul>
+        <strong>神效：</strong>总步耗时 $T_{\text{step}}$ 和气泡比例与 GPipe <strong>完全一模一样</strong>，但每张卡峰值保存的激活份数被死死锁在 <strong>$\le p$ 份</strong>（具体到第 $s$ 级最多存 $p - s$ 份），<strong>彻底与 $m$ 脱钩</strong>！你可以放心地把 $m$ 开大来压低气泡，再也不怕激活 OOM！
+      </li>
+      <li>
+        <strong>第三代 · Interleaved 1F1B（交错流水线）：把气泡再砍 $v$ 倍！</strong>
+        以前 $p = 4$ 张卡，每张卡连续拿着一大坨 16 层。现在把模型切成更细的 $v$ 段（例如 $v = 2$，每张卡拿着不相邻的两小段：GPU 0 拿第 1–8 层和第 33–40 层）。因为单次穿越一个虚拟流水级的时间缩成原来的 $1/v$，气泡开销比直接再砍 $v$ 倍：
+        $$\text{Bubble Overhead}_{\text{interleaved}} = \frac{p - 1}{m \cdot v}$$
+        代价也很明确：数据在卡与卡之间来回串门的次数增加了，<strong>跨卡 P2P 通信流量翻了 $v$ 倍</strong>。
+      </li>
+      <li>
+        <strong>第四代 · Zero-Bubble（<code>ZB1P / ZB2P / ZBV</code>）：把反向劈成两刀，拿 <code>W</code> 当砖头填气泡！</strong>
+        普通 1F1B 的瓶颈在于反向块 <code>B</code> 太大、必须整体算完。Zero-Bubble 敏锐地把每个线性层（$Y = X W$）的反向传播拆成了两件<strong>彼此完全独立</strong>的矩阵乘法：
+        <ul>
+          <li><strong><code>B</code>（输入梯度，$dX = dY\,W^\top$）：</strong><strong>卡在关键路径上！</strong>上游显卡正死等这个 $dX$ 才能继续算它的反向，必须火速算完立刻发走！</li>
+          <li><strong><code>W</code>（权重梯度，$dW = X^\top dY$）：</strong><strong>纯本地计算！</strong>没有任何其他显卡在等它，只要在最后 <code>optimizer.step()</code> 之前抽空算完就行！</li>
+        </ul>
+        于是调度器优先紧锣密鼓地只跑 <code>F</code> 和关键路径的 <code>B</code>，把拆出来的 <strong><code>W</code> 像俄罗斯方块一样精准塞进原本空转的气泡缝隙里</strong>，几乎把流水线气泡彻底抹平！代价是前向激活 $X$ 必须一直留到被推迟的 <code>W</code> 算完才能释放（显存占用略高于普通 1F1B，且需要 $t_F, t_B, t_W$ 耗时尽量均衡）。
+      </li>
+    </ol>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l10_1f1b_steady.png" alt="1F1B 流水线在 p=4, m=8 下的预热与稳态交替调度原版时序图">
+      <figcaption><b>原版课件图（10 讲 p.104 · 1F1B 稳态调度，$p=4, m=8$）：</b>Stage 0..3 预热分别只跑 <code>4, 3, 2, 1</code> 个蓝色前向，一旦橙色 <code>B1</code> 抵达就立刻进入 <code>1B + 1F</code> 交替；底部数字显示在 $t=14$ 时各卡驻留激活仅为 <code>3, 3, 1, 1</code> 份，全程绝不超过 $p = 4$ 份（而 GPipe 高达 $m = 8$ 份）。</figcaption>
+    </figure>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l10_zero_bubble.png" alt="1F1B 与 Zero-Bubble ZB1P/ZB2P 将反向拆分为青色 B 和绿色 W 填充气泡原版对比图">
+      <figcaption><b>原版课件图（10 讲 p.109 · 1F1B vs ZB1P vs ZB2P）：</b>顶栏传统 1F1B 存在大量白色空闲气泡；中下两栏 Zero-Bubble 把橙色反向拆成青色关键输入梯度 <code>B</code> 与绿色本地权重梯度 <code>W</code>，把绿色 <code>W</code> 严丝合缝填入气泡空隙，让全部 4 张卡几乎全程满载！</figcaption>
+    </figure>
+
+    <h2>六、初学者最容易踩的三个坑</h2>
+
+    <ul>
+      <li><strong>把「气泡开销比 $\frac{p-1}{m}$」和「气泡空闲占比 $\frac{p-1}{m+p-1}$」代错分母。</strong>动笔算题前先看清题干问的是 <code>Bubble / Compute</code>（相对于有效计算多花了多少额外时间）还是 <code>Bubble / Total Step Time</code>（整步时间里有多大比例在空转）。</li>
+      <li><strong>算 FSDP 显存时，把「常驻分片 $\frac{16M}{k}$」当成峰值显存，漏掉全网激活与工作区！</strong>切记：纯 ZeRO-3 / FSDP 只切分了 <code>16M</code> 模型状态，<strong>前向每层保存下来的激活值并没有被切分</strong>（除非再配合激活重计算，或者下一讲的张量并行 + 序列/上下文并行！）。</li>
+      <li><strong>以为 FSDP2 里关闭梯度同步像 DDP 的 <code>no_sync()</code> 一样不花显存。</strong>DDP 本来就存着完整梯度，所以 <code>no_sync()</code> 零额外显存；但 FSDP2 平时只存 $1/k$ 梯度分片，调用 <code>set_requires_gradient_sync(False)</code> 跳过 <code>Reduce-Scatter</code> 会让本卡被迫留住<strong>完整的未切分梯度</strong>，显存瞬间暴涨！</li>
+    </ul>
+
+    <h2>七、本讲小结</h2>
+
+    <div class="recall">
+      <h4>第 10 讲复习清单</h4>
+      <ul>
+        <li><strong>DDP 三要点：</strong>按反向倒序做<strong>梯度分桶异步 <code>All-Reduce</code></strong> 重叠通信；各卡样本数不等时必按样本数加权；微批次梯度累积前 $m-1$ 步套 <code>ddp.no_sync()</code> 且 <code>loss / m</code>。</li>
+        <li><strong><code>16M</code> 与 ZeRO 三阶段：</strong>BF16 参数 $2M +$ BF16 梯度 $2M +$ FP32 主权重 $4M +$ Adam $m(4M) + v(4M) = \mathbf{16M}$ 字节（MoE 按总参数计）。记 $q = \frac{k-1}{k}$：ZeRO-1 常驻 $4M + \frac{12M}{k}$、ZeRO-2 常驻 $2M + \frac{14M}{k}$，通信均为 <strong>$4qM$（同 DDP）</strong>；ZeRO-3 / FSDP 常驻 $\frac{16M}{k}$，通信 <strong>$6qM = 1.5\times$</strong>。</li>
+        <li><strong>FSDP2 动态峰值：</strong>自底向上 <code>fully_shard</code> + 逐参数 <code>DTensor Shard(0)</code>；峰值在<strong>反向首层</strong> $= \text{常驻分片} + \text{全网激活} + P_{\text{layer}} + G_{\text{layer}} + \text{Workspace}$（开反向预取再 $+P_{\text{prev}}$）。</li>
+        <li><strong>PP 流水线：</strong>$T_{\text{step}} = (m + p - 1)(t_f + t_b)$，气泡开销比 $\frac{p-1}{m}$（Interleaved $\frac{p-1}{mv}$，P2P $\times v$），空闲占比 $\frac{p-1}{m+p-1}$；峰值激活 GPipe 为 $m$ 份，1F1B 锁在 $p$ 份（第 $s$ 级 $p-s$ 份）；Zero-Bubble 拆关键输入梯度 <code>B</code> 与延迟填气泡的本地权重梯度 <code>W</code>。</li>
+      </ul>
+    </div>
+
+    <h2>八、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>$k = 16$ 张 GPU 训练 $M = 16\text{B}$ 稠密模型（BF16 混合精度 Adam）。分别求 DDP、ZeRO-1、ZeRO-2、ZeRO-3 的单卡常驻模型状态（GB）与每步单卡通信发送量（GB）。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>$q = 15/16,\; P=G=32\text{ GB}$：DDP 常驻 <code>256 GB</code>（通信 <code>60 GB</code>）；ZeRO-1 常驻 $64+12=\mathbf{76\text{ GB}}$（通信 <code>60 GB</code>）；ZeRO-2 常驻 $32+14=\mathbf{46\text{ GB}}$（通信 <code>60 GB</code>）；ZeRO-3 常驻 $\mathbf{16\text{ GB}}$（通信 $\frac{15}{16}\times 96 = \mathbf{90\text{ GB}}$）。</p>
+          <p>先算公共量：$q = \frac{15}{16}$，BF16 参数 $P = 2M = 32\text{ GB}$，BF16 梯度 $G = 2M = 32\text{ GB}$，总模型状态 $16M = 256\text{ GB}$；基准通信 $4qM = 2qP = \frac{15}{16} \times 64 = \mathbf{60\text{ GB}}$：<br>
+          • <strong>DDP：</strong>常驻 <strong><code>256 GB</code></strong>，通信 <strong><code>60 GB</code></strong>；<br>
+          • <strong>ZeRO-1：</strong>常驻 $4M + \frac{12M}{16} = 64 + 12 = \mathbf{76\text{ GB}}$，通信 <strong><code>60 GB</code></strong>；<br>
+          • <strong>ZeRO-2：</strong>常驻 $2M + \frac{14M}{16} = 32 + 14 = \mathbf{46\text{ GB}}$，通信 <strong><code>60 GB</code></strong>；<br>
+          • <strong>ZeRO-3：</strong>常驻 $\frac{256}{16} = \mathbf{16\text{ GB}}$，通信 $6qM = \frac{15}{16} \times 96 = \mathbf{90\text{ GB}}$（DDP 的 $1.5\times$）。</p>
         </details>
       </li>
       <li>
         <p>一个 6 层同构模型（每层 <code>2B</code> 参数，总参数 $M = 12\text{B}$）在 $k = 8$ 张卡上使用 FSDP2（BF16 混合精度 Adam）。设每层前向保存激活 <code>1.5 GB</code>，固定通信工作区 <code>1 GB</code>。求：① 无反向预取时的全场峰值显存；② 开启 1 层反向预取时的全场峰值显存。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>常驻状态分片 $= \frac{16 \times 12}{8} = 24\text{ GB}$；6 层总保存激活 $= 6 \times 1.5 = 9\text{ GB}$；单层完整 BF16 权重 $P_{\text{layer}} = 2 \times 2 = 4\text{ GB}$，单层完整 BF16 梯度 $G_{\text{layer}} = 4\text{ GB}$。<br>
-          ① 无预取峰值（第 6 层反向开头）$= 24 + 9 + 4(P_6) + 4(G_6) + 1(\text{WS}) = \mathbf{42.0\text{ GB}}$。<br>
-          ② 开启反向预取（同时预取第 5 层完整权重 $+4\text{ GB}$）$= 42.0 + 4.0 = \mathbf{46.0\text{ GB}}$。</p>
+          <p>逐项记账：<br>
+          • 常驻状态分片 $= \frac{16 \times 12}{8} = 24\text{ GB}$；<br>
+          • 6 层总保存激活 $= 6 \times 1.5 = 9\text{ GB}$；<br>
+          • 单层完整 BF16 权重 $P_{\text{layer}} = 2\text{B} \times 2\text{ B} = 4\text{ GB}$，单层完整 BF16 梯度 $G_{\text{layer}} = 4\text{ GB}$。<br>
+          ① <strong>无预取峰值（第 6 层反向开头）：</strong>$24 + 9 + 4(P_6) + 4(G_6) + 1(\text{WS}) = \mathbf{42.0\text{ GB}}$。<br>
+          ② <strong>开启 1 层反向预取（同时预取第 5 层完整权重 $+4\text{ GB}$）：</strong>$42.0 + 4.0 = \mathbf{46.0\text{ GB}}$。</p>
         </details>
       </li>
       <li>
-        <p>$p = 8$ 级流水线切 $m = 24$ 个微批次，每级 $t_f = 10\text{ ms}, t_b = 20\text{ ms}$。求步耗时 $T_{\text{step}}$、气泡空闲占比（Idle Fraction），以及 1F1B 下 Stage 0 与 Stage 5 的峰值保存激活份数。</p>
+        <p>$p = 8$ 级流水线切 $m = 24$ 个微批次，每级前向 $t_f = 10\text{ ms}$、反向 $t_b = 20\text{ ms}$。求单步总耗时 $T_{\text{step}}$、气泡空闲占比（Idle Fraction），以及 1F1B 调度下 Stage 0 与 Stage 5 的峰值保存激活份数。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>$T_{\text{step}} = (24 + 8 - 1)\times 30 = \mathbf{930\text{ ms}}$；Idle Fraction $= \frac{7}{24 + 7} = \frac{7}{31} \approx \mathbf{22.58\%}$；1F1B 下 Stage 0 峰值存 <strong>8 份</strong>，Stage 5 峰值存 $8 - 5 = \mathbf{3}$ 份。</p>
+          <p>• <strong>单步总耗时：</strong>$T_{\text{step}} = (m + p - 1)(t_f + t_b) = (24 + 8 - 1) \times (10 + 20) = 31 \times 30 = \mathbf{930\text{ ms}}$。<br>
+          • <strong>气泡空闲占比（Idle Fraction）：</strong>$\frac{p - 1}{m + p - 1} = \frac{7}{24 + 7} = \frac{7}{31} \approx \mathbf{22.58\%}$（注意：若是气泡开销比 Bubble Overhead 则为 $7/24 \approx 29.17\%$）。<br>
+          • <strong>1F1B 峰值激活份数：</strong>第 $s$ 级为 $p - s$ 份，故 Stage 0 峰值存 $8 - 0 = \mathbf{8}$ 份，Stage 5 峰值存 $8 - 5 = \mathbf{3}$ 份。</p>
         </details>
       </li>
     </ol>

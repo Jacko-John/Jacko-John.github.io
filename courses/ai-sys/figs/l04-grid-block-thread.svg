@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="760" height="400" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">CUDA 线程编队（Grid → Block → Thread）与四级存储地图</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">例子：给长度为 N = 10 的数组做向量加法，设每块 blockDim = 4 → 向上取整启 gridDim = ⌈10/4⌉ = 3 个 Block</text>
+
+  <!-- UPPER PANEL: Grid -> Block -> Thread mapping -->
+  <rect x="20" y="60" width="720" height="190" rx="12" fill="#f7f4ec" stroke="#dcd1bf" stroke-width="1.3"/>
+  <text x="36" y="82" font-size="12.5" font-weight="700" fill="#2f5064">整场任务的线程网格 Grid（gridDim.x = 3，共派发 12 个线程，全局编号 i = blockIdx.x × 4 + threadIdx.x）</text>
+
+  <!-- Block 0 -->
+  <rect x="36" y="96" width="216" height="86" rx="9" fill="#eef6f3" stroke="#23645c" stroke-width="1.5"/>
+  <text x="144" y="115" text-anchor="middle" font-size="12" font-weight="700" fill="#1d5c53">Block 0（blockIdx.x = 0）</text>
+  <g transform="translate(46, 124)">
+    <rect x="0" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="22" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=0</text>
+    <text x="22" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=0</text>
+
+    <rect x="50" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="72" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=1</text>
+    <text x="72" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=1</text>
+
+    <rect x="100" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="122" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=2</text>
+    <text x="122" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=2</text>
+
+    <rect x="150" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="172" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=3</text>
+    <text x="172" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=3</text>
+  </g>
+
+  <!-- Block 1 -->
+  <rect x="272" y="96" width="216" height="86" rx="9" fill="#eef6f3" stroke="#23645c" stroke-width="1.5"/>
+  <text x="380" y="115" text-anchor="middle" font-size="12" font-weight="700" fill="#1d5c53">Block 1（blockIdx.x = 1）</text>
+  <g transform="translate(282, 124)">
+    <rect x="0" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="22" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=0</text>
+    <text x="22" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=4</text>
+
+    <rect x="50" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="72" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=1</text>
+    <text x="72" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=5</text>
+
+    <rect x="100" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="122" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=2</text>
+    <text x="122" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=6</text>
+
+    <rect x="150" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="172" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=3</text>
+    <text x="172" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=7</text>
+  </g>
+
+  <!-- Block 2 (with tail out-of-bounds) -->
+  <rect x="508" y="96" width="216" height="86" rx="9" fill="#fdf6f2" stroke="#a8823c" stroke-width="1.5"/>
+  <text x="616" y="115" text-anchor="middle" font-size="12" font-weight="700" fill="#8b5e1a">Block 2（尾块，含越界线程）</text>
+  <g transform="translate(518, 124)">
+    <rect x="0" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="22" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=0</text>
+    <text x="22" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=8</text>
+
+    <rect x="50" y="0" width="44" height="46" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="72" y="18" text-anchor="middle" font-size="10.5" fill="#6b6355">tx=1</text>
+    <text x="72" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#23645c">i=9</text>
+
+    <rect x="100" y="0" width="44" height="46" rx="6" fill="#fbeae4" stroke="#a8523c" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <text x="122" y="18" text-anchor="middle" font-size="10.5" fill="#a8523c">tx=2</text>
+    <text x="122" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#a8523c">i=10✕</text>
+
+    <rect x="150" y="0" width="44" height="46" rx="6" fill="#fbeae4" stroke="#a8523c" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <text x="172" y="18" text-anchor="middle" font-size="10.5" fill="#a8523c">tx=3</text>
+    <text x="172" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#a8523c">i=11✕</text>
+  </g>
+
+  <!-- Data Array mapping strip -->
+  <text x="36" y="205" font-size="11.5" font-weight="600" fill="#4a4337">显存中的目标数组 c[0..9]：</text>
+  <g transform="translate(36, 213)">
+    <rect x="0" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="28" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[0]</text>
+    <rect x="58" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="86" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[1]</text>
+    <rect x="116" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="144" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[2]</text>
+    <rect x="174" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="202" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[3]</text>
+    <rect x="232" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="260" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[4]</text>
+    <rect x="290" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="318" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[5]</text>
+    <rect x="348" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="376" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[6]</text>
+    <rect x="406" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="434" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[7]</text>
+    <rect x="464" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="492" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[8]</text>
+    <rect x="522" y="0" width="56" height="24" rx="4" fill="#dcebe6" stroke="#23645c"/>
+    <text x="550" y="16" text-anchor="middle" font-size="11" fill="#184d46">c[9]</text>
+    <rect x="582" y="0" width="106" height="24" rx="4" fill="#fbeae4" stroke="#a8523c" stroke-dasharray="3 2"/>
+    <text x="635" y="16" text-anchor="middle" font-size="10.8" font-weight="600" fill="#a8523c">if (i &lt; 10) 拦住</text>
+  </g>
+
+  <!-- LOWER PANEL: 4-Level Memory Scope -->
+  <text x="20" y="276" font-size="13" font-weight="700" fill="#1f1d18">CUDA 四级存储作用域（从左到右：容量越来越大，但访问速度越来越慢）</text>
+
+  <g transform="translate(20, 288)">
+    <!-- Level 1: Register -->
+    <rect x="0" y="0" width="168" height="94" rx="10" fill="#e2efe9" stroke="#23645c" stroke-width="1.5"/>
+    <text x="84" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#184d46">1. 寄存器 Registers</text>
+    <text x="84" y="42" text-anchor="middle" font-size="11.2" fill="#2e5750">归属：单个 Thread 私有</text>
+    <text x="84" y="60" text-anchor="middle" font-size="11" fill="#4a4337">速度：最快（约 1 周期）</text>
+    <text x="84" y="78" text-anchor="middle" font-size="10.5" fill="#6b6355">例：局部变量 float acc</text>
+
+    <!-- Level 2: Shared Memory -->
+    <rect x="184" y="0" width="168" height="94" rx="10" fill="#eef4f8" stroke="#2f5064" stroke-width="1.5"/>
+    <text x="268" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#2f5064">2. 共享内存 SMEM</text>
+    <text x="268" y="42" text-anchor="middle" font-size="11.2" fill="#3a596c">归属：同 Block 内共享</text>
+    <text x="268" y="60" text-anchor="middle" font-size="11" fill="#4a4337">速度：极快（片上 SRAM）</text>
+    <text x="268" y="78" text-anchor="middle" font-size="10.5" fill="#6b6355">例：__shared__ tile[][]</text>
+
+    <!-- Level 3: L1/L2 Cache -->
+    <rect x="368" y="0" width="168" height="94" rx="10" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.5"/>
+    <text x="452" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7d5b1e">3. L1 / L2 缓存</text>
+    <text x="452" y="42" text-anchor="middle" font-size="11.2" fill="#7a5e2b">归属：硬件自动管理</text>
+    <text x="452" y="60" text-anchor="middle" font-size="11" fill="#4a4337">速度：较快（数十周期）</text>
+    <text x="452" y="78" text-anchor="middle" font-size="10.5" fill="#6b6355">L2 由全芯片 SM 共享</text>
+
+    <!-- Level 4: Global Memory -->
+    <rect x="552" y="0" width="168" height="94" rx="10" fill="#fdf2ec" stroke="#a8523c" stroke-width="1.5"/>
+    <text x="636" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#9a422d">4. 全局显存 HBM</text>
+    <text x="636" y="42" text-anchor="middle" font-size="11.2" fill="#8b3b27">归属：全 Grid + CPU 可见</text>
+    <text x="636" y="60" text-anchor="middle" font-size="11" fill="#4a4337">速度：最慢（数百周期）</text>
+    <text x="636" y="78" text-anchor="middle" font-size="10.5" fill="#6b6355">例：cudaMalloc 分配</text>
+  </g>
+</svg>

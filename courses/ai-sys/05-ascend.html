@@ -24,71 +24,164 @@
   <main class="content">
     <span class="lecture-tag">第 05 讲</span>
     <h1>昇腾 NPU 架构与 Ascend C 流水线</h1>
-    <p class="subtitle">从 GPU 的「隐式线程切换掩盖延迟」，切换到领域专用 NPU 的「核分离专用数据通路 + 异步 DMA 队列硬件标志同步」。</p>
+    <p class="subtitle">上一讲刚摸透 GPU 靠「海量线程快速切换」藏住显存延迟，换到华为昇腾（Ascend）NPU，为什么画风突然完全变了？这一讲带你走进专用 AI 流水车间，看懂它的单向传送带、双缓冲流水线和硬件旗帜同步。</p>
 
     <div class="lead">
-      <b>课件定位：</b><code>05-ascend-programming.pdf</code>（43 页，含附录 A/B 队列同步底层硬件指令展开）。<br>
-      <b>要能写出：</b>AI Core 四大引擎（Scalar / Vector / Cube / MTE）；910B/910C 分离式 AIC 与 AIV 专用存储通路；<strong>Ascend 950（1 Cube 配 2 Vector + 片上 L0C/L1 直连 UB）及 950PR vs 950DT 定位</strong>；Ascend C 三级流水双缓冲耗时公式；CANN 9.1 <code>RegTensor</code> SIMD VF vs SIMT VF；Cube+Vector 融合省下的 GM 流量计算；以及<strong>附录 A/B 中 <code>EnQue/DeQue</code> 防 RAW 与 <code>AllocTensor/FreeTensor</code> 防 WAR 的 <code>SetFlag/WaitFlag</code> 硬件时序</strong>。
+      <b>课件定位：</b><code>05-ascend-programming.pdf</code>（43 页，含附录 A/B 底层队列同步指令展开）。<br>
+      <b>读完这一讲，你会搞明白四件事：</b>① 为什么昇腾 NPU 要把计算与搬运彻底拆成专用引擎和单向缓冲通路；② 910B 核分离的痛点是什么，Ascend 950 如何靠片上直连把中间显存流量清零；③ Ascend C 三级双缓冲流水线怎么算总耗时与写代码；④ 队列 API 背后的两对硬件旗帜如何分别防住 RAW 与 WAR 冒险。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
+    <h2>一、为什么昇腾 NPU 和 GPU 长得这么不一样？</h2>
+
+    <p>刚学完第 04 讲的同学第一次看到昇腾芯片框图，最容易发蒙：里面既没有密密麻麻的 Warp 调度器，也没有一块谁都能随便读写的通用共享内存，反而冒出一堆 <code>L1 / L0A / L0B / L0C / UB / MTE</code> 的缩写。</p>
+
+    <div class="intuition">
+      <span class="h">一句话看懂 GPU 与昇腾 NPU 的路线分野</span>
+      <p><strong>GPU 走的是「通用大工坊」路线：</strong>给每颗 SM 塞进海量寄存器和一块通用共享内存，靠成百上千个线程（Warp）零开销来回切换，把慢速显存等待藏在后台。<br>
+      <strong>昇腾 NPU 走的是「专用流水车间」路线：</strong>AI 模型 99% 的算力都在做矩阵乘和向量运算，干脆砍掉复杂的通用调度电路，把控制、向量、矩阵乘和数据搬运彻底拆成<strong>四个专职引擎</strong>，配好各自的<strong>单向专用传送带</strong>，让数据像工业流水线一样一节接一节往前推！</p>
+    </div>
+
+    <p>一颗昇腾达芬奇 AI Core 内部只有这四类专职工人，分工极其纯粹：</p>
+
+    <div class="term-grid">
+      <div class="term-item">
+        <strong>Scalar（标量单元）</strong>
+        车间总发牌员：负责跑 <code>for</code> 循环、算内存偏移，把搬运和计算任务异步派发到其他引擎的硬件队列里。
       </div>
-      <ul>
-        <li><strong>专用有向存储通路（绝非全互联！）：</strong>AIC 矩阵核严格走 <code>GM →(MTE2) L1 →(MTE1) L0A/L0B → Cube → L0C(累加器) →(FixPipe) GM</code>；AIV 向量核走 <code>GM →(MTE2) UB ↔ Vector →(MTE3) GM</code>。</li>
-        <li><strong>Ascend 950 架构升级：</strong>1 颗 Cube Core（L1 512KB, L0A/B 64KB, L0C 256KB）直连配对 2 颗支持 <strong>SIMD+SIMT</strong> 的 Vector Core（UB 256KB），打通 <code>L1/L0C ↔ UB</code> 片上直传（免绕道 GM 落盘！）；<strong>950PR</strong>（1.6 TB/s）主攻算力型 Prefill，<strong>950DT</strong>（4 TB/s 超高带宽）主攻带宽型 Decode 与训练。</li>
-        <li><strong>三级双缓冲流水公式：</strong>$M$ 个 Tile 经 <code>CopyIn (t1) → Compute (t2) → CopyOut (t3)</code>，双缓冲总耗时为 $(t_1+t_2+t_3) + (M-1)\max(t_1,t_2,t_3)$，稳态吞吐由最慢那一级卡死。</li>
-        <li><strong>附录必考硬件同步机制：</strong>Scalar 异步往 MTE2、Vector/Cube、MTE3 队列塞指令。<strong><code>EnQue / DeQue</code> 插入 <code>SetFlag / WaitFlag</code> 消除写后读（RAW）</strong>；<strong><code>FreeTensor / AllocTensor</code> 插入回环 <code>SetFlag / WaitFlag</code> 消除双缓冲槽位复用时的读后写（WAR）</strong>！</li>
-      </ul>
+      <div class="term-item">
+        <strong>Cube（矩阵单元）</strong>
+        矩阵重型冲压机：单拍就能一口气算完一整块二维矩阵乘累加（例如 FP16 的 $16\times 16\times 16$ 块）。
+      </div>
+      <div class="term-item">
+        <strong>Vector（向量单元）</strong>
+        向量装配线：专攻一维逐元素运算（加法、激活函数、归一化）与归约求和。
+      </div>
+      <div class="term-item">
+        <strong>MTE（数据搬运引擎）</strong>
+        专用异步传送带（DMA）：专职在外部显存与片上缓冲之间搬运数据（<code>MTE2</code> 搬入，<code>MTE1</code> 拆进矩阵小缓存，<code>MTE3</code> 搬回外部）。
+      </div>
     </div>
 
-    <h2>一、原版架构图精讲：从 910B 核分离到 Ascend 950 片上直连</h2>
+    <p>理解昇腾架构的第一条铁律是：<strong>它的片上存储绝不是「全互联黑板」（not full-mesh），而是严格受限的单向专用传送带</strong>。矩阵核（<strong>AIC</strong>）和向量核（<strong>AIV</strong>）各自走完全固定的路线：</p>
 
-    <p>一颗昇腾达芬奇 AI Core 内部分工极为纯粹：<strong>Scalar ALU</strong> 管循环寻址并向各引擎派发指令；<strong>Vector ALU</strong> 跑一维逐元素与归约；<strong>Cube ALU</strong> 单拍完成二维矩阵块乘累加（如 $16\times 16\times 16$ FP16）；<strong>MTE（Memory Transfer Engine）</strong> 异步在各级缓冲间搬运数据。</p>
+    <ul>
+      <li><strong>AIC 矩阵核路线（专攻 Matmul）：</strong>外部全局显存 <code>GM</code> → 经 <code>MTE2</code> 搬入大中转仓 <code>L1</code> → 经 <code>MTE1</code> 拆入左矩阵专用缓冲 <code>L0A</code> 与右矩阵专用缓冲 <code>L0B</code> → 送进 <code>Cube</code> 做矩阵乘 → 部分和留在累加器 <code>L0C</code> 里跨 $K$ 维不断累加 → 全部算完经 <code>FixPipe</code>（顺手做量化或精度转换）写回 <code>GM</code>。</li>
+      <li><strong>AIV 向量核路线（专攻向量算子）：</strong>外部显存 <code>GM</code> → 经 <code>MTE2</code> 搬入统一缓冲 <code>UB</code>（Unified Buffer）→ 由 <code>Vector</code> 引擎与 <code>UB</code> 双向读写完成计算 → 经 <code>MTE3</code> 从 <code>UB</code> 写回 <code>GM</code>。</li>
+    </ul>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l05_910b_disagg.png" alt="昇腾 910B/910C 核分离 AIC 与 AIV 存储通路原版架构图">
-        <figcaption><b>原版课件图（05 讲 p.7 · 910B/910C 核分离架构）：</b>左侧 AIC 专攻矩阵乘（L1 → L0A/B → Cube → L0C → FixPipe），右侧 AIV 专攻向量（UB ↔ Vector）。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l05_ascend_950.png" alt="昇腾 950 一颗 Cube 配两颗 SIMD/SIMT Vector 及片上直连原版架构图">
-        <figcaption><b>原版课件图（05 讲 p.8 · Ascend 950 子系统）：</b>中间 1 颗 Cube 核通过橙色片上双向/单向链路把 L1 与 L0C 直接连进左右两颗 Vector 核的 UB 0 / UB 1！</figcaption>
-      </figure>
-    </div>
-
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 看懂左图的专用箭头与右图的橙色跨核直连线</span>
-      <ul>
-        <li><strong>盯紧左图（910B/910C）的单向管道约束：</strong>数据在 AIC 内绝不能乱跳——必须经 MTE2 从 GM 进 <code>L1</code>（或直入 L0A/B），再经 MTE1 拆进左矩阵缓冲 <code>L0A</code>、右矩阵缓冲 <code>L0B</code>，送入 <code>Cube</code> 算出的部分和必须先躺在累加器 <code>L0C</code> 里跨 $K$ 维累加完，最后经 <code>FixPipe</code>（做量化/类型转换）写回 GM。在 910B 上，因为 AIC 与 AIV 物理分离，如果矩阵乘后面紧跟一个 <code>LeakyReLU</code>，AIC 往往得把结果先写回外部 GM，再让 AIV 从 GM 读进 <code>UB</code>！</li>
-        <li><strong>盯紧右图（Ascend 950）的三处神来之笔（p.8–9, 32）：</strong>
-          <ol>
-            <li><strong>橙色片上直连通道：</strong><code>L0C (256 KB)</code> 底部的两根橙色箭头直接插进了左右两颗 Vector 核的 <code>UB 1 (256 KB)</code> 与 <code>UB 0 (256 KB)</code>！算完 $256\times 224$ FP32 矩阵块（<code>224 KiB</code>），无需碰一字节外部 GM，直接经片上链路对半劈成两个 <code>112 KiB</code>（TileLang 中仅一行 <code>T.dual_copy(C_l0c, C_ub)</code>）喂给两颗 Vector 核并行做激活函数！（对于 $1024\times 1024$ FP32 融合算子，直接省掉 <code>4 MiB 写 + 4 MiB 读 = 8 MiB</code> 的中间 GM 流量！）</li>
-            <li><strong>Vector 核同时支持 <code>SIMD / SIMT</code>（加独立 Register File）：</strong>规整连续向量走高吞吐 SIMD，不规则 <code>Gather/Scatter</code> 索引走灵活的逐线程 SIMT，补齐了传统纯 SIMD NPU 写复杂算子的短板。</li>
-            <li><strong>双型号精准匹配推理两阶段（p.9）：</strong><strong>950PR</strong>（最高 32C/64V，128 GB，<code>1.6 TB/s</code>）面向高算术强度的 <strong>Prefill 与推荐</strong>；<strong>950DT</strong>（最高 36C/72V，144 GB，<strong><code>4 TB/s</code> 超高带宽</strong>）专攻低算术强度的 <strong>Decode 与训练</strong>（正好对应第 12 讲的低脊点 Device B！）。</li>
-          </ol>
-        </li>
-      </ul>
-    </div>
-
-    <h2>二、Ascend C 三级队列流水线与双缓冲吞吐</h2>
-
-    <figure class="slide-fig">
-      <img src="figs/slides/l05_aiv_pipeline.png" alt="Ascend C AIV 三级流水线多 Tile 并发重叠原版时序图">
-      <figcaption><b>原版课件图（05 讲 p.17 · AIV 三级流水线时序）：</b>纵向为 <code>CopyIn (MTE2)</code>、<code>Compute (Vector)</code>、<code>CopyOut (MTE3)</code> 三个独立引擎，横向让 Tile 1..5 阶梯式重叠满载。</figcaption>
+    <figure>
+      <img src="figs/l05-aic-aiv-paths.svg" alt="昇腾 NPU AIC 矩阵核单向通路与 AIV 向量核 UB 闭环原理对比图">
+      <figcaption><b>原理图解：</b>上方为 AIC 矩阵核严格单向流水线，下方为 AIV 向量核以 UB 为中心的读写闭环；中间对比了 910B 被迫绕道外部 GM 与 Ascend 950 片上直连的根本差别。</figcaption>
     </figure>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 三级流水代码生命周期与瓶颈公式（课件 p.13–19）</span>
+    <h2>二、从 910B 核分离到 Ascend 950：打通片上直连</h2>
+
+    <h3>1. 910B / 910C 的痛点：核分离被迫绕道外部显存（GM）</h3>
+
+    <p>先看华为经典的昇腾 910B / 910C 架构：为了不让宝贵的 Cube 矩阵引擎和 Vector 向量引擎互相闲置，硬件采用<strong>核分离（Disaggregated）</strong>设计，把负责矩阵乘的 AIC 和负责向量算术的 AIV 物理拆开，按 <code>1 : N</code> 比例配置。</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l05_910b_disagg.png" alt="昇腾 910B 和 910C 核分离 AIC 与 AIV 存储通路原版架构图">
+      <figcaption><b>原版课件图（05 讲 p.7 · 910B/910C 核分离架构）：</b>上方 AIC 内部必须沿着橙色单向箭头走完 <code>GM → L1 → L0A/L0B → Cube → L0C → FixPipe → GM</code>（图中 <code>BT/FP Buffer</code> 为偏置与后处理参数缓冲）；下方 AIV 独立围绕 <code>Unified Buffer (UB)</code> 运行。</figcaption>
+    </figure>
+
+    <p>核分离带来了极高的硬件面积利用率，但也留下了一个明显的工程痛点：在神经网络里，矩阵乘法后面常常紧跟着一个逐元素激活函数（比如 <code>Matmul + LeakyReLU</code>）。矩阵乘归 AIC 管，激活函数归 AIV 管。在 910B 上两家片上并不直接串门，AIC 算完矩阵乘之后，往往被迫先经 <code>FixPipe</code> 把整张中间结果写回慢速外部显存 <code>GM</code>，再让 AIV 用 <code>MTE2</code> 把刚刚写下去的数据从 <code>GM</code> 一点点读进自己的 <code>UB</code>——白白多跑了一趟最慢的外部显存！</p>
+
+    <h3>2. Ascend 950 的三处关键升级</h3>
+
+    <p>为了彻底消灭这趟冤枉路，同时补齐不规则算子与大模型推理两阶段的短板，新一代 <strong>Ascend 950</strong> 在硬件微架构上做了三处极具针对性的升级：</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l05_ascend_950.png" alt="昇腾 950 一颗 Cube 配两颗 SIMD 和 SIMT Vector 及片上直连原版架构图">
+      <figcaption><b>原版课件图（05 讲 p.8 · Ascend 950 子系统）：</b>中间 1 颗 Cube 核（L1 512 KB、L0A/B 各 64 KB、L0C 256 KB）通过橙色片上链路，直接连进左右两颗支持 SIMD/SIMT 的 Vector 核（各配 256 KB UB 与独立 Register File）。</figcaption>
+    </figure>
+
+    <ol class="steps">
+      <li>
+        <strong>1 颗 Cube 配 2 颗 Vector + 橙色片上直连（<code>L1 / L0C ↔ UB</code>）：</strong>
+        盯紧原图里中间 Cube 核伸向左右两侧的四根橙色箭头！Cube 核的累加器 <code>L0C (256 KB)</code> 直接连进了左右两颗 Vector 核的 <code>UB 1 (256 KB)</code> 和 <code>UB 0 (256 KB)</code>（上方 <code>L1 (512 KB)</code> 也双向打通了左右 UB）。矩阵乘算完后，中间结果根本不需要碰外部显存 GM，直接走片上高速直连对半拆进两颗 Vector 核的 UB 并行做激活函数！
+      </li>
+      <li>
+        <strong>Vector 核双模融合（<code>SIMD + SIMT</code> 并存）：</strong>
+        传统纯 SIMD 向量引擎处理整齐连续的大数组飞快，但一旦碰到不规则查表（如 <code>Gather / Scatter</code> 按离散索引抓数据）就很笨拙。Ascend 950 给每颗 Vector 核补上了独立寄存器堆（<code>Register File</code>），规整连续计算走高吞吐 <strong>SIMD</strong>，不规则索引切换成类似 GPU 的逐线程 <strong>SIMT</strong>，兼顾吞吐与灵活性。
+      </li>
+      <li>
+        <strong>双型号精准对标推理两阶段（课件 p.9）：</strong>
+        还记得第 01 讲拆解的大模型推理分野吗？Ascend 950 直接按硬件配比出了两款兄弟型号：
+        <ul>
+          <li><strong>Ascend 950PR</strong>（最高 32C/64V，128 GB 显存，<code>1.6 TB/s</code> 带宽）：偏重计算吞吐，主攻高算术强度的 <strong>Prefill（读题）与推荐模型</strong>；</li>
+          <li><strong>Ascend 950DT</strong>（最高 36C/72V，144 GB 显存，<strong><code>4 TB/s</code> 超高带宽</strong>）：砸足显存搬运带宽，专攻卡显存读取的 <strong>Decode（逐字生成）与大规模训练</strong>。</li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="example">
+      <span class="h">手算账本：Ascend 950 的橙色片上直连到底省了多少 GM 流量？（课件 p.32）</span>
+      <p>假设要做融合算子 <code>C = LeakyReLU(A @ B)</code>，输出矩阵 <code>C</code> 为 $1024 \times 1024$ 的 FP32 浮点数（每个占 4 字节）：</p>
       <ul>
-        <li><strong>看纵向三车道并发：</strong>当时间推进到第 3 拍时，MTE2 正在搬 <code>Tile 3 CopyIn</code>、Vector 正在算 <code>Tile 2 Compute</code>、MTE3 正在写 <code>Tile 1 CopyOut</code>——三套硬件引擎同时满负荷运转！前提是在 <code>TQue&lt;Position, BUFFER_NUM&gt;</code> 中开启双缓冲 <code>BUFFER_NUM = 2</code>（例如每块 <code>1024</code> 个 FP32 占 <code>4 KiB</code>，算 <code>z = x + y</code> 三个队列双缓冲共占 $2 \times 3 \times 4 = \mathbf{24\text{ KiB}}$ UB）。</li>
-        <li><strong>最慢级封顶公式：</strong>$M$ 个同构分块经过耗时 $(t_1, t_2, t_3)$ 的三级流水，总时间为：
-          $$T_{\text{pipe}}(M) = (t_1 + t_2 + t_3) + (M - 1)\max(t_1, t_2, t_3)$$
-          5 个 Tile 若三级均衡各 <code>1 μs</code>，串行 <code>15 μs</code> 压至 $3 + 4\times 1 = \mathbf{7\,\mu\text{s}}$；若 Compute 慢达 <code>3 μs</code>（<code>1 / 3 / 1 μs</code>），则总耗时 $= 5 + 4\times 3 = \mathbf{17\,\mu\text{s}}$，完全被中间计算级卡住。</li>
+        <li><strong>单块片上拆分发活：</strong>Cube 核一次算出 $256 \times 224$ 的 FP32 分块，大小 $= 256 \times 224 \times 4\text{ B} = \mathbf{224\text{ KiB}}$，刚好装进 <code>256 KB</code> 的 <code>L0C</code>。算完直接经橙色直连对半劈成两块 <strong><code>112 KiB</code></strong> 塞进左右两颗 Vector 核的 <code>UB</code>（每颗 256 KB 绰绰有余）并行算 <code>LeakyReLU</code>，一字节外部显存都不碰！</li>
+        <li><strong>整张矩阵省下的总流量：</strong>整张输出矩阵占 $1024 \times 1024 \times 4\text{ B} = 4\text{ MiB}$。在 910B 绕道外部 GM 时，AIC 写回 GM（<code>4 MiB</code>）+ AIV 从 GM 读进 UB（<code>4 MiB</code>）总共多搬了 <strong><code>8 MiB</code></strong>；Ascend 950 片上直连把这 <strong><code>8 MiB</code></strong> 中间 GM 流量直接清零！</li>
       </ul>
-      <pre data-title="Ascend C 向量加法三级双缓冲 TQue 流水线标准实现（课件 05 p.15–16）"><code class="language-ascend">class KernelAdd {
+    </div>
+
+    <h2>三、Ascend C 三级双缓冲流水线：把搬运和计算重叠起来</h2>
+
+    <p>摸清了芯片的专用传送带，现在来写第一个跑在 AIV 向量核上的 Ascend C 程序：给两个很长的数组做加法 <code>z = x + y</code>。</p>
+
+    <h3>1. 厨房类比：为什么切块加「两副盘子」就能快接近 3 倍？</h3>
+
+    <p>因为片上 <code>UB</code> 只有 256 KB，装不下几十 MB 的大数组，所以我们必须先把大数组切成 $M$ 个固定大小的小块（<strong>Tile</strong>），每一块都要走完完全相同的三步：</p>
+
+    <ol>
+      <li><strong><code>CopyIn</code>（耗时 $t_1$）：</strong>由 <code>MTE2</code> 引擎把这一块的输入从外部 <code>GM</code> 搬进片上 <code>UB</code>；</li>
+      <li><strong><code>Compute</code>（耗时 $t_2$）：</strong>由 <code>Vector</code> 引擎在 <code>UB</code> 里做向量加法；</li>
+      <li><strong><code>CopyOut</code>（耗时 $t_3$）：</strong>由 <code>MTE3</code> 引擎把结果从 <code>UB</code> 写回外部 <code>GM</code>。</li>
+    </ol>
+
+    <p>如果傻傻地「搬完第 1 块 → 算完第 1 块 → 写完第 1 块，再开始搬第 2 块」，那当 <code>Vector</code> 在算的时候，<code>MTE2</code> 和 <code>MTE3</code> 两台搬运引擎都在干瞪眼！</p>
+
+    <p>把这三个硬件引擎想象成厨房里的<strong>洗菜工（MTE2）、大厨（Vector）和装盘工（MTE3）</strong>。只要你在案板上多摆一副盘子——也就是把每个队列的缓冲槽位数设成 <strong>双缓冲（<code>BUFFER_NUM = 2</code>）</strong>——当大厨正在炒第 2 盘菜时，洗菜工就能同时把第 3 盘菜洗好放到另一副盘子里，装盘工同时把第 1 盘菜端走。<strong>三套独立硬件引擎瞬间同时满载！</strong></p>
+
+    <h3>2. 流水线耗时公式与手算账本</h3>
+
+    <div class="prop">
+      <span class="h">公式 · 三级双缓冲流水线总耗时（课件 05 p.17–19）</span>
+      <p>将任务均匀切分为 $M$ 个同构分块，单块经三级耗时分别为 $(t_1, t_2, t_3)$，开启双缓冲后总耗时为：</p>
+      $$T_{\text{pipe}}(M) = (t_1 + t_2 + t_3) + (M - 1)\max(t_1, t_2, t_3)$$
+      <p>直觉拆解：第一项 $(t_1 + t_2 + t_3)$ 是第 1 块走完全程的「装满时间」；一旦流水线灌满，此后每经过<strong>最慢那一级</strong>的耗时 $\max(t_1, t_2, t_3)$，就能稳定吐出 1 块结果——整条流水线的稳态吞吐永远由最慢那一级卡死。</p>
+    </div>
+
+    <div class="example">
+      <span class="h">手算两组算例 + 双缓冲 UB 容量账（课件 p.16–19）</span>
+      <ul>
+        <li><strong>算例 1（三级均衡：$t_1 = t_2 = t_3 = 1\,\mu\text{s}$，$M = 5$ 个 Tile）：</strong>
+          如果不重叠串行跑，总耗时 $= 5 \times (1+1+1) = 15\,\mu\text{s}$；开启双缓冲流水后：
+          $$T_{\text{pipe}}(5) = (1 + 1 + 1) + (5 - 1) \times 1 = \mathbf{7\,\mu\text{s}} \quad (\text{加速 } 2.14\times)$$</li>
+        <li><strong>算例 2（中间计算拖后腿：$t_1 = 1\,\mu\text{s},\; t_2 = 3\,\mu\text{s},\; t_3 = 1\,\mu\text{s}$，$M = 5$ 个 Tile）：</strong>
+          最慢级变成了 <code>Compute</code>（$3\,\mu\text{s}$），搬运引擎大多在等大厨炒完菜：
+          $$T_{\text{pipe}}(5) = (1 + 3 + 1) + (5 - 1) \times 3 = \mathbf{17\,\mu\text{s}}$$</li>
+        <li><strong>双缓冲的代价（UB 容量翻倍）：</strong>
+          做 <code>z = x + y</code> 需要 <code>inQueueX</code>、<code>inQueueY</code>、<code>outQueueZ</code> 共 <strong>3 个队列</strong>。设每个 Tile 含 <code>1024</code> 个 FP32（占 $1024 \times 4\text{ B} = \mathbf{4\text{ KiB}}$），开启 <code>BUFFER_NUM = 2</code> 后，总计占用 UB：
+          $$2 \text{ (双缓冲)} \times 3 \text{ (队列数)} \times 4\text{ KiB} = \mathbf{24\text{ KiB}}$$
+          双缓冲用翻倍的片上 UB 空间，换取了搬运与计算的完全重叠。</li>
+      </ul>
+    </div>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l05_aiv_pipeline.png" alt="Ascend C AIV 三级流水线 5 个 Tile 阶梯并发重叠原版时序图">
+      <figcaption><b>原版课件图（05 讲 p.17 · 印证算例 1）：</b>横向为时间拍 1..7，纵向为 Tile 1..5。盯紧第 3、4、5 拍——同一时刻 <code>CopyIn (MTE2)</code>、<code>Compute (Vector)</code>、<code>CopyOut (MTE3)</code> 三套引擎全部并发满载，5 个 Tile 恰好 7 拍跑完！</figcaption>
+    </figure>
+
+    <h3>3. 读懂第一份完整 Ascend C 代码：<code>KernelAdd</code></h3>
+
+    <p>看代码前先认全三个高频类型，马上就能读懂每一行：</p>
+    <ul>
+      <li><code>TPipe</code>：整条流水线的内存与队列总管，负责从片上 <code>UB</code> 给各个队列划拨地盘；</li>
+      <li><code>TQue&lt;QuePosition, BUFFER_NUM&gt;</code>：绑在指定位置（如 <code>VECIN</code> 输入队列、<code>VECOUT</code> 输出队列）且自带 <code>BUFFER_NUM</code> 个槽位的硬件通信队列；</li>
+      <li><code>LocalTensor&lt;float&gt;</code>：指向片上 <code>UB</code> 里某一个具体缓冲槽位的张量句柄。</li>
+    </ul>
+
+    <pre data-title="Ascend C 向量加法三级双缓冲 TQue 流水线标准实现（课件 05 p.15–16）"><code class="language-ascend">class KernelAdd {
 public:
     __aicore__ inline void Process() {
         for (int32_t i = 0; i &lt; loopCount; ++i) {
@@ -99,65 +192,80 @@ public:
     }
 private:
     __aicore__ inline void CopyIn(int32_t idx) {
-        LocalTensor&lt;float&gt; xLocal = inQueueX.AllocTensor&lt;float&gt;(); // WaitFlag(V-&gt;MTE2) 防 WAR 覆写
+        LocalTensor&lt;float&gt; xLocal = inQueueX.AllocTensor&lt;float&gt;(); // 申请空槽位：藏着 WaitFlag(V-&gt;MTE2) 防 WAR
         LocalTensor&lt;float&gt; yLocal = inQueueY.AllocTensor&lt;float&gt;();
-        DataCopy(xLocal, xGm[idx * TILE_LEN], TILE_LEN);
+        DataCopy(xLocal, xGm[idx * TILE_LEN], TILE_LEN);           // 发起异步 DMA 搬运
         DataCopy(yLocal, yGm[idx * TILE_LEN], TILE_LEN);
-        inQueueX.EnQue(xLocal);                                    // SetFlag(MTE2-&gt;V) 通知数据就绪
+        inQueueX.EnQue(xLocal);                                    // 搬完入队：藏着 SetFlag(MTE2-&gt;V) 通知就绪
         inQueueY.EnQue(yLocal);
     }
     __aicore__ inline void Compute(int32_t idx) {
-        LocalTensor&lt;float&gt; xLocal = inQueueX.DeQue&lt;float&gt;();       // WaitFlag(MTE2-&gt;V) 防 RAW 抢读
+        LocalTensor&lt;float&gt; xLocal = inQueueX.DeQue&lt;float&gt;();       // 取出数据：藏着 WaitFlag(MTE2-&gt;V) 防 RAW
         LocalTensor&lt;float&gt; yLocal = inQueueY.DeQue&lt;float&gt;();
         LocalTensor&lt;float&gt; zLocal = outQueueZ.AllocTensor&lt;float&gt;();
-        Add(zLocal, xLocal, yLocal, TILE_LEN);
-        outQueueZ.EnQue&lt;float&gt;(zLocal);
-        inQueueX.FreeTensor(xLocal);                               // SetFlag(V-&gt;MTE2) 释放双缓冲槽位！
+        Add(zLocal, xLocal, yLocal, TILE_LEN);                     // Vector 引擎执行向量加法
+        outQueueZ.EnQue&lt;float&gt;(zLocal);                            // 算完入队：SetFlag(V-&gt;MTE3)
+        inQueueX.FreeTensor(xLocal);                               // 归还旧槽位：反向 SetFlag(V-&gt;MTE2)！
         inQueueY.FreeTensor(yLocal);
     }
     __aicore__ inline void CopyOut(int32_t idx) {
-        LocalTensor&lt;float&gt; zLocal = outQueueZ.DeQue&lt;float&gt;();
-        DataCopy(zGm[idx * TILE_LEN], zLocal, TILE_LEN);
-        outQueueZ.FreeTensor(zLocal);
+        LocalTensor&lt;float&gt; zLocal = outQueueZ.DeQue&lt;float&gt;();      // WaitFlag(V-&gt;MTE3)
+        DataCopy(zGm[idx * TILE_LEN], zLocal, TILE_LEN);           // MTE3 异步写回 GM
+        outQueueZ.FreeTensor(zLocal);                              // 反向 SetFlag(MTE3-&gt;V) 归还输出槽位
     }
     TPipe pipe;
     TQue&lt;QuePosition::VECIN, 2&gt; inQueueX, inQueueY;                // BUFFER_NUM = 2 开启双缓冲
     TQue&lt;QuePosition::VECOUT, 2&gt; outQueueZ;
 };</code></pre>
+
+    <h2>四、底层硬件同步（附录必考）：两对旗帜防住 RAW 与 WAR</h2>
+
+    <p>看到上面 <code>Process()</code> 里平平无奇的 <code>for</code> 循环，脑子转得快的同学肯定会问：代码里明明是按顺序写的 <code>CopyIn(0) → Compute(0) → CopyOut(0) → CopyIn(1)...</code>，它怎么就自动变成三引擎并发重叠了？而且三台引擎各自异步狂奔，为什么不会把数据踩乱？</p>
+
+    <p>真相藏在 <strong>Scalar 单元的异步发牌机制</strong>里：Scalar 跑这个 <code>for</code> 循环非常快，几纳秒内就会把好几轮循环的 DMA 指令、Vector 指令一股脑塞进各自独立的硬件 FIFO 队列里，然后 <code>MTE2</code>、<code>Vector</code>、<code>MTE3</code> 三个引擎就开始完全异步、各跑各的！</p>
+
+    <div class="intuition">
+      <span class="h">瞬间秒懂：它和第 04 讲 GPU 的「双 <code>__syncthreads()</code>」是同一回事！</span>
+      <p>还记得上一讲分块矩阵乘循环里的两个屏障吗？昇腾 NPU 面对的是完全相同的两类数据冒险，只是实现手法不同：GPU 让同一 Block 里的所有线程齐步停在屏障线前；而昇腾的队列 API 会在编译时自动往硬件指令流里插入成对的同步旗帜——<strong><code>SetFlag</code>（做完举旗发信号）</strong>与<strong><code>WaitFlag</code>（见不到旗子就原地等）</strong>：</p>
     </div>
 
-    <h2>三、原版附录精讲：<code>EnQue/DeQue</code> 与 <code>AllocTensor/FreeTensor</code> 底层硬件同步</h2>
+    <ol class="steps">
+      <li>
+        <strong>机制 1（课件附录 A，p.36–38）· <code>EnQue / DeQue</code> 防 RAW（写后读：没搬完不能算）：</strong><br>
+        <code>inQueueX.EnQue(xLocal)</code> 会编译成紧跟在 <code>DataCopy</code> 屁股后面的 <code>SetFlag(MTE2 → V)</code>——意思是「DMA 搬完进 UB 了，举旗通知 Vector！」；而 <code>inQueueX.DeQue()</code> 会编译成挡在 <code>Add</code> 前面的 <code>WaitFlag(MTE2 → V)</code>——Vector 没看到旗子绝不许抢先读脏数据。<br>
+        同理，<code>Compute</code> 与 <code>CopyOut</code> 之间的 <code>outQueueZ.EnQue / DeQue</code> 插入 <code>SetFlag / WaitFlag(V → MTE3)</code>，确保算完才许 MTE3 搬回 GM。
+      </li>
+      <li>
+        <strong>机制 2（课件附录 B，p.39–41）· <code>FreeTensor / AllocTensor</code> 防 WAR（读后写：旧块没算完，绝不许覆写双缓冲槽位）：</strong><br>
+        双缓冲队列物理上只有 <code>Buf 0</code> 和 <code>Buf 1</code> 两个槽位：Tile 0 占 <code>Buf 0</code>，Tile 1 占 <code>Buf 1</code>，轮到 <strong>Tile 2</strong> 搬入时，必须<strong>回环复用 <code>Buf 0</code></strong>！万一 DMA 搬太快、Vector 还没把 <code>Buf 0</code> 里的 Tile 0 算完，Tile 2 直接覆写就会酿成惨案。<br>
+        于是：Vector 算完 Tile 0 后调用 <code>inQueueX.FreeTensor(xLocal)</code>，编译成一道<strong>反向信号 <code>SetFlag(V → MTE2)</code></strong>（「我读完 <code>Buf 0</code> 了，腾出空位！」）；而 Tile 2 在 <code>CopyIn</code> 开头调用的 <code>inQueueX.AllocTensor()</code> 内部正藏着对应的 <strong><code>WaitFlag(V → MTE2)</code></strong>——上一轮消费者没喊「读完了」，下一轮生产者绝不准往这块缓冲里写新字节！（<code>outQueueZ</code> 的 <code>FreeTensor / AllocTensor</code> 也对称插入 <code>MTE3 → V</code> 反向旗帜。）
+      </li>
+    </ol>
 
-    <p>课件特意用附录 A 和附录 B（第 36–41 页）展示了队列 API 编译到底层硬件指令流后的真实面貌——这是理解 NPU 异步执行模型的绝佳窗口，也是极高概率的闭卷简答考点：</p>
+    <figure>
+      <img src="figs/l05-tque-raw-war.svg" alt="Ascend C EnQue DeQue 防 RAW 与 FreeTensor AllocTensor 防 WAR 硬件同步双机制时序图">
+      <figcaption><b>原理图解（整合课件附录 A p.38 与附录 B p.41）：</b>上方展示正向接力 <code>EnQue/DeQue</code> 防 RAW；下方展示双缓冲槽位 <code>Buf 0</code> 回环复用时，<code>FreeTensor/AllocTensor</code> 如何靠反向 <code>SetFlag/WaitFlag</code> 挡住 Tile 2 提前覆写。</figcaption>
+    </figure>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l05_enque_raw.png" alt="附录 A：EnQue 与 DeQue 插入 SetFlag 和 WaitFlag 消除 RAW 冒险原版图">
-        <figcaption><b>原版课件图（05 讲 p.38 · 附录 A <code>EnQue/DeQue</code>）：</b>DMA 搬入完成后由 <code>EnQue</code> 触发 <code>SetFlag(1)</code>，Vector 开算前由 <code>DeQue</code> 执行 <code>WaitFlag(1)</code> 阻塞等待，防住 RAW。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l05_alloc_war.png" alt="附录 B：FreeTensor 与 AllocTensor 插入回环标志消除双缓冲复用 WAR 冒险原版图">
-        <figcaption><b>原版课件图（05 讲 p.41 · 附录 B <code>AllocTensor/FreeTensor</code>）：</b>Vector 读完旧块后由 <code>FreeTensor</code> 发回环 <code>SetFlag</code>，下一轮 DMA 覆写同一物理缓冲前由 <code>AllocTensor</code> 执行 <code>WaitFlag</code>，防住 WAR。</figcaption>
-      </figure>
-    </div>
+    <h2>五、进阶利器：寄存器向量、混合编程与 950 跨核融合</h2>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 为什么 Scalar 一次把指令全发完，硬件却不会踩踏出错？</span>
+    <p>掌握了上面的专有通路、双缓冲流水和两对同步旗帜，你已经稳稳吃透了昇腾 NPU 的核心骨架。在最新的 <strong>CANN 9.1</strong> 和 <strong>Ascend 950</strong> 工程实践中，还有三件进一步压榨性能的进阶武器：用向量寄存器减少 UB 往返、用 SIMT 处理不规则索引、以及在 Ascend 950 上用一行代码写跨核直传融合。核心直觉很朴素，下面按需展开细看：</p>
+
+    <details class="extend">
+      <summary>CANN 9.1 寄存器向量 <code>RegTensor</code>、<code>__simt_vf__</code> 混编与分形 <code>NdDma</code>（课件 p.20–28）</summary>
       <ul>
-        <li><strong>根源：</strong>Scalar 单元只是个“发牌员”，几纳秒内就把好几轮循环的 DMA 搬运指令和 Vector 计算指令一股脑派进了各自独立的硬件 FIFO 队列，随后各引擎完全异步乱序跑。</li>
-        <li><strong>左图防 RAW（写后读，数据还没搬进来就抢着算）：</strong><code>inQueue.EnQue(x)</code> 编译成跟在 <code>DataCopy</code> 屁股后面的 <code>SetFlag(MTE2 → V)</code>；<code>inQueue.DeQue()</code> 编译成挡在 <code>Compute</code> 前面的 <code>WaitFlag(MTE2 → V)</code>。只有 DMA 真正把数据落进 UB 举起旗子，Vector 才放行开算！</li>
-        <li><strong>右图防 WAR（读后写，双缓冲复用时旧数据还没算完就被下一轮新数据覆盖）：</strong>双缓冲只有 Buffer 0 和 Buffer 1 两个槽位，第 3 个块（Tile 2）必须复用 Buffer 0！右图清楚画出：当 Vector 算完 Tile 0 调用 <code>inQueue.FreeTensor(x)</code> 时，向 DMA 方向反向发出一道 <code>SetFlag(V → MTE2)</code>；而 Tile 2 的 <code>inQueue.AllocTensor()</code> 内部藏着对应的 <code>WaitFlag(V → MTE2)</code>——<strong>上一轮消费者没喊“我读完了”，下一轮生产者绝不准往这块缓冲里写新字节</strong>！</li>
+        <li><strong><code>RegTensor</code>（<code>__simd_vf__</code>）把 UB 读写直接砍半（p.20–21）：</strong>
+          传统的 UB 级向量指令算 <code>y = 2*x + 1</code>，先读 UB 乘 2 写回 UB、再读 UB 加 1 写回 UB，一共读写 <strong>4 次 UB</strong>。CANN 9.1 引入寄存器级向量编程（<code>RegTensor</code>），把 <code>x</code> 一次性读进 64 通道宽的向量寄存器里，在寄存器内连做乘 2 加 1 再写回 UB，<strong>UB 访问直接从 4 次降到 2 次</strong>！当数据长度不是 64 的整数倍（如 <code>count = 70</code>）时，第 1 轮处理前 64 个，第 2 轮调用 <code>UpdateMask</code> 只打开前 6 个有效通道、屏蔽后 58 个通道，安全防越界写。</li>
+        <li><strong><code>__simt_vf__</code> 与 SIMD 协同处理不规则索引（p.22–23）：</strong>
+          碰到 <code>out[i] = x[index[i]]</code> 这类离散下标查表时，纯 SIMD 难以直接对齐。先用 <code>__simt_vf__</code> 启动 32 个标量线程，各按 <code>threadIdx.x</code> 把分散的数据收集进片上 UB，随后显式插入跨模式同步 <code>SetFlag / WaitFlag&lt;HardEvent::V_MTE3&gt;</code>，再交棒给高吞吐 SIMD 引擎或 MTE3 搬出。</li>
+        <li><strong>AIC 分块主序（Tile-major / zN 分形布局）与 <code>NdDma</code>（p.26–28）：</strong>
+          Cube 引擎每次要吃 $16\times 16$ 的小矩阵块。如果大矩阵按普通行优先存放在显存里，搬一个小块要沿着 16 行发 16 段不连续的小 DMA，效率很低；把矩阵预先重排成块内元素物理连续的 <strong>Tile-major（分形布局）</strong>后，一次连续突发 DMA 就能搬完整块；或者直接用 CANN 9.1 新增的 <strong><code>NdDma</code></strong>，在硬件 DMA 引擎层描述二维源步长与目的切片，硬件自动完成高效抽取。</li>
       </ul>
-    </div>
+    </details>
 
-    <details class="deep-dive" open>
-      <summary><span class="dd-title">深度精学：CANN 9.1 寄存器向量 <code>RegTensor</code>、SIMT/SIMD 混合编程与分形 <code>NdDma</code>（课件 p.20–33）</span><span class="dd-tag">完整精学</span></summary>
-      <ul>
-        <li><strong><code>RegTensor</code>（<code>__simd_vf__</code>）砍半 UB 读写（p.20–21）：</strong>传统 UB 级向量指令算 <code>y = 2*x + 1</code> 要读写 4 次 UB；CANN 9.1 引入寄存器级向量编程，把 <code>x</code> 读入 64 通道宽的向量寄存器内连做乘加再写回 UB，<strong>UB 访问直接从 4 次降为 2 次</strong>！当总元素数非 64 整数倍（如 <code>count = 70</code>）时，第 2 轮调用 <code>UpdateMask</code> 仅开启前 6 个有效通道、屏蔽后 58 个通道防越界写。</li>
-        <li><strong><code>__simt_vf__</code> 与 SIMD 协同（p.22–23）：</strong>遇到不规则索引 <code>out[i] = x[index[i]]</code>，先用 <code>__simt_vf__</code> 让 32 个标量线程按 <code>threadIdx.x</code> 各自把离散数据收集进 UB，随后显式插入 <code>SetFlag / WaitFlag&lt;HardEvent::V_MTE3&gt;</code>（或跨模式同步），再交棒给高吞吐 SIMD 或 MTE3 搬出。</li>
-        <li><strong>AIC 分块主序（Tile-major / zN 分形布局）与 <code>NdDma</code>（p.26–28）：</strong>Cube 每次吃 $16\times 16$ 子块，若矩阵按普通行优先存，搬一个子块要发 16 段不连续的小 DMA；排成块内连续的 Tile-major 物理布局后，一次连续突发传输即可搬完整个子块，或者使用 CANN 9.1 的 <code>NdDma</code> 在硬件 DMA 层直接描述二维源步长与目的切片完成高效抽取。</li>
-        <li><strong>Ascend 950 片上 <code>L0C → UB</code> 双核直传融合代码（TileLang，课件 p.33）：</strong>1 颗 Cube 算完累加器 <code>C_l0c</code> 后，一行 <code>T.dual_copy</code> 直接对半喂进左右两颗 Vector 核的 <code>UB</code> 并行算 <code>LeakyReLU</code>，全程零中间 GM 落盘：</li>
-      </ul>
+    <details class="extend">
+      <summary>Ascend 950 片上直传融合代码：TileLang 一行 <code>T.dual_copy</code> 打通 Cube 与双 Vector（课件 p.33）</summary>
+      <p>下面这段真实的 TileLang 昇腾 950 代码直观印证了第二节的橙色片上直连：1 颗 Cube 核在 <code>C_l0c</code> 里算完 $256\times 224$ FP32 累加块（<code>224 KiB</code>），只需一行 <code>T.dual_copy(C_l0c, C_ub)</code> 就直接走片上链路对半拆成两块 <code>112 KiB</code> 喂进左右两颗 Vector 核并行算 <code>LeakyReLU</code>，全程零外部 GM 落盘：</p>
       <pre data-title="TileLang 昇腾 950 跨核片上直传融合 Matmul + LeakyReLU（课件 05 p.33）"><code class="language-tilelang">@T.prim_func
 def matmul_leaky_relu_950(A: T.Tensor((M, K), "float16"), B: T.Tensor((K, N), "float16"), C: T.Tensor((M, N), "float32")):
     with T.Kernel(T.ceildiv(N, 224), T.ceildiv(M, 256), is_npu=True) as (cid_x, cid_y):
@@ -176,43 +284,47 @@ def matmul_leaky_relu_950(A: T.Tensor((M, K), "float16"), B: T.Tensor((K, N), "f
         T.dual_copy(C_ub, C[cid_y * 256, cid_x * 224])</code></pre>
     </details>
 
-    <h2>四、常见坑</h2>
+    <h2>六、初学者最容易踩的三个坑</h2>
 
     <ul>
-      <li><strong>画 AIC 通路图时把 <code>L0C</code> 画成可读回 <code>L0A</code> 或把 <code>L1</code> 直接连进 <code>Cube</code>。</strong>记住 Cube 的左右操作数只能来自 <code>L0A</code> 和 <code>L0B</code>，输出只能进 <code>L0C</code>！</li>
-      <li><strong>代码里漏写 <code>FreeTensor</code> 导致第 3 个分块永久死锁。</strong><code>BUFFER_NUM = 2</code> 时前两个分块用完两个槽位后，若不调 <code>FreeTensor</code> 触发反向 <code>SetFlag</code>，第 3 个分块的 <code>AllocTensor</code> 就会永远阻塞在 <code>WaitFlag</code> 上。</li>
+      <li><strong>画 AIC 通路图时随意连线（把 <code>L1</code> 直接连进 <code>Cube</code>，或把 <code>L0C</code> 画成可读回 <code>L0A</code>）。</strong>记住昇腾是单向专用传送带：Cube 的左右输入只能来自 <code>L0A</code> 和 <code>L0B</code>，累加输出只能进 <code>L0C</code>，最后经 <code>FixPipe</code> 写出（或在 950 上经片上直连进 <code>UB</code>）。</li>
+      <li><strong>写 Ascend C 代码漏掉 <code>FreeTensor</code>，导致第 3 个分块永久死锁。</strong>当 <code>BUFFER_NUM = 2</code> 时，前两个分块刚好占满 <code>Buf 0</code> 和 <code>Buf 1</code>。如果 <code>Compute</code> 算完忘了调 <code>FreeTensor</code> 发出反向 <code>SetFlag(V → MTE2)</code>，第 3 个分块开头的 <code>AllocTensor</code> 就会永远卡死在 <code>WaitFlag</code> 上一动不动。</li>
+      <li><strong>以为把队列设成单缓冲 <code>BUFFER_NUM = 1</code> 也能自动重叠流水。</strong>单缓冲只有 1 个物理槽位：Tile 1 一开始调 <code>AllocTensor</code> 就会立刻撞上 <code>WaitFlag</code>，必须死等 Tile 0 全算完释放槽位才能搬入，彻底退化成串行执行。</li>
     </ul>
 
-    <h2>五、一页结论</h2>
+    <h2>七、本讲小结</h2>
 
     <div class="recall">
-      <h4>第 05 讲必记清单</h4>
+      <h4>第 05 讲复习清单</h4>
       <ul>
-        <li><strong>通路口诀：</strong>AIC 走 <code>GM →(MTE2) L1 →(MTE1) L0A/L0B → Cube → L0C →(FixPipe) GM</code>；AIV 走 <code>GM →(MTE2) UB ↔ Vector →(MTE3) GM</code>；Ascend 950 打通 <code>L0C/L1 ↔ UB</code> 直连（950PR <code>1.6 TB/s</code> 攻 Prefill，950DT <code>4 TB/s</code> 攻 Decode/训练）。</li>
-        <li><strong>三级流水与双缓冲：</strong>$T = (t_1+t_2+t_3) + (M-1)\max(t_1,t_2,t_3)$，双缓冲片上空间翻倍。</li>
-        <li><strong>同步铁律：</strong><code>EnQue / DeQue</code> 防 <strong>RAW（写完才许读）</strong>；<code>FreeTensor / AllocTensor</code> 防 <strong>WAR（读完才许覆写复用槽位）</strong>。</li>
+        <li><strong>四大引擎与单向通路：</strong>Scalar（发牌控制）、Cube（矩阵乘）、Vector（向量）、MTE（异步 DMA）。AIC 严格走 <code>GM →(MTE2) L1 →(MTE1) L0A/L0B → Cube → L0C →(FixPipe) GM</code>；AIV 走 <code>GM →(MTE2) UB ↔ Vector →(MTE3) GM</code>。</li>
+        <li><strong>Ascend 950 升级：</strong>1 颗 Cube 配 2 颗 <strong>SIMD+SIMT</strong> Vector 核，打通 <code>L1/L0C ↔ UB</code> 橙色片上直连（免除中间 GM 往返）；<strong>950PR</strong>（<code>1.6 TB/s</code>）主攻算力型 Prefill/推荐，<strong>950DT</strong>（<code>4 TB/s</code>）主攻带宽型 Decode/训练。</li>
+        <li><strong>三级双缓冲流水公式：</strong>$T_{\text{pipe}}(M) = (t_1+t_2+t_3) + (M-1)\max(t_1,t_2,t_3)$，稳态速度由最慢级封顶，双缓冲以翻倍 UB 空间换取三引擎并发重叠。</li>
+        <li><strong>底层硬件同步铁律（附录 A/B）：</strong><code>EnQue / DeQue</code> 插入正向 <code>SetFlag / WaitFlag</code> 防 <strong>RAW（写完才许读）</strong>；<code>FreeTensor / AllocTensor</code> 插入反向 <code>SetFlag / WaitFlag</code> 防 <strong>WAR（读完才许覆写复用槽位）</strong>。</li>
       </ul>
     </div>
 
-    <h2>六、自测</h2>
+    <h2>八、自测</h2>
 
     <ol class="steps">
       <li>
         <p>某 Ascend C 算子切分为 $M = 10$ 个 Tile 并开启双缓冲。单 Tile 的 <code>CopyIn</code>、<code>Compute</code>、<code>CopyOut</code> 耗时分别为 $2\,\mu\text{s},\; 1.5\,\mu\text{s},\; 2\,\mu\text{s}$。求流水总耗时与相比完全串行的加速比。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>串行耗时 $= 10 \times (2 + 1.5 + 2) = 55\,\mu\text{s}$。双缓冲流水最慢级为 $2\,\mu\text{s}$，总耗时 $= (2 + 1.5 + 2) + 9 \times 2 = \mathbf{23.5\,\mu\text{s}}$，加速比 $= 55 / 23.5 \approx \mathbf{2.34\times}$。</p>
+          <p>完全串行耗时 $= 10 \times (2 + 1.5 + 2) = 55\,\mu\text{s}$。<br>
+          开启双缓冲后，最慢级为 $\max(2, 1.5, 2) = 2\,\mu\text{s}$，总耗时 $= (2 + 1.5 + 2) + (10 - 1) \times 2 = 5.5 + 18 = \mathbf{23.5\,\mu\text{s}}$，加速比 $= 55 / 23.5 \approx \mathbf{2.34\times}$。</p>
         </details>
       </li>
       <li>
-        <p>若把输入队列设为单缓冲 <code>TQue&lt;QuePosition::VECIN, 1&gt;</code>，<code>CopyIn</code> 和 <code>Compute</code> 还能重叠吗？用 <code>AllocTensor / FreeTensor</code> 的底层指令解释。</p>
+        <p>若把输入队列设为单缓冲 <code>TQue&lt;QuePosition::VECIN, 1&gt;</code>，<code>CopyIn</code> 和 <code>Compute</code> 还能重叠吗？用 <code>AllocTensor / FreeTensor</code> 的底层硬件同步指令解释。</p>
         <details class="answer"><summary>查看答案</summary>
-          <p><strong>不能重叠。</strong>单缓冲仅有 1 个槽位：Tile 0 占用后，Tile 1 在 <code>CopyIn</code> 开头调用 <code>AllocTensor</code> 时立刻撞上 <code>WaitFlag(V → MTE2)</code>，必须等 Tile 0 的 <code>Compute</code> 全部算完并执行 <code>FreeTensor</code> 发出 <code>SetFlag(V → MTE2)</code> 后才放行，自动退化为搬一块算一块的串行执行。</p>
+          <p><strong>不能重叠。</strong>单缓冲在 UB 中只有 1 个物理槽位：Tile 0 占用后，Tile 1 在 <code>CopyIn</code> 开头调用 <code>AllocTensor</code> 时立刻撞上 <code>WaitFlag(V → MTE2)</code>，必须等 Tile 0 的 <code>Compute</code> 全部算完并执行 <code>FreeTensor</code> 发出反向 <code>SetFlag(V → MTE2)</code> 后才放行，自动退化为搬一块算一块的串行执行。</p>
         </details>
       </li>
       <li>
-        <p>在 Ascend 950 上将输出为 $2048 \times 4096$（BF16）的 <code>Matmul + BiasAdd + Gelu</code> 融合成单算子（经 <code>L0C → UB</code> 片上直传），相比拆成三个独立算子落盘 GM，省掉了多少 MiB 的中间 GM 读写流量？</p>
+        <p>在 Ascend 950 上将输出为 $2048 \times 4096$（BF16，每元素 2 字节）的 <code>Matmul + BiasAdd + Gelu</code> 融合成单算子（经 <code>L0C → UB</code> 片上直传），相比拆成三个独立算子落盘 GM，省掉了多少 MiB 的中间 GM 读写流量？</p>
         <details class="answer"><summary>查看答案</summary>
-          <p>单张中间矩阵大小 $= 2048 \times 4096 \times 2\text{ B} = 16\text{ MiB}$。三个独立算子需经历两次中间落盘（<code>Matmul</code> 写 16 + <code>BiasAdd</code> 读 16 写 16 + <code>Gelu</code> 读 16），片上直传融合共省掉 $16 \times 4 = \mathbf{64\text{ MiB}}$ 的 GM 流量。</p>
+          <p>单张中间矩阵大小 $= 2048 \times 4096 \times 2\text{ B} = 16\text{ MiB}$。<br>
+          拆成三个独立算子时需经历两次中间落盘与重读（<code>Matmul</code> 写 16 MiB + <code>BiasAdd</code> 读 16 写 16 MiB + <code>Gelu</code> 读 16 MiB），片上直传融合把这两次中间往返彻底清零，共省掉 $16 \times 4 = \mathbf{64\text{ MiB}}$ 的外部 GM 流量。</p>
         </details>
       </li>
     </ol>

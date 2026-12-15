@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 350" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="350" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="380" y="28" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">同一个大模型，推理时为什么截然分为 Prefill 与 Decode 两阶段？</text>
+  <text x="380" y="47" text-anchor="middle" font-size="11.8" fill="#6b6355">例子：输入提示词「今天 / 天气 / 怎么 / 样」（4 个词），生成回答「很 / 晴 / 朗」</text>
+
+  <!-- Left Card: Prefill -->
+  <rect x="20" y="64" width="348" height="268" rx="12" fill="#f4f9f7" stroke="#bfd8cf" stroke-width="1.4"/>
+  <rect x="20" y="64" width="348" height="34" rx="12" fill="#23645c"/>
+  <rect x="20" y="84" width="348" height="14" fill="#23645c"/>
+  <text x="194" y="86" text-anchor="middle" font-size="13.5" font-weight="600" fill="#ffffff">阶段 1：Prefill 预填充（读懂整段提问）</text>
+
+  <!-- Input tokens in parallel -->
+  <text x="38" y="120" font-size="11.5" font-weight="600" fill="#4a4337">全部 4 个输入词同时送入：</text>
+  <g transform="translate(38, 128)">
+    <rect x="0" y="0" width="68" height="28" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="34" y="18" text-anchor="middle" font-size="12" fill="#1f1d18">今天</text>
+    <rect x="80" y="0" width="68" height="28" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="114" y="18" text-anchor="middle" font-size="12" fill="#1f1d18">天气</text>
+    <rect x="160" y="0" width="68" height="28" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="194" y="18" text-anchor="middle" font-size="12" fill="#1f1d18">怎么</text>
+    <rect x="240" y="0" width="68" height="28" rx="6" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+    <text x="274" y="18" text-anchor="middle" font-size="12" fill="#1f1d18">样</text>
+  </g>
+
+  <!-- Parallel arrows down -->
+  <line x1="72" y1="158" x2="72" y2="180" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+  <line x1="152" y1="158" x2="152" y2="180" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+  <line x1="232" y1="158" x2="232" y2="180" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+  <line x1="312" y1="158" x2="312" y2="180" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+  <!-- Transformer Big GEMM box -->
+  <rect x="38" y="184" width="308" height="44" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="192" y="203" text-anchor="middle" font-size="12.5" font-weight="700" fill="#184d46">一次大矩阵乘法（全序列并行）</text>
+  <text x="192" y="220" text-anchor="middle" font-size="11" fill="#2e5750">权重只读 1 遍，同时服务全部输入词</text>
+
+  <!-- Output split: KV Cache + First token -->
+  <line x1="126" y1="228" x2="126" y2="250" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+  <line x1="286" y1="228" x2="286" y2="250" stroke="#23645c" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+
+  <rect x="38" y="254" width="182" height="32" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="129" y="274" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2f5064">存入显存：KV Cache (4 词)</text>
+
+  <rect x="234" y="254" width="112" height="32" rx="7" fill="#23645c"/>
+  <text x="290" y="274" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">吐出首字「很」</text>
+
+  <!-- Bottom summary badge -->
+  <rect x="38" y="296" width="308" height="24" rx="6" fill="#e2efe9"/>
+  <text x="192" y="312" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d5c53">特征：计算密集，能把 GPU 算力吃满（决定首字延迟）</text>
+
+  <!-- Right Card: Decode -->
+  <rect x="392" y="64" width="348" height="268" rx="12" fill="#fdf8f4" stroke="#e2c8bc" stroke-width="1.4"/>
+  <rect x="392" y="64" width="348" height="34" rx="12" fill="#a8523c"/>
+  <rect x="392" y="84" width="348" height="14" fill="#a8523c"/>
+  <text x="566" y="86" text-anchor="middle" font-size="13.5" font-weight="600" fill="#ffffff">阶段 2：Decode 解码（逐字生成回答）</text>
+
+  <!-- Single input token -->
+  <text x="410" y="120" font-size="11.5" font-weight="600" fill="#4a4337">每一步只喂入刚吐出的 1 个新词：</text>
+  <rect x="410" y="128" width="84" height="28" rx="6" fill="#ffffff" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="452" y="146" text-anchor="middle" font-size="12" font-weight="600" fill="#a8523c">新词「很」</text>
+
+  <!-- KV Cache being read every step -->
+  <rect x="518" y="124" width="204" height="36" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="620" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="#2f5064">从显存重读全部历史 KV Cache</text>
+  <text x="620" y="154" text-anchor="middle" font-size="10.2" fill="#5a6b78">[今天 | 天气 | 怎么 | 样] + 全部权重</text>
+
+  <!-- Arrows down -->
+  <line x1="452" y1="158" x2="452" y2="180" stroke="#a8523c" stroke-width="1.5" marker-end="url(#arr-amber)"/>
+  <line x1="620" y1="162" x2="620" y2="180" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+
+  <!-- Single-token GEMV box -->
+  <rect x="410" y="184" width="312" height="44" rx="8" fill="#faeae3" stroke="#a8523c" stroke-width="1.3"/>
+  <text x="566" y="203" text-anchor="middle" font-size="12.5" font-weight="700" fill="#8b3b27">矩阵 × 向量（只能算 1 个词，严格串行）</text>
+  <text x="566" y="220" text-anchor="middle" font-size="11" fill="#7a4538">搬来几十 GB 权重与历史 KV，只做极少量运算</text>
+
+  <!-- Output & Loop back -->
+  <line x1="504" y1="228" x2="504" y2="250" stroke="#2f5064" stroke-width="1.5" marker-end="url(#arr-slate)"/>
+  <line x1="654" y1="228" x2="654" y2="250" stroke="#a8523c" stroke-width="1.5" marker-end="url(#arr-amber)"/>
+
+  <rect x="410" y="254" width="182" height="32" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="501" y="274" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2f5064">追加新词 KV → 缓存变长</text>
+
+  <rect x="604" y="254" width="118" height="32" rx="7" fill="#a8523c"/>
+  <text x="663" y="274" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">吐「晴」→ 下一轮</text>
+
+  <!-- Bottom summary badge -->
+  <rect x="410" y="296" width="312" height="24" rx="6" fill="#f7e4dc"/>
+  <text x="566" y="312" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8b3b27">特征：卡在显存搬运带宽，算力大多空等（决定吐字速度）</text>
+</svg>

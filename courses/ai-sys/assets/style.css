@@ -475,6 +475,71 @@ pre code{
 .deriv p{margin:.45em 0}
 .deriv .katex-display>.katex{text-align:left}
 
+/* ---------- 阶梯式入门教学块：直觉对接、小例子手算、术语对照、进阶折叠 ---------- */
+.intuition{
+  background:#f4f8f6;border:1px solid #d1e3dc;border-left:4px solid var(--accent);
+  border-radius:0 10px 10px 0;padding:13px 18px;margin:20px 0;
+  font-size:15px;line-height:1.8;color:#2e3a36;
+}
+.intuition .h{
+  display:block;font-weight:600;color:var(--accent);font-size:14px;
+  letter-spacing:.02em;margin-bottom:4px;
+}
+.intuition p:last-child,.intuition ul:last-child{margin-bottom:0}
+
+.example{
+  background:var(--card);border:1px solid #dfd4c2;border-top:3px solid var(--amber);
+  border-radius:0 0 11px 11px;padding:14px 20px 16px;margin:22px 0;
+  box-shadow:0 2px 8px rgba(70,55,35,.035);font-size:15.2px;line-height:1.8;
+}
+.example .h{
+  display:block;font-family:var(--serif);font-weight:600;color:#7a561a;
+  font-size:15.8px;margin-bottom:8px;
+}
+.example p:last-child,.example ol:last-child,.example ul:last-child,.example table:last-child{margin-bottom:0}
+.example .katex-display>.katex{text-align:left}
+
+.term-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:11px;margin:18px 0 24px;
+}
+.term-item{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:11px 14px;font-size:14.2px;line-height:1.68;color:#4a4337;
+}
+.term-item > strong:first-child{
+  display:block;font-family:var(--serif);font-size:15px;color:var(--accent-2);
+  margin-bottom:3px;
+}
+
+details.extend{
+  margin:24px 0;border:1px solid #dcd3c4;border-left:4px solid #7d8c99;
+  border-radius:0 11px 11px 0;background:#faf7f0;padding:0 20px;
+}
+details.extend > summary{
+  cursor:pointer;padding:12px 0;font-weight:600;color:#465866;
+  list-style:none;font-size:15px;font-family:var(--serif);
+  display:flex;align-items:center;gap:8px;
+}
+details.extend > summary::-webkit-details-marker{display:none}
+details.extend > summary::before{
+  content:"▸ 进阶拓展";font-family:var(--sans);font-size:11.5px;font-weight:600;
+  color:#465866;background:#e6ecee;padding:2px 8px;border-radius:999px;
+  flex-shrink:0;letter-spacing:.02em;
+}
+details.extend[open] > summary::before{
+  content:"▾ 收起拓展";background:#465866;color:#fff;
+}
+details.extend[open] > summary{border-bottom:1px solid var(--line);margin-bottom:14px}
+details.extend > :last-child{margin-bottom:16px}
+
+.fig-cap-note{
+  font-size:14px;color:#5a5142;background:#fbf8f1;border:1px solid var(--line);
+  border-radius:9px;padding:11px 16px;margin:-14px 0 24px;line-height:1.75;
+}
+.fig-cap-note ul{margin:.35em 0 0;padding-left:1.3em}
+.fig-cap-note li{margin:.25em 0}
+
 .figrow{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:26px 0}
 .figrow figure{margin:0}
 .figrow figcaption{font-size:12.5px}

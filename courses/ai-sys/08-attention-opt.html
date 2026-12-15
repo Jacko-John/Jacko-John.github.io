@@ -24,62 +24,121 @@
   <main class="content">
     <span class="lecture-tag">第 08 讲</span>
     <h1>FlashAttention 与 PagedAttention</h1>
-    <p class="subtitle">训练注意力不准向 HBM 落盘一个 $N\times N$ 矩阵；推理 KV 缓存不准在显存里留下一块空洞碎片——逐图看懂从 FA1–FA4、Chunked FLA 到 FlashInfer 与 vLLM 的全套内核设计。</p>
+    <p class="subtitle">上一讲改的是「模型架构」，这一讲改的是「GPU 底层算子与显存管理」：训练时不准往慢速 HBM 落盘一个 $N\times N$ 矩阵，推理时不准在显存里留下一块空洞碎片。</p>
 
     <div class="lead">
-      <b>课件定位：</b><code>08-attention-optimizations.pdf</code>（53 页）。<br>
-      <b>要能写出：</b><strong>FlashAttention-1</strong> 片上分块在线 Softmax 与存 LSE 反向重计算；<strong>FlashAttention-2</strong> 的两大结构反转（Q 外层进 Grid 并行 + 块内 Warp Sliced-Q 零跨 Warp 输出归约）；<strong>FA3（Hopper TMA+WGMMA 专职乒乓）与 FA4（Blackwell TMEM 与 SFU <code>exp</code> 瓶颈）</strong>；分块线性注意力 <strong>Chunked FLA</strong> 公式；推理侧 <strong>FlashInfer Split-KV</strong>、<code>plan/run</code> 解耦与 <strong>vLLM PagedAttention</strong> 内外部碎片精确上界。
+      <b>课件定位：</b><code>08-attention-optimizations.pdf</code>（53 页，分为「训练端内核优化」与「推理端解码与显存管理」两大战场）。<br>
+      <b>学习路线（四级台阶）：</b>① 先算清标准注意力为什么卡在 HBM 搬运；② 走通 FlashAttention-1 → FA2 两次反转手术与 FA3/FA4 硬件演进；③ 用分块矩阵乘救活线性注意力训练（Chunked FLA）；④ 攻克推理 Decode 的两道难题——FlashInfer Split-KV 拉平负载、vLLM PagedAttention 消灭显存碎片。
     </div>
 
-    <div class="fast-track">
-      <div class="ft-head">
-        <span>3 分钟重点速通路线（没时间先抓这四条）</span>
-        <span class="ft-badge">重点速通</span>
-      </div>
+    <h2>一、为什么标准注意力这么慢？先算一笔 HBM 读写账</h2>
+
+    <p>在 PyTorch 里写标准缩放点积注意力只需要短短三行代码：<code>S = (Q @ K.T) / math.sqrt(d)</code> → <code>P = torch.softmax(S, dim=-1)</code> → <code>O = P @ V</code>。看起来干净极了，可一旦把序列长度 $N$ 拉长，这段代码在 GPU 上慢得让人抓狂，而且动不动就显存爆炸（OOM）。</p>
+
+    <p>回忆第 04 讲拆过的 GPU 存储金字塔（以 A100 80GB SXM 为例）：显卡外部的<strong>全局显存 HBM</strong> 容量大（<code>80 GB</code>），但读写带宽只有 <code>2,039 GB/s</code>，慢得像城外大仓库；而每颗 SM 芯片内部的<strong>片上共享内存（SRAM）</strong>高达 <code>164 KiB/SM</code>，速度比 HBM 快上一个数量级，像厨师手边的案板。</p>
+
+    <div class="example">
+      <span class="h">手算例子：$N = 4096,\; d = 128$（BF16）单头注意力，时间到底浪费在哪了？</span>
+      <p>我们来给标准三步实现算一笔数据搬运账（每元素 $b = 2$ 字节）：</p>
       <ul>
-        <li><strong>FA1 核心（省 HBM I/O 而非减 FLOPs！）：</strong>在片上 SRAM 分块流式合并在线 Softmax，全程不向 HBM 写出 $N\times N$ 的 $S$ 与 $P$（中间显存 $O(N^2)\to O(N)$）；反向仅读前向存下的行标量 LSE 在片上当场重算 $P$（FLOPs 微增，因砍掉海量 HBM 读写而大幅提速）。</li>
-        <li><strong>FA2 / FA3 / FA4 进化链：</strong><strong>FA2</strong> 把 Query 块翻到外层并入 Grid 喂饱上百个 SM，且块内 4 个 Warp 从 Sliced-K 改为 <strong>Sliced-Q（各管独立输出行，彻底消灭跨 Warp 共享内存输出归约）</strong>；<strong>FA3</strong> 用 Hopper 异步 <code>TMA</code> 与 <code>WGMMA</code> 乒乓重叠 <code>Softmax</code> 与矩阵乘；<strong>FA4</strong> 用 Blackwell <code>TMEM</code> 缓解 Tensor Core 远快于 SFU <code>exp</code> 的新瓶颈。</li>
-        <li><strong>线性注意力训练 FLA 与推理 Split-KV：</strong><strong>Chunked FLA</strong> 按块跑矩阵乘 $O_c = Q_c S_{\text{in}} + (Q_c K_c^\top \odot M_c)V_c$ 救活训练并行度。单步 Decode 因 Query 只有 1 行无并行度，<strong>FlashInfer</strong> 改沿历史长度做 <strong>Split-KV</strong> 拉平变长负载并跨层复用 <code>plan()</code> 调度表。</li>
-        <li><strong>vLLM PagedAttention：</strong>模仿 OS 虚拟内存，用 <strong>Block Table</strong> 将逻辑 KV 块按需映射到固定大小（$B$ 个槽位）的非连续物理 KV 块。<strong>外部碎片严格为 $0$，单请求内部碎片严格 $\lt B$ 个槽位</strong>，KV 显存有效利用率从 <code>20.4%–38.2%</code> 跃升至 <strong><code>96.3%</code></strong>。</li>
+        <li><strong>真正的输入与输出极小：</strong>$Q, K, V, O$ 形状都是 $4096 \times 128$，每个矩阵仅占 $4096 \times 128 \times 2\text{ B} = \mathbf{1\text{ MiB}}$，四个加起来才 <code>4 MiB</code>。</li>
+        <li><strong>中间矩阵 $S$ 和 $P$ 极其庞大：</strong>得分矩阵 $S = QK^\top/\sqrt d$ 与概率矩阵 $P = \mathrm{softmax}(S)$ 形状都是 $4096 \times 4096$，每一张就高达 $4096 \times 4096 \times 2\text{ B} = \mathbf{32\text{ MiB}}$！</li>
+        <li><strong>三步分离执行的 HBM 灾难：</strong>内核 1 算出 $S$ <strong>写进 HBM（32 MiB）</strong> → 内核 2 从 HBM <strong>读回 $S$（32 MiB）</strong>算完 Softmax 再把 $P$ <strong>写进 HBM（32 MiB）</strong> → 内核 3 再从 HBM <strong>读回 $P$（32 MiB）</strong>去乘 $V$！</li>
       </ul>
+      <p>光是把 $S$ 和 $P$ 在慢速 HBM 里反复倒腾，每个头就白白搬运了 <strong><code>128 MiB</code></strong>——是输入输出总量的 <strong>32 倍</strong>！如果把序列拉长到 $N = 32{,}768$，光是一张 $N\times N$ 矩阵每头就占 <code>2 GiB</code>，32 个头加起来 <code>64 GiB</code> 直接把显存撑爆！</p>
     </div>
 
-    <h2>一、原版架构图精讲：FlashAttention 1 → 2 → 3 → 4 全代际演进</h2>
+    <figure>
+      <img src="figs/l08-standard-vs-flash-hbm.svg" alt="标准注意力在 HBM 反复读写 N×N 矩阵 vs FlashAttention 片上 SRAM 分块不落盘对比图">
+      <figcaption><b>原理图解（对应课件 08 讲 p.2, 5–7）：</b>标准注意力把 32 MiB 的中间大矩阵 $S, P$ 反复写进慢速 HBM 再读回；FlashAttention 把所有小块 $S_{ij}, P_{ij}$ 锁死在极速片上 SRAM 里算完即焚，中间显存从 $O(N^2)$ 直降到 $O(N)$。</figcaption>
+    </figure>
 
-    <p>标准注意力算出 $N\times N$ 矩阵 $S = QK^\top/\sqrt d$ 写进慢速 HBM（A100 80GB 带宽 <code>2,039 GB/s</code>），再读出来算 $P = \mathrm{softmax}(S)$ 写回 HBM，再读出来乘 $V$——芯片算力全浪费在搬运这张庞大中间表上。<strong>FlashAttention</strong> 的铁律只有一条：<strong>把 $S_{ij}, P_{ij}$ 死死关在每颗 SM 飞快的片上 SRAM（A100 每 SM 高达 <code>164 KiB</code>）与寄存器里，算完即焚，绝不落盘 HBM！</strong></p>
+    <h2>二、FlashAttention-1：片上分块在线 Softmax 与反向重计算</h2>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l08_fa_tiling.png" alt="FlashAttention-1 片上 SRAM 分块结合在线 Softmax 原版示意图">
-        <figcaption><b>原版课件图（08 讲 p.7 · FA1 分块流式归并）：</b>外层将 $K, V$ 分块搬入 SRAM，内层流式过 $Q$ 块并用在线最大值缩放逐步更新输出。</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l08_fa2_warps.png" alt="FlashAttention-2 块内 Warp 切分 Sliced-K vs Sliced-Q 原版对比图">
-        <figcaption><b>原版课件图（08 讲 p.16 · FA2 Warp 级工作切分）：</b>左图 FA1（Sliced-K）4 个 Warp 算同一批输出行的部分和，必须写共享内存同步归约；右图 FA2（Sliced-Q）各 Warp 独占不同 Query 行，零跨 Warp 归约！</figcaption>
-      </figure>
+    <p>看懂了病根，<strong>FlashAttention-1</strong> 的药方就只剩一条铁律：<strong>绝不把 $N\times N$ 的 $S$ 和 $P$ 写进 HBM！</strong>把 $Q, K, V$ 切成能塞进 SM 片上 <code>164 KiB</code> SRAM 的小块（Tile），在片上算完当前小块得分与加权后，立刻把小块 $S_{ij}, P_{ij}$ 丢弃，全程零落盘！</p>
+
+    <h3>1. 前向怎么做到「不看全行也能算 Softmax」？</h3>
+
+    <p>你可能立刻会问：<em>「Softmax 的分母 $\sum_{j=1}^N e^{s_j}$ 需要知道整行所有 $N$ 个得分才能归一化，我每次只把一小块 $K_j, V_j$ 搬进片上 SRAM，怎么算？」</em></p>
+
+    <p>答案正是上一讲刚证明的<strong>递归注意力状态归并（在线 Softmax）</strong>！每个查询行只需要在高速寄存器里维护两个标量：当前见过的最大得分 $m_i$ 和归一化分母和 $l_i$。每搬入一块新的 $(K_j, V_j)$：</p>
+    <ol class="steps">
+      <li>在片上算小块得分 $S_{ij} = Q_i K_j^\top / \sqrt{d}$，更新新的行最大值 $m_{\text{new}} = \max(m_i,\, \max(S_{ij}))$；</li>
+      <li>算出修正缩放因子 $\alpha = \exp(m_i - m_{\text{new}})$，把旧的分母 $l_i$ 和旧的输出累加器 $O_{\text{acc}}$ 同步缩放回新基准；</li>
+      <li>加上当前新块的贡献 $\tilde P_{ij} = \exp(S_{ij} - m_{\text{new}})$ 与 $\tilde P_{ij} V_j$，算完立刻扔掉 $S_{ij}$ 和 $\tilde P_{ij}$！</li>
+    </ol>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_fa_tiling.png" alt="FlashAttention-1 片上 SRAM 分块结合在线 Softmax 原版示意图">
+      <figcaption><b>原版课件图（08 讲 p.7 · FA1 分块流式归并）：</b>注意右图的循环方向——FA1 把 $K, V$ 放在外层循环（Outer Loop）、把 $Q$ 放在内层循环（Inner Loop），每扫完一块 $K_j, V_j$ 都要把各 $Q_i$ 对应的输出更新回 HBM。</figcaption>
+    </figure>
+
+    <h3>2. 反向传播怎么做到「没存 $P$ 也能求导」，还越重算越快？</h3>
+
+    <p>训练需要反向传播。为什么反向传播非要用到注意力权重 $P$ 不可？课件第 10–11 页给了一个一目了然的小例子：假设一个查询对着两个值 <code>2</code> 和 <code>5</code>，前向权重是 $[\tfrac{1}{3}, \tfrac{2}{3}]$，加权输出为 $4$，而真实目标是 $3$。反向求导时，传给值的梯度是 $dV = \text{权重} \times dO$（必须知道权重 $P$），传给 $Q, K$ 的梯度也要借 $P$ 把权重从 <code>5</code> 往 <code>2</code> 上挪一点（比如挪成 $[\tfrac{1}{2}, \tfrac{1}{2}]$ 使输出降到 $3.5$）。</p>
+
+    <p>传统实现为了省计算，硬着头皮把整张 $N\times N$ 的 $P$ 留在 HBM 里给反向用（占 $O(N^2)$ 显存）。<strong>FlashAttention 反其道而行之（重计算 Recomputation）：</strong></p>
+    <ul>
+      <li>前向结束时，彻底扔掉 $P$，每行只向 HBM 存下<strong>1 个 FP32 标量</strong> $\mathrm{LSE}_i = m_i + \log l_i$（总额外显存仅 $O(N)$！）；</li>
+      <li>反向时，把小块 $Q_i, K_j$ 和这 1 个标量 $\mathrm{LSE}_i$ 读回片上 SRAM，<strong>当场重算当前小块</strong> $P_{ij} = \exp(Q_i K_j^\top/\sqrt d - \mathrm{LSE}_i)$，算出 $dV, dQ, dK$ 的梯度贡献后立刻丢弃！</li>
+    </ul>
+
+    <div class="note key">
+      <span class="h">敲黑板必背：FlashAttention 没减少 FLOPs，它是靠砍 HBM 读写提速的！</span>
+      很多初学者误以为 FlashAttention 把注意力从 $O(N^2 d)$ 降到了线性复杂度。<strong>错！总算术运算量（FLOPs）一次没少，反向因为重算 $P_{ij}$ 甚至还略微变多了！</strong>但它砍掉了海量慢速 HBM 读写（把 $O(N^2)$ 中间矩阵读写彻底清零），拿极快的片上 Tensor Core 算力换宝贵的 HBM 带宽，端到端反而快了好几倍！
     </div>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 看穿 FA1 到 FA2 的两次「反转手术」（闭卷超高频简答题！）</span>
+    <h2>三、FA1 → FA2 的两次「反转手术」与完整前向代码</h2>
+
+    <p>FlashAttention-1 已经解决了 HBM 落盘问题，但工程师拿性能分析器一测，发现 A100 的 Tensor Core 算力还是没吃满。<strong>FlashAttention-2</strong> 对准 FA1 的两个结构瓶颈，动了两次干净利落的「反转手术」（闭卷超高频简答题！）：</p>
+
+    <h3>手术 1：内外层循环对调——把 Query 块翻到外层并塞进 CUDA Grid</h3>
+
+    <p>回头看刚才那张 FA1 原版图，FA1 有两个隐藏硬伤：</p>
+    <ul>
+      <li><strong>长序列喂不饱全卡 SM：</strong>FA1 只在 <code>Batch × Heads</code> 两个维度开线程块。假设单条长文训练 $B = 1,\; H = 32,\; N = 4096$，整张卡只起了 $1 \times 32 = \mathbf{32}$ 个线程块——A100 有 108 颗 SM、H100 有 132 颗 SM，<strong>超过 70% 的 SM 全在干坐着！</strong></li>
+      <li><strong>输出 $O_i$ 反复写 HBM：</strong>因为 FA1 把 $K, V$ 放外层、$Q$ 放内层，每次外层换一块 $K_j, V_j$，内层扫过所有 $Q_i$ 时都得把每个 $O_i$ 从 HBM 读出来更新再写回去。</li>
+    </ul>
+
+    <div class="example">
+      <span class="h">FA2 手术 1 的立竿见影效果（$B=1, H=32, N=4096$，块长 $B_r = 128$）</span>
+      <p><strong>FA2 把 Query 块翻到外层循环，并直接塞进 CUDA Grid 并行维度：</strong></p>
       <ul>
-        <li><strong>第一次反转——内外层循环对调（p.13–15）：</strong>看左图 FA1，它把 $K, V$ 放外层循环、$Q$ 放内层循环，且只在 <code>Batch × Heads</code> 上并行——当单条长文训练 $B=1, H=32$ 时，整张卡只起了 32 个线程块，上百个 SM 大半闲置，且内层每次都要把输出 $O_i$ 读写回 HBM！<strong>FA2 把 Query 块翻到外层并直接塞进 Grid 并行维度</strong>（$N=4096$ 切 128 块即多出 32 倍共 <code>1024</code> 个独立线程块！），内层扫过 $K_1\dots K_i$，输出累加器 $\tilde O_i$ 从头到尾躺在该块的寄存器里，最后只写 1 次 HBM！（注：因果掩码下靠后的 Query 块需要扫过更多历史 KV 块，工作量呈三角递增。）</li>
-        <li><strong>第二次反转——块内 Warp 切分从左图 Sliced-K 改为右图 Sliced-Q（p.16）：</strong>看右图，一个线程块里的 4 个 Warp 怎么分工？左半边 FA1 切 $K$（<code>Warp 0..3</code> 共享整个 $Q_i$，各拿 1/4 的 $K_j, V_j$），结果算完 $P_{ij} V_j$ 后 4 个 Warp 手里拿的是同一批输出行的 4 份部分和，每一步内层循环都得停下来在共享内存里做跨 Warp 同步相加！右半边 <strong>FA2 改切 $Q$（<code>Warp 0..3</code> 各管互不相交的 1/4 Query 行，共享读取同一块 $K_j, V_j$）</strong>——每个 Warp 自己就能算完自己那几行的完整在线 Softmax 与输出，<strong>跨 Warp 共享内存通信与同步彻底清零</strong>，在 A100 上直接冲到 <code>189 TFLOP/s</code>！</li>
-        <li><strong>反向重计算为什么越重算越快（p.9–12）：</strong>前向只存 $O$ 与每行 1 个 FP32 标量 $\mathrm{LSE}_i$（$O(N)$）。反向求导在 SRAM 内用 $Q_i, K_j, \mathrm{LSE}_i$ 当场重建当前小块 $P_{ij} = \exp(Q_i K_j^\top/\sqrt d - \mathrm{LSE}_i)$ 算完 $dV, dQ, dK$ 即扔——多花一点点极快的 Tensor Core FLOPs，省掉了几十 GB 的 HBM 读写！</li>
+        <li>并行线程块数瞬间从 $1 \times 32 = 32$ 暴增 32 倍到 $1 \times 32 \times (4096 / 128) = \mathbf{1024}$ 个独立线程块，稳稳喂饱上百颗 SM！</li>
+        <li>每个线程块独占自己负责的那 $B_r$ 行 Query（$Q_i$），内层流式扫过 $K_1, K_2, \dots$——<strong>输出累加器 $O_{\text{acc}}$ 从头到尾躺在该块的寄存器里，直到整个循环结束才往 HBM 写最后 1 次！</strong></li>
       </ul>
-      <pre data-title="FlashAttention-2 前向分块在线 Softmax 核心循环（外层切 Q 进 Grid + 全程零 N×N 落盘，课件 08 p.7, 14）"><code class="language-python">import math
+      <p>（小提醒：开启因果掩码时，靠前的 Query 块只需看很少的 $K$ 块，靠后的 Query 块要看大量历史 $K$ 块，各块工作量呈三角递增，因此调度器通常会优先派发重块以减少末尾 SM 闲置。）</p>
+    </div>
+
+    <h3>手术 2：块内 4 个 Warp 从「切 K（Sliced-K）」改为「切 Q（Sliced-Q）」</h3>
+
+    <p>镜头再拉近到<strong>单个线程块内部</strong>（假设块内有 4 个 Warp，协作算一个输出小块）：</p>
+    <ul>
+      <li><strong>左图 FA1（Sliced-K，踩坑）：</strong>4 个 Warp 共享同一块 $Q_i$，把 $K_j, V_j$ 切成 4 份每人拿 $1/4$。算完 $P_{ij} V_j$ 后，4 个 Warp 手里攥着的是<strong>同一批输出行的 4 份部分和</strong>！每走一步内层循环，它们都必须停下来把结果写进共享内存、同步等待、再相加归约，非常拖慢节奏。</li>
+      <li><strong>右图 FA2（Sliced-Q，绝杀）：</strong>反过来把 $Q_i$ 按行切成 4 份，<strong>4 个 Warp 各自独占互不相交的 $1/4$ Query 行</strong>，共享读取同一块 $K_j, V_j$！每个 Warp 自己就能算完自己那几行的完整在线 Softmax 和输出——<strong>跨 Warp 的共享内存通信与同步彻底清零</strong>，A100 上直接冲到 <strong><code>189 TFLOP/s</code></strong>！</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_fa2_warps.png" alt="FlashAttention-2 块内 Warp 切分 Sliced-K vs Sliced-Q 原版对比图">
+      <figcaption><b>原版课件图（08 讲 p.16 · FA2 Warp 级工作切分）：</b>左图 FA1（Sliced-K）需要频繁做跨 Warp 输出归约；右图 FA2（Sliced-Q）每个 Warp 管独立 Query 行，彻底消灭跨 Warp 归约。</figcaption>
+    </figure>
+
+    <p>把上面整套逻辑落成不到 25 行的 PyTorch 教学代码，你会发现 FA2 的核心前向循环其实干净得惊人——盯紧每一行的注释，看清哪些张量常驻寄存器、循环里绝不向 HBM 写任何 $N\times N$ 中间结果：</p>
+
+    <pre data-title="FlashAttention-2 单 Query 块前向在线 Softmax 教学实现（外层切 Q 进 Grid + 全程零 N×N 落盘，课件 08 p.7, 14）"><code class="language-python">import math
 import torch
 
 def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor, Bc: int):
-    # Q_i: [Br, d] 常驻当前 SM 片上 SRAM；输出累加器 O_acc 与行统计量 (m_i, l_i) 常驻寄存器！
+    # Q_i: [Br, d] 搬入当前 SM 片上 SRAM；输出累加器 O_acc 与行统计量 (m_i, l_i) 全程常驻寄存器！
     Br, d = Q_i.shape
     scale = 1.0 / math.sqrt(d)
     m_i = torch.full((Br,), -float("inf"), device=Q_i.device, dtype=torch.float32)
     l_i = torch.zeros((Br,), device=Q_i.device, dtype=torch.float32)
     O_acc = torch.zeros((Br, d), device=Q_i.device, dtype=torch.float32)
 
-    for j0 in range(0, K.size(0), Bc):                  # 流式扫过 K, V 分块，S_ij 与 P_ij 绝不写回 HBM！
+    for j0 in range(0, K.size(0), Bc):                  # 内层流式扫过 K, V 分块，S_ij 与 P_tilde 绝不写回 HBM！
         K_j, V_j = K[j0 : j0 + Bc], V[j0 : j0 + Bc]     # 搬入片上 Shared Memory
-        S_ij = (Q_i @ K_j.T) * scale                    # [Br, Bc] 片上得分块
+        S_ij = (Q_i @ K_j.T) * scale                    # [Br, Bc] 片上得分小块
         m_new = torch.maximum(m_i, S_ij.max(dim=-1).values)
         alpha = torch.exp(m_i - m_new)                  # 旧最大值修正因子 exp(m_old - m_new)
         P_tilde = torch.exp(S_ij - m_new[:, None])      # 当前块未归一化指数权重
@@ -91,73 +150,174 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
     O_i = (O_acc / l_i[:, None]).to(Q_i.dtype)          # 仅在循环结束做 1 次除法并写回 HBM！
     LSE_i = m_i + torch.log(l_i)                        # 仅存 O(N) 的行标量 LSE 供反向片上重算 P_ij
     return O_i, LSE_i</code></pre>
-    </div>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l08_fa3_hopper.png" alt="FlashAttention-3 Hopper 异步 TMA 与 WGMMA 乒乓重叠矩阵乘与 Softmax 原版时序图">
-        <figcaption><b>原版课件图（08 讲 p.18 · FA3 跨硬件单元异步重叠）：</b>生产者 Warp 用 TMA 异步搬数据，两组消费者 Warpgroup 乒乓交替，让 Consumer A 的橙色 <code>Softmax A</code> 与 Consumer B 的蓝色 <code>QK B</code> 矩阵乘并发重叠！</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l08_chunked_fla.png" alt="Flash Linear Attention 分块组合历史状态与块内并行工作原版图">
-        <figcaption><b>原版课件图（08 讲 p.23 · Chunked FLA 分块线性注意力）：</b>将串行递推切成 Chunk，跨块传紧致状态矩阵 $S_{\text{in}}$，块内展开成并行矩阵乘。</figcaption>
-      </figure>
-    </div>
+    <h2>四、前沿演进：FA3 / FA4 硬件压榨与线性注意力分块（Chunked FLA）</h2>
 
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · FA3/FA4 硬件极限压榨与线性/稀疏注意力内核（课件 p.18–24）</span>
-      <ul>
-        <li><strong>看左图 FA3（Hopper）与 FA4（Blackwell）：</strong>在 FA2 里，同一个 Warp 算完 <code>QK</code> 矩阵乘必须停下来等 SFU 算完慢速 <code>Softmax</code>，才能算 <code>PV</code> 矩阵乘，Tensor Core 一直在断续空转。左图 <strong>FA3</strong> 利用 Hopper 的 Warp 专职化拆出 <code>Producer</code>（发异步 <code>TMA</code> 搬运）和两个 <code>Consumer A / B</code>（发异步 <code>WGMMA</code> 矩阵指令）：当 <code>Consumer A</code> 用 SFU 算橙色 <code>Softmax A</code> 时，Tensor Core 一刻不停正在跑 <code>Consumer B</code> 的蓝色 <code>QK B</code>！到了 <strong>Blackwell（FA4，p.19）</strong>，Tensor Core 算力翻倍但 SFU（算 <code>exp</code>）和共享内存带宽没跟上，Softmax 反而成了绝对瓶颈，因此 FA4 借助新硬件 <strong>TMEM（Tensor Memory）</strong> 减少中间片上搬运并尽量推迟/合并指数缩放。</li>
-        <li><strong>看右图 Chunked FLA（p.22–24）：</strong>线性注意力若按 $S_t = S_{t-1} + k_t^\top v_t$ 逐词训练，完全串行用不上 Tensor Core。切成大小 $C$ 的块后，块输出精确拆为两项矩阵乘之和：
-          $$O_c = \underbrace{Q_c\, S_{\text{in}}}_{\text{历史状态直传}} + \underbrace{(Q_c K_c^\top \odot M_c)\, V_c}_{\text{块内下三角并行 GEMM}}$$
-          训练用大块吃满 Tensor Core，推理 Decode 切回逐步递推享 $O(1)$ 缓存！（对 DSA 稀疏注意力，<strong>Sparse FlashMLA</strong> 则按 Top-$k$ 下标 <code>[1, 5, 10, 14]</code> 把离散 KV 收集打包成紧凑片上 Tile 并即时反量化后跑矩阵乘。）</li>
-      </ul>
-    </div>
+    <h3>1. FA3（Hopper）与 FA4（Blackwell）：当矩阵乘快到极点，Softmax 竟成了瓶颈</h3>
 
-    <h2>二、原版架构图精讲：推理侧 FlashInfer Split-KV 与 vLLM PagedAttention</h2>
+    <p>到了 NVIDIA Hopper（H100）时代，Tensor Core 变得越来越快，FA2 里的一个微架构瓶颈暴露了出来：同一个 Warp 算完 <code>QK</code> 矩阵乘后，必须停下来等特殊函数单元（SFU）算完慢速指数 <code>Softmax</code>，才能接着算 <code>PV</code> 矩阵乘——<strong>在这段等待时间里，昂贵的 Tensor Core 一直在空转！</strong></p>
 
-    <div class="figrow">
-      <figure class="slide-fig">
-        <img src="figs/slides/l08_flashinfer_splitkv.png" alt="FlashInfer Split-KV 将不等长解码请求的 KV 切分为均衡并行块原版图">
-        <figcaption><b>原版课件图（08 讲 p.31 · FlashInfer Split-KV 负载均衡）：</b>单步 Decode 每请求仅 1 行 Query；将 <code>2k / 4k / 8k</code> 不等长 KV 按 <code>2k</code> 粒度拆成 <code>1 + 2 + 4 = 7</code> 个均衡 GPU 子块并发执行！</figcaption>
-      </figure>
-      <figure class="slide-fig">
-        <img src="figs/slides/l08_paged_virtual.png" alt="PagedAttention 通过块表将连续逻辑块映射到非连续物理显存块原版架构图">
-        <figcaption><b>原版课件图（08 讲 p.43 · PagedAttention 虚拟块表映射）：</b>逻辑上连续生长的 Token 序列，通过每请求私有的 Block Table 按需散落存储在物理显存池的任意空闲块中。</figcaption>
-      </figure>
-    </div>
-
-    <div class="fig-walk">
-      <span class="fw-title">架构图看图指南 · 解码期没法切 Query、显存又被碎片吃光，这两张图怎么救场？</span>
-      <ul>
-        <li><strong>看左图 FlashInfer 的两招（p.30–33）：</strong>① Decode 时每个请求只有 1 个新词（Query 行数 $=1$），FA2 的 Sliced-Q 用不上；且同批请求 A (<code>2k</code>)、B (<code>4k</code>)、C (<code>8k</code>) 长度差 4 倍。左图 <strong>Split-KV</strong> 沿 KV 长度维统一切成 <code>2k</code> 标准块，凑出 7 个耗时一致的线程块铺满全卡 SM，算出各块局部 $(O_s, L_s)$ 后用 LSE 权重 $e^{L_s - L}$ 一拍归并！② 把调度拆成 <strong><code>plan(metadata)</code> 与 <code>run(Q, KV)</code></strong>：同一轮前向 60 层共享同一套序列长度分布，进第 1 层前调一次 <code>plan()</code> 排好任务表，60 层零开销复用！（在 Hopper 上针对 MLA 解码的 <strong>FlashMLA</strong> 则让所有查询头在片上共同复用每词 <code>1152 B</code> 的共享潜向量块。）</li>
-        <li><strong>看右图 vLLM PagedAttention（p.35–50）：</strong>传统连续预分配 <code>max_seq_len</code> 显存槽位同时遭受<strong>内部碎片</strong>（预留未用完的尾部空位）和<strong>外部碎片</strong>（变长请求进出留下的夹缝），实测有效 KV 利用率仅 <strong><code>20.4% – 38.2%</code></strong>！右图把整池显存切成固定 <code>block_size = B</code>（图中 $B=4$）的<strong>物理 KV 块（注意是数据页，不是 CUDA 线程块！）</strong>，请求只在当前块填满（<code>#Filled: 1→2→3→4</code>）后才按需申请下一个空闲物理块挂入 <strong>Block Table</strong>：
-          <ul>
-            <li><strong>外部碎片 $= 0$</strong>（所有物理块等大，任意空闲块皆可分配）；</li>
-            <li><strong>内部碎片每请求严格 $\lt B$ 个槽位</strong>（至多最后一块剩 $B-1$ 个空槽），有效利用率直冲 <strong><code>96.3%</code></strong>！</li>
-          </ul>
-        </li>
-      </ul>
-    </div>
-
-    <h2>三、常见坑</h2>
-
+    <p><strong>FlashAttention-3（Hopper，课件 p.18）</strong>祭出了 <strong>Warp 专职化（Warp Specialization）+ 异步硬件指令</strong>：</p>
     <ul>
-      <li><strong>以为 FlashAttention 降低了注意力的时间复杂度 $O(N^2 d)$。</strong><strong>算术运算一次没少（甚至因反向重算还略多）！</strong>它省的是 $O(N^2)$ 中间矩阵占用的<strong>显存空间与 HBM 读写字节数</strong>。</li>
-      <li><strong>把训练的 Sliced-Q 与解码的 Split-KV 用反场景。</strong>长序列训练/Prefill 有成千上万行 Query，切 Query 免归约最优；单步 Decode 只有 1 行 Query 切无可切，才改切历史 KV（Split-KV）并承担末尾一次 LSE 归并。</li>
+      <li><strong><code>Producer</code> 线程组：</strong>专职调用 Hopper 异步搬运引擎 <code>TMA</code>，在后台提前把下一块数据从 HBM 搬进共享内存；</li>
+      <li><strong>两组 <code>Consumer A / B</code> 乒乓交替：</strong>专职发异步 <code>WGMMA</code> 矩阵乘指令，错开半拍干活——当 <code>Consumer A</code> 正在用 SFU 算橙色 <code>Softmax A</code> 时，Tensor Core 一刻不停正在跑 <code>Consumer B</code> 的蓝色 <code>QK B</code> 矩阵乘，彻底掩盖掉 Softmax 的等待空洞！</li>
     </ul>
 
-    <h2>四、一页结论</h2>
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_fa3_hopper.png" alt="FlashAttention-3 Hopper 异步 TMA 与 WGMMA 乒乓重叠矩阵乘与 Softmax 原版时序图">
+      <figcaption><b>原版课件图（08 讲 p.18 · FA3 异步乒乓流水线）：</b>Producer 用 TMA 提前预取，Consumer A 的橙色 <code>Softmax A</code> 与 Consumer B 的蓝色 <code>QK B</code> 完美重叠，让 Tensor Core 全程满载。</figcaption>
+    </figure>
 
-    <div class="recall">
-      <h4>第 08 讲必记清单</h4>
+    <p>再到下一代 <strong>Blackwell（FA4，课件 p.19）</strong>：Tensor Core 矩阵算力再次翻倍，但算指数 <code>exp</code> 的 SFU 与共享内存带宽增速远远落后，<strong>Softmax 干脆反客为主成了绝对瓶颈</strong>！因此 FA4 借助 Blackwell 新硬件 <strong>TMEM（Tensor Memory）</strong> 减少中间片上搬运、精心调度并推迟指数缩放，同时重构了反向梯度归约路径。</p>
+
+    <h3>2. 线性注意力训练怎么吃满 Tensor Core？Chunked FLA 分块公式</h3>
+
+    <p>上一讲我们看到线性注意力（如 GDN / KDA）靠定长矩阵状态 $S_t = S_{t-1} + k_t^\top v_t,\; o_t = q_t S_t$ 在推理 Decode 时拿到了 dream 级的 $O(1)$ 显存。可一到<strong>训练或 Prefill 阶段</strong>就尴尬了：如果按词逐步递推 $S_0 \to S_1 \to S_2 \to S_3$，它又退化成 RNN 那样严格串行，完全用不上 GPU 擅长的并行大矩阵乘！</p>
+
+    <p><strong>Chunked FLA（Flash Linear Attention，课件 p.22–24）</strong>给出了一个绝妙解法：把整条序列切成大小 $C$ 的若干块（Chunk）。对任意一块 $c$，进入该块前的历史状态浓缩在矩阵 $S_{\text{in}}$ 里，于是整块 $C$ 个词的输出可以直接写成<strong>两项并行矩阵乘（GEMM）之和</strong>：</p>
+
+    <div class="prop">
+      <span class="h">公式 · 分块线性注意力（Chunked FLA）块内并行公式（课件 p.23）</span>
+      $$O_c = \underbrace{Q_c\, S_{\text{in}}}_{\text{历史状态直传（GEMM）}} + \underbrace{(Q_c K_c^\top \odot M_c)\, V_c}_{\text{块内下三角因果并行（GEMM）}}$$
+      <p>其中 $M_c$ 是块内 $C\times C$ 下三角因果掩码。<strong>一句话切换双形态：</strong>训练/Prefill 用大块跑并行 GEMM 吃满 Tensor Core（块间只传紧致状态 $S$）；推理 Decode 切回逐词递推，白享 $O(1)$ 常数显存！</p>
+    </div>
+
+    <div class="example">
+      <span class="h">手算验真：课件第 23 页的 4 词玩具算例</span>
+      <p>设所有查询与键都是标量 $q = k = 1$，初始状态 $S_0 = 0$，四个词的值依次为 $v = [1, 2, 3, 4]$。逐词递推时，每步输出就是前缀和 $[1, 3, \mathbf{6}, \mathbf{10}]$。现在按块大小 $C = 2$ 切成两块，算第 2 块（词 3–4，$v_c = [3, 4]^\top$）：</p>
       <ul>
-        <li><strong>FA1–FA4：</strong>FA1（片上在线 Softmax + 存 LSE 反向重算）；FA2（Query 翻到外层进 Grid + Warp 内 Sliced-Q 免跨 Warp 归约）；FA3（Hopper TMA + WGMMA 乒乓重叠 Softmax 与矩阵乘）；FA4（Blackwell TMEM + 缓解 SFU <code>exp</code> 瓶颈）。</li>
-        <li><strong>FLA 与推理双核：</strong>Chunked FLA $O_c = Q_c S_{\text{in}} + (Q_c K_c^\top \odot M_c)V_c$；FlashInfer <code>plan/run</code> + Split-KV；PagedAttention 块表映射定长物理块（外部碎片 $0$，内部碎片 $\le B-1$ 槽位/请求，利用率 $96.3\%$）。</li>
+        <li>第 1 块（词 1–2，$v = [1, 2]$）结束时传过来的历史状态为 $S_{\text{in}} = 0 + 1 + 2 = \mathbf{3}$；</li>
+        <li><strong>历史直传项</strong> $Q_c S_{\text{in}} = \begin{bmatrix}1\\1\end{bmatrix}\cdot 3 = \mathbf{[3, 3]}^\top$；</li>
+        <li><strong>块内下三角项</strong> $(Q_c K_c^\top \odot M_c) V_c = \begin{bmatrix}1 &amp; 0\\ 1 &amp; 1\end{bmatrix}\begin{bmatrix}3\\ 4\end{bmatrix} = \mathbf{[3, 7]}^\top$；</li>
+        <li>两项相加：$[3, 3] + [3, 7] = \mathbf{[6, 10]}$——与逐词递推分毫不差，但块内全部变成了 Tensor Core 最爱的矩阵乘法！</li>
       </ul>
     </div>
 
-    <h2>五、自测</h2>
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_chunked_fla.png" alt="Flash Linear Attention 分块组合历史状态与块内并行工作原版图">
+      <figcaption><b>原版课件图（08 讲 p.23 · Chunked FLA 分块线性注意力）：</b>精确对应上面的 4 词手算例——跨块只传历史状态 $S = 3$，块内并行算完 $[3, 7]$，相加得 $[6, 10]$。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>稀疏与潜向量内核：Sparse FlashMLA 离散收集与 Hopper FlashMLA 共享潜缓存（课件 p.20–21, 34）</summary>
+      <p><strong>1. DSA 稀疏注意力内核（Sparse FlashMLA，p.20–21）：</strong>上一讲的 DSA 闪电索引器对 16 个历史位置打出分数 <code>[1, 9, 0, 2, 3, 8, 1, 0, 2, 3, 7, 1, 0, 4, 6, 2]</code> 后，选出 Top-4 下标 <code>[1, 5, 10, 14]</code>。这 4 条 KV 在显存里是零散不连续的！<strong>Sparse FlashMLA</strong> 先解析这 4 个地址，把离散的 <code>KV 1, KV 5, KV 10, KV 14</code> 收集打包进紧凑的片上 Tile，如果缓存是低比特量化格式则<strong>在片上即时反量化</strong>，随后连续跑完 <code>QK → Softmax → PV</code> 矩阵乘。</p>
+      <p><strong>2. Hopper 解码内核 FlashMLA（p.34）：</strong>针对 DeepSeek-V3 的 MLA 架构（BF16 下每词缓存 <code>512 维潜向量 + 64 维 RoPE 键 = (512 + 64) × 2 = 1152 bytes/token</code>），FlashMLA 让所有查询头在片上共同复用同一份窄潜向量块，大幅放大片上数据复用率（权衡点是更宽的潜向量 Tile 和累加器会吃掉更多片上 SRAM/寄存器容量）。</p>
+    </details>
+
+    <h2>五、推理 Decode 难题 1：Query 切无可切 + 变长负载不均 → FlashInfer Split-KV</h2>
+
+    <p>讲完训练端，现在把视线转到<strong>大模型推理服务（Decode 阶段）</strong>。立刻会出现一个大反转：刚才把训练加速到飞起的 FA2（把 Query 块塞进 Grid 并做 Sliced-Q），一放到单步 Decode 上<strong>瞬间失灵了！</strong></p>
+
+    <p>为什么？因为：</p>
+    <ol>
+      <li><strong>Query 只有 1 行，切无可切！</strong>训练和 Prefill 时你有几千行 Query（$N = 4096$），随便切出上千个线程块；但自回归 Decode 阶段，每个用户请求当前只喂进<strong>最新生成的 1 个词（Query 行数 $= 1$）</strong>！如果还按 Query 切，每个请求只能起 1 个线程块，上百颗 SM 再度大面积闲置！</li>
+      <li><strong>同批请求历史长度天差地别（严重负载不均）：</strong>同一批里同时跑着三个用户——请求 A 历史 KV 长 <strong><code>2k</code></strong>、请求 B 长 <strong><code>4k</code></strong>、请求 C 长 <strong><code>8k</code></strong>（足足差 4 倍！）。如果每人分 1 个线程块，A 跑完早早下班，全卡都在傻等最慢的 C！</li>
+    </ol>
+
+    <p><strong>FlashInfer</strong> 祭出了两招漂亮解法（课件 p.31–33）：</p>
+
+    <ol class="steps">
+      <li>
+        <strong>第一招 · Split-KV（沿历史 KV 切均衡块 + 递归 LSE 归并）：</strong>
+        既然 Query 切不动，就反过来<strong>沿着历史 KV 长度维</strong>按统一粒度（比如每块 <code>2k</code>）切分！于是请求 A 切成 1 块（<code>A1</code>）、B 切成 2 块（<code>B1, B2</code>）、C 切成 4 块（<code>C1..C4</code>），一共凑出 <strong><code>1 + 2 + 4 = 7</code> 个耗时完全一致的均衡 GPU 任务</strong>铺满工作队列！每个分片各自算出局部输出 $O_s$ 和标量 $\mathrm{LSE}_s = L_s$，末尾套用上一讲的递归状态归并公式一拍合并：
+        $$L = \log\!\sum_s e^{L_s}, \qquad O = \sum_s e^{L_s - L}\, O_s$$
+      </li>
+      <li>
+        <strong>第二招 · <code>plan(metadata)</code> 与 <code>run(Q, KV)</code> 解耦复用：</strong>
+        根据当前批次的长度分布 <code>[2k, 4k, 8k]</code> 计算怎么切分、怎么均衡派发任务，本身需要花 CPU 调度时间。但仔细一想：这一步 Decode 要连续穿过模型的 <strong>60 层 Transformer</strong>，这 60 层看到的请求长度分布和 KV 布局<strong>完全一模一样</strong>！因此 FlashInfer 在进第 1 层之前只需调 <strong>1 次 <code>plan(metadata)</code></strong> 排好任务表与工作区，随后 60 层全部直接调 <code>run(Q, KV)</code> 零开销复用！
+      </li>
+    </ol>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_flashinfer_splitkv.png" alt="FlashInfer Split-KV 将不等长解码请求的 KV 切分为均衡并行块原版图">
+      <figcaption><b>原版课件图（08 讲 p.31 · FlashInfer Split-KV 负载均衡）：</b>单步 Decode 每请求只有 1 行 Query；沿 KV 维按 2k 粒度将 2k / 4k / 8k 三个请求拆成 <code>1 + 2 + 4 = 7</code> 个均衡子任务送进 GPU 工作队列。</figcaption>
+    </figure>
+
+    <h2>六、推理 Decode 难题 2：显存碎片吃光 60%–80% 显存 → vLLM PagedAttention</h2>
+
+    <p>就算内核跑得再快，线上推理服务还有一只更大的拦路虎——<strong>显存碎片</strong>。</p>
+
+    <p>模型生成回答时，系统根本无法提前知道这个请求会在第 20 个词说 <code>[EOS]</code> 结束，还是会滔滔不绝写满 2048 个词。传统的推理引擎为了用连续张量算注意力，只好一上来就按最大上限 <code>max_seq_len</code> 为每个请求<strong>整段预留一块连续显存</strong>。结果引发双重浪费：</p>
+
+    <ul>
+      <li><strong>内部碎片（Internal Fragmentation）：</strong>请求 A 实际只用了 6 个词，却把 16 槽位（真实系统里往往是 2048 槽位）的尾巴死死占着不让别人用；</li>
+      <li><strong>外部碎片（External Fragmentation）：</strong>长短不一的请求不断进来又结束释放，在连续显存池里留下一堆零碎夹缝，塞不下新请求的大块连续申请。</li>
+    </ul>
+
+    <p>原版 vLLM 论文实测发现：传统推理系统里真正存放有效 KV 数据的显存竟然只占 <strong><code>20.4% – 38.2%</code></strong>——足足 <strong>60% 到 80% 的昂贵 GPU 显存全被碎片白白浪费掉了！</strong></p>
+
+    <figure>
+      <img src="figs/l08-paged-fragmentation.svg" alt="传统连续预分配内外碎片浪费 vs PagedAttention 零外部碎片对比示意图">
+      <figcaption><b>原理图解（对应课件 08 讲 p.39–42, 50）：</b>上方连续预分配同时遭受尾部内部碎片与释放夹缝外部碎片；下方 PagedAttention 将显存切为固定大小的物理块（图中 $B=4$），彻底消除外部碎片并把内部碎片封顶在每个请求最后一块内。</figcaption>
+    </figure>
+
+    <h3>把操作系统的「虚拟内存分页」搬进 KV Cache！</h3>
+
+    <p>读过操作系统的同学看到这里一定拍案叫绝：这不正是 60 年前操作系统用<strong>虚拟内存分页（Paging）</strong>解决内存碎片的老问题吗？<strong>vLLM PagedAttention</strong> 直接把这套经典思想搬进了 GPU 显存：</p>
+
+    <div class="term-grid">
+      <div class="term-item">
+        <strong>OS 进程 ↔ 推理请求</strong>
+        每个用户请求在逻辑上都以为自己的 KV Cache 是从头到尾连续生长的。
+      </div>
+      <div class="term-item">
+        <strong>OS 虚拟页 ↔ 逻辑 KV 块</strong>
+        逻辑序列按固定槽位数 <code>block_size = B</code> 切分成逻辑块 0, 1, 2, ...
+      </div>
+      <div class="term-item">
+        <strong>OS 物理页帧 ↔ 物理 KV 块</strong>
+        整池显存预先切成大小完全一致的物理 KV 块（每块存 $B$ 个词）。<strong>注意：KV Block 是显存数据页，绝不是 CUDA 线程块！</strong>
+      </div>
+      <div class="term-item">
+        <strong>OS 页表 ↔ Block Table</strong>
+        每个请求维护一张极小的块表，记录「逻辑块号 → 物理块号 + 已填槽位数 <code>#Filled</code>」。
+      </div>
+    </div>
+
+    <div class="example">
+      <span class="h">一步步看懂按需分配：提示词 <code>"Alan Turing is a computer scientist"</code>（课件 p.43–49）</span>
+      <p>设分页块大小 <code>block_size = B = 4</code> 槽位：</p>
+      <ol>
+        <li><strong>Prefill 写入 6 个提示词：</strong>前 4 个词 <code>Alan, Turing, is, a</code> 填满逻辑块 0，查 Block Table 落在<strong>物理块 7</strong>（<code>#Filled = 4</code>）；剩下 2 个词 <code>computer, scientist</code> 放进逻辑块 1，落在不相邻的<strong>物理块 1</strong>（<code>#Filled = 2</code>）——此时根本不为未来预留多余块！</li>
+        <li><strong>Decode 吐出 <code>"and"</code> 与 <code>"mathematician"</code>：</strong>物理块 1 还有 2 个空槽，直接往里追加写入，<code>#Filled</code> 依次从 <code>2 → 3 → 4</code>，<strong>零新块分配！</strong></li>
+        <li><strong>Decode 继续吐出 <code>"renowned"</code>：</strong>物理块 1 刚好填满，系统这时才从空闲池里<strong>随手拿任意一个空闲块（比如物理块 5）</strong>挂到逻辑块 2 名下（<code>#Filled = 1</code>）！计算注意力时，内核查一下 Block Table 就能按非连续物理地址即时取块算完。</li>
+      </ol>
+    </div>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_paged_virtual.png" alt="PagedAttention 通过块表将连续逻辑块映射到非连续物理显存块原版架构图">
+      <figcaption><b>原版课件图（08 讲 p.43 · PagedAttention 虚拟块表映射）：</b>左侧请求 A 的逻辑块 0 和逻辑块 1 看起来连续排列，经中间 Block Table 分别映射到右侧非连续的物理块 7（已填 4 槽）与物理块 1（已填 2 槽）。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">核心保障 · PagedAttention 的碎片严格上界（课件 p.50）</span>
+      <ul>
+        <li><strong>外部碎片严格 $= 0$：</strong>显存池里所有物理 KV 块大小完全一致（都是 $B$ 槽位），任意一个释放出来的空闲块都能立刻分配给任意新请求，绝无夹缝空洞！</li>
+        <li><strong>单请求内部碎片严格 $\lt B$ 个槽位：</strong>只有每个请求的<strong>最后一个物理块</strong>可能没填满，最多浪费 $B - 1$ 个槽位（与总长度完全无关！）。</li>
+      </ul>
+      <p>最终效果：KV Cache 显存有效利用率从传统引擎的 <code>20.4% – 38.2%</code> 一举飙升至 <strong><code>96.3%</code></strong>，并发批大小直接翻好几倍！</p>
+    </div>
+
+    <h2>七、常见坑</h2>
+
+    <ul>
+      <li><strong>以为 FlashAttention 降低了注意力的时间复杂度 $O(N^2 d)$。</strong><strong>算术运算量一次没少（甚至因反向重算 $P_{ij}$ 还略多）！</strong>它省的是 $O(N^2)$ 中间矩阵占用的<strong>显存空间与慢速 HBM 读写字节数</strong>。</li>
+      <li><strong>把训练的 Sliced-Q 与解码的 Split-KV 用反场景。</strong>长序列训练/Prefill 有成千上万行 Query，切 Query 免归约（Sliced-Q）最优；单步 Decode 每请求只有 1 行 Query 切无可切，才改切历史 KV（Split-KV）并承担末尾一次 LSE 归并。</li>
+      <li><strong>把 PagedAttention 的「KV Block」和 CUDA 的「Thread Block」混为一谈。</strong>PagedAttention 里的 Block 是存放 $B$ 个 Token 的<strong>物理显存数据页</strong>（类似 OS 4KB 内存页），和 CUDA 里负责干活的 32×k 线程组（Thread Block）完全是两码事！</li>
+    </ul>
+
+    <h2>八、本讲小结</h2>
+
+    <div class="recall">
+      <h4>第 08 讲复习清单</h4>
+      <ul>
+        <li><strong>FlashAttention 1 → 4：</strong>FA1（片上 SRAM 在线 Softmax + 仅存 $O(N)$ 行标量 LSE 反向重算 $P_{ij}$，省 HBM I/O 不省 FLOPs）；FA2（外层切 Q 进 Grid 喂饱 SM + 块内 Warp 改 Sliced-Q 彻底消灭跨 Warp 归约）；FA3（Hopper TMA + WGMMA 乒乓重叠 Softmax 与矩阵乘）；FA4（Blackwell TMEM + 缓解 SFU <code>exp</code> 瓶颈）。</li>
+        <li><strong>线性与稀疏内核：</strong>Chunked FLA $O_c = Q_c S_{\text{in}} + (Q_c K_c^\top \odot M_c)V_c$（训练跑大块 GEMM、解码回退 $O(1)$ 递推）；Sparse FlashMLA 收集 Top-$k$ 离散 KV 进片上 Tile 并即时反量化。</li>
+        <li><strong>推理双核：</strong>FlashInfer 用 <strong>Split-KV + LSE 归并</strong>拉平变长解码负载，用 <strong><code>plan/run</code> 解耦</strong>跨 60 层复用调度表；vLLM <strong>PagedAttention</strong> 用 Block Table 映射等大物理块（外部碎片 $= 0$，内部碎片 $\le B-1$ 槽位/请求，显存利用率从 <code>20.4%–38.2%</code> 升至 <strong><code>96.3%</code></strong>）。</li>
+      </ul>
+    </div>
+
+    <h2>九、自测</h2>
 
     <ol class="steps">
       <li>

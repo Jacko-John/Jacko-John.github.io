@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="ar-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="ar-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="ar-r-start" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="390" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">别把两台手术弄混：PD 分离边界 vs AF 分离边界</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.6" fill="#6b6355">一个是「大包低频 · 吃带宽」，另一个是「小包超高频 · 吃延迟」</text>
+
+  <!-- TOP CARD: PD Disaggregation -->
+  <rect x="18" y="60" width="724" height="148" rx="12" fill="#f3f9f7" stroke="#b9d6cc" stroke-width="1.4"/>
+  <text x="34" y="83" font-size="13.2" font-weight="700" fill="#1d5c53">手术二 · PD 分离（阶段级解耦）：整条请求一生只跨网搬 1 次 Prompt KV</text>
+
+  <!-- Prefill Pool -->
+  <rect x="34" y="96" width="186" height="62" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="127" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#184d46">Prefill 专用集群</text>
+  <text x="127" y="133" text-anchor="middle" font-size="10.5" fill="#1d5c53">吃峰值算力 · 保首字 TTFT</text>
+  <text x="127" y="148" text-anchor="middle" font-size="10.2" fill="#4a4337">例：DeepSeek-V3 用 32 卡</text>
+
+  <!-- Fat One-way Arrow -->
+  <line x1="226" y1="127" x2="526" y2="127" stroke="#23645c" stroke-width="3.6" marker-end="url(#ar-t)"/>
+  <rect x="266" y="100" width="222" height="22" rx="11" fill="#23645c"/>
+  <text x="377" y="115" text-anchor="middle" font-size="10.8" font-weight="700" fill="#ffffff">单次大包传输：Prompt KV Cache</text>
+  <text x="377" y="147" text-anchor="middle" font-size="10.6" font-weight="600" fill="#184d46">每条请求仅传 1 次（例：256 MB ÷ 32 GB/s = 8 ms）</text>
+
+  <!-- Decode Pool -->
+  <rect x="536" y="96" width="192" height="62" rx="8" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="632" y="116" text-anchor="middle" font-size="12" font-weight="700" fill="#2f5064">Decode 专用集群</text>
+  <text x="632" y="133" text-anchor="middle" font-size="10.5" fill="#465866">吃 HBM 带宽 · 保吐字 TPOT</text>
+  <text x="632" y="148" text-anchor="middle" font-size="10.2" fill="#4a4337">例：DeepSeek-V3 用 320 卡</text>
+
+  <!-- Bottom note strip -->
+  <rect x="34" y="170" width="694" height="26" rx="6" fill="#dcebe6"/>
+  <text x="381" y="187" text-anchor="middle" font-size="11.2" font-weight="600" fill="#184d46">核心权衡：彻底隔离长 Prefill 对 TPOT 的卡顿 + 消除双 SLO 过度配给  vs.  单次几十~几百 MB 的 KV 带宽税</text>
+
+  <!-- BOTTOM CARD: AF Disaggregation -->
+  <rect x="18" y="224" width="724" height="152" rx="12" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.4"/>
+  <text x="34" y="247" font-size="13.2" font-weight="700" fill="#9a422d">手术三 · AF 分离（Decode 内部子层解耦）：每吐 1 个词、每过 1 层都要往返通信！</text>
+
+  <!-- Attention Pool -->
+  <rect x="34" y="260" width="186" height="66" rx="8" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="127" y="280" text-anchor="middle" font-size="12" font-weight="700" fill="#2f5064">Attention 机器池 (M 份)</text>
+  <text x="127" y="297" text-anchor="middle" font-size="10.5" fill="#465866">守各请求私有历史 KV Cache</text>
+  <text x="127" y="313" text-anchor="middle" font-size="10.2" fill="#4a4337">无需跨机凑批 · 偏爱高带宽卡</text>
+
+  <!-- Rapid Bidirectional Arrows -->
+  <line x1="226" y1="282" x2="526" y2="282" stroke="#a8523c" stroke-width="2" marker-end="url(#ar-r)"/>
+  <line x1="532" y1="306" x2="232" y2="306" stroke="#a8523c" stroke-width="2" marker-end="url(#ar-r)"/>
+
+  <rect x="278" y="261" width="198" height="19" rx="9" fill="#a8523c"/>
+  <text x="377" y="274" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">A2E：发单步路由 Token 激活 →</text>
+
+  <rect x="278" y="311" width="198" height="19" rx="9" fill="#fbe2d9" stroke="#a8523c" stroke-width="1"/>
+  <text x="377" y="324" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">← E2A：返回专家 FFN 输出结果</text>
+
+  <text x="377" y="298" text-anchor="middle" font-size="10.2" font-weight="700" fill="#8b3b27">每吐 1 词往返 2L 次（60 层 = 120 跳！）</text>
+
+  <!-- Expert Pool -->
+  <rect x="536" y="260" width="192" height="66" rx="8" fill="#fbe2d9" stroke="#a8523c" stroke-width="1.4"/>
+  <text x="632" y="280" text-anchor="middle" font-size="12" font-weight="700" fill="#8b3b27">Expert FFN 机器池 (EP=N)</text>
+  <text x="632" y="297" text-anchor="middle" font-size="10.5" fill="#9a422d">跨全集群汇聚同专家 Token</text>
+  <text x="632" y="313" text-anchor="middle" font-size="10.2" fill="#4a4337">凑大 Grouped GEMM 吃满算力</text>
+
+  <!-- Bottom note strip -->
+  <rect x="34" y="338" width="694" height="26" rx="6" fill="#f7dfd6"/>
+  <text x="381" y="355" text-anchor="middle" font-size="11.2" font-weight="600" fill="#8b3b27">核心权衡：跨集群凑齐专家大矩阵乘  vs.  高频微秒级网络延迟（必须靠 4 微批次乒乓流水 + EaaS 异步 P2P 掩盖！）</text>
+</svg>

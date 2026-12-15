@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 472" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+    <marker id="arr-slate-bi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#a8523c"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#c27423"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="472" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="380" y="26" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">昇腾 NPU 的核心哲学：不是「通用大黑板」，而是「单向专用传送带」</text>
+  <text x="380" y="45" text-anchor="middle" font-size="11.8" fill="#6b6355">矩阵核（AIC）与向量核（AIV）各自拥有专属各级片上缓冲，数据必须严格沿单向箭头流动</text>
+
+  <!-- TOP PANEL: AIC Matrix Core Path -->
+  <rect x="20" y="60" width="720" height="150" rx="12" fill="#f3f9f7" stroke="#bfd8cf" stroke-width="1.4"/>
+  <rect x="20" y="60" width="720" height="30" rx="12" fill="#23645c"/>
+  <rect x="20" y="78" width="720" height="12" fill="#23645c"/>
+  <text x="36" y="80" font-size="12.5" font-weight="700" fill="#ffffff">路线 1 · AIC 矩阵核（专攻 Matmul）：严格单向流水线，不可跨级乱跳</text>
+
+  <!-- GM Left -->
+  <rect x="34" y="106" width="58" height="84" rx="7" fill="#ebe3d5" stroke="#b9aa92" stroke-width="1.3"/>
+  <text x="63" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#4a4337">GM</text>
+  <text x="63" y="159" text-anchor="middle" font-size="9.8" fill="#6b6355">外部显存</text>
+
+  <!-- Arrow GM -> L1 (MTE2) -->
+  <line x1="94" y1="148" x2="146" y2="148" stroke="#23645c" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+  <text x="120" y="140" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1d5c53">MTE2</text>
+  <text x="120" y="163" text-anchor="middle" font-size="9.5" fill="#5a5142">异步搬入</text>
+
+  <!-- L1 Buffer -->
+  <rect x="150" y="112" width="74" height="72" rx="7" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.4"/>
+  <text x="187" y="141" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7d5b1e">L1 缓冲</text>
+  <text x="187" y="158" text-anchor="middle" font-size="9.8" fill="#6b6355">片上大中转仓</text>
+  <text x="187" y="173" text-anchor="middle" font-size="9.2" fill="#8b5e1a">(950: 512 KB)</text>
+
+  <!-- Arrows L1 -> L0A & L0B (MTE1) -->
+  <path d="M226,134 L268,123" fill="none" stroke="#23645c" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+  <path d="M226,162 L268,173" fill="none" stroke="#23645c" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+  <text x="247" y="152" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1d5c53">MTE1</text>
+
+  <!-- L0A & L0B -->
+  <rect x="272" y="104" width="78" height="38" rx="6" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.3"/>
+  <text x="311" y="121" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7d5b1e">L0A (64KB)</text>
+  <text x="311" y="135" text-anchor="middle" font-size="9.5" fill="#6b6355">左矩阵专用</text>
+
+  <rect x="272" y="154" width="78" height="38" rx="6" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.3"/>
+  <text x="311" y="171" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7d5b1e">L0B (64KB)</text>
+  <text x="311" y="185" text-anchor="middle" font-size="9.5" fill="#6b6355">右矩阵专用</text>
+
+  <!-- Arrows L0A/L0B -> Cube -->
+  <path d="M352,123 L386,136" fill="none" stroke="#23645c" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+  <path d="M352,173 L386,160" fill="none" stroke="#23645c" stroke-width="1.7" marker-end="url(#arr-teal)"/>
+
+  <!-- Cube ALU -->
+  <rect x="390" y="108" width="84" height="80" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.8"/>
+  <text x="432" y="139" text-anchor="middle" font-size="13.5" font-weight="700" fill="#184d46">Cube</text>
+  <text x="432" y="157" text-anchor="middle" font-size="10" font-weight="600" fill="#1d5c53">矩阵乘引擎</text>
+  <text x="432" y="173" text-anchor="middle" font-size="9.4" fill="#2e5750">16×16×16/拍</text>
+
+  <!-- Arrow Cube -> L0C -->
+  <line x1="476" y1="148" x2="504" y2="148" stroke="#23645c" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+
+  <!-- L0C Accumulator -->
+  <rect x="508" y="112" width="84" height="72" rx="7" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.4"/>
+  <text x="550" y="139" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7d5b1e">L0C 累加</text>
+  <text x="550" y="155" text-anchor="middle" font-size="9.8" fill="#6b6355">跨 K 维累加器</text>
+  <text x="550" y="171" text-anchor="middle" font-size="9.2" fill="#8b5e1a">(950: 256 KB)</text>
+
+  <!-- Arrow L0C -> FixPipe -> GM -->
+  <line x1="594" y1="148" x2="664" y2="148" stroke="#23645c" stroke-width="1.8" marker-end="url(#arr-teal)"/>
+  <text x="629" y="139" text-anchor="middle" font-size="10.2" font-weight="700" fill="#1d5c53">FixPipe</text>
+  <text x="629" y="163" text-anchor="middle" font-size="9.3" fill="#5a5142">量化/转精度写出</text>
+
+  <!-- GM Right -->
+  <rect x="668" y="106" width="58" height="84" rx="7" fill="#ebe3d5" stroke="#b9aa92" stroke-width="1.3"/>
+  <text x="697" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#4a4337">GM</text>
+  <text x="697" y="159" text-anchor="middle" font-size="9.8" fill="#6b6355">外部显存</text>
+
+  <!-- MIDDLE BRIDGE: Scalar note + 950 Direct Link + 910B Detour -->
+  <rect x="20" y="218" width="280" height="36" rx="8" fill="#eef4f8" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="160" y="233" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5064">Scalar 标量单元：车间总发牌员</text>
+  <text x="160" y="247" text-anchor="middle" font-size="9.4" fill="#465866">跑循环、算地址，异步往各硬件队列派指令</text>
+
+  <!-- 950 Direct Orange Link L0C -> UB (directly down to UB center-right!) -->
+  <rect x="314" y="218" width="224" height="36" rx="8" fill="#fef3e2" stroke="#c27423" stroke-width="1.4"/>
+  <text x="426" y="233" text-anchor="middle" font-size="10.6" font-weight="700" fill="#99530e">Ascend 950 升级：片上 L0C → UB 直连</text>
+  <text x="426" y="247" text-anchor="middle" font-size="9.5" fill="#7a4c1b">无需落盘 GM，1024² FP32 直省 8 MiB！</text>
+  <path d="M550,186 L550,264" fill="none" stroke="#c27423" stroke-width="2.6" marker-end="url(#arr-amber)"/>
+
+  <!-- 910B Detour Red Dashed Link GM -> GM -->
+  <rect x="562" y="218" width="124" height="36" rx="8" fill="#fdf2ec" stroke="#a8523c" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <text x="624" y="233" text-anchor="middle" font-size="10.4" font-weight="700" fill="#9a422d">910B 痛点：绕道 GM</text>
+  <text x="624" y="247" text-anchor="middle" font-size="9.3" fill="#8b3b27">先写回外部，再读进 UB</text>
+  <path d="M697,192 L697,264" fill="none" stroke="#a8523c" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-red)"/>
+
+  <!-- BOTTOM PANEL: AIV Vector Core Path (Accurate Topology: GM -> MTE2 -> UB -> MTE3 -> GM, with Vector <-> UB below!) -->
+  <rect x="20" y="266" width="720" height="190" rx="12" fill="#f3f6f9" stroke="#bfd0dc" stroke-width="1.4"/>
+  <rect x="20" y="266" width="720" height="30" rx="12" fill="#2f5064"/>
+  <rect x="20" y="284" width="720" height="12" fill="#2f5064"/>
+  <text x="36" y="286" font-size="12.5" font-weight="700" fill="#ffffff">路线 2 · AIV 向量核（专攻加法 / 激活 / 归一化）：以 UB 统一缓冲为中心的读写闭环</text>
+
+  <!-- GM Left Bottom -->
+  <rect x="36" y="304" width="66" height="54" rx="7" fill="#ebe3d5" stroke="#b9aa92" stroke-width="1.3"/>
+  <text x="69" y="328" text-anchor="middle" font-size="12" font-weight="700" fill="#4a4337">GM</text>
+  <text x="69" y="344" text-anchor="middle" font-size="9.6" fill="#6b6355">外部显存</text>
+
+  <!-- Arrow GM -> UB (MTE2) -->
+  <line x1="104" y1="331" x2="210" y2="331" stroke="#2f5064" stroke-width="1.9" marker-end="url(#arr-slate)"/>
+  <text x="157" y="322" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5064">CopyIn (MTE2)</text>
+  <text x="157" y="346" text-anchor="middle" font-size="9.5" fill="#5a5142">GM 异步搬入 UB</text>
+
+  <!-- UB Unified Buffer (Central Hub!) -->
+  <rect x="214" y="304" width="332" height="54" rx="8" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.7"/>
+  <text x="380" y="325" text-anchor="middle" font-size="12.8" font-weight="700" fill="#7d5b1e">UB 统一缓冲 · Unified Buffer (256 KB)</text>
+  <text x="380" y="344" text-anchor="middle" font-size="9.9" fill="#6b6355">输入/输出队列均驻此；950 还可直接接收来自 L0C/L1 的片上数据</text>
+
+  <!-- Arrow UB -> GM (MTE3) -->
+  <line x1="548" y1="331" x2="652" y2="331" stroke="#2f5064" stroke-width="1.9" marker-end="url(#arr-slate)"/>
+  <text x="600" y="322" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5064">CopyOut (MTE3)</text>
+  <text x="600" y="346" text-anchor="middle" font-size="9.5" fill="#5a5142">UB 异步写回 GM</text>
+
+  <!-- GM Right Bottom -->
+  <rect x="656" y="304" width="66" height="54" rx="7" fill="#ebe3d5" stroke="#b9aa92" stroke-width="1.3"/>
+  <text x="689" y="328" text-anchor="middle" font-size="12" font-weight="700" fill="#4a4337">GM</text>
+  <text x="689" y="344" text-anchor="middle" font-size="9.6" fill="#6b6355">外部显存</text>
+
+  <!-- Bidirectional Vertical Arrows UB <-> Vector -->
+  <line x1="380" y1="362" x2="380" y2="386" stroke="#2f5064" stroke-width="2" marker-start="url(#arr-slate-bi)" marker-end="url(#arr-slate-bi)"/>
+  <text x="394" y="378" text-anchor="start" font-size="9.9" font-weight="700" fill="#2f5064">读写双向（UB ↔ Vector）</text>
+
+  <!-- Vector Engine centered below UB -->
+  <rect x="160" y="390" width="440" height="30" rx="7" fill="#e2ecf2" stroke="#2f5064" stroke-width="1.6"/>
+  <text x="380" y="409" text-anchor="middle" font-size="11.2" font-weight="700" fill="#1e3c4e">Vector 向量引擎（逐元素计算 / 激活 / 归约 · 950 支持 SIMD + SIMT）</text>
+
+  <!-- Bottom comparison strip inside AIV box -->
+  <rect x="34" y="427" width="690" height="22" rx="5" fill="#e5edf2"/>
+  <text x="379" y="442" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2f5064">对比 GPU：GPU 靠海量线程切换藏延迟 + 通用共享内存；昇腾靠「专用单向缓冲 + 显式 DMA 流水线」吃满带宽与算力</text>
+</svg>
