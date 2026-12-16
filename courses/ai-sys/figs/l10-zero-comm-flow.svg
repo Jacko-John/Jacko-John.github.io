@@ -1,0 +1,218 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 456" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M50 252Q50 367 117 473T286 641T490 704Q580 704 633 653Q642 643 648 636T656 626L657 623Q660 623 684 649Q691 655 699 663T715 679T725 690L740 705H746Q760 705 760 698Q760 694 728 561Q692 422 692 421Q690 416 687 415T669 413H653Q647 419 647 422Q647 423 648 429T650 449T651 481Q651 552 619 605T510 659Q492 659 471 656T418 643T357 615T294 567T236 496T189 394T158 260Q156 242 156 221Q156 173 170 136T206 79T256 45T308 28T353 24Q407 24 452 47T514 106Q517 114 529 161T541 214Q541 222 528 224T468 227H431Q425 233 425 235T427 254Q431 267 437 273H454Q494 271 594 271Q634 271 659 271T695 272T707 272Q721 272 721 263Q721 261 719 249Q714 230 709 228Q706 227 694 227Q674 227 653 224Q646 221 643 215T629 164Q620 131 614 108Q589 6 586 3Q584 1 581 1Q571 1 553 21T530 52Q530 53 528 52T522 47Q448 -22 322 -22Q201 -22 126 55T50 252Z"/>
+    <path id="mjg-2" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-3" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
+    <path id="mjg-4" d="M289 629Q289 635 232 637Q208 637 201 638T194 648Q194 649 196 659Q197 662 198 666T199 671T201 676T203 679T207 681T212 683T220 683T232 684Q238 684 262 684T307 683Q386 683 398 683T414 678Q415 674 451 396L487 117L510 154Q534 190 574 254T662 394Q837 673 839 675Q840 676 842 678T846 681L852 683H948Q965 683 988 683T1017 684Q1051 684 1051 673Q1051 668 1048 656T1045 643Q1041 637 1008 637Q968 636 957 634T939 623Q936 618 867 340T797 59Q797 55 798 54T805 50T822 48T855 46H886Q892 37 892 35Q892 19 885 5Q880 0 869 0Q864 0 828 1T736 2Q675 2 644 2T609 1Q592 1 592 11Q592 13 594 25Q598 41 602 43T625 46Q652 46 685 49Q699 52 704 61Q706 65 742 207T813 490T848 631L654 322Q458 10 453 5Q451 4 449 3Q444 0 433 0Q418 0 415 7Q413 11 374 317L335 624L267 354Q200 88 200 79Q206 46 272 46H282Q288 41 289 37T286 19Q282 3 278 1Q274 0 267 0Q265 0 255 0T221 1T157 2Q127 2 95 1T58 0Q43 0 39 2T35 11Q35 13 38 25T43 40Q45 46 65 46Q135 46 154 86Q158 92 223 354T289 629Z"/>
+    <path id="mjg-5" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-6" d="M287 628Q287 635 230 637Q206 637 199 638T192 648Q192 649 194 659Q200 679 203 681T397 683Q587 682 600 680Q664 669 707 631T751 530Q751 453 685 389Q616 321 507 303Q500 302 402 301H307L277 182Q247 66 247 59Q247 55 248 54T255 50T272 48T305 46H336Q342 37 342 35Q342 19 335 5Q330 0 319 0Q316 0 282 1T182 2Q120 2 87 2T51 1Q33 1 33 11Q33 13 36 25Q40 41 44 43T67 46Q94 46 127 49Q141 52 146 61Q149 65 218 339T287 628ZM645 554Q645 567 643 575T634 597T609 619T560 635Q553 636 480 637Q463 637 445 637T416 636T404 636Q391 635 386 627Q384 621 367 550T332 412T314 344Q314 342 395 342H407H430Q542 342 590 392Q617 419 631 471T645 554Z"/>
+    <path id="mjg-7" d="M33 157Q33 258 109 349T280 441Q340 441 372 389Q373 390 377 395T388 406T404 418Q438 442 450 442Q454 442 457 439T460 434Q460 425 391 149Q320 -135 320 -139Q320 -147 365 -148H390Q396 -156 396 -157T393 -175Q389 -188 383 -194H370Q339 -192 262 -192Q234 -192 211 -192T174 -192T157 -193Q143 -193 143 -185Q143 -182 145 -170Q149 -154 152 -151T172 -148Q220 -148 230 -141Q238 -136 258 -53T279 32Q279 33 272 29Q224 -10 172 -10Q117 -10 75 30T33 157ZM352 326Q329 405 277 405Q242 405 210 374T160 293Q131 214 119 129Q119 126 119 118T118 106Q118 61 136 44T179 26Q233 26 290 98L298 109L352 326Z"/>
+    <path id="mjg-8" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-9" d="M121 647Q121 657 125 670T137 683Q138 683 209 688T282 694Q294 694 294 686Q294 679 244 477Q194 279 194 272Q213 282 223 291Q247 309 292 354T362 415Q402 442 438 442Q468 442 485 423T503 369Q503 344 496 327T477 302T456 291T438 288Q418 288 406 299T394 328Q394 353 410 369T442 390L458 393Q446 405 434 405H430Q398 402 367 380T294 316T228 255Q230 254 243 252T267 246T293 238T320 224T342 206T359 180T365 147Q365 130 360 106T354 66Q354 26 381 26Q429 26 459 145Q461 153 479 153H483Q499 153 499 144Q499 139 496 130Q455 -11 378 -11Q333 -11 305 15T277 90Q277 108 280 121T283 145Q283 167 269 183T234 206T200 217T182 220H180Q168 178 159 139T145 81T136 44T129 20T122 7T111 -2Q98 -11 83 -11Q66 -11 57 -1T48 16Q48 26 85 176T158 471L195 616Q196 629 188 632T149 637H144Q134 637 131 637T124 640T121 647Z"/>
+    <path id="mjg-10" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"/>
+    <path id="mjg-11" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-12" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"/>
+    <path id="mjg-13" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"/>
+    <path id="mjg-14" d="M42 313Q42 476 123 571T303 666Q372 666 402 630T432 550Q432 525 418 510T379 495Q356 495 341 509T326 548Q326 592 373 601Q351 623 311 626Q240 626 194 566Q147 500 147 364L148 360Q153 366 156 373Q197 433 263 433H267Q313 433 348 414Q372 400 396 374T435 317Q456 268 456 210V192Q456 169 451 149Q440 90 387 34T253 -22Q225 -22 199 -14T143 16T92 75T56 172T42 313ZM257 397Q227 397 205 380T171 335T154 278T148 216Q148 133 160 97T198 39Q222 21 251 21Q302 21 329 59Q342 77 347 104T352 209Q352 289 347 316T329 361Q302 397 257 397Z"/>
+    <marker id="ar-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#23645c"/>
+    </marker>
+    <marker id="ar-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#2f5064"/>
+    </marker>
+    <marker id="ar-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1,1 L9,5 L1,9 z" fill="#8b7d6b"/>
+    </marker>
+  </defs>
+
+  <rect width="780" height="456" fill="#fffdf8"/>
+
+  <!-- Title -->
+  <text x="390" y="25" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1f1d18">一步训练里，DDP 与 ZeRO-1 / 2 / 3 到底在网上传什么？</text>
+  <text x="390" y="44" text-anchor="middle" font-size="11.3" fill="#6b6355">网上只传两样低精度张量：BF16 梯度 G (2M) 与 BF16 参数 P (2M) ｜ 12M FP32 优化器状态永不上网！</text>
+
+  <!-- Legend -->
+  <g transform="translate(96, 56)">
+    <rect x="0" y="0" width="14" height="12" rx="3" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.2"/>
+    <text x="20" y="10" font-size="11" font-weight="600" fill="#2f5064">传 BF16 梯度</text>
+    <g class="mj-math" transform="translate(93,9.071) scale(0.012)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mstyle" transform="translate(786,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1064,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mn" transform="translate(1453,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(1953,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(3004,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g></g></g></g>
+
+    <rect x="164" y="0" width="14" height="12" rx="3" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+    <text x="184" y="10" font-size="11" font-weight="600" fill="#184d46">传 BF16 参数</text>
+    <g class="mj-math" transform="translate(257,9.071) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mstyle" transform="translate(751,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(1029,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mn" transform="translate(1418,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(1918,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(2969,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g></g></g></g>
+
+    <rect x="328" y="0" width="14" height="12" rx="3" fill="#fdf8ee" stroke="#a8823c" stroke-width="1.2"/>
+    <text x="348" y="10" font-size="11" font-weight="600" fill="#7d5b1e">纯本地计算（0 通信）</text>
+
+    <text x="478" y="10" font-size="11" fill="#6b6355">记</text>
+    <g class="mj-math" transform="translate(495,9.291) scale(0.012)"><g stroke="#5a5142" fill="#5a5142" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mo" transform="translate(737.8,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mfrac" transform="translate(1793.6,0)"><g data-mml-node="mrow" transform="translate(220,398) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mo" transform="translate(521,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mn" transform="translate(1299,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g></g><g data-mml-node="mi" transform="translate(671.8,-345) scale(0.707)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><rect width="1472.1" height="60" x="120" y="220"></rect></g></g></g></g>
+  </g>
+
+  <!-- Column headers -->
+  <text x="58" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5a5142">策略</text>
+  <text x="176" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5a5142">① 前向 Forward</text>
+  <text x="330" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5a5142">② 反向 Backward</text>
+  <text x="478" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5a5142">③ 本地更新 Step</text>
+  <text x="614" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5a5142">④ 更新后同步</text>
+  <text x="722" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5a5142">单卡总发送</text>
+  <line x1="20" y1="99" x2="760" y2="99" stroke="#e2d8c9" stroke-width="1.2"/>
+
+  <!-- ROW 1: DDP -->
+  <rect x="20" y="108" width="740" height="72" rx="9" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.2"/>
+  <text x="58" y="140" text-anchor="middle" font-size="13" font-weight="700" fill="#9a422d">DDP</text>
+  <text x="58" y="156" text-anchor="middle" font-size="10" fill="#7a4538">全复制基线</text>
+
+  <!-- DDP Col 1 -->
+  <rect x="108" y="121" width="136" height="46" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="176" y="140" text-anchor="middle" font-size="10.8" font-weight="600" fill="#7d5b1e">本地已有完整 P</text>
+  <text x="176" y="156" text-anchor="middle" font-size="10" fill="#8b7355">0 通信</text>
+
+  <line x1="244" y1="144" x2="258" y2="144" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- DDP Col 2 -->
+  <rect x="262" y="117" width="136" height="54" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="330" y="133" text-anchor="middle" font-size="10.8" font-weight="700" fill="#2f5064">All-Reduce 传梯度 G</text>
+  <text x="330" y="148" text-anchor="middle" font-size="9.6" fill="#465866">RS(G) + AG(G)</text>
+  <g class="mj-math" transform="translate(289.334,164.944) scale(0.012)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(1468.2,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mi" transform="translate(2468.4,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(2928.4,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(3992.2,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(5048,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mi" transform="translate(5548,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(6008,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+
+  <line x1="398" y1="144" x2="412" y2="144" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- DDP Col 3 -->
+  <rect x="416" y="121" width="124" height="46" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="478" y="140" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7d5b1e">各卡重复更新全量 P</text>
+  <text x="478" y="156" text-anchor="middle" font-size="9.8" fill="#8b7355">用全部 12M 优化器</text>
+
+  <line x1="540" y1="144" x2="554" y2="144" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- DDP Col 4 -->
+  <rect x="558" y="121" width="112" height="46" rx="7" fill="#f7f4ec" stroke="#d8cfc0" stroke-dasharray="3 2"/>
+  <text x="614" y="140" text-anchor="middle" font-size="10.5" fill="#6b6355">无需同步</text>
+  <text x="614" y="156" text-anchor="middle" font-size="9.8" fill="#8b7d6b">0 通信</text>
+
+  <!-- DDP Total -->
+  <rect x="684" y="123" width="66" height="42" rx="8" fill="#f5e6df" stroke="#c89a89"/>
+  <g class="mj-math" transform="translate(703.338,141.322) scale(0.014)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="717" y="156" text-anchor="middle" font-size="9.5" fill="#7a4538">全传 G</text>
+
+  <!-- ROW 2: ZeRO-1 -->
+  <rect x="20" y="188" width="740" height="72" rx="9" fill="#faf8f3" stroke="#dcd1bf" stroke-width="1.2"/>
+  <text x="58" y="220" text-anchor="middle" font-size="13" font-weight="700" fill="#2f5064">ZeRO-1</text>
+  <text x="58" y="236" text-anchor="middle" font-size="10" fill="#5a6b78">切优化器 O</text>
+
+  <!-- Z1 Col 1 -->
+  <rect x="108" y="201" width="136" height="46" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="176" y="220" text-anchor="middle" font-size="10.8" font-weight="600" fill="#7d5b1e">本地已有完整 P</text>
+  <text x="176" y="236" text-anchor="middle" font-size="10" fill="#8b7355">0 通信</text>
+
+  <line x1="244" y1="224" x2="258" y2="224" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- Z1 Col 2 -->
+  <rect x="262" y="197" width="136" height="54" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="330" y="213" text-anchor="middle" font-size="10.6" font-weight="700" fill="#2f5064">Reduce-Scatter 传 G</text>
+  <text x="330" y="228" text-anchor="middle" font-size="9.5" fill="#465866">反向完把梯度交管家卡</text>
+  <g class="mj-math" transform="translate(303.554,244.944) scale(0.012)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(1523.8,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(2579.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(3079.6,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3539.6,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+
+  <line x1="398" y1="224" x2="412" y2="224" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- Z1 Col 3 -->
+  <rect x="416" y="201" width="124" height="46" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="478" y="220" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7d5b1e">只更新本卡 1/k 片</text>
+  <text x="478" y="236" text-anchor="middle" font-size="9.6" fill="#8b7355">产出 1/k BF16 新参数</text>
+
+  <line x1="540" y1="224" x2="554" y2="224" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- Z1 Col 4 -->
+  <rect x="558" y="197" width="112" height="54" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="614" y="213" text-anchor="middle" font-size="10.6" font-weight="700" fill="#184d46">All-Gather 传 P</text>
+  <text x="614" y="228" text-anchor="middle" font-size="9.4" fill="#2e5750">拼回完整 BF16 权重</text>
+  <g class="mj-math" transform="translate(587.756,244.817) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(1488.8,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(2544.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(3044.6,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3504.6,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+
+  <!-- Z1 Total -->
+  <rect x="684" y="203" width="66" height="42" rx="8" fill="#e2efe9" stroke="#23645c"/>
+  <g class="mj-math" transform="translate(703.338,221.322) scale(0.014)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="717" y="236" text-anchor="middle" font-size="9.5" fill="#1d5c53">G + P 不增</text>
+
+  <!-- ROW 3: ZeRO-2 -->
+  <rect x="20" y="268" width="740" height="72" rx="9" fill="#faf8f3" stroke="#dcd1bf" stroke-width="1.2"/>
+  <text x="58" y="300" text-anchor="middle" font-size="13" font-weight="700" fill="#2f5064">ZeRO-2</text>
+  <text x="58" y="316" text-anchor="middle" font-size="10" fill="#5a6b78">切 O + 梯度 G</text>
+
+  <!-- Z2 Col 1 -->
+  <rect x="108" y="281" width="136" height="46" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="176" y="300" text-anchor="middle" font-size="10.8" font-weight="600" fill="#7d5b1e">本地已有完整 P</text>
+  <text x="176" y="316" text-anchor="middle" font-size="10" fill="#8b7355">0 通信</text>
+
+  <line x1="244" y1="304" x2="258" y2="304" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- Z2 Col 2 -->
+  <rect x="262" y="277" width="136" height="54" rx="7" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.4"/>
+  <text x="330" y="293" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2f5064">逐层 RS 传梯度 G</text>
+  <text x="330" y="308" text-anchor="middle" font-size="9.4" fill="#465866">交完货立刻释放非本卡 G</text>
+  <g class="mj-math" transform="translate(303.554,324.944) scale(0.012)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(1523.8,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(2579.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(3079.6,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3539.6,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+
+  <line x1="398" y1="304" x2="412" y2="304" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- Z2 Col 3 -->
+  <rect x="416" y="281" width="124" height="46" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="478" y="300" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7d5b1e">只更新本卡 1/k 片</text>
+  <text x="478" y="316" text-anchor="middle" font-size="9.6" fill="#8b7355">产出 1/k BF16 新参数</text>
+
+  <line x1="540" y1="304" x2="554" y2="304" stroke="#8b7d6b" stroke-width="1.4" marker-end="url(#ar-m)"/>
+
+  <!-- Z2 Col 4 -->
+  <rect x="558" y="277" width="112" height="54" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.4"/>
+  <text x="614" y="293" text-anchor="middle" font-size="10.6" font-weight="700" fill="#184d46">All-Gather 传 P</text>
+  <text x="614" y="308" text-anchor="middle" font-size="9.4" fill="#2e5750">拼回完整 BF16 权重</text>
+  <g class="mj-math" transform="translate(587.756,324.817) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(1488.8,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(2544.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(3044.6,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3504.6,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+
+  <!-- Z2 Total -->
+  <rect x="684" y="283" width="66" height="42" rx="8" fill="#e2efe9" stroke="#23645c"/>
+  <g class="mj-math" transform="translate(703.338,301.322) scale(0.014)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="717" y="316" text-anchor="middle" font-size="9.5" fill="#1d5c53">G + P 不增</text>
+
+  <!-- ROW 4: ZeRO-3 / FSDP -->
+  <rect x="20" y="348" width="740" height="88" rx="9" fill="#f2f8f6" stroke="#23645c" stroke-width="1.5"/>
+  <text x="58" y="384" text-anchor="middle" font-size="13" font-weight="700" fill="#184d46">ZeRO-3</text>
+  <text x="58" y="400" text-anchor="middle" font-size="10" font-weight="600" fill="#23645c">FSDP 全切</text>
+  <text x="58" y="414" text-anchor="middle" font-size="9.4" fill="#2e5750">切 O + G + P</text>
+
+  <!-- Z3 Col 1 -->
+  <rect x="108" y="362" width="136" height="60" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.5"/>
+  <text x="176" y="378" text-anchor="middle" font-size="10.5" font-weight="700" fill="#184d46">逐层 AG 传参数 P</text>
+  <text x="176" y="393" text-anchor="middle" font-size="9.3" fill="#2e5750">按层现拼完整 P，用完即扔</text>
+  <g class="mj-math" transform="translate(149.756,412.817) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mo" transform="translate(1488.8,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(2544.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(3044.6,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(3504.6,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+
+  <line x1="244" y1="392" x2="258" y2="392" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-g)"/>
+
+  <!-- Z3 Col 2 (2 stacked comms!) -->
+  <rect x="262" y="357" width="136" height="32" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="303" y="371" text-anchor="middle" font-size="9.8" font-weight="700" fill="#184d46">再 AG 传 P</text>
+  <text x="303" y="383" text-anchor="middle" font-size="8.6" fill="#2e5750">重拼算梯度</text>
+  <g class="mj-math" transform="translate(358.892,376.87) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g></g></g></g>
+
+  <rect x="262" y="393" width="136" height="32" rx="6" fill="#e8ecf1" stroke="#2f5064" stroke-width="1.3"/>
+  <text x="303" y="407" text-anchor="middle" font-size="9.8" font-weight="700" fill="#2f5064">再 RS 传 G</text>
+  <text x="303" y="419" text-anchor="middle" font-size="8.6" fill="#465866">交管家卡释放</text>
+  <g class="mj-math" transform="translate(358.687,412.999) scale(0.012)"><g stroke="#2f5064" fill="#2f5064" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(460,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g></g></g></g>
+
+  <line x1="398" y1="392" x2="412" y2="392" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-g)"/>
+
+  <!-- Z3 Col 3 -->
+  <rect x="416" y="366" width="124" height="52" rx="7" fill="#fdf8ee" stroke="#d5c29d"/>
+  <text x="478" y="386" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7d5b1e">只更新本卡 1/k 片</text>
+  <text x="478" y="402" text-anchor="middle" font-size="9.5" fill="#8b7355">保留 1/k BF16 新参数</text>
+
+  <line x1="540" y1="392" x2="554" y2="392" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-g)"/>
+
+  <!-- Z3 Col 4 -->
+  <rect x="558" y="366" width="112" height="52" rx="7" fill="#f7f4ec" stroke="#a8823c" stroke-dasharray="3 2"/>
+  <text x="614" y="384" text-anchor="middle" font-size="10.3" font-weight="700" fill="#7d5b1e">不再拼完整 P!</text>
+  <text x="614" y="399" text-anchor="middle" font-size="9.2" fill="#6b6355">留待下轮前向按层</text>
+  <text x="614" y="411" text-anchor="middle" font-size="9.2" fill="#6b6355">现拼（0 通信）</text>
+
+  <!-- Z3 Total -->
+  <rect x="684" y="368" width="66" height="48" rx="8" fill="#fdf3df" stroke="#a8823c" stroke-width="1.3"/>
+  <g class="mj-math" transform="translate(703.338,387.322) scale(0.014)"><g stroke="#8b5e1a" fill="#8b5e1a" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mn"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mi" transform="translate(500,0)"><use href="#mjg-7" xlink:href="#mjg-7"/></g><g data-mml-node="mi" transform="translate(960,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="717" y="400" text-anchor="middle" font-size="9.2" font-weight="600" fill="#7d5b1e">2P + G</text>
+  <text x="717" y="412" text-anchor="middle" font-size="9" fill="#7d5b1e">(1.5×)</text>
+</svg>

@@ -164,35 +164,71 @@ optimizer.step()</code></pre>
 
     <p>盯着 DDP 里的 $k$ 张卡看，你会发现一件极度浪费的事：<strong>每张卡都在重复存同一套高达 <code>16M</code> 的状态，最后用同样的平均梯度算出完全一样的更新结果！</strong></p>
 
-    <p>微软提出的 <strong>ZeRO（Zero Redundancy Optimizer，零冗余优化器）</strong>思路一针见血：既然 $k$ 张卡反正都在同一个集群里，干嘛每张卡都存整套 <code>16M</code>？<strong>按卡数 $k$ 把冗余状态切开，每人只保管 $1/k$！</strong>下面记 BF16 参数体积 $P = 2M$、梯度体积 $G = 2M$，通信比例系数 $q = \frac{k-1}{k}$。先记住 DDP 的基线通信量：每步对 $G$ 做一次 Ring <code>All-Reduce</code>，每张卡共发送 $2qG = \mathbf{4qM}$ 字节。</p>
+    <p>微软提出的 <strong>ZeRO（Zero Redundancy Optimizer，零冗余优化器）</strong>思路一针见血：既然 $k$ 张卡反正都在同一个集群里，干嘛每张卡都存整套 <code>16M</code>？<strong>把整套模型参数逻辑上切成 $k$ 片（记作片 $0, 1, \dots, k-1$），让第 $i$ 张卡当第 $i$ 片的专属「管家」，只保管属于自己的 $1/k$ 份状态！</strong></p>
+
+    <div class="intuition">
+      <span class="h">看懂 ZeRO 通信前，先钉死两条大前提（绝不再迷糊「到底传了什么」）</span>
+      <ol>
+        <li><strong>占 75% 显存的 FP32 优化器状态（<code>12M</code>：主权重 + $m$ + $v$）永远留在管家卡本地，从不在网上传输！</strong>网卡上跑来跑去的永远只有两样 BF16 张量：<strong>BF16 梯度 $G$（体积 $2M$）</strong>和 <strong>BF16 参数 $P$（体积 $2M$）</strong>。</li>
+        <li><strong>以 $k = 4$ 张卡（切成 4 片 <code>[片0, 片1, 片2, 片3]</code>）为例，看清两种原语到底发了什么、为什么单卡流量都是 $q = \frac{k-1}{k}$ 倍：</strong>
+          <ul>
+            <li><strong><code>Reduce-Scatter(G)</code>（传的是 BF16 梯度 $G$）：</strong>反向算完，GPU 0 手里有自己算出的全部 4 片梯度 <code>[g0, g1, g2, g3]</code>。它把归自己管的 <code>g0</code> 留在本地，把非本卡管的 3 片 <code>[g1, g2, g3]</code> 分别发给管家 GPU 1/2/3（同时收齐其他 3 张卡发来的 <code>g0</code> 求和平均）。每张卡发出 $3/4$ 份梯度，即 $qG = \frac{k-1}{k}\cdot 2M = \mathbf{2qM}$。</li>
+            <li><strong><code>All-Gather(P)</code>（传的是 BF16 参数 $P$）：</strong>每张卡只在本地更新自己管的那 1 片参数后，GPU 0 手里只有更新好的 1 片新参数 <code>w0</code>（占 $P/4$）。它需要把 <code>w0</code> 发给其余 3 张卡（发 3 份，共 $3 \times P/4 = qP = \mathbf{2qM}$），同时收齐其他 3 张卡发来的 <code>w1, w2, w3</code>，拼出完整模型！</li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+
+    <p>有了这两把尺子，把 <strong>DDP</strong> 和 <strong>ZeRO-1 / 2 / 3</strong> 按「① 前向 → ② 反向 → ③ 本地优化器更新 → ④ 更新后同步」四拍摊开，每一趟传的是什么张量、花多少字节立刻一清二楚：</p>
 
     <ol class="steps">
       <li>
-        <strong>ZeRO-1：先对占 75% 的最大头下手——切分优化器状态（<code>12M → 12M/k</code>）！</strong>
+        <strong>对照基线 · DDP：全程只传 BF16 梯度 $G$（共 <code>4qM</code>）</strong>
         <ul>
-          <li><strong>怎么干活？</strong>祭出第 09 讲的黄金拆解式 <strong><code>All-Reduce = Reduce-Scatter + All-Gather</code></strong>！反向算完梯度后，不再做 <code>All-Reduce</code>，而是只做一半——<strong><code>Reduce-Scatter</code></strong>（发送 $qG = 2qM$）：让每张卡只拿到「归自己管的那 $1/k$ 参数」的完整平均梯度 → 每张卡只用自己保管的那 $1/k$ 优化器状态更新这一小片权重 → 最后跑一次 <strong><code>All-Gather</code></strong>（发送 $qP = 2qM$），把大家各自更新好的 BF16 新权重拼齐广播回所有人！</li>
-          <li><strong>算账：</strong>单卡常驻骤降至 $4M + \frac{12M}{k}$；每步通信量 $= qG + qP = \mathbf{4qM}$——<strong>通信量跟 DDP 比一字节都没增加，纯白嫖显存！</strong></li>
+          <li>① 前向（0 通信）：每卡本来就有完整 BF16 参数 $P$；</li>
+          <li>② 反向（<strong>传梯度 $G$</strong>）：跑一次 <code>All-Reduce(G)</code> = <code>Reduce-Scatter(G)</code>（发 $qG$）+ <code>All-Gather(G)</code>（发 $qG$），<strong>两趟全在传梯度 $G$</strong>，单卡共发 $2qG = \mathbf{4qM}$；</li>
+          <li>③ 本地更新 &amp; ④ 更新后（0 通信）：每张卡用完整平均梯度和完整的 <code>12M</code> 优化器状态，各自重复算出完全一样的新参数。</li>
         </ul>
       </li>
       <li>
-        <strong>ZeRO-2：再把梯度也切开（<code>2M → 2M/k</code>）！</strong>
+        <strong>ZeRO-1：先切占 75% 的优化器状态（<code>12M → 12M/k</code>），把第 2 趟「传梯度」换成「传更新后的新参数」！</strong>
         <ul>
-          <li><strong>怎么干活？</strong>其实反向算到某一层时，非本卡负责的那部分梯度在算完 <code>Reduce-Scatter</code> 交给宿主卡之后，对本卡就已经彻底没用了！ZeRO-2 改成<strong>边算反向、边对就绪层流式发起 <code>Reduce-Scatter</code>，交完货当场释放非本卡的梯度显存</strong>。</li>
-          <li><strong>算账：</strong>单卡常驻再降至 $2M + \frac{14M}{k}$；通信量依然是 <strong><code>4qM</code>（一字节不增）</strong>！</li>
+          <li>① 前向（0 通信）：每卡常驻完整 BF16 参数 $P$；</li>
+          <li>② 反向（<strong>第 1 趟通信：传 BF16 梯度 $G$</strong>）：不再做 <code>All-Reduce</code>，只做前半截 <strong><code>Reduce-Scatter(G)</code></strong>（单卡发 $qG = 2qM$），每张卡只拿到归自己管的那 $1/k$ 片完整平均梯度；</li>
+          <li>③ 本地更新（0 通信）：每张卡只用自己保管的 $1/k$ 份 FP32 优化器状态，原地更新自己负责的 $1/k$ 片参数，转出这一片的 BF16 新参数；</li>
+          <li>④ 更新后（<strong>第 2 趟通信：传更新好的 BF16 新参数 $P$</strong>）：跑一次 <strong><code>All-Gather(P)</code></strong>（单卡发 $qP = 2qM$），各卡互换刚刚更新好的 $1/k$ 片 BF16 新参数，拼齐完整权重准备下一轮前向！</li>
+          <li><strong>算账：</strong>单卡常驻骤降至 $4M + \frac{12M}{k}$；通信从 DDP 的 <code>RS(G) + AG(G)</code> 变成了 <code>RS(G) + AG(P)</code>，因为 $G$ 和 $P$ 都是 $2M$，总通信量 $= qG + qP = \mathbf{4qM}$——<strong>跟 DDP 比一字节都没增加，纯白嫖显存！</strong></li>
         </ul>
       </li>
       <li>
-        <strong>ZeRO-3（PyTorch FSDP）：连模型参数 $P$ 本身也切开（全员 <code>16M / k</code>）！</strong>
+        <strong>ZeRO-2：再把梯度也切开（<code>2M → 2M/k</code>）—— 通信内容与 ZeRO-1 完全相同，只是改成「边算边发、发完即删」！</strong>
         <ul>
-          <li><strong>怎么干活？</strong>平时每张卡只存 $1/k$ 的参数、$1/k$ 的梯度和 $1/k$ 的优化器状态。需要算某一层的前向时，临时发起一次 <strong><code>All-Gather</code></strong>（发送 $qP$）把这一层的完整权重从全网拼出来，算完这一层<strong>立刻把不属于自己的权重扔掉</strong>！等到反向传播再路过这一层时，因为前面已经扔了，只好再 <strong><code>All-Gather</code></strong> 一次（再发 $qP$）拼出权重算梯度，算完立刻 <strong><code>Reduce-Scatter</code></strong>（发 $qG$）释放梯度和临时权重。</li>
-          <li><strong>算账：</strong>单卡常驻彻底缩到理论极限 <strong>$\frac{16M}{k}$</strong>！代价是多出前向那一趟参数 <code>All-Gather</code>，单步通信量变为 $q(G + 2P) = \mathbf{6qM}$——刚好是 DDP 的 <strong>$1.5\times$</strong>（多花 50% 通信换取能装下超大模型）。</li>
+          <li>① 前向（0 通信）：每卡仍常驻完整 BF16 参数 $P$；</li>
+          <li>② 反向（<strong>第 1 趟通信：逐层流式传 BF16 梯度 $G$</strong>）：ZeRO-1 是等整张网反向全算完才 <code>Reduce-Scatter</code>，期间不得不攒着整份 $2M$ 梯度；ZeRO-2 改成<strong>反向每算完一层，立刻对该层梯度做 <code>Reduce-Scatter(G)</code> 交给管家卡，交完货当场释放非本卡的梯度显存</strong>（全模型合计单卡仍发 $qG = 2qM$）；</li>
+          <li>③ 本地更新（0 通信）：各卡用本卡的 $1/k$ 梯度与 $1/k$ 优化器状态更新出 $1/k$ 片 BF16 新参数；</li>
+          <li>④ 更新后（<strong>第 2 趟通信：传更新好的 BF16 新参数 $P$</strong>）：与 ZeRO-1 一模一样，跑一次 <strong><code>All-Gather(P)</code></strong>（单卡发 $qP = 2qM$）把各卡更新好的 BF16 新参数拼回完整模型！</li>
+          <li><strong>算账：</strong>单卡常驻再降至 $2M + \frac{14M}{k}$；每步依然是一趟传梯度 $G$ + 一趟传参数 $P$，总通信量照旧是 $qG + qP = \mathbf{4qM}$（一字节不增）！</li>
+        </ul>
+      </li>
+      <li>
+        <strong>ZeRO-3（PyTorch FSDP）：连 BF16 参数 $P$ 也切开（全员 <code>16M / k</code>）—— 参数按层现拼现扔！</strong>
+        <ul>
+          <li>① 前向（<strong>第 1 趟通信：逐层传 BF16 参数 $P$</strong>）：平时每卡只存 $1/k$ 参数。算到哪一层，就对该层临时跑一次 <strong><code>All-Gather(P)</code></strong> 把这一层的完整 BF16 权重从全网拼出来，<strong>算完这层立刻把非本卡权重扔掉</strong>（全模型合计单卡发 $qP = 2qM$）；</li>
+          <li>② 反向（<strong>第 2 + 第 3 趟通信：逐层先再传一遍 BF16 参数 $P$，再传 BF16 梯度 $G$</strong>）：反向再路过这一层时，因为前向算完已经扔了完整权重，必须再跑一次 <strong><code>All-Gather(P)</code></strong>（单卡发 $qP = 2qM$）临时拼出权重算梯度；算完立刻跑 <strong><code>Reduce-Scatter(G)</code></strong>（单卡发 $qG = 2qM$）把梯度交给管家卡，同时释放临时权重和非本卡梯度；</li>
+          <li>③ 本地更新 &amp; ④ 更新后（<strong>0 通信！这里不再 <code>All-Gather(P)</code>！</strong>）：每张卡只更新自己管的那 $1/k$ 片 BF16 新参数，<strong>更新完直接留在原地、不再拼成完整模型</strong>——因为下一轮前向按层做 <code>All-Gather(P)</code> 时，自然会把刚刚更新好的新参数逐层拼出来！</li>
+          <li><strong>算账：</strong>单卡常驻彻底缩到理论极限 <strong>$\frac{16M}{k}$</strong>！全步共 <strong>3 趟通信</strong>（前向参数 $qP$ + 反向参数 $qP$ + 反向梯度 $qG$），总通信量变为 $q(G + 2P) = \mathbf{6qM}$——刚好是 DDP 的 <strong>$1.5\times$</strong>（而不是 4 趟 $8qM$！）。</li>
         </ul>
       </li>
     </ol>
 
     <figure>
+      <img src="figs/l10-zero-comm-flow.svg" alt="DDP与ZeRO-1/2/3在一步训练四个阶段分别传输梯度G与参数P的通信流程对比图">
+      <figcaption><b>一步看清「每趟传什么」：</b>蓝色块传 <strong>BF16 梯度 $G$</strong>，绿色块传 <strong>BF16 参数 $P$</strong>，黄色块纯本地 0 通信；占 75% 的 FP32 优化器状态永不上网。注意 ZeRO-1/2 的第 4 步需要 <code>All-Gather(P)</code> 拼回完整权重，而 ZeRO-3 取消了第 4 步同步、改为下一轮前向按层现拼。</figcaption>
+    </figure>
+
+    <figure>
       <img src="figs/l10-zero-memory-comm.svg" alt="DDP与ZeRO-1/2/3在4张卡上的单卡常驻显存切分与通信量对比示意图">
-      <figcaption><b>原理图解（整合课件 10 p.26–65）：</b>按 $k=4$ 等比例画出单卡常驻状态如何从 DDP 的 <code>16M</code> 逐级瘦身到 ZeRO-3 的 <code>4M</code>；右侧清晰标出 ZeRO-1 和 ZeRO-2 通信量与 DDP 完全持平（<code>4qM</code>），仅 ZeRO-3 因前向多一次 <code>All-Gather</code> 上升至 <code>6qM (1.5×)</code>。</figcaption>
+      <figcaption><b>显存瘦身账本（整合课件 10 p.26–65）：</b>按 $k=4$ 等比例画出单卡常驻状态如何从 DDP 的 <code>16M</code> 逐级瘦身到 ZeRO-3 的 <code>4M</code>；配合上方流程图，可以清晰对应每档的通信字节（<code>4qM</code> vs <code>6qM</code>）。</figcaption>
     </figure>
 
     <div class="example">
