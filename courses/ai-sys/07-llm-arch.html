@@ -255,6 +255,8 @@
       <p>（注：GDN 若 $K, V$ 头数 $h_k, h_v$ 不同，则写作 $A_{\text{GDN}} = s h_v d_k d_v + b c (2 h_k d_k + h_v d_v)$。）</p>
     </div>
 
+    <p>对照原版模块图，把上面的四个递推步骤和门控组件对应起来：</p>
+
     <figure class="slide-fig">
       <img src="figs/slides/l07_kda_arch.png" alt="Kimi Delta Attention (KDA) 逐通道遗忘与纠错状态递推原版架构图">
       <figcaption><b>原版课件图（07 讲 p.38 · Kimi Delta Attention）：</b>左侧为包含 ShortConv、Swish、L2 归一化、低秩衰减门 $\alpha_t$、写入门 $\beta_t$ 与输出门的完整模块；右侧列出对应的四步定长矩阵状态递推式。</figcaption>

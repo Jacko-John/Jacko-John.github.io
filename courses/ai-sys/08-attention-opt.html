@@ -182,6 +182,8 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
       <p>其中 $M_c$ 是块内 $C\times C$ 下三角因果掩码。<strong>一句话切换双形态：</strong>训练/Prefill 用大块跑并行 GEMM 吃满 Tensor Core（块间只传紧致状态 $S$）；推理 Decode 切回逐词递推，白享 $O(1)$ 常数显存！</p>
     </div>
 
+    <p>公式看着抽象？拿课件里只有 4 个词的玩具算例手算一遍，立刻就能摸透两项各自干了什么：</p>
+
     <div class="example">
       <span class="h">手算验真：课件第 23 页的 4 词玩具算例</span>
       <p>设所有查询与键都是标量 $q = k = 1$，初始状态 $S_0 = 0$，四个词的值依次为 $v = [1, 2, 3, 4]$。逐词递推时，每步输出就是前缀和 $[1, 3, \mathbf{6}, \mathbf{10}]$。现在按块大小 $C = 2$ 切成两块，算第 2 块（词 3–4，$v_c = [3, 4]^\top$）：</p>
@@ -192,6 +194,8 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
         <li>两项相加：$[3, 3] + [3, 7] = \mathbf{[6, 10]}$——与逐词递推分毫不差，但块内全部变成了 Tensor Core 最爱的矩阵乘法！</li>
       </ul>
     </div>
+
+    <p>把刚才这 4 个词的切块过程画成示意图，跨块传历史状态与块内并行矩阵乘的分工一目了然：</p>
 
     <figure class="slide-fig">
       <img src="figs/slides/l08_chunked_fla.png" alt="Flash Linear Attention 分块组合历史状态与块内并行工作原版图">
@@ -274,8 +278,15 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
       </div>
     </div>
 
+    <p>光看术语对照还不够直观——先看下面这张块表映射图，再拿一句 6 个词的提示词一步步追踪物理显存是怎么按需分配的：</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l08_paged_virtual.png" alt="PagedAttention 通过块表将连续逻辑块映射到非连续物理显存块原版架构图">
+      <figcaption><b>原版课件图（08 讲 p.43 · PagedAttention 虚拟块表映射）：</b>左侧请求 A 的逻辑块 0 和逻辑块 1 看起来连续排列，经中间 Block Table 分别映射到右侧非连续的物理块 7（已填 4 槽）与物理块 1（已填 2 槽）。</figcaption>
+    </figure>
+
     <div class="example">
-      <span class="h">一步步看懂按需分配：提示词 <code>"Alan Turing is a computer scientist"</code>（课件 p.43–49）</span>
+      <span class="h">对照上图，一步步看懂按需分配：提示词 <code>"Alan Turing is a computer scientist"</code>（课件 p.43–49）</span>
       <p>设分页块大小 <code>block_size = B = 4</code> 槽位：</p>
       <ol>
         <li><strong>Prefill 写入 6 个提示词：</strong>前 4 个词 <code>Alan, Turing, is, a</code> 填满逻辑块 0，查 Block Table 落在<strong>物理块 7</strong>（<code>#Filled = 4</code>）；剩下 2 个词 <code>computer, scientist</code> 放进逻辑块 1，落在不相邻的<strong>物理块 1</strong>（<code>#Filled = 2</code>）——此时根本不为未来预留多余块！</li>
@@ -284,10 +295,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
       </ol>
     </div>
 
-    <figure class="slide-fig">
-      <img src="figs/slides/l08_paged_virtual.png" alt="PagedAttention 通过块表将连续逻辑块映射到非连续物理显存块原版架构图">
-      <figcaption><b>原版课件图（08 讲 p.43 · PagedAttention 虚拟块表映射）：</b>左侧请求 A 的逻辑块 0 和逻辑块 1 看起来连续排列，经中间 Block Table 分别映射到右侧非连续的物理块 7（已填 4 槽）与物理块 1（已填 2 槽）。</figcaption>
-    </figure>
+    <p>改用这套分页块表管理显存后，系统立刻获得了两条极其硬核的碎片上界保证：</p>
 
     <div class="prop">
       <span class="h">核心保障 · PagedAttention 的碎片严格上界（课件 p.50）</span>

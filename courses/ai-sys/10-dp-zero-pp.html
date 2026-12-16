@@ -75,12 +75,12 @@
     <pre data-title="DDP 微批次梯度累积与 no_sync() 标准写法（课件 10 p.16）"><code class="language-python">from contextlib import nullcontext
 
 optimizer.zero_grad(set_to_none=True)
-for step, (x_mb, y_mb) in enumerate(micro_batches):     # 共累积 m 个微批次
+for step, (x_mb, y_mb) in enumerate(micro_batches):   # 共累积 m 个微批次
     is_last = (step == m - 1)
-    sync_ctx = nullcontext() if is_last else ddp_model.no_sync()  # 前 m-1 步关闭反向分桶 All-Reduce！
+    sync_ctx = nullcontext() if is_last else ddp_model.no_sync()  # 前 m-1 步屏蔽同步
     with sync_ctx:
-        loss = criterion(ddp_model(x_mb), y_mb) / m     # 必须除以 m，确保累计后是 m 步的平均梯度
-        loss.backward()                                 # 仅在最后一步 (step == m-1) 边算反向边触发 All-Reduce
+        loss = criterion(ddp_model(x_mb), y_mb) / m   # 除以 m，保证最终是平均梯度
+        loss.backward()                               # 仅最后一步边算反向边 All-Reduce
 optimizer.step()</code></pre>
 
     <h2>二、为什么 DDP 会显存爆炸？先算透 <code>16M</code> 账本</h2>
@@ -150,6 +150,8 @@ optimizer.step()</code></pre>
       </table>
     </div>
 
+    <p>把这张 <code>16M</code> 账本直接代进真实的开源大模型，就能瞬间明白为什么单卡根本训不动：</p>
+
     <div class="example">
       <span class="h">真实大模型算账：80 GB / 141 GB 显卡到底能装多大？（课件 10 p.22）</span>
       <p>直接拿 <code>16 Bytes × 总参数量</code> 往真实模型上套（注意十进制与精确参数量，以及 <strong>MoE 必须按总参数量算</strong>！）：</p>
@@ -166,6 +168,8 @@ optimizer.step()</code></pre>
 
     <p>微软提出的 <strong>ZeRO（Zero Redundancy Optimizer，零冗余优化器）</strong>思路一针见血：既然 $k$ 张卡反正都在同一个集群里，干嘛每张卡都存整套 <code>16M</code>？<strong>把整套模型参数逻辑上切成 $k$ 片（记作片 $0, 1, \dots, k-1$），让第 $i$ 张卡当第 $i$ 片的专属「管家」，只保管属于自己的 $1/k$ 份状态！</strong></p>
 
+    <h3>1. 先看清每趟传什么：DDP vs ZeRO-1/2/3 通信全流程</h3>
+
     <div class="intuition">
       <span class="h">看懂 ZeRO 通信前，先钉死两条大前提（绝不再迷糊「到底传了什么」）</span>
       <ol>
@@ -179,7 +183,14 @@ optimizer.step()</code></pre>
       </ol>
     </div>
 
-    <p>有了这两把尺子，把 <strong>DDP</strong> 和 <strong>ZeRO-1 / 2 / 3</strong> 按「① 前向 → ② 反向 → ③ 本地优化器更新 → ④ 更新后同步」四拍摊开，每一趟传的是什么张量、花多少字节立刻一清二楚：</p>
+    <p>先看下面这张全流程总览图——把 <strong>DDP</strong> 和 <strong>ZeRO-1 / 2 / 3</strong> 按「① 前向 → ② 反向 → ③ 本地优化器更新 → ④ 更新后同步」四拍摊开，蓝色块传梯度 $G$、绿色块传参数 $P$，每一趟到底发什么一眼就通：</p>
+
+    <figure>
+      <img src="figs/l10-zero-comm-flow.svg" alt="DDP与ZeRO-1/2/3在一步训练四个阶段分别传输梯度G与参数P的通信流程对比图">
+      <figcaption><b>一步看清「每趟传什么」：</b>蓝色块传 <strong>BF16 梯度 $G$</strong>，绿色块传 <strong>BF16 参数 $P$</strong>，黄色块纯本地 0 通信；占 75% 的 FP32 优化器状态永不上网。注意 ZeRO-1/2 的第 4 步需要 <code>All-Gather(P)</code> 拼回完整权重，而 ZeRO-3 取消了第 4 步同步、改为下一轮前向按层现拼。</figcaption>
+    </figure>
+
+    <p>对照上面这四行流程，逐级拆清每一档的动作与字节账本：</p>
 
     <ol class="steps">
       <li>
@@ -221,15 +232,16 @@ optimizer.step()</code></pre>
       </li>
     </ol>
 
-    <figure>
-      <img src="figs/l10-zero-comm-flow.svg" alt="DDP与ZeRO-1/2/3在一步训练四个阶段分别传输梯度G与参数P的通信流程对比图">
-      <figcaption><b>一步看清「每趟传什么」：</b>蓝色块传 <strong>BF16 梯度 $G$</strong>，绿色块传 <strong>BF16 参数 $P$</strong>，黄色块纯本地 0 通信；占 75% 的 FP32 优化器状态永不上网。注意 ZeRO-1/2 的第 4 步需要 <code>All-Gather(P)</code> 拼回完整权重，而 ZeRO-3 取消了第 4 步同步、改为下一轮前向按层现拼。</figcaption>
-    </figure>
+    <h3>2. 再算显存瘦身账本：从 <code>16M</code> 压到 <code>16M/k</code>，8 张 H200 选哪档？</h3>
+
+    <p>把这四档策略在 $k = 4$ 张卡上的<strong>单卡常驻显存条</strong>并排画出来，显存从 <code>16M</code> 一刀一刀砍到 <code>4M</code> 的收益和对应通信代价（<code>4qM</code> vs <code>6qM</code>）立刻一目了然：</p>
 
     <figure>
       <img src="figs/l10-zero-memory-comm.svg" alt="DDP与ZeRO-1/2/3在4张卡上的单卡常驻显存切分与通信量对比示意图">
-      <figcaption><b>显存瘦身账本（整合课件 10 p.26–65）：</b>按 $k=4$ 等比例画出单卡常驻状态如何从 DDP 的 <code>16M</code> 逐级瘦身到 ZeRO-3 的 <code>4M</code>；配合上方流程图，可以清晰对应每档的通信字节（<code>4qM</code> vs <code>6qM</code>）。</figcaption>
+      <figcaption><b>显存瘦身账本（整合课件 10 p.26–65）：</b>按 $k=4$ 等比例画出单卡常驻状态如何从 DDP 的 <code>16M</code> 逐级瘦身到 ZeRO-3 的 <code>4M</code>，右侧并列给出每档的单卡总通信量。</figcaption>
     </figure>
+
+    <p>拿这套显存公式做一道真实的集群选型算账——看看 8 张 141 GB 的 H200 训 <code>Qwen3-32B</code> 到底选哪一档才装得下：</p>
 
     <div class="example">
       <span class="h">实战选型算账：8 张 H200 训 <code>Qwen3-32B</code>，ZeRO-2 够用吗？（课件 10 p.58）</span>
@@ -281,14 +293,17 @@ optimizer.step()</code></pre>
         <li><strong>反向首层 <code>BD</code>（无预取的全场最高峰！）：</strong>开始算最后一层 D 的反向——4 层激活 <code>4 GB</code> <strong>一份都还没释放</strong>，同时场上既有完整权重 $P_D$（<code>2 GB</code>），又新算出了尚未 <code>Reduce-Scatter</code> 切走的<strong>完整梯度 $G_D$（<code>2 GB</code>）</strong>！全部加起来：
           $$\text{Peak}_{\text{no-prefetch}} = 16(\text{常驻}) + 4(\text{4层激活}) + 2(P_D) + 2(G_D) + 1(\text{WS}) = \mathbf{25\text{ GB}}$$
           （等 <code>BD</code> 算完，释放 $A_D$、$P_D$ 并 <code>RS</code> 释放 $G_D$ 非本卡部分，后面的 <code>BC → BB → BA</code> 就会一路下坡！）</li>
-        <li><strong>如果再开启「反向预取（Backward Prefetch）」呢？</strong>为了不让 GPU 算完 <code>BD</code> 后干等 <code>All-Gather(P_C)</code>，FSDP2 会在算 <code>BD</code> 的同时，提前在后台通信流里把上一层的完整权重 $P_C$（<code>2 GB</code>）拉进显存！于是场上同时并存 <strong>两层完整权重（$P_D$ 和 $P_C$）</strong>，<strong>全场峰值再涨 2 GB，登顶 <code>27 GB</code>！</strong></li>
       </ol>
     </div>
 
+    <p>把这几个时刻的显存组成堆成柱状图，显存是如何一路爬坡并在反向首层 <code>BD</code> 登顶的一目了然：</p>
+
     <figure>
       <img src="figs/l10-fsdp2-peak-timeline.svg" alt="FSDP2 4层模型从常驻16GB逐层爬坡到反向首层BD 25GB及开预取27GB的堆叠柱状图">
-      <figcaption><b>原理图解（对应课件 10 p.80–84）：</b>每一根柱子精确拆解了常驻分片、工作区、累积激活、当前层权重/梯度与反向预取权重。一眼记住：峰值永远出现在<strong>反向最开始那一层</strong>，而且开反向预取会用「多占 1 层完整权重显存」换取隐藏通信延迟。</figcaption>
+      <figcaption><b>原理图解（对应课件 10 p.80–84）：</b>每一根柱子精确拆解了常驻分片、工作区、累积激活、当前层权重与梯度。一眼记住：峰值永远出现在<strong>反向最开始那一层（<code>BD</code>）</strong>。</figcaption>
     </figure>
+
+    <p><strong>那图里最右侧冲到 <code>27 GB</code> 的柱子是怎么多出 <code>2 GB</code> 的？</strong>答案叫<strong>反向预取（Backward Prefetch）</strong>：为了不让 GPU 算完 <code>BD</code> 后干等 <code>All-Gather(P_C)</code>，FSDP2 会在计算流跑 <code>BD</code> 的同时，提前在后台通信流里把上一层的完整权重 $P_C$（<code>2 GB</code>）拉进显存。代价是这一刻显存里同时并存<strong>两层完整权重（$P_D$ 和 $P_C$）</strong>，用多占 1 层权重显存换来隐藏通信延迟：</p>
 
     <figure class="slide-fig">
       <img src="figs/slides/l10_fsdp2_prefetch_peak.png" alt="FSDP2 反向预取在计算 Backward B 时后台提前 All-Gather A 权重实现重叠原版时序图">
@@ -359,16 +374,23 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
 
     <p>怎么让 4 张卡同时忙起来？和工厂装配流水线（以及第 09 讲的切片广播）一模一样：<strong>把一个大 Batch 切成 $m$ 个更小的微批次（Micro-batches，记作 $1, 2, \dots, m$）连续送进流水线</strong>——当微批次 1 传给 <code>Stage 1</code> 时，<code>Stage 0</code> 立刻接手算微批次 2！等全部 $m$ 个微批次都走完前向和反向、梯度累加完后，所有卡统一做一次 <code>optimizer.step()</code>。</p>
 
-    <p>这就诞生了最直白的第一代调度——<strong>GPipe</strong>：先一口气把所有 $m$ 个微批次的<strong>前向</strong>全部送完，再一口气把所有 $m$ 个微批次的<strong>反向</strong>全部送回来。现在看着下面图上半部分的 <strong>GPipe 时间轴（$p = 4$ 卡、$m = 6$ 个微批次）</strong>，伸出手指一格一格就能把全课最常考的公式直接数出来：</p>
+    <p>这就诞生了最直白的第一代调度——<strong>GPipe</strong>：先一口气把所有 $m$ 个微批次的<strong>前向</strong>全部送完，再一口气把所有 $m$ 个微批次的<strong>反向</strong>全部送回来。现在看着下面这张 <strong>GPipe 时间轴（$p = 4$ 卡、$m = 6$ 个微批次）</strong>，伸出手指一格一格就能把全课最常考的公式直接数出来：</p>
+
+    <figure>
+      <img src="figs/l10-pp-gpipe.svg" alt="第一代 GPipe 在 p=4 卡 m=6 微批次下的 18 拍时间轴与气泡示意图">
+      <figcaption><b>GPipe 时间轴（$p=4, m=6$）：</b>前向阶段共 $m+p-1=9$ 拍，反向阶段对称再花 9 拍，总计 18 拍；每张卡真正干活 12 拍、白白干等 6 拍气泡，而且 <code>Stage 0</code> 在空等期间不得不把全部 $m=6$ 份前向激活同时憋在显存里。</figcaption>
+    </figure>
 
     <div class="example">
-      <span class="h">手把手数出步耗时公式（设每级算 1 个微批次前向耗时 $t_f$、反向耗时 $t_b$）</span>
+      <span class="h">对照上图，手把手数出步耗时公式（设每级算 1 个微批次前向耗时 $t_f$、反向耗时 $t_b$）</span>
       <ol>
         <li><strong>前向阶段要花几拍？</strong>微批次 1 从 <code>Stage 0</code> 一路穿过 4 张卡到达 <code>Stage 3</code> 需要 <strong>$p = 4$ 拍</strong>；紧跟在它身后的其余 $m - 1 = 5$ 个微批次（<code>F2..F6</code>）每拍紧跟着到达终点 1 个，只需多花 <strong>$m - 1 = 5$ 拍</strong>。所以整个前向阶段共耗时 $(m + p - 1)\, t_f$（图中 $6 + 4 - 1 = \mathbf{9}$ 拍）！</li>
         <li><strong>反向阶段要花几拍？</strong>完全对称！<code>B1</code> 从 <code>Stage 3</code> 一路倒推回 <code>Stage 0</code> 需要 $p = 4$ 拍，后面 <code>B2..B6</code> 紧跟其后再多花 $m - 1 = 5$ 拍，共耗时 $(m + p - 1)\, t_b$（图中又是 <strong>$9$ 拍</strong>）！</li>
         <li><strong>整步总耗时 vs 每张卡的空闲气泡：</strong>两段相加，整步总耗时为 $(m + p - 1)(t_f + t_b)$（图中共 <strong>$18$ 拍</strong>）。但在这 $18$ 拍里，<strong>任何一张卡真正干活的时间</strong>永远只有它负责的 $m = 6$ 个前向 + $6$ 个反向 $= m(t_f + t_b)$（$12$ 拍）！减一下就知道，每张卡白白干等的<strong>流水线气泡（Pipeline Bubble）</strong>正好是 $(p - 1)(t_f + t_b)$（$6$ 拍）！</li>
       </ol>
     </div>
+
+    <p>把刚刚数出的规律整理成闭卷必考的通用公式——做题时千万别混掉「气泡开销比」与「气泡空闲占比」这两个分母：</p>
 
     <div class="prop">
       <span class="h">公式 · 流水线步耗时与两个气泡指标（课件 10 p.99，做题千万别混分母！）</span>
@@ -386,17 +408,22 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
 
     <h3>3. GPipe 的显存硬伤与 1F1B 的精妙手术：为什么峰值激活能锁死在 $p$ 份？</h3>
 
-    <p>既然 $m$ 越大、气泡越小，那把 $m$ 设成 32 或 64 不就完事了吗？——看一眼下图上半部分的 <strong>GPipe</strong> 就知道为什么不行：<code>Stage 0</code> 一口气把 <code>F1, F2, ..., F6</code> 全部算完之后，得苦等 6 拍直到 <code>B1</code> 传回来，才能释放第 1 份激活！也就是说，<strong>GPipe 必须把全部 $m$ 个微批次的前向激活同时憋在显存里</strong>。$m = 32$ 就要存 32 份激活，显存瞬间爆仓！</p>
+    <p>既然 $m$ 越大、气泡越小，那把 $m$ 设成 32 或 64 不就完事了吗？——回看上面 <strong>GPipe</strong> 里 <code>Stage 0</code> 的那一行就知道为什么不行：它一口气把 <code>F1, F2, ..., F6</code> 全部算完之后，得干等 6 拍直到 <code>B1</code> 传回来，才能释放第 1 份激活！也就是说，<strong>GPipe 必须把全部 $m$ 个微批次的前向激活同时憋在显存里</strong>。$m = 32$ 就要存 32 份激活，显存瞬间爆仓！</p>
 
-    <p><strong>第二代 · 1F1B（One Forward, One Backward）</strong>的洞察拍案叫绝：<strong>微批次 1 在第 4 拍早就到达最后一级 <code>Stage 3</code> 了，凭什么非要死等 <code>F2..F6</code> 全跑完才开始算 <code>B1</code>？！</strong>直接把反向提前插进来，按三步排班：</p>
+    <p><strong>第二代 · 1F1B（One Forward, One Backward）</strong>的洞察拍案叫绝：<strong>微批次 1 在第 4 拍早就到达最后一级 <code>Stage 3</code> 了，凭什么非要死等 <code>F2..F6</code> 全跑完才开始算 <code>B1</code>？！</strong>直接把反向提前插进来——先看下面这张 1F1B 时间轴里的三段底色，再逐段拆解为什么它能把峰值激活死死锁在 $p - s$ 份：</p>
+
+    <figure>
+      <img src="figs/l10-pp-1f1b.svg" alt="第二代 1F1B 在 p=4 卡 m=6 微批次下的预热稳态排空三阶段时间轴与峰值激活示意图">
+      <figcaption><b>1F1B 时间轴（同为 $p=4, m=6$）：</b>总步耗时<strong>依然是精确的 18 拍</strong>、每卡气泡<strong>依然是 6 拍</strong>（只是把反向块提前插到了后几个前向前面）；但 <code>Stage 0..3</code> 在任何时刻最多只存 <strong>$4, 3, 2, 1$ 份</strong>（即 $p - s \le p$ 份）激活，彻底与微批次数 $m$ 脱钩！</figcaption>
+    </figure>
 
     <ol class="steps">
       <li>
         <strong>预热期（Warmup）—— 第 $s$ 级只塞 $p - s$ 个前向就刻意刹车！</strong>
-        为什么 <code>Stage 0..3</code> 预热个数刚好是 <code>4, 3, 2, 1</code>（$p - s$）？数一下就全通了：
+        为什么 <code>Stage 0..3</code> 预热个数刚好是 <code>4, 3, 2, 1</code>（$p - s$）？对照图里虚线左侧数一下就全通了：
         <ul>
           <li><code>Stage 3</code>（$s=3$）一算完 <code>F1</code> 自己就能立刻算损失跑 <code>B1</code>，所以只需要先攒 <strong>1 个前向</strong>（$4 - 3 = 1$）；</li>
-          <li><code>Stage 0</code>（$s=0$）发出 <code>F1</code> 后，在 <code>B1</code> 绕一圈传回来之前，为了不让后面三张卡断粮，需要连续塞进 <code>F1, F2, F3, F4</code> 共 <strong>4 个前向</strong>（$4 - 0 = 4$）——但塞完第 4 个它就<strong>坚决刹车、不再继续塞 <code>F5</code></strong>（GPipe 就是在这继续瞎塞才撑爆显存的！）。</li>
+          <li><code>Stage 0</code>（$s=0$）发出 <code>F1</code> 后，在 <code>B1</code> 绕一圈传回来之前，为了不让后面三张卡断粮，需要连续塞进 <code>F1, F2, F3, F4</code> 共 <strong>4 个前向</strong>（$4 - 0 = 4$）——但塞完第 4 个它就<strong>坚决刹车等 <code>B1</code>、不再继续塞 <code>F5</code></strong>（GPipe 就是在这继续瞎塞才撑爆显存的！）。</li>
         </ul>
       </li>
       <li>
@@ -407,11 +434,6 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
         <strong>排空期（Cooldown）：</strong>所有 $m$ 个前向都发完后，各卡陆续把剩下的反向收尾即可。
       </li>
     </ol>
-
-    <figure>
-      <img src="figs/l10-pp-gpipe-vs-1f1b.svg" alt="GPipe与1F1B在p=4卡m=6微批次下的完整18拍时间轴与峰值激活对比图">
-      <figcaption><b>上下对照一秒看懂（$p=4, m=6$）：</b>上栏 GPipe 与下栏 1F1B 的总步耗时<strong>都是精确的 18 拍</strong>、每卡气泡<strong>都是 6 拍</strong>（1F1B 只是把反向块提前插到了后几个前向前面）；但 GPipe 峰值要憋 <strong>$m = 6$ 份</strong>激活，而 1F1B 在任何时刻每卡最多只存 <strong>$p - s \le 4$ 份</strong>（彻底与 $m$ 脱钩！）。</figcaption>
-    </figure>
 
     <div class="intuition">
       <span class="h">记住 1F1B 的核心价值：它没减少气泡，但它「解放了 $m$」</span>

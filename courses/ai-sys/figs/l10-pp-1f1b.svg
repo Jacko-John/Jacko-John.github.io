@@ -1,0 +1,163 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 310" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M674 636Q682 636 688 630T694 615T687 601Q686 600 417 472L151 346L399 228Q687 92 691 87Q694 81 694 76Q694 58 676 56H670L382 192Q92 329 90 331Q83 336 83 348Q84 359 96 365Q104 369 382 500T665 634Q669 636 674 636ZM84 -118Q84 -108 99 -98H678Q694 -104 694 -118Q694 -130 679 -138H98Q84 -131 84 -118Z"/>
+    <path id="mjg-2" d="M23 287Q24 290 25 295T30 317T40 348T55 381T75 411T101 433T134 442Q209 442 230 378L240 387Q302 442 358 442Q423 442 460 395T497 281Q497 173 421 82T249 -10Q227 -10 210 -4Q199 1 187 11T168 28L161 36Q160 35 139 -51T118 -138Q118 -144 126 -145T163 -148H188Q194 -155 194 -157T191 -175Q188 -187 185 -190T172 -194Q170 -194 161 -194T127 -193T65 -192Q-5 -192 -24 -194H-32Q-39 -187 -39 -183Q-37 -156 -26 -148H-6Q28 -147 33 -136Q36 -130 94 103T155 350Q156 355 156 364Q156 405 131 405Q109 405 94 377T71 316T59 280Q57 278 43 278H29Q23 284 23 287ZM178 102Q200 26 252 26Q282 26 310 49T356 107Q374 141 392 215T411 325V331Q411 405 350 405Q339 405 328 402T306 393T286 380T269 365T254 350T243 336T235 326L232 322Q232 321 229 308T218 264T204 212Q178 106 178 102Z"/>
+    <path id="mjg-3" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-4" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"/>
+    <path id="mjg-5" d="M255 0Q240 3 140 3Q48 3 39 0H32V46H47Q119 49 139 88Q140 91 192 245T295 553T348 708Q351 716 366 716H376Q396 715 400 709Q402 707 508 390L617 67Q624 54 636 51T687 46H717V0H708Q699 3 581 3Q458 3 437 0H427V46H440Q510 46 510 64Q510 66 486 138L462 209H229L209 150Q189 91 189 85Q189 72 209 59T259 46H264V0H255ZM447 255L345 557L244 256Q244 255 345 255H447Z"/>
+    <path id="mjg-6" d="M370 305T349 305T313 320T297 358Q297 381 312 396Q317 401 317 402T307 404Q281 408 258 408Q209 408 178 376Q131 329 131 219Q131 137 162 90Q203 29 272 29Q313 29 338 55T374 117Q376 125 379 127T395 129H409Q415 123 415 120Q415 116 411 104T395 71T366 33T318 2T249 -11Q163 -11 99 53T34 214Q34 318 99 383T250 448T370 421T404 357Q404 334 387 320Z"/>
+    <path id="mjg-7" d="M27 422Q80 426 109 478T141 600V615H181V431H316V385H181V241Q182 116 182 100T189 68Q203 29 238 29Q282 29 292 100Q293 108 293 146V181H333V146V134Q333 57 291 17Q264 -10 221 -10Q187 -10 162 2T124 33T105 68T98 100Q97 107 97 248V385H18V422H27Z"/>
+    <path id="mjg-8" d="M131 289Q131 321 147 354T203 415T300 442Q362 442 390 415T419 355Q419 323 402 308T364 292Q351 292 340 300T328 326Q328 342 337 354T354 372T367 378Q368 378 368 379Q368 382 361 388T336 399T297 405Q249 405 227 379T204 326Q204 301 223 291T278 274T330 259Q396 230 396 163Q396 135 385 107T352 51T289 7T195 -10Q118 -10 86 19T53 87Q53 126 74 143T118 160Q133 160 146 151T160 120Q160 94 142 76T111 58Q109 57 108 57T107 55Q108 52 115 47T146 34T201 27Q237 27 263 38T301 66T318 97T323 122Q323 150 302 164T254 181T195 196T148 231Q131 256 131 289Z"/>
+    <path id="mjg-9" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"/>
+    <path id="mjg-10" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-11" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"/>
+    <path id="mjg-12" d="M127 463Q100 463 85 480T69 524Q69 579 117 622T233 665Q268 665 277 664Q351 652 390 611T430 522Q430 470 396 421T302 350L299 348Q299 347 308 345T337 336T375 315Q457 262 457 175Q457 96 395 37T238 -22Q158 -22 100 21T42 130Q42 158 60 175T105 193Q133 193 151 175T169 130Q169 119 166 110T159 94T148 82T136 74T126 70T118 67L114 66Q165 21 238 21Q293 21 321 74Q338 107 338 175V195Q338 290 274 322Q259 328 213 329L171 330L168 332Q166 335 166 348Q166 366 174 366Q202 366 232 371Q266 376 294 413T322 525V533Q322 590 287 612Q265 626 240 626Q208 626 181 615T143 592T132 580H135Q138 579 143 578T153 573T165 566T175 555T183 540T186 520Q186 498 172 481T127 463Z"/>
+    <path id="mjg-13" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
+    <path id="mjg-14" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-15" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-16" d="M21 287Q22 293 24 303T36 341T56 388T88 425T132 442T175 435T205 417T221 395T229 376L231 369Q231 367 232 367L243 378Q303 442 384 442Q401 442 415 440T441 433T460 423T475 411T485 398T493 385T497 373T500 364T502 357L510 367Q573 442 659 442Q713 442 746 415T780 336Q780 285 742 178T704 50Q705 36 709 31T724 26Q752 26 776 56T815 138Q818 149 821 151T837 153Q857 153 857 145Q857 144 853 130Q845 101 831 73T785 17T716 -10Q669 -10 648 17T627 73Q627 92 663 193T700 345Q700 404 656 404H651Q565 404 506 303L499 291L466 157Q433 26 428 16Q415 -11 385 -11Q372 -11 364 -4T353 8T350 18Q350 29 384 161L420 307Q423 322 423 345Q423 404 379 404H374Q288 404 229 303L222 291L189 157Q156 26 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 112 181Q151 335 151 342Q154 357 154 369Q154 405 129 405Q107 405 92 377T69 316T57 280Q55 278 41 278H27Q21 284 21 287Z"/>
+    <path id="mjg-17" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"/>
+    <path id="mjg-18" d="M26 385Q19 392 19 395Q19 399 22 411T27 425Q29 430 36 430T87 431H140L159 511Q162 522 166 540T173 566T179 586T187 603T197 615T211 624T229 626Q247 625 254 615T261 596Q261 589 252 549T232 470L222 433Q222 431 272 431H323Q330 424 330 420Q330 398 317 385H210L174 240Q135 80 135 68Q135 26 162 26Q197 26 230 60T283 144Q285 150 288 151T303 153H307Q322 153 322 145Q322 142 319 133Q314 117 301 95T267 48T216 6T155 -11Q125 -11 98 4T59 56Q57 64 57 83V101L92 241Q127 382 128 383Q128 385 77 385H26Z"/>
+    <path id="mjg-19" d="M118 -162Q120 -162 124 -164T135 -167T147 -168Q160 -168 171 -155T187 -126Q197 -99 221 27T267 267T289 382V385H242Q195 385 192 387Q188 390 188 397L195 425Q197 430 203 430T250 431Q298 431 298 432Q298 434 307 482T319 540Q356 705 465 705Q502 703 526 683T550 630Q550 594 529 578T487 561Q443 561 443 603Q443 622 454 636T478 657L487 662Q471 668 457 668Q445 668 434 658T419 630Q412 601 403 552T387 469T380 433Q380 431 435 431Q480 431 487 430T498 424Q499 420 496 407T491 391Q489 386 482 386T428 385H372L349 263Q301 15 282 -47Q255 -132 212 -173Q175 -205 139 -205Q107 -205 81 -186T55 -132Q55 -95 76 -78T118 -61Q162 -61 162 -103Q162 -122 151 -136T127 -157L118 -162Z"/>
+    <path id="mjg-20" d="M73 647Q73 657 77 670T89 683Q90 683 161 688T234 694Q246 694 246 685T212 542Q204 508 195 472T180 418L176 399Q176 396 182 402Q231 442 283 442Q345 442 383 396T422 280Q422 169 343 79T173 -11Q123 -11 82 27T40 150V159Q40 180 48 217T97 414Q147 611 147 623T109 637Q104 637 101 637H96Q86 637 83 637T76 640T73 647ZM336 325V331Q336 405 275 405Q258 405 240 397T207 376T181 352T163 330L157 322L136 236Q114 150 114 114Q114 66 138 42Q154 26 178 26Q211 26 245 58Q270 81 285 114T318 219Q336 291 336 325Z"/>
+  </defs>
+  <rect width="780" height="310" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="390" y="25" text-anchor="middle" font-size="15.2" font-weight="700" fill="#1f1d18">第二代 1F1B 时间轴（同为 p = 4 卡、m = 6 微批次）：总耗时不变，峰值激活锁死在 p 份</text>
+  <text x="390" y="44" text-anchor="middle" font-size="11.2" fill="#6b6355">核心改变：预热只塞 p − s 个前向就刻意刹车；B1 一传回立刻「算 1 个反向释 1 份，再算 1 个前向占 1 份」</text>
+
+  <!-- Legend -->
+  <g transform="translate(154, 55)">
+    <rect x="0" y="0" width="16" height="12" rx="3" fill="#23645c"/>
+    <text x="22" y="10" font-size="11" font-weight="600" fill="#184d46">前向 F（新占 1 份激活）</text>
+
+    <rect x="180" y="0" width="16" height="12" rx="3" fill="#c77a32"/>
+    <text x="202" y="10" font-size="11" font-weight="600" fill="#8b5219">反向 B（算完立刻释放 1 份激活）</text>
+
+    <rect x="404" y="0" width="16" height="12" rx="3" fill="#e9f1ee" stroke="#c8dad3" stroke-dasharray="2 2"/>
+    <text x="426" y="10" font-size="11" fill="#5a6b65">空闲气泡（仍每卡 6 拍）</text>
+  </g>
+
+  <!-- 1F1B Panel -->
+  <rect x="20" y="78" width="740" height="220" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.4"/>
+
+  <!-- Phase headers -->
+  <rect x="78" y="90" width="128" height="18" rx="4" fill="#dcebe6"/>
+  <text x="142" y="102.5" text-anchor="middle" font-size="9.8" font-weight="600" fill="#184d46">① 预热：塞 4/3/2/1 个 F</text>
+
+  <rect x="210" y="90" width="252" height="18" rx="4" fill="#e4ecf3"/>
+  <text x="336" y="102.5" text-anchor="middle" font-size="9.8" font-weight="600" fill="#2f5064">② 稳态 1B1F 交替（释 1 份、占 1 份，激活守恒！）</text>
+
+  <rect x="466" y="90" width="188" height="18" rx="4" fill="#fae8d4"/>
+  <text x="560" y="102.5" text-anchor="middle" font-size="9.8" font-weight="600" fill="#8b5219">③ 排空：收尾剩余反向（仍 18 拍）</text>
+
+  <!-- Stage labels with peak hint -->
+  <text x="70" y="131" text-anchor="end" font-size="11.2" font-weight="700" fill="#4a4337">Stage 0</text>
+  <text x="70" y="160" text-anchor="end" font-size="11.2" font-weight="700" fill="#4a4337">Stage 1</text>
+  <text x="70" y="189" text-anchor="end" font-size="11.2" font-weight="700" fill="#4a4337">Stage 2</text>
+  <text x="70" y="218" text-anchor="end" font-size="11.2" font-weight="700" fill="#4a4337">Stage 3</text>
+
+  <!-- Grid Background -->
+  <g fill="#e9f1ee" stroke="#c8dad3" stroke-width="0.8" stroke-dasharray="2 2">
+    <rect x="78" y="115" width="576" height="23" rx="4"/>
+    <rect x="78" y="144" width="576" height="23" rx="4"/>
+    <rect x="78" y="173" width="576" height="23" rx="4"/>
+    <rect x="78" y="202" width="576" height="23" rx="4"/>
+  </g>
+
+  <!-- Subtle vertical guide separating Warmup brake at slot 4 (x = 78 + 4*32 = 206) -->
+  <line x1="206" y1="112" x2="206" y2="230" stroke="#23645c" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.55"/>
+
+  <!-- 1F1B Exact Blocks -->
+  <g font-size="10.3" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <!-- Stage 0: F1(0), F2(1), F3(2), F4(3) | B1(7), F5(8), B2(9), F6(10), B3(11), B4(13), B5(15), B6(17) -->
+    <rect x="79"  y="116" width="30" height="21" rx="4" fill="#23645c"/><text x="94"  y="130">F1</text>
+    <rect x="111" y="116" width="30" height="21" rx="4" fill="#23645c"/><text x="126" y="130">F2</text>
+    <rect x="143" y="116" width="30" height="21" rx="4" fill="#23645c"/><text x="158" y="130">F3</text>
+    <rect x="175" y="116" width="30" height="21" rx="4" fill="#23645c"/><text x="190" y="130">F4</text>
+    <rect x="303" y="116" width="30" height="21" rx="4" fill="#c77a32"/><text x="318" y="130">B1</text>
+    <rect x="335" y="116" width="30" height="21" rx="4" fill="#23645c"/><text x="350" y="130">F5</text>
+    <rect x="367" y="116" width="30" height="21" rx="4" fill="#c77a32"/><text x="382" y="130">B2</text>
+    <rect x="399" y="116" width="30" height="21" rx="4" fill="#23645c"/><text x="414" y="130">F6</text>
+    <rect x="431" y="116" width="30" height="21" rx="4" fill="#c77a32"/><text x="446" y="130">B3</text>
+    <rect x="495" y="116" width="30" height="21" rx="4" fill="#c77a32"/><text x="510" y="130">B4</text>
+    <rect x="559" y="116" width="30" height="21" rx="4" fill="#c77a32"/><text x="574" y="130">B5</text>
+    <rect x="623" y="116" width="30" height="21" rx="4" fill="#c77a32"/><text x="638" y="130">B6</text>
+
+    <!-- Stage 1: F1(1), F2(2), F3(3) | B1(6), F4(7), B2(8), F5(9), B3(10), F6(11), B4(12), B5(14), B6(16) -->
+    <rect x="111" y="145" width="30" height="21" rx="4" fill="#2a736a"/><text x="126" y="159">F1</text>
+    <rect x="143" y="145" width="30" height="21" rx="4" fill="#2a736a"/><text x="158" y="159">F2</text>
+    <rect x="175" y="145" width="30" height="21" rx="4" fill="#2a736a"/><text x="190" y="159">F3</text>
+    <rect x="271" y="145" width="30" height="21" rx="4" fill="#d0843c"/><text x="286" y="159">B1</text>
+    <rect x="303" y="145" width="30" height="21" rx="4" fill="#2a736a"/><text x="318" y="159">F4</text>
+    <rect x="335" y="145" width="30" height="21" rx="4" fill="#d0843c"/><text x="350" y="159">B2</text>
+    <rect x="367" y="145" width="30" height="21" rx="4" fill="#2a736a"/><text x="382" y="159">F5</text>
+    <rect x="399" y="145" width="30" height="21" rx="4" fill="#d0843c"/><text x="414" y="159">B3</text>
+    <rect x="431" y="145" width="30" height="21" rx="4" fill="#2a736a"/><text x="446" y="159">F6</text>
+    <rect x="463" y="145" width="30" height="21" rx="4" fill="#d0843c"/><text x="478" y="159">B4</text>
+    <rect x="527" y="145" width="30" height="21" rx="4" fill="#d0843c"/><text x="542" y="159">B5</text>
+    <rect x="591" y="145" width="30" height="21" rx="4" fill="#d0843c"/><text x="606" y="159">B6</text>
+
+    <!-- Stage 2: F1(2), F2(3) | B1(5), F3(6), B2(7), F4(8), B3(9), F5(10), B4(11), F6(12), B5(13), B6(15) -->
+    <rect x="143" y="174" width="30" height="21" rx="4" fill="#35857b"/><text x="158" y="188">F1</text>
+    <rect x="175" y="174" width="30" height="21" rx="4" fill="#35857b"/><text x="190" y="188">F2</text>
+    <rect x="239" y="174" width="30" height="21" rx="4" fill="#d99049"/><text x="254" y="188">B1</text>
+    <rect x="271" y="174" width="30" height="21" rx="4" fill="#35857b"/><text x="286" y="188">F3</text>
+    <rect x="303" y="174" width="30" height="21" rx="4" fill="#d99049"/><text x="318" y="188">B2</text>
+    <rect x="335" y="174" width="30" height="21" rx="4" fill="#35857b"/><text x="350" y="188">F4</text>
+    <rect x="367" y="174" width="30" height="21" rx="4" fill="#d99049"/><text x="382" y="188">B3</text>
+    <rect x="399" y="174" width="30" height="21" rx="4" fill="#35857b"/><text x="414" y="188">F5</text>
+    <rect x="431" y="174" width="30" height="21" rx="4" fill="#d99049"/><text x="446" y="188">B4</text>
+    <rect x="463" y="174" width="30" height="21" rx="4" fill="#35857b"/><text x="478" y="188">F6</text>
+    <rect x="495" y="174" width="30" height="21" rx="4" fill="#d99049"/><text x="510" y="188">B5</text>
+    <rect x="559" y="174" width="30" height="21" rx="4" fill="#d99049"/><text x="574" y="188">B6</text>
+
+    <!-- Stage 3: F1(3), B1(4), F2(5), B2(6), F3(7), B3(8), F4(9), B4(10), F5(11), B5(12), F6(13), B6(14) -->
+    <rect x="175" y="203" width="30" height="21" rx="4" fill="#46968c"/><text x="190" y="217">F1</text>
+    <rect x="207" y="203" width="30" height="21" rx="4" fill="#e09c59"/><text x="222" y="217">B1</text>
+    <rect x="239" y="203" width="30" height="21" rx="4" fill="#46968c"/><text x="254" y="217">F2</text>
+    <rect x="271" y="203" width="30" height="21" rx="4" fill="#e09c59"/><text x="286" y="217">B2</text>
+    <rect x="303" y="203" width="30" height="21" rx="4" fill="#46968c"/><text x="318" y="217">F3</text>
+    <rect x="335" y="203" width="30" height="21" rx="4" fill="#e09c59"/><text x="350" y="217">B3</text>
+    <rect x="367" y="203" width="30" height="21" rx="4" fill="#46968c"/><text x="382" y="217">F4</text>
+    <rect x="399" y="203" width="30" height="21" rx="4" fill="#e09c59"/><text x="414" y="217">B4</text>
+    <rect x="431" y="203" width="30" height="21" rx="4" fill="#46968c"/><text x="446" y="217">F5</text>
+    <rect x="463" y="203" width="30" height="21" rx="4" fill="#e09c59"/><text x="478" y="217">B5</text>
+    <rect x="495" y="203" width="30" height="21" rx="4" fill="#46968c"/><text x="510" y="217">F6</text>
+    <rect x="527" y="203" width="30" height="21" rx="4" fill="#e09c59"/><text x="542" y="217">B6</text>
+  </g>
+
+  <!-- Brake callout inside Stage 0 idle slots 4..6 (x=207..302) -->
+  <text x="254" y="130" text-anchor="middle" font-size="9.4" font-weight="600" fill="#184d46">刹车等 B1！</text>
+
+  <!-- Right summary card -->
+  <rect x="664" y="115" width="84" height="110" rx="8" fill="#ffffff" stroke="#23645c" stroke-width="1.3"/>
+  <text x="706" y="135" text-anchor="middle" font-size="10.4" font-weight="700" fill="#184d46">1F1B 账本</text>
+  <text x="706" y="155" text-anchor="middle" font-size="9.7" fill="#2e5750">总耗时：仍 18 拍</text>
+  <text x="706" y="172" text-anchor="middle" font-size="9.7" fill="#2e5750">每卡气泡：仍 6 拍</text>
+  <line x1="674" y1="183" x2="738" y2="183" stroke="#cde2da"/>
+  <text x="706" y="198" text-anchor="middle" font-size="9.6" font-weight="700" fill="#184d46">峰值激活锁死</text>
+  <g class="mj-math" transform="translate(677.642,216.756) scale(0.011)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mo"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mi" transform="translate(1055.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mo" transform="translate(1836.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mn" transform="translate(2892.3,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+  <text x="723" y="217.5" text-anchor="start" font-size="9.8" font-weight="700" fill="#184d46">份</text>
+
+  <!-- Time ticks -->
+  <g font-size="9.8" fill="#6b6355" text-anchor="middle">
+    <text x="78"  y="244">0</text>
+    <text x="174" y="244">3</text>
+    <text x="270" y="244">6</text>
+    <text x="366" y="244">9</text>
+    <text x="462" y="244">12</text>
+    <text x="558" y="244">15</text>
+    <text x="654" y="244" font-weight="700" fill="#184d46">18 拍 ✓</text>
+  </g>
+
+  <!-- Bottom formula strip -->
+  <rect x="34" y="258" width="714" height="27" rx="6" fill="#dcebe6"/>
+  <text x="190" y="275" text-anchor="end" font-size="10.8" font-weight="700" fill="#184d46">单卡峰值激活：</text>
+  <g class="mj-math" transform="translate(194,274.543) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mtext"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-6" xlink:href="#mjg-6" transform="translate(750,0)"/><use href="#mjg-7" xlink:href="#mjg-7" transform="translate(1194,0)"/></g><g data-mml-node="mi" transform="translate(1616,-150) scale(0.707)"><use href="#mjg-8" xlink:href="#mjg-8"/></g></g><g data-mml-node="mo" transform="translate(2275.4,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mi" transform="translate(3331.2,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mo" transform="translate(4056.4,0)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mi" transform="translate(5056.6,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mo" transform="translate(5803.4,0)"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mi" transform="translate(6859.2,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mstyle" transform="translate(7362.2,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(7640.2,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mn" transform="translate(8029.2,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(8529.2,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mn" transform="translate(8973.9,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(9473.9,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mn" transform="translate(9918.5,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mo" transform="translate(10418.5,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mn" transform="translate(10863.2,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mo" transform="translate(11363.2,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g></g></g></g>
+  <text x="347" y="275" text-anchor="start" font-size="10.8" font-weight="600" fill="#184d46">，彻底与</text>
+  <g class="mj-math" transform="translate(395.656,274.123) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-16" xlink:href="#mjg-16"/></g></g></g></g>
+  <text x="413" y="275" text-anchor="start" font-size="10.8" font-weight="600" fill="#184d46">脱钩；总步耗时仍为</text>
+  <g class="mj-math" transform="translate(520,274.27) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mo"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mi" transform="translate(389,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="mo" transform="translate(1489.2,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="mi" transform="translate(2489.4,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mo" transform="translate(3214.7,0)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(4214.9,0)"><use href="#mjg-14" xlink:href="#mjg-14"/></g><g data-mml-node="mo" transform="translate(4714.9,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g><g data-mml-node="mo" transform="translate(5103.9,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="msub" transform="translate(5492.9,0)"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mi" transform="translate(394,-150) scale(0.707)"><use href="#mjg-19" xlink:href="#mjg-19"/></g></g><g data-mml-node="mo" transform="translate(6548,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="msub" transform="translate(7548.2,0)"><g data-mml-node="mi"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mi" transform="translate(394,-150) scale(0.707)"><use href="#mjg-20" xlink:href="#mjg-20"/></g></g><g data-mml-node="mo" transform="translate(8295.6,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g></g></g></g>
+</svg>

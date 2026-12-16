@@ -196,10 +196,14 @@
       <p>如果忽略启动延迟（$\alpha = 0$），当分片数 $S \to \infty$ 时，$T(S) = \frac{S+k-2}{S}\frac{N}{B} \to \frac{N}{B}$——几乎逼近单条链路的物理理论极速！但在真实硬件里 $\alpha &gt; 0$，把 $S$ 切得太碎会让启动次数 $(S + k - 2)\alpha$ 暴涨，反而把耗时拖慢。</p>
     </div>
 
+    <p>把不分片（$S = 1$）与切成 4 片（$S = 4$）画在同一条时间轴上，流水线怎么把 3 条链路同时喂满一眼就通：</p>
+
     <figure>
       <img src="figs/l09-tiled-broadcast.svg" alt="不分片整包串行广播与S=4切片流水线广播时隙对比示意图">
       <figcaption><b>原理图解（对应课件 09 p.36–37）：</b>上栏 $S=1$ 时 3 条链路轮流闲置；中栏切为 $S=4$ 片后，第 3、4 拍实现 3 条链路全速满载，总计仅需 $S + k - 2 = 6$ 拍；底栏给出课件 80 MB 实算的「不切太慢、切太碎反扑」对比。</figcaption>
     </figure>
+
+    <p>最后代入课件里的一组真实带宽和延迟参数，手算验证一下「不切太慢、切太碎反而变慢」的拐点：</p>
 
     <div class="example">
       <span class="h">手算验证：切 1 片、8 片、64 片，为什么 64 片反而更慢？（课件 p.37）</span>
@@ -224,44 +228,37 @@
 
     <h3>1. 四位选手依次登场</h3>
 
-    <ol class="steps">
-      <li>
-        <strong>朴素全交换（Naive Direct Exchange）：</strong>
-        每张卡把自己的整包 $N$ 字节轮流发给其余 $k - 1$ 张卡，收齐后本地求和。一共 $k - 1$ 轮，每轮传整包 $N$：
-        $$T_{\text{naive}} = (k - 1)\!\left(\alpha + \frac{N}{B}\right)$$
-        卡数一多，启动次数和总发送量一起爆炸，纯粹拿来当垫底基线。
-      </li>
-      <li>
-        <strong>环形算法（Ring All-Reduce）：大消息带宽绝对王者！</strong>
-        把 $k$ 张卡首尾相接排成一圈，把每卡的 $N$ 字节均切成 $k$ 个大小为 $N/k$ 的小块，严格按前面那条黄金拆解式分两阶段跑：
-        <ul>
-          <li><strong>阶段 1 · Reduce-Scatter（$k - 1$ 轮）：</strong>每轮每张卡只向下一家发 1 个 $N/k$ 小块，同时收上一家发来的 1 个小块并<strong>累加到自己对应位置</strong>。跑完 $k - 1$ 轮，每张卡手里恰好握有某 1 个位置的完整全局总和！</li>
-          <li><strong>阶段 2 · All-Gather（$k - 1$ 轮）：</strong>再沿环传 $k - 1$ 轮，这次<strong>只拷贝不相加</strong>，把自己算好的完整那一块顺着环扩散给所有人。</li>
-        </ul>
-        总轮数是 $2(k - 1)$ 轮，但每轮只发 $N/k$ 字节！所以单张卡总发送字节数是 $2\frac{k-1}{k}N$——<strong>哪怕集群扩大到 1000 张卡，每张卡总发送量也永远不超过 $2N$，带宽耗时居然与卡数 $k$ 无关！</strong>
-        $$T_{\text{ring}} = 2(k - 1)\alpha + \frac{2(k - 1)}{k}\frac{N}{B}$$
-      </li>
-      <li>
-        <strong>整包树形算法（Tree Reduce + Broadcast）：</strong>
-        先把所有卡组织成一棵二叉树：花 $\log_2 k$ 轮两两归约到根节点，再花 $\log_2 k$ 轮从根节点广播回所有卡。总共 $2\log_2 k$ 轮，如果不做流水切片、每轮都传整包 $N$：
-        $$T_{\text{tree}} = 2\log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
-      </li>
-      <li>
-        <strong>递归倍增（Recursive Doubling）：小消息延迟绝对王者！</strong>
-        树形算法一上一下还要跑 $2\log_2 k$ 轮，能不能把轮数再砍一半？能！让所有卡在每一轮里<strong>成对互换整包部分和并各自相加</strong>，配对距离按 $1, 2, 4, \dots, k/2$ 每次翻倍（蝶形通信）：
-        <ul>
-          <li>第 1 轮（距离 1）：<code>R0↔R1</code>、<code>R2↔R3</code> 互换相加，每张卡立刻集齐 2 张卡的和；</li>
-          <li>第 2 轮（距离 2）：<code>R0↔R2</code>、<code>R1↔R3</code> 互换相加，每张卡立刻集齐全部 4 张卡的总和！</li>
-        </ul>
-        一共<strong>只需要 $\log_2 k$ 轮</strong>（启动次数达到理论下限！），代价是每轮都得传整包 $N$：
-        $$T_{\text{rd}} = \log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
-      </li>
-    </ol>
+    <h4>① 朴素全交换（Naive Direct Exchange）</h4>
+    <p>每张卡把自己的整包 $N$ 字节轮流发给其余 $k - 1$ 张卡，收齐后本地求和。一共 $k - 1$ 轮，每轮传整包 $N$：</p>
+    $$T_{\text{naive}} = (k - 1)\!\left(\alpha + \frac{N}{B}\right)$$
+    <p>卡数一多，启动次数和总发送量一起爆炸，纯粹拿来当垫底基线。</p>
+
+    <h4>② 环形算法（Ring All-Reduce）：大消息带宽绝对王者！</h4>
+    <p>把 $k$ 张卡首尾相接排成一圈，把每卡的 $N$ 字节均切成 $k$ 个大小为 $N/k$ 的小块，严格按前面那条黄金拆解式分两阶段跑：</p>
+    <ul>
+      <li><strong>阶段 1 · Reduce-Scatter（$k - 1$ 轮）：</strong>每轮每张卡只向下一家发 1 个 $N/k$ 小块，同时收上一家发来的 1 个小块并<strong>累加到自己对应位置</strong>。跑完 $k - 1$ 轮，每张卡手里恰好握有某 1 个位置的完整全局总和！</li>
+      <li><strong>阶段 2 · All-Gather（$k - 1$ 轮）：</strong>再沿环传 $k - 1$ 轮，这次<strong>只拷贝不相加</strong>，把自己算好的完整那一块顺着环扩散给所有人。</li>
+    </ul>
+    <p>总轮数是 $2(k - 1)$ 轮，但每轮只发 $N/k$ 字节！所以单张卡总发送字节数是 $2\frac{k-1}{k}N$——<strong>哪怕集群扩大到 1000 张卡，每张卡总发送量也永远不超过 $2N$，带宽耗时居然与卡数 $k$ 无关！</strong></p>
+    $$T_{\text{ring}} = 2(k - 1)\alpha + \frac{2(k - 1)}{k}\frac{N}{B}$$
 
     <figure class="slide-fig">
       <img src="figs/slides/l09_ring_phases.png" alt="Ring All-Reduce 分 Reduce-Scatter 与 All-Gather 两阶段各跑 k-1 轮原版图">
       <figcaption><b>原版课件图（09 讲 p.39 · Ring All-Reduce）：</b>$k=4$ 时每块大小 $N/4$，先沿环跑 3 轮 Reduce-Scatter，再跑 3 轮 All-Gather；每张卡单步发 $N/4$，总计发 $6 \times N/4 = 1.5N$。</figcaption>
     </figure>
+
+    <h4>③ 整包树形算法（Tree Reduce + Broadcast）</h4>
+    <p>先把所有卡组织成一棵二叉树：花 $\log_2 k$ 轮两两归约到根节点，再花 $\log_2 k$ 轮从根节点广播回所有卡。总共 $2\log_2 k$ 轮，如果不做流水切片、每轮都传整包 $N$：</p>
+    $$T_{\text{tree}} = 2\log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
+
+    <h4>④ 递归倍增（Recursive Doubling）：小消息延迟绝对王者！</h4>
+    <p>树形算法一上一下还要跑 $2\log_2 k$ 轮，能不能把轮数再砍一半？能！让所有卡在每一轮里<strong>成对互换整包部分和并各自相加</strong>，配对距离按 $1, 2, 4, \dots, k/2$ 每次翻倍（蝶形通信）：</p>
+    <ul>
+      <li>第 1 轮（距离 1）：<code>R0↔R1</code>、<code>R2↔R3</code> 互换相加，每张卡立刻集齐 2 张卡的和；</li>
+      <li>第 2 轮（距离 2）：<code>R0↔R2</code>、<code>R1↔R3</code> 互换相加，每张卡立刻集齐全部 4 张卡的总和！</li>
+    </ul>
+    <p>一共<strong>只需要 $\log_2 k$ 轮</strong>（启动次数达到理论下限！），代价是每轮都得传整包 $N$：</p>
+    $$T_{\text{rd}} = \log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
 
     <figure class="slide-fig">
       <img src="figs/slides/l09_rec_doubling.png" alt="递归倍增蝶形交换在 log2(k) 轮内完成 4 卡 All-Reduce 原版图">

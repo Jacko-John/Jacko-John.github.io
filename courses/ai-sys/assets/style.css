@@ -89,25 +89,32 @@ a:hover{border-bottom-color:var(--accent-2)}
 .content > h1:first-child{margin-top:6px}
 
 h1,h2,h3{font-family:var(--serif);font-weight:600;color:#26221b}
-h1{font-size:34px;line-height:1.28;margin:.2em 0 .3em;letter-spacing:.01em}
+h1{font-size:34px;line-height:1.28;margin:.2em 0 .35em;letter-spacing:.01em}
 h2{
-  font-size:22.5px;line-height:1.4;margin:2.4em 0 .8em;position:relative;
+  font-size:22.5px;line-height:1.4;margin:3.1em 0 .92em;position:relative;
   padding-left:15px;scroll-margin-top:80px;
 }
+.lead + h2{margin-top:2.55em}
 h2::before{
   content:"";position:absolute;left:0;top:.42em;width:5px;height:1.05em;
   background:var(--accent);border-radius:2px;
 }
-h3{font-size:19.2px;font-weight:600;margin:2.05em 0 .55em;color:#26221b;scroll-margin-top:80px;
+h3{font-size:19.2px;font-weight:600;margin:2.45em 0 .72em;color:#26221b;scroll-margin-top:80px;
    position:relative;padding-left:13px}
+h2 + h3{margin-top:1.35em}
 h3::before{content:"";position:absolute;left:0;top:.42em;width:3px;height:1em;
    background:#cfc3ae;border-radius:2px}
+.content > h4{
+  font-family:var(--serif);font-size:17px;font-weight:600;color:var(--accent-2);
+  margin:2.1em 0 .6em;line-height:1.45;
+}
+h3 + h4{margin-top:1.15em}
 table.tbl-tight{width:auto;min-width:64%}
-p{margin:0 0 1.05em}
-ul,ol{margin:0 0 1.1em;padding-left:1.4em}
-li{margin:.3em 0}
+p{margin:0 0 1.15em}
+ul,ol{margin:0 0 1.25em;padding-left:1.45em}
+li{margin:.42em 0}
 strong{font-weight:600;color:#1d1a14}
-hr{border:0;border-top:1px solid var(--line);margin:2.4em 0}
+hr{border:0;border-top:1px solid var(--line);margin:2.6em 0}
 
 .lecture-tag{
   display:inline-block;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;
@@ -162,10 +169,10 @@ details.deep-dive[open] > summary{border-bottom:1px solid var(--line);margin-bot
 details.deep-dive > :last-child{margin-bottom:18px}
 
 /* ---------- Slide figure gallery, zoomable hint & walkthrough ---------- */
-figure{margin:26px 0;text-align:center;position:relative}
+figure{margin:34px 0 38px;text-align:center;position:relative}
 figure img{
-  width:100%;max-width:790px;height:auto;background:#ffffff;
-  border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+  display:block;margin:0 auto;width:100%;max-width:790px;height:auto;background:#ffffff;
+  border:1px solid var(--line);border-radius:12px;padding:12px 14px;
   box-shadow:0 3px 14px rgba(70,55,35,.05);
   cursor:zoom-in;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
 }
@@ -178,7 +185,7 @@ figure.slide-fig img{
   padding:12px 14px;background:#ffffff;border:1px solid #dcd1bf;
 }
 figure .zoom-hint{
-  position:absolute;top:10px;right:14px;pointer-events:none;
+  position:absolute;top:12px;right:calc(max(0px,(100% - 790px) / 2) + 14px);pointer-events:none;
   background:rgba(31,29,24,.72);color:#fffdf8;font-size:11.5px;
   padding:2px 9px;border-radius:999px;opacity:0;transform:translateY(-2px);
   transition:opacity .15s ease,transform .15s ease;font-family:var(--sans);
@@ -186,7 +193,10 @@ figure .zoom-hint{
 }
 figure:hover .zoom-hint{opacity:1;transform:translateY(0)}
 figure svg{max-width:100%;height:auto}
-figcaption{margin-top:9px;font-size:13.2px;color:var(--muted);line-height:1.68;letter-spacing:.01em;text-align:left;padding:0 6px}
+figcaption{
+  max-width:790px;margin:12px auto 0;padding:0 8px;
+  font-size:13.4px;color:var(--muted);line-height:1.72;letter-spacing:.01em;text-align:left;
+}
 figcaption b{color:var(--ink)}
 
 /* ---------- Fullscreen Zoomable Lightbox ---------- */
@@ -261,46 +271,53 @@ figcaption b{color:var(--ink)}
 /* ---------- standard blocks ---------- */
 .lead{
   background:#fdf7f0;border:1px solid var(--line);border-left:4px solid var(--accent);
-  border-radius:0 10px 10px 0;padding:16px 20px;margin:22px 0 26px;
-  font-size:15px;color:#4d4537;line-height:1.8;
+  border-radius:0 10px 10px 0;padding:17px 22px;margin:24px 0 34px;
+  font-size:15px;color:#4d4537;line-height:1.82;
 }
 .lead b{color:var(--accent)}
 .lead p:last-child{margin-bottom:0}
 
 .note{
   border-left:3px solid var(--amber);background:#fdf8ee;
-  padding:14px 18px;border-radius:0 9px 9px 0;margin:22px 0;font-size:15px;
+  padding:16px 20px 18px;border-radius:0 9px 9px 0;margin:26px 0;font-size:15px;line-height:1.82;
 }
 .note.key{border-color:var(--accent-2);background:#f1f5fa}
 .note.warn{border-color:#a8523c;background:#fbf1ec}
-.note .h{display:block;font-weight:600;margin-bottom:5px;color:#5a5142}
+.note .h{display:block;font-weight:600;margin-bottom:7px;color:#5a5142}
+.note > :last-child{margin-bottom:0}
 
 .recall{
   border:1px solid var(--line);border-radius:12px;background:var(--card);
-  padding:4px 22px 6px;margin:24px 0;
+  padding:8px 24px 12px;margin:28px 0;
   box-shadow:0 1px 0 rgba(80,60,40,.03);
 }
-.recall .katex-display{margin:.8em 0}
+.recall .katex-display{margin:.85em 0}
 .recall .katex-display > .katex{text-align:left}
-.recall p{margin:.5em 0}
-.recall h4{margin:16px 0 4px;font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;font-weight:600}
+.recall p{margin:.55em 0}
+.recall h4{margin:14px 0 6px;font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;font-weight:600}
 
-table{width:100%;border-collapse:collapse;margin:20px 0;font-size:14.5px;line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:24px 0 28px;font-size:14.5px;line-height:1.62}
 th{
   text-align:left;font-weight:600;color:var(--muted);font-size:13px;letter-spacing:.03em;
-  border-bottom:1.5px solid var(--line);padding:9px 10px;
+  border-bottom:1.5px solid var(--line);padding:10px 11px;
 }
-td{padding:9px 10px;border-bottom:1px solid #eee6d9;vertical-align:top}
+td{padding:10px 11px;border-bottom:1px solid #eee6d9;vertical-align:top}
 tbody tr:hover{background:#fdfaf4}
 td.num,th.num{font-family:var(--mono);font-size:13.5px}
 
-ol.steps{counter-reset:s;list-style:none;padding-left:0;margin:1.2em 0}
-ol.steps > li{counter-increment:s;position:relative;padding-left:40px;margin:14px 0}
+ol.steps{counter-reset:s;list-style:none;padding-left:0;margin:1.5em 0 1.8em}
+ol.steps > li{counter-increment:s;position:relative;padding-left:42px;margin:24px 0}
+ol.steps > li:first-child{margin-top:0}
+ol.steps > li:last-child{margin-bottom:0}
 ol.steps > li::before{
-  content:counter(s);position:absolute;left:0;top:2px;width:25px;height:25px;border-radius:50%;
+  content:counter(s);position:absolute;left:0;top:3px;width:25px;height:25px;border-radius:50%;
   background:var(--accent);color:#fff;font-size:12.5px;display:grid;place-items:center;
   font-family:var(--sans);font-weight:600;
 }
+ol.steps > li > ul,ol.steps > li > ol{margin:9px 0 4px}
+ol.steps > li > ul > li,ol.steps > li > ol > li{margin:5.5px 0}
+ol.steps > li > p{margin:.55em 0}
+ol.steps > li > p:last-child{margin-bottom:0}
 
 details.answer{
   margin:20px 0;border:1px dashed #d9cdb9;border-radius:12px;
@@ -324,7 +341,7 @@ code{
 }
 
 .code-card{
-  margin:20px 0;border:1px solid #2b303b;border-radius:11px;overflow:hidden;
+  margin:26px 0 30px;border:1px solid #2b303b;border-radius:11px;overflow:hidden;
   background:#1e222a;box-shadow:0 6px 20px rgba(35,30,22,.13);
 }
 .code-head{
@@ -397,7 +414,7 @@ pre code{
 
 /* ---------- KaTeX ---------- */
 .katex{font-size:1.045em}
-.katex-display{margin:1.05em 0;padding:.35em 0;overflow-x:auto;overflow-y:hidden}
+.katex-display{margin:1.18em 0;padding:.35em 0;overflow-x:auto;overflow-y:hidden}
 .katex-display::-webkit-scrollbar{height:6px}
 .katex-display::-webkit-scrollbar-thumb{background:#ddd2c2;border-radius:3px}
 .content{overflow-wrap:break-word}
@@ -457,81 +474,99 @@ pre code{
 /* ---------- 讲义专用块 ---------- */
 .prop{
   border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--card);
-  border-radius:0 10px 10px 0;padding:2px 20px 6px;margin:22px 0;
+  border-radius:0 10px 10px 0;padding:16px 22px 18px;margin:28px 0;
 }
 .prop .h{
   display:block;font-family:var(--serif);font-weight:600;color:var(--accent);
-  margin:14px 0 2px;font-size:16px;
+  margin:0 0 8px;font-size:16px;
 }
+.prop .h:not(:first-child){margin-top:16px}
 .prop .h small{font-family:var(--sans);font-weight:400;color:var(--muted);font-size:12px;letter-spacing:.05em;margin-left:6px}
-.prop p{margin:.5em 0}
+.prop p{margin:.6em 0}
+.prop > :last-child{margin-bottom:0}
+.prop table,.example table,.deriv table{margin:12px 0 14px}
+.prop table:last-child,.example table:last-child,.deriv table:last-child{margin-bottom:0}
+.prop .katex-display,.example .katex-display,.deriv .katex-display{margin:.9em 0}
 .prop .katex-display>.katex{text-align:left}
 
 .deriv{
-  border:1px dashed #d9cdb9;border-radius:10px;padding:4px 20px 8px;
-  margin:20px 0;background:#fbf8f1;font-size:15.5px;
+  border:1px dashed #d9cdb9;border-radius:10px;padding:16px 22px 18px;
+  margin:26px 0;background:#fbf8f1;font-size:15.5px;
 }
-.deriv .h{display:block;font-weight:600;color:#5a5142;margin:12px 0 2px;font-size:14px;letter-spacing:.02em}
-.deriv p{margin:.45em 0}
+.deriv .h{display:block;font-weight:600;color:#5a5142;margin:0 0 8px;font-size:14px;letter-spacing:.02em}
+.deriv p{margin:.55em 0}
+.deriv > :last-child{margin-bottom:0}
 .deriv .katex-display>.katex{text-align:left}
 
 /* ---------- 阶梯式入门教学块：直觉对接、小例子手算、术语对照、进阶折叠 ---------- */
 .intuition{
   background:#f4f8f6;border:1px solid #d1e3dc;border-left:4px solid var(--accent);
-  border-radius:0 10px 10px 0;padding:13px 18px;margin:20px 0;
-  font-size:15px;line-height:1.8;color:#2e3a36;
+  border-radius:0 10px 10px 0;padding:16px 21px 18px;margin:26px 0;
+  font-size:15px;line-height:1.82;color:#2e3a36;
 }
 .intuition .h{
-  display:block;font-weight:600;color:var(--accent);font-size:14px;
-  letter-spacing:.02em;margin-bottom:4px;
+  display:block;font-weight:600;color:var(--accent);font-size:14.2px;
+  letter-spacing:.02em;margin-bottom:7px;
 }
-.intuition p:last-child,.intuition ul:last-child{margin-bottom:0}
+.intuition p:last-child,.intuition ul:last-child,.intuition ol:last-child{margin-bottom:0}
 
 .example{
   background:var(--card);border:1px solid #dfd4c2;border-top:3px solid var(--amber);
-  border-radius:0 0 11px 11px;padding:14px 20px 16px;margin:22px 0;
-  box-shadow:0 2px 8px rgba(70,55,35,.035);font-size:15.2px;line-height:1.8;
+  border-radius:0 0 11px 11px;padding:18px 22px 20px;margin:28px 0;
+  box-shadow:0 2px 8px rgba(70,55,35,.035);font-size:15.2px;line-height:1.82;
 }
 .example .h{
   display:block;font-family:var(--serif);font-weight:600;color:#7a561a;
-  font-size:15.8px;margin-bottom:8px;
+  font-size:15.8px;margin-bottom:10px;
 }
 .example p:last-child,.example ol:last-child,.example ul:last-child,.example table:last-child{margin-bottom:0}
 .example .katex-display>.katex{text-align:left}
 
 .term-grid{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-  gap:11px;margin:18px 0 24px;
+  gap:13px;margin:24px 0 30px;
 }
 .term-item{
   background:var(--card);border:1px solid var(--line);border-radius:10px;
-  padding:11px 14px;font-size:14.2px;line-height:1.68;color:#4a4337;
+  padding:13px 16px;font-size:14.2px;line-height:1.7;color:#4a4337;
 }
 .term-item > strong:first-child{
   display:block;font-family:var(--serif);font-size:15px;color:var(--accent-2);
-  margin-bottom:3px;
+  margin-bottom:4px;
 }
 
 details.extend{
-  margin:24px 0;border:1px solid #dcd3c4;border-left:4px solid #7d8c99;
-  border-radius:0 11px 11px 0;background:#faf7f0;padding:0 20px;
+  margin:28px 0 32px;border:1px solid #dcd3c4;border-left:4px solid #7d8c99;
+  border-radius:0 11px 11px 0;background:#faf7f0;padding:0 22px;
 }
 details.extend > summary{
-  cursor:pointer;padding:12px 0;font-weight:600;color:#465866;
+  cursor:pointer;padding:13px 0;font-weight:600;color:#465866;
   list-style:none;font-size:15px;font-family:var(--serif);
-  display:flex;align-items:center;gap:8px;
+  display:block;line-height:1.68;
 }
 details.extend > summary::-webkit-details-marker{display:none}
 details.extend > summary::before{
-  content:"▸ 进阶拓展";font-family:var(--sans);font-size:11.5px;font-weight:600;
-  color:#465866;background:#e6ecee;padding:2px 8px;border-radius:999px;
-  flex-shrink:0;letter-spacing:.02em;
+  content:"▸ 进阶拓展";display:inline-block;vertical-align:1px;margin-right:9px;
+  font-family:var(--sans);font-size:11.5px;font-weight:600;
+  color:#465866;background:#e6ecee;padding:2px 9px;border-radius:999px;
+  letter-spacing:.02em;
 }
 details.extend[open] > summary::before{
   content:"▾ 收起拓展";background:#465866;color:#fff;
 }
-details.extend[open] > summary{border-bottom:1px solid var(--line);margin-bottom:14px}
-details.extend > :last-child{margin-bottom:16px}
+details.extend[open] > summary{border-bottom:1px solid var(--line);margin-bottom:16px}
+details.extend > :last-child{margin-bottom:18px}
+details.extend figure{margin:24px 0 26px}
+details.extend .code-card{margin:20px 0 22px}
+
+/* 相邻视觉块之间的呼吸距离，防止两张卡片或图与卡片紧贴堆砌 */
+.content > :is(.prop,.example,.intuition,.note,.deriv,.code-card,.term-grid,details.extend,table)
+  + :is(.prop,.example,.intuition,.note,.deriv,.code-card,.term-grid,details.extend,table){
+  margin-top:34px;
+}
+.content > figure + :is(.prop,.example,.intuition,.note,.deriv,.code-card,.term-grid,details.extend,table){
+  margin-top:38px;
+}
 
 .fig-cap-note{
   font-size:14px;color:#5a5142;background:#fbf8f1;border:1px solid var(--line);

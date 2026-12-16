@@ -99,6 +99,8 @@
       <figcaption><b>原版课件图（12 讲 p.9 · Continuous Batching）：</b>看图里的完美接力——$S_3$ 在 $T_5$ 刚吐出 <code>END</code>，下一步 $T_6$ 原槽位立刻塞进新请求 $S_5$；紧接着 $S_1$ 结束补进 $S_6$，$S_4$ 结束补进 $S_7$，显卡几乎一刻不空转！</figcaption>
     </figure>
 
+    <p>把这套迭代级接力放进真实的请求队列里，跟着 5 条请求走一遍三轮状态变化：</p>
+
     <div class="example">
       <span class="h">三轮状态追踪：从 CPU 请求池到 GPU 执行引擎（课件 12 p.10–14）</span>
       <p>设 GPU 引擎最多同时跑 <strong><code>Maximum active sequences = 3</code></strong> 条序列，一步步看 5 条请求 <code>R1..R5</code> 怎么流转：</p>
@@ -108,6 +110,8 @@
         <li><strong>Round 3 交接：</strong>引擎瞬间踢出完结的 <code>R2</code>，把空出来的第 3 槽交给先排队的 <strong><code>R4</code></strong>！此时 GPU 满载跑 <code>{R3, R1, R4}</code>，而 <code>R5</code> 因 3 槽已满留在 CPU 池继续等待。</li>
       </ol>
     </div>
+
+    <p>趁热打铁，用刚才的调度规则做一道课件里的随堂必考对比题：</p>
 
     <div class="example">
       <span class="h">随堂必考题：请求 C 到底在第几轮能上车？（课件 12 p.15）</span>

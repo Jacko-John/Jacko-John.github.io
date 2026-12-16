@@ -226,11 +226,15 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
       </tbody>
     </table>
 
+    <p>把上面前三项加起来，就能写出单卡单层保存激活的通用公式：</p>
+
     <div class="prop">
       <span class="h">公式 · 开启 TP + SP + FlashAttention 后的单卡单层保存激活（课件 11 p.19）</span>
       <p>单层最小保存激活总宽度为 $\mathbf{4H + 2K + 2I}$。经 TP + SP 均匀摊到 $\text{TP}$ 张卡上后，单卡单层占用的字节数为（$B$ 为批大小，$S$ 为序列长度，$b$ 为每元素字节数，BF16 取 $2$）：</p>
       $$\text{Bytes}_{\text{rank, layer}} = \frac{(4H + 2K + 2I)\cdot B \cdot S \cdot b}{\text{TP}}$$
     </div>
+
+    <p>把一个真实的 80 层 128k 长文配置代进去算一遍，你会立刻看懂为什么光靠 TP + SP 依然扛不住超长序列：</p>
 
     <div class="example">
       <span class="h">手算 128k 长文账本：框架多存一个 $+H$，80 层竟多烧 20 GiB！（课件 11 p.20）</span>
