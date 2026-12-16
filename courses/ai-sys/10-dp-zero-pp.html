@@ -330,73 +330,133 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
 
     <h2>五、流水线并行 PP：按层切模型，从 GPipe 一路卷到 Zero-Bubble</h2>
 
-    <p>前面的 DDP 和 ZeRO/FSDP 都是在「数据维度」和「状态切分」上做文章，每层计算依然需要全员参与。如果集群跨了好多台机器，机间网速较慢，还可以换一种非常直觉的切法——<strong>流水线并行（Pipeline Parallelism，简称 PP）</strong>：把一个 64 层的大模型按层横着切给 $p = 4$ 张卡（Stage 0 管 1–16 层，Stage 1 管 17–32 层……），相邻两张卡之间只用点对点（P2P）传递极小的层间激活值和梯度！</p>
+    <p>前面学的 DDP 和 ZeRO / FSDP 有一个共同点：每一层前反向时，所有 GPU 都要凑在一起用集合通信（<code>All-Reduce / All-Gather / Reduce-Scatter</code>）来回搬运几十 GB 的权重和梯度。在机内 NVSwitch 上这很轻松，但一旦跨到多台机器、走慢得多的跨机网卡，每层都全网同步就会把网线直接堵死。</p>
 
-    <h3>1. 朴素切层为什么会有「气泡」？两个公式千万别混分母！</h3>
+    <p>于是就有了另一种极其直觉的切法——<strong>流水线并行（Pipeline Parallelism，简称 PP）</strong>：既然模型本身是由几十个 Transformer 层一节接一节串起来的，干脆<strong>按层把模型横着剪成 $p$ 段，每张卡（称为一个 Stage，流水级）只管其中连续的一段层</strong>！</p>
 
-    <p>如果把一个大 Batch 整包塞进 Stage 0：Stage 0 算的时候，Stage 1, 2, 3 全在干等；传到 Stage 1 时，另外三张卡又在干等——任一时刻全集群有 $75\%$ 的显卡都在空转！</p>
+    <h3>1. 先看清物理画面：每张卡存什么？卡间到底传什么？</h3>
 
-    <p>就像第 09 讲的流水线广播一样，解法是把一个大 Batch 切成 <strong>$m$ 个微批次（Micro-batches）</strong>连续送进流水线，等 $m$ 个微批次全算完前反向后，再统一做一次梯度更新。但无论怎么切，开头「填满流水线」和结尾「排空流水线」时，各卡总免不了有一段空闲等待时间，业内形象地叫它<strong>流水线气泡（Pipeline Bubble）</strong>。</p>
+    <p>以一个 <strong>64 层大模型</strong>切给 <strong>$p = 4$ 张卡</strong>（<code>Stage 0</code> 管第 1–16 层，<code>Stage 1</code> 管第 17–32 层，<code>Stage 2</code> 管第 33–48 层，<code>Stage 3</code> 管第 49–64 层）为例，先把「存什么」和「传什么」钉死：</p>
 
-    <div class="prop">
-      <span class="h">公式 · 流水线步耗时与两个气泡指标（课件 10 p.99，切勿混用分母！）</span>
-      <p>设 $p$ 个计算均衡的流水级、$m$ 个微批次，每级单个微批次前向耗时 $t_f$、反向耗时 $t_b$：</p>
-      <ul>
-        <li><strong>单步总耗时：</strong>$T_{\text{step}} = (m + p - 1)(t_f + t_b)$（其中每张卡真正干活的时间是 $m(t_f + t_b)$，空闲气泡时间是 $(p - 1)(t_f + t_b)$）。</li>
-        <li><strong>气泡开销比（Bubble Overhead = 气泡 ÷ 纯计算）：</strong>
-          $$\text{Bubble Overhead} = \frac{p - 1}{m}$$
-        </li>
-        <li><strong>气泡空闲占比（Idle Fraction = 气泡 ÷ 总步耗时）：</strong>
-          $$\text{Idle Fraction} = \frac{p - 1}{m + p - 1}$$
-        </li>
-      </ul>
-      <p>一眼看出规律：微批次数 $m$ 切得远大于流水级数 $p$（$m \gg p$）时，气泡比例就会被压得很小！</p>
+    <div class="term-grid">
+      <div class="term-item">
+        <strong>每张卡本地存什么？</strong>
+        只存自己负责那 $1/p$ 层（16 层）的参数、梯度和优化器状态——<strong>单卡静态模型状态直接降为 $\frac{16M}{p}$</strong>，权重与梯度永远留在本地，从不跨卡同步！
+      </div>
+      <div class="term-item">
+        <strong>前向卡间传什么？</strong>
+        <code>Stage 0</code> 算完第 16 层后，只用点对点（<code>Send / Recv</code>）把<strong>这一层的输出激活张量 $H_{16}$</strong> 发给唯一邻居 <code>Stage 1</code>（体积往往只有几十 MB，远小于几十 GB 权重！）。
+      </div>
+      <div class="term-item">
+        <strong>反向与更新传什么？</strong>
+        反向时 <code>Stage 1</code> 把第 17 层的<strong>输入梯度 $dH_{16}$</strong> 点对点发回给 <code>Stage 0</code>；攒齐一个大 Batch 后，各卡只在本地更新自己的 16 层，<strong>优化器更新 0 通信</strong>！
+      </div>
     </div>
 
-    <h3>2. 四代流水线调度演进：先救显存，再砍气泡</h3>
+    <h3>2. 为什么会有「气泡」？手把手数出步耗时与两个公式</h3>
 
-    <p>既然 $m$ 越大、气泡越小，那把 $m$ 设成 32 或 64 不就万事大吉了？——别急，真正跑起来会立刻暴露出显存灾难，由此引出了流水线并行的四步演化：</p>
+    <p>听起来通信量极小、美如画，但真跑起来会立刻撞上第一堵墙：<strong>如果把一整个 Batch 整包塞进 <code>Stage 0</code></strong>——<code>Stage 0</code> 算第 1–16 层时，<code>Stage 1, 2, 3</code> 全在干瞪眼；传给 <code>Stage 1</code> 时，另外三张卡又在干瞪眼！同一时刻全集群永远只有 1 张卡在干活，<strong>整整 $75\%$ 的显卡都在空转！</strong></p>
+
+    <p>怎么让 4 张卡同时忙起来？和工厂装配流水线（以及第 09 讲的切片广播）一模一样：<strong>把一个大 Batch 切成 $m$ 个更小的微批次（Micro-batches，记作 $1, 2, \dots, m$）连续送进流水线</strong>——当微批次 1 传给 <code>Stage 1</code> 时，<code>Stage 0</code> 立刻接手算微批次 2！等全部 $m$ 个微批次都走完前向和反向、梯度累加完后，所有卡统一做一次 <code>optimizer.step()</code>。</p>
+
+    <p>这就诞生了最直白的第一代调度——<strong>GPipe</strong>：先一口气把所有 $m$ 个微批次的<strong>前向</strong>全部送完，再一口气把所有 $m$ 个微批次的<strong>反向</strong>全部送回来。现在看着下面图上半部分的 <strong>GPipe 时间轴（$p = 4$ 卡、$m = 6$ 个微批次）</strong>，伸出手指一格一格就能把全课最常考的公式直接数出来：</p>
+
+    <div class="example">
+      <span class="h">手把手数出步耗时公式（设每级算 1 个微批次前向耗时 $t_f$、反向耗时 $t_b$）</span>
+      <ol>
+        <li><strong>前向阶段要花几拍？</strong>微批次 1 从 <code>Stage 0</code> 一路穿过 4 张卡到达 <code>Stage 3</code> 需要 <strong>$p = 4$ 拍</strong>；紧跟在它身后的其余 $m - 1 = 5$ 个微批次（<code>F2..F6</code>）每拍紧跟着到达终点 1 个，只需多花 <strong>$m - 1 = 5$ 拍</strong>。所以整个前向阶段共耗时 $(m + p - 1)\, t_f$（图中 $6 + 4 - 1 = \mathbf{9}$ 拍）！</li>
+        <li><strong>反向阶段要花几拍？</strong>完全对称！<code>B1</code> 从 <code>Stage 3</code> 一路倒推回 <code>Stage 0</code> 需要 $p = 4$ 拍，后面 <code>B2..B6</code> 紧跟其后再多花 $m - 1 = 5$ 拍，共耗时 $(m + p - 1)\, t_b$（图中又是 <strong>$9$ 拍</strong>）！</li>
+        <li><strong>整步总耗时 vs 每张卡的空闲气泡：</strong>两段相加，整步总耗时为 $(m + p - 1)(t_f + t_b)$（图中共 <strong>$18$ 拍</strong>）。但在这 $18$ 拍里，<strong>任何一张卡真正干活的时间</strong>永远只有它负责的 $m = 6$ 个前向 + $6$ 个反向 $= m(t_f + t_b)$（$12$ 拍）！减一下就知道，每张卡白白干等的<strong>流水线气泡（Pipeline Bubble）</strong>正好是 $(p - 1)(t_f + t_b)$（$6$ 拍）！</li>
+      </ol>
+    </div>
+
+    <div class="prop">
+      <span class="h">公式 · 流水线步耗时与两个气泡指标（课件 10 p.99，做题千万别混分母！）</span>
+      $$T_{\text{step}} = (m + p - 1)(t_f + t_b), \qquad T_{\text{bubble}} = (p - 1)(t_f + t_b)$$
+      <ul>
+        <li><strong>气泡开销比（Bubble Overhead = 气泡 ÷ 纯计算时间）：</strong>
+          $$\text{Bubble Overhead} = \frac{(p - 1)(t_f + t_b)}{m(t_f + t_b)} = \frac{p - 1}{m}$$
+          衡量「为了串流水线，相比理想无空转多花了多少倍时间」。</li>
+        <li><strong>气泡空闲占比（Idle Fraction = 气泡 ÷ 整步总耗时）：</strong>
+          $$\text{Idle Fraction} = \frac{(p - 1)(t_f + t_b)}{(m + p - 1)(t_f + t_b)} = \frac{p - 1}{m + p - 1}$$
+          衡量「一整步训练里，显卡有多大比例的时间在空转」。</li>
+      </ul>
+      <p>一眼看穿核心规律：<strong>只要把微批次数 $m$ 切得远大于流水级数 $p$（$m \gg p$），气泡比例就能被压得很低！</strong></p>
+    </div>
+
+    <h3>3. GPipe 的显存硬伤与 1F1B 的精妙手术：为什么峰值激活能锁死在 $p$ 份？</h3>
+
+    <p>既然 $m$ 越大、气泡越小，那把 $m$ 设成 32 或 64 不就完事了吗？——看一眼下图上半部分的 <strong>GPipe</strong> 就知道为什么不行：<code>Stage 0</code> 一口气把 <code>F1, F2, ..., F6</code> 全部算完之后，得苦等 6 拍直到 <code>B1</code> 传回来，才能释放第 1 份激活！也就是说，<strong>GPipe 必须把全部 $m$ 个微批次的前向激活同时憋在显存里</strong>。$m = 32$ 就要存 32 份激活，显存瞬间爆仓！</p>
+
+    <p><strong>第二代 · 1F1B（One Forward, One Backward）</strong>的洞察拍案叫绝：<strong>微批次 1 在第 4 拍早就到达最后一级 <code>Stage 3</code> 了，凭什么非要死等 <code>F2..F6</code> 全跑完才开始算 <code>B1</code>？！</strong>直接把反向提前插进来，按三步排班：</p>
 
     <ol class="steps">
       <li>
-        <strong>第一代 · GPipe（先跑完所有 $m$ 个前向，再跑 $m$ 个反向）：</strong>
-        最直白的排班：Stage 0 先一口气把微批次 <code>F1, F2, ..., Fm</code> 全算完，再等最后一级反向传回来算 <code>Bm, ..., B1</code>。问题是<strong>在反向回来之前，所有微批次的中间激活都必须死死留在显存里</strong>！峰值保存激活份数 $= \mathbf{m}$ 份——为了压气泡把 $m$ 调大到 32 或 64，显存立刻炸掉！
-      </li>
-      <li>
-        <strong>第二代 · 1F1B（One Forward, One Backward）：步耗时不变，峰值激活锁死在 $p$ 份！</strong>
-        既然早算完的微批次 1 早就到达最后一级了，何必非要等全部 $m$ 个前向跑完才开始反向？1F1B 改成<strong>「预热 + 稳态 1B1F 交替 + 排空」</strong>三段式：
+        <strong>预热期（Warmup）—— 第 $s$ 级只塞 $p - s$ 个前向就刻意刹车！</strong>
+        为什么 <code>Stage 0..3</code> 预热个数刚好是 <code>4, 3, 2, 1</code>（$p - s$）？数一下就全通了：
         <ul>
-          <li><strong>预热期（Warmup）：</strong>第 $s$ 级（$s = 0 \dots p-1$）只预热跑 <strong>$p - s$ 个前向</strong>就立刻刹车（例如 $p = 4$ 时，Stage 0 跑 4 个，Stage 1 跑 3 个，Stage 2 跑 2 个，Stage 3 只跑 1 个！）。</li>
-          <li><strong>稳态期（Steady）：</strong>一旦微批次 1 的反向 <code>B1</code> 传回来，立刻执行 1 个反向（<strong>当场释放 1 份旧激活！</strong>），再紧接着算 1 个新前向（新占 1 份激活），一进一出保持守恒！</li>
+          <li><code>Stage 3</code>（$s=3$）一算完 <code>F1</code> 自己就能立刻算损失跑 <code>B1</code>，所以只需要先攒 <strong>1 个前向</strong>（$4 - 3 = 1$）；</li>
+          <li><code>Stage 0</code>（$s=0$）发出 <code>F1</code> 后，在 <code>B1</code> 绕一圈传回来之前，为了不让后面三张卡断粮，需要连续塞进 <code>F1, F2, F3, F4</code> 共 <strong>4 个前向</strong>（$4 - 0 = 4$）——但塞完第 4 个它就<strong>坚决刹车、不再继续塞 <code>F5</code></strong>（GPipe 就是在这继续瞎塞才撑爆显存的！）。</li>
         </ul>
-        <strong>神效：</strong>总步耗时 $T_{\text{step}}$ 和气泡比例与 GPipe <strong>完全一模一样</strong>，但每张卡峰值保存的激活份数被死死锁在 <strong>$\le p$ 份</strong>（具体到第 $s$ 级最多存 $p - s$ 份），<strong>彻底与 $m$ 脱钩</strong>！你可以放心地把 $m$ 开大来压低气泡，再也不怕激活 OOM！
       </li>
       <li>
-        <strong>第三代 · Interleaved 1F1B（交错流水线）：把气泡再砍 $v$ 倍！</strong>
-        以前 $p = 4$ 张卡，每张卡连续拿着一大坨 16 层。现在把模型切成更细的 $v$ 段（例如 $v = 2$，每张卡拿着不相邻的两小段：GPU 0 拿第 1–8 层和第 33–40 层）。因为单次穿越一个虚拟流水级的时间缩成原来的 $1/v$，气泡开销比直接再砍 $v$ 倍：
-        $$\text{Bubble Overhead}_{\text{interleaved}} = \frac{p - 1}{m \cdot v}$$
-        代价也很明确：数据在卡与卡之间来回串门的次数增加了，<strong>跨卡 P2P 通信流量翻了 $v$ 倍</strong>。
+        <strong>稳态期（Steady 1B1F 交替）—— 释放 1 份，才敢新占 1 份！</strong>
+        只要 <code>B1</code> 一传回来，立刻先算 1 个反向（<strong>算完当场释放 1 份旧激活！</strong>），腾出空位后再算 1 个新前向 <code>F5</code>（新占 1 份激活）。此后严格按 <code>1B → 1F → 1B → 1F</code> 一进一出交替，显存里的激活份数永远保持守恒！
       </li>
       <li>
-        <strong>第四代 · Zero-Bubble（<code>ZB1P / ZB2P / ZBV</code>）：把反向劈成两刀，拿 <code>W</code> 当砖头填气泡！</strong>
-        普通 1F1B 的瓶颈在于反向块 <code>B</code> 太大、必须整体算完。Zero-Bubble 敏锐地把每个线性层（$Y = X W$）的反向传播拆成了两件<strong>彼此完全独立</strong>的矩阵乘法：
-        <ul>
-          <li><strong><code>B</code>（输入梯度，$dX = dY\,W^\top$）：</strong><strong>卡在关键路径上！</strong>上游显卡正死等这个 $dX$ 才能继续算它的反向，必须火速算完立刻发走！</li>
-          <li><strong><code>W</code>（权重梯度，$dW = X^\top dY$）：</strong><strong>纯本地计算！</strong>没有任何其他显卡在等它，只要在最后 <code>optimizer.step()</code> 之前抽空算完就行！</li>
-        </ul>
-        于是调度器优先紧锣密鼓地只跑 <code>F</code> 和关键路径的 <code>B</code>，把拆出来的 <strong><code>W</code> 像俄罗斯方块一样精准塞进原本空转的气泡缝隙里</strong>，几乎把流水线气泡彻底抹平！代价是前向激活 $X$ 必须一直留到被推迟的 <code>W</code> 算完才能释放（显存占用略高于普通 1F1B，且需要 $t_F, t_B, t_W$ 耗时尽量均衡）。
+        <strong>排空期（Cooldown）：</strong>所有 $m$ 个前向都发完后，各卡陆续把剩下的反向收尾即可。
       </li>
     </ol>
 
-    <figure class="slide-fig">
-      <img src="figs/slides/l10_1f1b_steady.png" alt="1F1B 流水线在 p=4, m=8 下的预热与稳态交替调度原版时序图">
-      <figcaption><b>原版课件图（10 讲 p.104 · 1F1B 稳态调度，$p=4, m=8$）：</b>Stage 0..3 预热分别只跑 <code>4, 3, 2, 1</code> 个蓝色前向，一旦橙色 <code>B1</code> 抵达就立刻进入 <code>1B + 1F</code> 交替；底部数字显示在 $t=14$ 时各卡驻留激活仅为 <code>3, 3, 1, 1</code> 份，全程绝不超过 $p = 4$ 份（而 GPipe 高达 $m = 8$ 份）。</figcaption>
+    <figure>
+      <img src="figs/l10-pp-gpipe-vs-1f1b.svg" alt="GPipe与1F1B在p=4卡m=6微批次下的完整18拍时间轴与峰值激活对比图">
+      <figcaption><b>上下对照一秒看懂（$p=4, m=6$）：</b>上栏 GPipe 与下栏 1F1B 的总步耗时<strong>都是精确的 18 拍</strong>、每卡气泡<strong>都是 6 拍</strong>（1F1B 只是把反向块提前插到了后几个前向前面）；但 GPipe 峰值要憋 <strong>$m = 6$ 份</strong>激活，而 1F1B 在任何时刻每卡最多只存 <strong>$p - s \le 4$ 份</strong>（彻底与 $m$ 脱钩！）。</figcaption>
     </figure>
+
+    <div class="intuition">
+      <span class="h">记住 1F1B 的核心价值：它没减少气泡，但它「解放了 $m$」</span>
+      <p>1F1B 的总耗时和气泡公式与 GPipe <strong>完全一模一样</strong>，但它把单卡峰值激活份数死死锁在了 <strong>$\le p$ 份</strong>（具体到第 $s$ 级最多 $p - s$ 份，与 $m$ 无关）。于是你现在可以放心地把 $m$ 开到 32 或 64 来狠狠压低气泡，再也不怕激活 OOM！</p>
+    </div>
+
+    <h3>4. 第三代 · Interleaved 1F1B（交错流水线）：把大块切小，气泡再砍 $v$ 倍</h3>
+
+    <p>把显存救下来之后，能不能在 $m$ 不变的前提下，把气泡本身也砍掉？<strong>Interleaved 1F1B（交错流水线）</strong>换了个切法：既然气泡大小 $(p - 1)(t_f + t_b)$ 正比于<strong>单张卡连续负责的那一块层有多厚</strong>，那就把每一块切薄成 $1/v$！</p>
+
+    <div class="example">
+      <span class="h">具体例子：64 层模型跑在 4 张卡，标准 1F1B ($v=1$) vs 交错 1F1B ($v=2$)</span>
+      <table>
+        <thead><tr><th>GPU 卡号</th><th>标准 1F1B（$v=1$，每卡 1 大块）</th><th>交错 1F1B（$v=2$，每卡 2 小块，绕两圈）</th></tr></thead>
+        <tbody>
+          <tr><td><strong>GPU 0</strong></td><td>第 1–16 层（单块耗时 $t_f$）</td><td><strong>块 1：</strong>第 1–8 层（耗时 $t_f/2$） ＋ <strong>块 5：</strong>第 33–40 层（耗时 $t_f/2$）</td></tr>
+          <tr><td><strong>GPU 1</strong></td><td>第 17–32 层（单块耗时 $t_f$）</td><td><strong>块 2：</strong>第 9–16 层（耗时 $t_f/2$） ＋ <strong>块 6：</strong>第 41–48 层（耗时 $t_f/2$）</td></tr>
+          <tr><td><strong>GPU 2</strong></td><td>第 33–48 层（单块耗时 $t_f$）</td><td><strong>块 3：</strong>第 17–24 层（耗时 $t_f/2$） ＋ <strong>块 7：</strong>第 49–56 层（耗时 $t_f/2$）</td></tr>
+          <tr><td><strong>GPU 3</strong></td><td>第 49–64 层（单块耗时 $t_f$）</td><td><strong>块 4：</strong>第 25–32 层（耗时 $t_f/2$） ＋ <strong>块 8：</strong>第 57–64 层（耗时 $t_f/2$）</td></tr>
+        </tbody>
+      </table>
+      <p><strong>为什么气泡直接砍了一半？</strong>微批次 1 刚出发时，原来得等 3 个「16 层大块」才能传到 GPU 3 把全员唤醒；现在每小块只有 8 层、耗时缩半成 $t_f / 2$，只要等 3 个「8 层小块」全集群 4 张卡就全部满载开工了！开头填充和结尾排空的气泡全部缩成原来的 $1/v$，而每卡总计算量不变（还是 16 层），于是气泡开销比直降为：</p>
+      $$\text{Bubble Overhead}_{\text{interleaved}} = \frac{p - 1}{m \cdot v}$$
+      <p><strong>付出的代价：</strong>原来一个微批次走完 64 层只需要跨越 3 次卡间边界；现在要绕着 4 张卡跑 $v = 2$ 圈（共跨越 7 次边界），因此<strong>跨卡 P2P 激活/梯度通信流量翻了 $v$ 倍</strong>！</p>
+    </div>
+
+    <h3>5. 第四代 · Zero-Bubble（<code>ZB1P / ZB2P</code>）：把反向劈成两刀，拿本地算子填气泡</h3>
+
+    <p>看上面 1F1B 图的末尾排空阶段：为什么最后还剩下一大片白色气泡？因为一个完整的反向块 <code>B</code> 耗时很长，上游显卡必须等下游把整个反向块算完发回来才能继续干活。</p>
+
+    <p><strong>Zero-Bubble</strong> 敏锐地发现，任何线性层（前向 $Y = X W$）的反向传播其实包含两件<strong>彼此完全独立</strong>的矩阵乘法：</p>
+
+    <ul>
+      <li><strong><code>B</code>（算输入梯度 $dX = dY \, W^\top$）—— 卡在关键路径上！</strong>上游显卡正干等着拿到这个 $dX$ 才能往下算，必须火速算完立刻 P2P 发走！</li>
+      <li><strong><code>W</code>（算权重梯度 $dW = X^\top dY$）—— 纯本地计算！</strong>全集群<strong>没有任何其他显卡在等它</strong>，只要赶在整步最后的 <code>optimizer.step()</code> 之前抽空算完就行！</li>
+    </ul>
+
+    <p>把原来一大块橙色反向劈成青色 <code>B</code> 和绿色 <code>W</code> 两小块之后，同时收获两大神效：① <strong>关键路径提速</strong>——下游算完青色 <code>B</code> 立刻就发给上游，上游提前一半时间就开工了；② <strong>拿绿色 <code>W</code> 当砖头填坑</strong>——调度器把谁也不等的绿色 <code>W</code> 像俄罗斯方块一样，精准塞进预热和排空原本空转的白色气泡里！</p>
 
     <figure class="slide-fig">
       <img src="figs/slides/l10_zero_bubble.png" alt="1F1B 与 Zero-Bubble ZB1P/ZB2P 将反向拆分为青色 B 和绿色 W 填充气泡原版对比图">
-      <figcaption><b>原版课件图（10 讲 p.109 · 1F1B vs ZB1P vs ZB2P）：</b>顶栏传统 1F1B 存在大量白色空闲气泡；中下两栏 Zero-Bubble 把橙色反向拆成青色关键输入梯度 <code>B</code> 与绿色本地权重梯度 <code>W</code>，把绿色 <code>W</code> 严丝合缝填入气泡空隙，让全部 4 张卡几乎全程满载！</figcaption>
+      <figcaption><b>原版课件图（10 讲 p.109 · 1F1B vs ZB1P vs ZB2P）：</b>顶栏传统 1F1B 存在大量白色空闲气泡；中栏 <strong><code>ZB1P</code></strong> 严格守住与 1F1B 相同的激活显存上限（$1\times$），用绿色 <code>W</code> 填掉绝大部分尾端气泡；底栏 <strong><code>ZB2P</code></strong> 允许预热期多攒几个前向（激活上限约 $2\times$），配合 <code>W</code> 填坑几乎把气泡压到真正的 <strong>0</strong>！</figcaption>
     </figure>
+
+    <p><strong>Zero-Bubble 的唯一代价：</strong>因为算权重梯度 $dW = X^\top dY$ 需要用到前向保存的输入激活 $X$，只要绿色 <code>W</code> 被推迟到后面去填气泡，对应的那份激活 $X$ 就不能像普通 1F1B 那样算完反向立刻扔掉，必须一直留到 <code>W</code> 算完才能释放（因此 <code>ZB2P</code> 显存高于 1F1B，且需要 $t_F, t_B, t_W$ 耗时尽量均衡才能严丝合缝）。</p>
 
     <h2>六、初学者最容易踩的三个坑</h2>
 
