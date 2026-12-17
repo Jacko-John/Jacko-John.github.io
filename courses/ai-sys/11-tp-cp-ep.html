@@ -137,7 +137,7 @@
 
     <h2>三、序列并行（SP）：零额外通信把 Norm 激活显存砍掉 p 倍</h2>
 
-    <p>经典 TP 把 Attention 与 MLP 权重沿特征维 $H$ 切开了，但夹在中间的 <code>RMSNorm / LayerNorm</code>、<code>Dropout</code> 与<strong>残差 <code>+</code></strong> 没切，导致每张卡都重复囤着一份完整激活 <code>[S, B, H]</code>。<strong>序列并行（SP）</strong>把这一段改沿<strong>词维 $S$</strong> 切分，做到<strong>通信零增加、激活显存直砍 $p$ 倍</strong>。</p>
+    <p>经典 TP 把 Attention 与 MLP 权重沿特征维 $H$ 切开了，但夹在中间的 <code>RMSNorm / LayerNorm</code>、<code>Dropout</code> 与<strong>残差 <code>+</code></strong> 没切，导致每张卡都重复囤着一份完整激活 <code>[S, B, H]</code>（词数 × 批大小 × 隐藏维）。<strong>序列并行（SP）</strong>把这一段改沿<strong>词维 $S$</strong> 切分，做到<strong>通信零增加、激活显存直砍 $p$ 倍</strong>。</p>
 
     <h3>1. 切哪一维？怎么零额外通信省显存？</h3>
 

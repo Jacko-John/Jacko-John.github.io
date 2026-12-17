@@ -464,7 +464,7 @@ pre code{
 
 @media print{
   .cheat-grid{grid-template-columns:1fr}
-  .topbar,.sidebar,.pager,.img-lightbox,.zoom-hint,.code-copy{display:none!important}
+  .topbar,.sidebar,.pager,.img-lightbox,.zoom-hint,.code-copy,.sym-toggle,.sym-panel,.sym-tip{display:none!important}
   .shell{display:block;max-width:none;padding:0}
   body{background:#fff;font-size:11pt}
   figure img{border:0;box-shadow:none}
@@ -595,3 +595,139 @@ details.extend .code-card{margin:20px 0 22px}
 .cheat p{margin:.3em 0;font-size:13.5px;color:#5a5142}
 .cheat ul{margin:.3em 0;padding-left:1.2em;font-size:13.5px;color:#5a5142}
 .cheat li{margin:.12em 0}
+
+/* ---------- 全局防遗忘「符号速查」悬浮固定卡 & 原地悬停提示 ---------- */
+.sym-toggle{
+  appearance:none;display:inline-flex;align-items:center;gap:5px;
+  border:1px solid #d4c9b5;background:var(--card);color:#3c352a;
+  padding:4px 11px;border-radius:999px;cursor:pointer;font-family:var(--sans);
+  font-size:12.5px;font-weight:600;line-height:1.35;transition:all .15s ease;
+}
+.sym-toggle:hover{border-color:var(--accent);color:var(--accent);background:#eef6f3}
+.sym-toggle.active{
+  background:var(--accent);color:#fffdf8;border-color:var(--accent);
+  box-shadow:0 2px 8px rgba(35,100,92,.22);
+}
+.sym-toggle .sym-ic{
+  font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;
+  font-size:13.5px;line-height:1;
+}
+.sym-toggle .sym-kbd{
+  font-family:var(--mono);font-size:10.5px;font-weight:600;
+  padding:0 4px;border-radius:4px;background:rgba(90,81,66,.1);color:var(--muted);
+}
+.sym-toggle.active .sym-kbd{background:rgba(255,255,255,.22);color:#fff}
+
+.sym-panel{
+  position:fixed;top:58px;right:16px;width:316px;max-width:calc(100vw - 24px);
+  max-height:calc(100vh - 76px);z-index:55;display:none;flex-direction:column;
+  background:rgba(255,253,248,.97);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border:1px solid #d8ccb8;border-radius:13px;
+  box-shadow:0 12px 34px rgba(55,42,24,.13);font-size:13px;line-height:1.55;
+  overflow:hidden;
+}
+body.sym-open .sym-panel{display:flex}
+
+.shell{transition:padding-right .18s ease}
+@media (min-width:1240px){
+  body.sym-open .shell{max-width:1540px;gap:38px;padding-right:346px}
+}
+@media (min-width:1620px){
+  body.sym-open .shell{max-width:1240px;gap:52px;padding-right:30px}
+}
+
+.sym-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 13px 8px;background:#f4efe4;border-bottom:1px solid var(--line);
+}
+.sym-head-title{font-family:var(--serif);font-size:14.5px;font-weight:600;color:#26221b}
+.sym-close{
+  appearance:none;border:0;background:transparent;color:var(--muted);
+  cursor:pointer;font-size:14px;line-height:1;padding:3px 6px;border-radius:6px;
+}
+.sym-close:hover{background:#e6decb;color:var(--ink)}
+
+.sym-bar{
+  display:flex;align-items:center;gap:6px;padding:8px 12px;
+  border-bottom:1px solid #ede5d8;background:#faf7f0;
+}
+.sym-tabs{display:inline-flex;background:#eae3d5;padding:2px;border-radius:8px;flex-shrink:0}
+.sym-tabs button{
+  appearance:none;border:0;background:transparent;color:#5a5142;
+  padding:3px 9px;border-radius:6px;cursor:pointer;font-family:var(--sans);
+  font-size:11.8px;font-weight:600;
+}
+.sym-tabs button.active{background:var(--card);color:var(--accent);box-shadow:0 1px 2px rgba(60,45,25,.1)}
+.sym-search{
+  flex:1;min-width:0;border:1px solid #dcd1bf;border-radius:7px;background:#fffdf8;
+  padding:3px 8px;font-size:12px;font-family:var(--sans);color:var(--ink);outline:none;
+}
+.sym-search:focus{border-color:var(--accent)}
+
+.sym-bsh-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 12px;background:#eaf3ef;border-bottom:1px solid #cde0d8;
+  font-size:12px;color:#184d46;line-height:1.45;
+}
+.sym-bsh-banner code{
+  font-family:var(--mono);font-size:11.5px;font-weight:700;
+  background:#fff;border:1px solid #bfd8cf;color:#184d46;padding:0 5px;border-radius:4px;
+}
+.sym-bsh-banner a{
+  flex-shrink:0;font-size:11.5px;font-weight:600;color:var(--accent);
+  border-bottom:1px solid rgba(35,100,92,.35);white-space:nowrap;
+}
+
+.sym-body{overflow-y:auto;padding:8px 12px 12px;flex:1}
+.sym-body::-webkit-scrollbar{width:5px}
+.sym-body::-webkit-scrollbar-thumb{background:#dcd2c2;border-radius:3px}
+.sym-group-title{
+  font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);
+  margin:10px 0 5px;padding-bottom:3px;border-bottom:1px dashed #e6decb;
+}
+.sym-group-title:first-child{margin-top:2px}
+.sym-row{
+  display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start;
+  padding:5px 0;border-bottom:1px solid #f2ece1;
+}
+.sym-row:last-child{border-bottom:0}
+.sym-key{
+  font-family:Georgia,"Times New Roman",serif;font-size:12.8px;font-weight:700;
+  color:var(--accent);background:#edf5f2;border:1px solid #cde0d8;
+  border-radius:6px;padding:1px 5px;text-align:center;line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.sym-key.mono{font-family:var(--mono);font-size:11px;font-weight:600}
+.sym-key .ov{text-decoration:overline}
+.sym-val b{display:block;font-size:12.5px;font-weight:600;color:#26221b;line-height:1.4}
+.sym-val span{display:block;font-size:11.6px;color:#625a4d;line-height:1.45;margin-top:1px}
+.sym-empty{padding:18px 8px;text-align:center;color:var(--muted);font-size:12.5px}
+.sym-foot{
+  padding:6px 12px;background:#faf7f0;border-top:1px solid #ede5d8;
+  font-size:11.3px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;
+}
+
+/* 原地悬停可查符号微弱点状下划线 + 悬浮气泡 */
+.sym-inline{
+  border-bottom:1.5px dotted rgba(35,100,92,.48);
+  cursor:help;border-radius:2px;transition:background .12s ease,border-color .12s ease;
+}
+.sym-inline:hover,.sym-inline:focus{
+  background:rgba(35,100,92,.09);border-bottom-style:solid;border-bottom-color:var(--accent);
+  outline:none;
+}
+code.sym-inline{
+  border-bottom:1.5px dotted rgba(35,100,92,.62);
+}
+.sym-tip{
+  position:fixed;z-index:120;max-width:300px;pointer-events:none;
+  opacity:0;transform:translateY(3px);transition:opacity .12s ease,transform .12s ease;
+  background:#23201b;color:#f6f3ec;border-radius:9px;padding:8px 11px;
+  box-shadow:0 10px 26px rgba(20,16,10,.26);font-size:12.2px;line-height:1.55;
+  font-family:var(--sans);
+}
+.sym-tip.show{opacity:1;transform:translateY(0)}
+.sym-tip-h{
+  display:block;font-weight:700;color:#9de0cf;margin-bottom:3px;font-size:12.4px;
+}
+.sym-tip-b{display:block;color:#ebe5d8}

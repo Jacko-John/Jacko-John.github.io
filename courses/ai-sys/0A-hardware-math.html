@@ -24,10 +24,10 @@
   <main class="content">
     <span class="lecture-tag">前置 · 0A</span>
     <h1>前置补丁：数值格式、算力与步长</h1>
-    <p class="subtitle">六件最基础的算账基本功。后面十二讲的显存账本、带宽效率、CUDA 数组越界和注意力数值稳定，全靠它们托底。</p>
+    <p class="subtitle">七件最基础的算账基本功。后面十三讲的显存账本、张量维度、带宽效率、CUDA 数组越界和注意力数值稳定，全靠它们托底。</p>
 
     <div class="lead">
-      <b>为什么要先花 15 分钟看这一页：</b>AI 系统课用不到晦涩的抽象代数，但极度讲究诚实的「字节与算术」。很多同学大原理全懂，可一算显存就差两倍、一写二维矩阵索引就越界、一看到 <code>GB</code> 和 <code>GiB</code> 就糊涂——根子全在这六件小工具上。先顺一遍，后面一路畅通。
+      <b>为什么要先花 15 分钟看这一页：</b>AI 系统课用不到晦涩的抽象代数，但极度讲究诚实的「字节与维度」。很多同学大原理全懂，可一算显存就差两倍、一看到 <code>[S, B, H]</code> 或 <code>GB / GiB</code> 就糊涂——根子全在这七件小工具上。顺一遍后再往后看（随时也可点右上角<strong>「符号速查」</strong>免翻页对照），后面一路畅通。
     </div>
 
     <h2>一、浮点数格式与「加法不满足结合律」</h2>
@@ -128,6 +128,23 @@
     $$\mathrm{softmax}(s_i) = \frac{\exp(s_i - m)}{\sum_j \exp(s_j - m)}, \qquad \mathrm{LSE}(s) = \log\sum_j e^{s_j} = m + \log\sum_j \exp(s_j - m)$$
 
     <p>顺手记住右边这个标量 $\mathrm{LSE}(s)$（Log-Sum-Exp，对数分母和）：它不仅在数值上绝对安全，还是第 <a href="07-llm-arch.html">07</a>、<a href="08-attention-opt.html">08</a> 讲把超长注意力拆成小块分别算完再无损拼回来的关键接头暗号。</p>
+
+    <h2 id="bsh">七、大模型张量形状密码：<code>[B, S, H]</code> 与 <code>[S, B, H]</code> 到底长什么样？</h2>
+
+    <p>从第 07 讲进入大模型之后，每一页的激活显存、KV 缓存与分布式切分都会反复出现 <code>[B, S, H]</code>、<code>[S, B, H]</code> 和一堆字母（$B, S, H, d, h_q, h_{kv}, K, I, L$）。先用一张立体图把它们定死在脑子里：</p>
+
+    <figure>
+      <img src="figs/l0a-tensor-bsh-cube.svg" alt="大模型三维激活张量 [B, S, H] 的批大小、序列长度与隐藏维立体图，以及 Megatron/SP 写成 [S, B, H] 的原因与常用六维速查">
+      <figcaption><b>三维激活张量与常用维度密码：</b>左图把 <code>[B, S, H]</code> 拆成「句子条数 × 每句词数 × 每词特征向量宽度」；右图解释为何 Megatron / 序列并行（SP）常把词维 $S$ 换到第 0 维写成 <code>[S, B, H]</code>。</figcaption>
+    </figure>
+
+    <ul>
+      <li><strong><code>B</code>（Batch size，批大小）：</strong>一次同时塞进 GPU 并行处理的<strong>句子条数</strong>（如 <code>B = 1</code> 条 128k 超长文，或推理时的并发请求数）。</li>
+      <li><strong><code>S</code>（Sequence length，序列长度）：</strong>每条句子包含的 <strong>Token（词元）个数</strong>（如 <code>2048</code>、<code>4k</code>、<code>128k</code>、<code>1M</code>）。</li>
+      <li><strong><code>H</code>（Hidden size，隐藏维 / 模型宽度）：</strong>每个词被编码成的特征向量长度（如 <code>4096</code>、<code>8192</code>）；进多头注意力时拆成 $h_q$ 个头、每头宽 $d$，满足 <strong>$H = h_q \times d$</strong>。</li>
+      <li><strong>为何有时写 <code>[S, B, H]</code>？</strong>只是把前两维换了个顺序——Megatron-LM 做序列并行（SP）要沿词维切成 <code>[S/p, B, H]</code>，把 $S$ 放第 0 维就能直接按连续内存切片，零额外拷贝。</li>
+      <li><strong>防遗忘小贴士：</strong>往后阅读任意一讲时，随时点击顶栏右上角<strong>「符号速查」</strong>（或按键盘 <code>?</code>）即可把本讲符号固定在右侧边读边查，鼠标悬停在正文带点状下划线的符号/形状上也会原地弹出解释，无需上下翻找！</li>
+    </ul>
 
     <div class="pager"></div>
   </main>
