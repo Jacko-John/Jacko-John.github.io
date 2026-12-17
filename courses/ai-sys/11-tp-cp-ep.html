@@ -111,18 +111,29 @@
 
     <h3>3. Attention 层怎么做 TP？为什么受 GQA 头数限制？</h3>
 
-    <p>多头注意力（Multi-Head Attention）天生就是为「先列切、后行切」准备的：各个注意力头之间本来就彼此独立！</p>
+    <p>多头注意力的各个头天生彼此独立，直接复用 MLP 的「先列切、后行切」套路——只不过切的是<strong>注意力头维</strong>：</p>
+
+    <figure>
+      <img src="figs/l11-tp-attn-flow.svg" alt="2 张 GPU 按头维列切 W_QKV 本地零通信计算 Self-Attention 再行切 W_O 经一次 All-Reduce 汇总的张量并行数据流图">
+      <figcaption><b>Attention 张量并行（8 头跑 2 卡，课件 11 p.10）：</b>$W_{QKV}$ 竖切按头、本地零通信算完自注意力，$W_O$ 横切出部分和，最后一次 $\bar f$（<code>All-Reduce</code>）汇总。</figcaption>
+    </figure>
+
     <ul>
-      <li><strong>列并行（切头）：</strong>把 $W_Q, W_K, W_V$ 按列切分，每张卡只负责总头数中的 $1/p$ 个头，并在本地直接算完自己那几个头的自注意力，<strong>中间零通信</strong>；</li>
-      <li><strong>行并行（汇总）：</strong>把输出投影矩阵 $W_O$ 按行切分，各卡算完后用一次 $\bar f$（<code>All-Reduce</code>）汇总。</li>
+      <li><strong>列切按头（中间 0 通信）：</strong>$W_Q, W_K, W_V$ 沿头维竖切，每张卡本地独立跑完自己那几组头的 <code>Q·Kᵀ → Softmax → ×V</code>，拼出局部输出 $Y_1, Y_2$。</li>
+      <li><strong>行切 $W_O$ + 1 次汇总：</strong>输出投影 $W_O$ 按行切分，各卡算出部分和 $Z_1, Z_2$ 后经 $\bar f$（<code>All-Reduce</code>）相加。拼上 MLP，<strong>整层经典 TP 前向共 2 次、反向共 2 次 <code>All-Reduce</code></strong>，工程上通常只在单机 8 卡高速 NVLink 内开启。</li>
     </ul>
 
-    <p>把 Attention 和 MLP 拼在一起，一整个 Transformer 层在经典 TP 下<strong>前向共 2 次通信、反向共 2 次通信</strong>（全都是高频 <code>All-Reduce</code>，所以工程里通常只在单机 8 卡高速 NVLink 内开 TP）。</p>
+    <p>换成现代大模型普遍使用的 <strong>GQA（分组查询注意力，多条 Q 共享 1 条 KV）</strong>，按头切就会撞上一道硬门槛：</p>
 
-    <div class="note warn">
-      <span class="h">注意 GQA 的整除约束！</span>
-      现代大模型普遍用分组查询注意力（GQA，KV 头数 $h_{kv}$ 远少于 Q 头数 $h_q$）。要让各卡均匀分摊且不重复存 KV，必须要求 <strong>KV 头数 $h_{kv}$ 能被 TP 度 $p$ 整除</strong>（例如 $h_{kv} = 8$ 时，TP 最多开到 8；否则只能把 KV 头复制到多张卡上）。
-    </div>
+    <figure>
+      <img src="figs/l11-tp-gqa-constraint.svg" alt="8 个 Query 头共享 4 个 KV 头在 TP=2 合法整除与 TP=8 越界被迫复制 KV 副本的对比图">
+      <figcaption><b>GQA 头数整除约束（8 Q / 4 KV，课件 11 p.11）：</b>左图 <code>TP = 2</code> 每组完整归单卡、KV 零重复；右图 <code>TP = 8</code> 拆散共享组，被迫把同一份 KV 复制到多张卡。</figcaption>
+    </figure>
+
+    <ul>
+      <li><strong>整除门槛（$p \mid h_{kv}$）：</strong>每个 KV 头必须与它服务的全部 Q 头留在同一张卡上，才能既零通信又零重复；因此 TP 度 $p$ 必须整除 KV 头数 $h_{kv}$（例如 $h_{kv}=8$ 时，单机最多开到 <code>TP = 8</code>）。</li>
+      <li><strong>越界代价（$p > h_{kv}$ 或不整除）：</strong>共享同一 KV 头的多个 Q 头被迫拆到不同卡上，只能跨卡<strong>复制存储同一份 KV 权重与 KV Cache</strong>，白白浪费显存且破坏负载均衡。</li>
+    </ul>
 
     <h2>三、序列并行（SP）：零额外通信把 Norm 激活显存砍掉 p 倍</h2>
 

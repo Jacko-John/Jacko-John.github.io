@@ -1,0 +1,140 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 328" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M23 287Q24 290 25 295T30 317T40 348T55 381T75 411T101 433T134 442Q209 442 230 378L240 387Q302 442 358 442Q423 442 460 395T497 281Q497 173 421 82T249 -10Q227 -10 210 -4Q199 1 187 11T168 28L161 36Q160 35 139 -51T118 -138Q118 -144 126 -145T163 -148H188Q194 -155 194 -157T191 -175Q188 -187 185 -190T172 -194Q170 -194 161 -194T127 -193T65 -192Q-5 -192 -24 -194H-32Q-39 -187 -39 -183Q-37 -156 -26 -148H-6Q28 -147 33 -136Q36 -130 94 103T155 350Q156 355 156 364Q156 405 131 405Q109 405 94 377T71 316T59 280Q57 278 43 278H29Q23 284 23 287ZM178 102Q200 26 252 26Q282 26 310 49T356 107Q374 141 392 215T411 325V331Q411 405 350 405Q339 405 328 402T306 393T286 380T269 365T254 350T243 336T235 326L232 322Q232 321 229 308T218 264T204 212Q178 106 178 102Z"/>
+    <path id="mjg-2" d="M139 -249H137Q125 -249 119 -235V251L120 737Q130 750 139 750Q152 750 159 735V-235Q151 -249 141 -249H139Z"/>
+    <path id="mjg-3" d="M137 683Q138 683 209 688T282 694Q294 694 294 685Q294 674 258 534Q220 386 220 383Q220 381 227 388Q288 442 357 442Q411 442 444 415T478 336Q478 285 440 178T402 50Q403 36 407 31T422 26Q450 26 474 56T513 138Q516 149 519 151T535 153Q555 153 555 145Q555 144 551 130Q535 71 500 33Q466 -10 419 -10H414Q367 -10 346 17T325 74Q325 90 361 192T398 345Q398 404 354 404H349Q266 404 205 306L198 293L164 158Q132 28 127 16Q114 -11 83 -11Q69 -11 59 -2T48 16Q48 30 121 320L195 616Q195 629 188 632T149 637H128Q122 643 122 645T124 664Q129 683 137 683Z"/>
+    <path id="mjg-4" d="M121 647Q121 657 125 670T137 683Q138 683 209 688T282 694Q294 694 294 686Q294 679 244 477Q194 279 194 272Q213 282 223 291Q247 309 292 354T362 415Q402 442 438 442Q468 442 485 423T503 369Q503 344 496 327T477 302T456 291T438 288Q418 288 406 299T394 328Q394 353 410 369T442 390L458 393Q446 405 434 405H430Q398 402 367 380T294 316T228 255Q230 254 243 252T267 246T293 238T320 224T342 206T359 180T365 147Q365 130 360 106T354 66Q354 26 381 26Q429 26 459 145Q461 153 479 153H483Q499 153 499 144Q499 139 496 130Q455 -11 378 -11Q333 -11 305 15T277 90Q277 108 280 121T283 145Q283 167 269 183T234 206T200 217T182 220H180Q168 178 159 139T145 81T136 44T129 20T122 7T111 -2Q98 -11 83 -11Q66 -11 57 -1T48 16Q48 26 85 176T158 471L195 616Q196 629 188 632T149 637H144Q134 637 131 637T124 640T121 647Z"/>
+    <path id="mjg-5" d="M173 380Q173 405 154 405Q130 405 104 376T61 287Q60 286 59 284T58 281T56 279T53 278T49 278T41 278H27Q21 284 21 287Q21 294 29 316T53 368T97 419T160 441Q202 441 225 417T249 361Q249 344 246 335Q246 329 231 291T200 202T182 113Q182 86 187 69Q200 26 250 26Q287 26 319 60T369 139T398 222T409 277Q409 300 401 317T383 343T365 361T357 383Q357 405 376 424T417 443Q436 443 451 425T467 367Q467 340 455 284T418 159T347 40T241 -11Q177 -11 139 22Q102 54 102 117Q102 148 110 181T151 298Q173 362 173 380Z"/>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b53b27"/>
+    </marker>
+  </defs>
+
+  <rect width="780" height="328" fill="#fffdf8"/>
+
+  <!-- Shared Model Setting Strip -->
+  <rect x="18" y="12" width="744" height="24" rx="6" fill="#f3eee4"/>
+  <text x="390" y="27.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#4a4337">
+    GQA 实例（课件 p.11）：8 个 Query 头（Q0–Q7）共享 4 个 KV 头（KV0–KV3），每 2 个 Q 共用 1 个 KV
+  </text>
+
+  <!-- ===================================================================== -->
+  <!-- LEFT PANEL (x=18..376, w=358): TP = 2 (Valid: 4 % 2 == 0) -->
+  <!-- ===================================================================== -->
+  <rect x="18" y="46" width="358" height="268" rx="11" fill="#ffffff" stroke="#b9d6cc" stroke-width="1.4"/>
+  <rect x="18" y="46" width="358" height="30" rx="11" fill="#dcebe6"/>
+  <rect x="18" y="65" width="358" height="11" fill="#dcebe6"/>
+  <text x="197" y="65" text-anchor="middle" font-size="11.2" font-weight="700" fill="#184d46">✓ 合法：TP = 2（4 ÷ 2 = 2，整除）</text>
+
+  <!-- GPU 0 Card (y=86..170) -->
+  <rect x="34" y="86" width="326" height="82" rx="8" fill="#f3f8f6" stroke="#23645c" stroke-width="1.3"/>
+  <text x="58" y="123" text-anchor="middle" font-size="10.5" font-weight="700" fill="#184d46">GPU</text>
+  <text x="58" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#184d46">0</text>
+
+  <!-- Group 0 (Q0, Q1 -> KV0) -->
+  <g font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">
+    <rect x="92"  y="96" width="44" height="22" rx="4" fill="#23645c"/><text x="114" y="110.5">Q0</text>
+    <rect x="144" y="96" width="44" height="22" rx="4" fill="#23645c"/><text x="166" y="110.5">Q1</text>
+    <!-- Connectors -->
+    <path d="M 114 118 L 114 126 L 166 126 L 166 118 M 140 126 L 140 136" fill="none" stroke="#23645c" stroke-width="1.5"/>
+    <rect x="104" y="136" width="72" height="23" rx="5" fill="#184d46"/><text x="140" y="151">KV0</text>
+  </g>
+
+  <!-- Group 1 (Q2, Q3 -> KV1) -->
+  <g font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">
+    <rect x="224" y="96" width="44" height="22" rx="4" fill="#23645c"/><text x="246" y="110.5">Q2</text>
+    <rect x="276" y="96" width="44" height="22" rx="4" fill="#23645c"/><text x="298" y="110.5">Q3</text>
+    <path d="M 246 118 L 246 126 L 298 126 L 298 118 M 272 126 L 272 136" fill="none" stroke="#23645c" stroke-width="1.5"/>
+    <rect x="236" y="136" width="72" height="23" rx="5" fill="#184d46"/><text x="272" y="151">KV1</text>
+  </g>
+
+  <!-- GPU 1 Card (y=178..262) -->
+  <rect x="34" y="178" width="326" height="82" rx="8" fill="#f5f7fa" stroke="#2f5064" stroke-width="1.3"/>
+  <text x="58" y="215" text-anchor="middle" font-size="10.5" font-weight="700" fill="#254257">GPU</text>
+  <text x="58" y="230" text-anchor="middle" font-size="10.5" font-weight="700" fill="#254257">1</text>
+
+  <!-- Group 2 (Q4, Q5 -> KV2) -->
+  <g font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">
+    <rect x="92"  y="188" width="44" height="22" rx="4" fill="#2f5064"/><text x="114" y="202.5">Q4</text>
+    <rect x="144" y="188" width="44" height="22" rx="4" fill="#2f5064"/><text x="166" y="202.5">Q5</text>
+    <path d="M 114 210 L 114 218 L 166 218 L 166 210 M 140 218 L 140 228" fill="none" stroke="#2f5064" stroke-width="1.5"/>
+    <rect x="104" y="228" width="72" height="23" rx="5" fill="#254257"/><text x="140" y="243">KV2</text>
+  </g>
+
+  <!-- Group 3 (Q6, Q7 -> KV3) -->
+  <g font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">
+    <rect x="224" y="188" width="44" height="22" rx="4" fill="#2f5064"/><text x="246" y="202.5">Q6</text>
+    <rect x="276" y="188" width="44" height="22" rx="4" fill="#2f5064"/><text x="298" y="202.5">Q7</text>
+    <path d="M 246 210 L 246 218 L 298 218 L 298 210 M 272 218 L 272 228" fill="none" stroke="#2f5064" stroke-width="1.5"/>
+    <rect x="236" y="228" width="72" height="23" rx="5" fill="#254257"/><text x="272" y="243">KV3</text>
+  </g>
+
+  <!-- Left panel bottom strip -->
+  <rect x="34" y="272" width="326" height="28" rx="6" fill="#dcebe6"/>
+  <text x="197" y="289.5" text-anchor="middle" font-size="9.8" font-weight="700" fill="#184d46">每组 Q + KV 完整落单卡 · 0 通信 · KV 零重复 ✓</text>
+
+  <!-- ===================================================================== -->
+  <!-- RIGHT PANEL (x=392..762, w=370): TP = 8 > h_kv = 4 (Forced KV Copy!) -->
+  <!-- ===================================================================== -->
+  <rect x="392" y="46" width="370" height="268" rx="11" fill="#ffffff" stroke="#e4c7ba" stroke-width="1.4"/>
+  <rect x="392" y="46" width="370" height="30" rx="11" fill="#faece4"/>
+  <rect x="392" y="65" width="370" height="11" fill="#faece4"/>
+  <text x="577" y="65" text-anchor="middle" font-size="11.2" font-weight="700" fill="#9a422d">✗ 越界：TP = 8 ＞ 4 个 KV 头（被迫复制 KV！）</text>
+
+  <!-- Top group brackets showing Q0,Q1 share KV0 and Q2,Q3 share KV1 -->
+  <path d="M 448 97 L 448 90 L 534 90 L 534 97" fill="none" stroke="#b53b27" stroke-width="1.3"/>
+  <text x="491" y="87" text-anchor="middle" font-size="8.6" font-weight="700" fill="#9a422d">共用 KV0（被拆开！）</text>
+
+  <path d="M 620 97 L 620 90 L 706 90 L 706 97" fill="none" stroke="#b53b27" stroke-width="1.3"/>
+  <text x="663" y="87" text-anchor="middle" font-size="8.6" font-weight="700" fill="#9a422d">共用 KV1（被拆开！）</text>
+
+  <!-- 4 GPU mini cards: GPU 0, GPU 1, GPU 2, GPU 3 -->
+  <!-- GPU 0 -->
+  <rect x="410" y="102" width="76" height="122" rx="8" fill="#f3f8f6" stroke="#23645c" stroke-width="1.2"/>
+  <text x="448" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="#184d46">GPU 0</text>
+  <rect x="424" y="128" width="48" height="22" rx="4" fill="#23645c"/><text x="448" y="142.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Q0</text>
+  <line x1="448" y1="150" x2="448" y2="176" stroke="#23645c" stroke-width="1.5"/>
+  <rect x="420" y="176" width="56" height="28" rx="5" fill="#184d46"/>
+  <text x="448" y="193.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">KV0</text>
+
+  <!-- GPU 1 (KV0 DUPLICATED!) -->
+  <rect x="496" y="102" width="76" height="122" rx="8" fill="#fdf6f2" stroke="#c75d44" stroke-width="1.3"/>
+  <text x="534" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a422d">GPU 1</text>
+  <rect x="510" y="128" width="48" height="22" rx="4" fill="#23645c"/><text x="534" y="142.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Q1</text>
+  <line x1="534" y1="150" x2="534" y2="176" stroke="#b53b27" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <rect x="504" y="176" width="60" height="28" rx="5" fill="#faece4" stroke="#b53b27" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <text x="534" y="189" text-anchor="middle" font-size="9.2" font-weight="700" fill="#9a422d">KV0</text>
+  <text x="534" y="200" text-anchor="middle" font-size="7.8" font-weight="700" fill="#b53b27">复制副本!</text>
+
+  <!-- Copy arrow from GPU 0 KV0 -> GPU 1 KV0 -->
+  <path d="M 476 190 L 500 190" fill="none" stroke="#b53b27" stroke-width="1.8" marker-end="url(#arr-r)"/>
+
+  <!-- GPU 2 -->
+  <rect x="582" y="102" width="76" height="122" rx="8" fill="#f5f7fa" stroke="#2f5064" stroke-width="1.2"/>
+  <text x="620" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="#254257">GPU 2</text>
+  <rect x="596" y="128" width="48" height="22" rx="4" fill="#2f5064"/><text x="620" y="142.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Q2</text>
+  <line x1="620" y1="150" x2="620" y2="176" stroke="#2f5064" stroke-width="1.5"/>
+  <rect x="592" y="176" width="56" height="28" rx="5" fill="#254257"/>
+  <text x="620" y="193.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">KV1</text>
+
+  <!-- GPU 3 (KV1 DUPLICATED!) -->
+  <rect x="668" y="102" width="76" height="122" rx="8" fill="#fdf6f2" stroke="#c75d44" stroke-width="1.3"/>
+  <text x="706" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a422d">GPU 3</text>
+  <rect x="682" y="128" width="48" height="22" rx="4" fill="#2f5064"/><text x="706" y="142.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">Q3</text>
+  <line x1="706" y1="150" x2="706" y2="176" stroke="#b53b27" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <rect x="676" y="176" width="60" height="28" rx="5" fill="#faece4" stroke="#b53b27" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <text x="706" y="189" text-anchor="middle" font-size="9.2" font-weight="700" fill="#9a422d">KV1</text>
+  <text x="706" y="200" text-anchor="middle" font-size="7.8" font-weight="700" fill="#b53b27">复制副本!</text>
+
+  <!-- Copy arrow from GPU 2 KV1 -> GPU 3 KV1 -->
+  <path d="M 648 190 L 672 190" fill="none" stroke="#b53b27" stroke-width="1.8" marker-end="url(#arr-r)"/>
+
+  <!-- Continuation note for GPU 4-7 -->
+  <text x="577" y="246" text-anchor="middle" font-size="9.3" font-weight="600" fill="#7a4538">GPU 4–7 对 KV2、KV3 同理双份复制（KV 显存浪费 2×）</text>
+
+  <!-- Right panel bottom formula strip (tight, concrete, mathematically crisp!) -->
+  <rect x="408" y="272" width="338" height="28" rx="6" fill="#faece4"/>
+  <text x="454" y="289.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#9a422d">整除门槛：</text>
+  <g class="mj-math" transform="translate(490.7,289.332) scale(0.011)"><g stroke="#9a422d" fill="#9a422d" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(780.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="msub" transform="translate(1336.6,0)"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="TeXAtom" transform="translate(609,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mi" transform="translate(521,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g></g></g></g></g></g>
+  <text x="634" y="289.5" text-anchor="middle" font-size="9.4" font-weight="700" fill="#9a422d">（本例 4 个 KV ⇒ TP 仅可取 1, 2, 4）</text>
+</svg>
