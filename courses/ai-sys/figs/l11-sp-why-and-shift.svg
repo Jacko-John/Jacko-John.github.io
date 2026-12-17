@@ -1,0 +1,204 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 348" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M311 43Q296 30 267 15T206 0Q143 0 105 45T66 160Q66 265 143 353T314 442Q361 442 401 394L404 398Q406 401 409 404T418 412T431 419T447 422Q461 422 470 413T480 394Q480 379 423 152T363 -80Q345 -134 286 -169T151 -205Q10 -205 10 -137Q10 -111 28 -91T74 -71Q89 -71 102 -80T116 -111Q116 -121 114 -130T107 -144T99 -154T92 -162L90 -164H91Q101 -167 151 -167Q189 -167 211 -155Q234 -144 254 -122T282 -75Q288 -56 298 -13Q311 35 311 43ZM384 328L380 339Q377 350 375 354T369 368T359 382T346 393T328 402T306 405Q262 405 221 352Q191 313 171 233T151 117Q151 38 213 38Q269 38 323 108L331 118L384 328Z"/>
+    <path id="mjg-2" d="M69 544V590H430V544H69Z"/>
+    <path id="mjg-3" d="M52 648Q52 670 65 683H76Q118 680 181 680Q299 680 320 683H330Q336 677 336 674T334 656Q329 641 325 637H304Q282 635 274 635Q245 630 242 620Q242 618 271 369T301 118L374 235Q447 352 520 471T595 594Q599 601 599 609Q599 633 555 637Q537 637 537 648Q537 649 539 661Q542 675 545 679T558 683Q560 683 570 683T604 682T668 681Q737 681 755 683H762Q769 676 769 672Q769 655 760 640Q757 637 743 637Q730 636 719 635T698 630T682 623T670 615T660 608T652 599T645 592L452 282Q272 -9 266 -16Q263 -18 259 -21L241 -22H234Q216 -22 216 -15Q213 -9 177 305Q139 623 138 626Q133 637 76 637H59Q52 642 52 648Z"/>
+    <path id="mjg-4" d="M255 0Q240 3 140 3Q48 3 39 0H32V46H47Q119 49 139 88Q140 91 192 245T295 553T348 708Q351 716 366 716H376Q396 715 400 709Q402 707 508 390L617 67Q624 54 636 51T687 46H717V0H708Q699 3 581 3Q458 3 437 0H427V46H440Q510 46 510 64Q510 66 486 138L462 209H229L209 150Q189 91 189 85Q189 72 209 59T259 46H264V0H255ZM447 255L345 557L244 256Q244 255 345 255H447Z"/>
+    <path id="mjg-5" d="M130 622Q123 629 119 631T103 634T60 637H27V683H202H236H300Q376 683 417 677T500 648Q595 600 609 517Q610 512 610 501Q610 468 594 439T556 392T511 361T472 343L456 338Q459 335 467 332Q497 316 516 298T545 254T559 211T568 155T578 94Q588 46 602 31T640 16H645Q660 16 674 32T692 87Q692 98 696 101T712 105T728 103T732 90Q732 59 716 27T672 -16Q656 -22 630 -22Q481 -16 458 90Q456 101 456 163T449 246Q430 304 373 320L363 322L297 323H231V192L232 61Q238 51 249 49T301 46H334V0H323Q302 3 181 3Q59 3 38 0H27V46H60Q102 47 111 49T130 61V622ZM491 499V509Q491 527 490 539T481 570T462 601T424 623T362 636Q360 636 340 636T304 637H283Q238 637 234 628Q231 624 231 492V360H289Q390 360 434 378T489 456Q491 467 491 499Z"/>
+    <path id="mjg-6" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-7" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
+    <path id="mjg-8" d="M462 0Q444 3 333 3Q217 3 199 0H190V46H221Q241 46 248 46T265 48T279 53T286 61Q287 63 287 115V165H28V211L179 442Q332 674 334 675Q336 677 355 677H373L379 671V211H471V165H379V114Q379 73 379 66T385 54Q393 47 442 46H471V0H462ZM293 211V545L74 212L183 211H293Z"/>
+    <path id="mjg-9" d="M132 622Q125 629 121 631T105 634T62 637H29V683H135Q221 683 232 682T249 675Q250 674 354 398L458 124L562 398Q666 674 668 675Q671 681 683 682T781 683H887V637H854Q814 636 803 634T785 622V61Q791 51 802 49T854 46H887V0H876Q855 3 736 3Q605 3 596 0H585V46H618Q660 47 669 49T688 61V347Q688 424 688 461T688 546T688 613L687 632Q454 14 450 7Q446 1 430 1T410 7Q409 9 292 316L176 624V606Q175 588 175 543T175 463T175 356L176 86Q187 50 261 46H278V0H269Q254 3 154 3Q52 3 37 0H29V46H46Q78 48 98 56T122 69T132 86V622Z"/>
+    <path id="mjg-10" d="M69 609Q69 637 87 653T131 669Q154 667 171 652T188 609Q188 579 171 564T129 549Q104 549 87 564T69 609ZM247 0Q232 3 143 3Q132 3 106 3T56 1L34 0H26V46H42Q70 46 91 49Q100 53 102 60T104 102V205V293Q104 345 102 359T88 378Q74 385 41 385H30V408Q30 431 32 431L42 432Q52 433 70 434T106 436Q123 437 142 438T171 441T182 442H185V62Q190 52 197 50T232 46H255V0H247Z"/>
+    <path id="mjg-11" d="M131 622Q124 629 120 631T104 634T61 637H28V683H229H267H346Q423 683 459 678T531 651Q574 627 599 590T624 512Q624 461 583 419T476 360L466 357Q539 348 595 302T651 187Q651 119 600 67T469 3Q456 1 242 0H28V46H61Q103 47 112 49T131 61V622ZM511 513Q511 560 485 594T416 636Q415 636 403 636T371 636T333 637Q266 637 251 636T232 628Q229 624 229 499V374H312L396 375L406 377Q410 378 417 380T442 393T474 417T499 456T511 513ZM537 188Q537 239 509 282T430 336L329 337H229V200V116Q229 57 234 52Q240 47 334 47H383Q425 47 443 53Q486 67 511 104T537 188Z"/>
+    <path id="mjg-12" d="M55 507Q55 590 112 647T243 704H257Q342 704 405 641L426 672Q431 679 436 687T446 700L449 704Q450 704 453 704T459 705H463Q466 705 472 699V462L466 456H448Q437 456 435 459T430 479Q413 605 329 646Q292 662 254 662Q201 662 168 626T135 542Q135 508 152 480T200 435Q210 431 286 412T370 389Q427 367 463 314T500 191Q500 110 448 45T301 -21Q245 -21 201 -4T140 27L122 41Q118 36 107 21T87 -7T78 -21Q76 -22 68 -22H64Q61 -22 55 -16V101Q55 220 56 222Q58 227 76 227H89Q95 221 95 214Q95 182 105 151T139 90T205 42T305 24Q352 24 386 62T420 155Q420 198 398 233T340 281Q284 295 266 300Q261 301 239 306T206 314T174 325T141 343T112 367T85 402Q55 451 55 507Z"/>
+    <path id="mjg-13" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-14" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-15" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-16" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"/>
+    <path id="mjg-17" d="M56 342Q56 428 89 500T174 615T283 681T391 705Q394 705 400 705T408 704Q499 704 569 636L582 624L612 663Q639 700 643 704Q644 704 647 704T653 705H657Q660 705 666 699V419L660 413H626Q620 419 619 430Q610 512 571 572T476 651Q457 658 426 658Q401 658 376 654T316 633T254 592T205 519T177 411Q173 369 173 335Q173 259 192 201T238 111T302 58T370 31T431 24Q478 24 513 45T559 100Q562 110 562 160V212Q561 213 557 216T551 220T542 223T526 225T502 226T463 227H437V273H449L609 270Q715 270 727 273H735V227H721Q674 227 668 215Q666 211 666 108V6Q660 0 657 0Q653 0 639 10Q617 25 600 42L587 54Q571 27 524 3T406 -22Q317 -22 238 22T108 151T56 342Z"/>
+    <marker id="arr-w" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#9a422d"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#184d46"/>
+    </marker>
+    <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#b86b1b"/>
+    </marker>
+  </defs>
+
+  <rect width="780" height="348" fill="#fffdf8"/>
+
+  <!-- ===================================================================== -->
+  <!-- LEFT PANEL (x=18..252, w=234): 2D Tensor Visual — Why cut S, not H? -->
+  <!-- ===================================================================== -->
+  <rect x="18" y="16" width="234" height="316" rx="11" fill="#f9f5ee" stroke="#dfd4c2" stroke-width="1.2"/>
+  <text x="135" y="39" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f1d18">① Norm 切哪一维？</text>
+
+  <!-- Matrix A (top): Cut along H (vertical red cut -> X!) -->
+  <text x="135" y="61" text-anchor="middle" font-size="10.2" font-weight="700" fill="#9a422d">按特征维 H 竖切 ✗</text>
+  <!-- Axis label H -->
+  <text x="135" y="75" text-anchor="middle" font-size="9" fill="#7a685c">← 特征维 H（需整行求和） →</text>
+  <!-- 4x4 grid at x=61..209 (w=148), y=80..144 (h=64) -->
+  <g stroke="#d9c6bc" stroke-width="1">
+    <!-- Row 0 highlighted as Norm scope -->
+    <rect x="61"  y="80"  width="72" height="16" fill="#faece4"/>
+    <rect x="137" y="80"  width="72" height="16" fill="#faece4"/>
+    <rect x="61"  y="96"  width="72" height="16" fill="#fffdf8"/>
+    <rect x="137" y="96"  width="72" height="16" fill="#fffdf8"/>
+    <rect x="61"  y="112" width="72" height="16" fill="#fffdf8"/>
+    <rect x="137" y="112" width="72" height="16" fill="#fffdf8"/>
+    <rect x="61"  y="128" width="72" height="16" fill="#fffdf8"/>
+    <rect x="137" y="128" width="72" height="16" fill="#fffdf8"/>
+  </g>
+  <!-- Row labels t0..t3 -->
+  <g font-size="8.8" fill="#6b6355" text-anchor="end">
+    <text x="55" y="91">t0</text><text x="55" y="107">t1</text><text x="55" y="123">t2</text><text x="55" y="139">t3</text>
+  </g>
+  <!-- Vertical red dashed cut right down the middle (x=135) -->
+  <line x1="135" y1="77" x2="135" y2="150" stroke="#b53b27" stroke-width="2" stroke-dasharray="4 2.5"/>
+  <!-- Red cross badge -->
+  <circle cx="135" cy="88" r="8" fill="#b53b27"/>
+  <text x="135" y="91.5" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">✗</text>
+  <text x="135" y="162" text-anchor="middle" font-size="9.5" fill="#9a422d">切断单行 → 算不了 RMSNorm</text>
+
+  <line x1="36" y1="175" x2="234" y2="175" stroke="#e2d8c9"/>
+
+  <!-- Matrix B (bottom): Cut along S (horizontal green cut -> OK!) -->
+  <text x="135" y="196" text-anchor="middle" font-size="10.2" font-weight="700" fill="#184d46">按词维 S 横切 ✓</text>
+  <!-- Top 2 rows (GPU 0) -->
+  <g stroke="#23645c" stroke-width="1">
+    <rect x="61" y="206" width="148" height="18" fill="#dcebe6"/>
+    <rect x="61" y="224" width="148" height="18" fill="#dcebe6"/>
+  </g>
+  <!-- Horizontal green dashed cut -->
+  <line x1="54" y1="247" x2="218" y2="247" stroke="#23645c" stroke-width="2" stroke-dasharray="4 2.5"/>
+  <!-- Bottom 2 rows (GPU 1) -->
+  <g stroke="#2f5064" stroke-width="1">
+    <rect x="61" y="252" width="148" height="18" fill="#e4ecf3"/>
+    <rect x="61" y="270" width="148" height="18" fill="#e4ecf3"/>
+  </g>
+  <!-- Row labels + clean GPU pills (no divider cutting text!) -->
+  <g font-size="8.8" fill="#184d46" text-anchor="end">
+    <text x="55" y="218">t0</text><text x="55" y="236">t1</text>
+  </g>
+  <g font-size="8.8" fill="#254257" text-anchor="end">
+    <text x="55" y="264">t2</text><text x="55" y="282">t3</text>
+  </g>
+  <rect x="78" y="215" width="114" height="18" rx="9" fill="#ffffff" fill-opacity="0.93" stroke="#23645c" stroke-width="0.9"/>
+  <text x="135" y="227.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#184d46">GPU 0 · 整行 H ✓</text>
+  <rect x="78" y="261" width="114" height="18" rx="9" fill="#ffffff" fill-opacity="0.93" stroke="#2f5064" stroke-width="0.9"/>
+  <text x="135" y="273.5" text-anchor="middle" font-size="9.2" font-weight="700" fill="#254257">GPU 1 · 整行 H ✓</text>
+  <text x="135" y="307" text-anchor="middle" font-size="9.6" font-weight="600" fill="#184d46">词间独立 → 本地 0 通信</text>
+  <text x="135" y="321" text-anchor="middle" font-size="9.2" fill="#5a6b65">每卡激活显存直砍 p 倍</text>
+
+  <!-- ===================================================================== -->
+  <!-- RIGHT PANEL (x=266..762, w=496): Seam Shift Visual (p=4, M=16 MiB) -->
+  <!-- ===================================================================== -->
+  <rect x="266" y="16" width="496" height="316" rx="11" fill="#ffffff" stroke="#dfd4c2" stroke-width="1.2"/>
+  <text x="514" y="39" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f1d18">② 相邻两层接缝：挪走 All-Gather，通信 0 增加（p = 4）</text>
+
+  <!-- TOP TRACK: Classic TP (y = 54 .. 154) -->
+  <rect x="280" y="52" width="468" height="96" rx="9" fill="#fdf6f2" stroke="#e4c7ba"/>
+  <text x="292" y="69" font-size="10.6" font-weight="700" fill="#9a422d">经典 TP</text>
+
+  <!-- Bracket for All-Reduce -->
+  <path d="M 358 80 L 358 75 L 486 75 L 486 80" fill="none" stroke="#9a422d" stroke-width="1.2"/>
+  <text x="422" y="71.5" text-anchor="middle" font-size="8.8" font-weight="700" fill="#9a422d">All-Reduce = 24 MiB</text>
+
+  <!-- Boxes Classic TP (y=83..133, h=50) -->
+  <rect x="290" y="87" width="54" height="42" rx="6" fill="#e9eff5" stroke="#506c85"/>
+  <text x="317" y="105" text-anchor="middle" font-size="9.8" font-weight="700" fill="#254257">TP 出</text>
+  <text x="317" y="119" text-anchor="middle" font-size="8.5" fill="#466075">部分和</text>
+
+  <line x1="344" y1="108" x2="354" y2="108" stroke="#9a422d" stroke-width="1.5" marker-end="url(#arr-w)"/>
+
+  <rect x="358" y="87" width="56" height="42" rx="6" fill="#a8523c"/>
+  <text x="386" y="105" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">RS</text>
+  <text x="386" y="120" text-anchor="middle" font-size="8.8" fill="#fdebe4">12 MiB</text>
+
+  <line x1="414" y1="108" x2="424" y2="108" stroke="#9a422d" stroke-width="1.5" marker-end="url(#arr-w)"/>
+
+  <!-- AG block to be shifted! -->
+  <rect x="428" y="87" width="58" height="42" rx="6" fill="#c77a32" stroke="#8b4d0f" stroke-width="1.5"/>
+  <text x="457" y="105" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">AG</text>
+  <text x="457" y="120" text-anchor="middle" font-size="8.8" fill="#fff3e0">12 MiB</text>
+
+  <line x1="486" y1="108" x2="498" y2="108" stroke="#9a422d" stroke-width="1.5" marker-end="url(#arr-w)"/>
+
+  <!-- Norm/Residual block WITH 4-bar visual height showing 16 MiB (4/4 full!) -->
+  <rect x="502" y="79" width="168" height="58" rx="7" fill="#faece4" stroke="#b55943" stroke-width="1.2"/>
+  <text x="586" y="94" text-anchor="middle" font-size="9.6" font-weight="700" fill="#7a3220">Dropout → + → Norm</text>
+  <!-- 4 stacked mini bars representing 4/4 full tensor (16 MiB) -->
+  <g transform="translate(514, 100)">
+    <rect x="0" y="0"  width="56" height="6.5" rx="1.5" fill="#c96b53"/>
+    <rect x="0" y="8"  width="56" height="6.5" rx="1.5" fill="#c96b53"/>
+    <rect x="0" y="16" width="56" height="6.5" rx="1.5" fill="#c96b53"/>
+    <rect x="0" y="24" width="56" height="6.5" rx="1.5" fill="#c96b53"/>
+  </g>
+  <text x="618" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9a422d">16 MiB ✗</text>
+  <text x="618" y="127" text-anchor="middle" font-size="8.6" fill="#7a4538">全量 4 份重复</text>
+
+  <line x1="670" y1="108" x2="682" y2="108" stroke="#9a422d" stroke-width="1.5" marker-end="url(#arr-w)"/>
+
+  <rect x="686" y="87" width="52" height="42" rx="6" fill="#e9eff5" stroke="#506c85"/>
+  <text x="712" y="105" text-anchor="middle" font-size="9.8" font-weight="700" fill="#254257">TP 入</text>
+  <text x="712" y="119" text-anchor="middle" font-size="8.5" fill="#466075">下层列切</text>
+
+  <!-- BOTTOM TRACK: TP + SP (y = 186 .. 288) -->
+  <rect x="280" y="186" width="468" height="96" rx="9" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="292" y="203" font-size="10.6" font-weight="700" fill="#184d46">TP + SP</text>
+
+  <!-- Boxes TP + SP (y=214..268) -->
+  <rect x="290" y="218" width="54" height="42" rx="6" fill="#e9eff5" stroke="#506c85"/>
+  <text x="317" y="236" text-anchor="middle" font-size="9.8" font-weight="700" fill="#254257">TP 出</text>
+  <text x="317" y="250" text-anchor="middle" font-size="8.5" fill="#466075">部分和</text>
+
+  <line x1="344" y1="239" x2="354" y2="239" stroke="#184d46" stroke-width="1.5" marker-end="url(#arr-t)"/>
+
+  <rect x="358" y="218" width="60" height="42" rx="6" fill="#23645c"/>
+  <g class="mj-math" transform="translate(371.304,236.258) scale(0.011)"><g stroke="#fff" fill="#fff" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mover"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(266.3,3) translate(-250 0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g></g></g></g></g></g>
+  <text x="382" y="237" text-anchor="start" font-size="9.8" font-weight="700" fill="#fff">: RS</text>
+  <text x="388" y="252" text-anchor="middle" font-size="8.8" fill="#e0f2ec">12 MiB</text>
+
+  <line x1="418" y1="239" x2="428" y2="239" stroke="#184d46" stroke-width="1.5" marker-end="url(#arr-t)"/>
+
+  <!-- Norm/Residual block WITH 1/4 visual bar (4 MiB vs 3 dashed empty rows!) -->
+  <rect x="432" y="210" width="166" height="58" rx="7" fill="#e2efe9" stroke="#23645c" stroke-width="1.4"/>
+  <text x="515" y="225" text-anchor="middle" font-size="9.6" font-weight="700" fill="#184d46">Dropout → + → Norm</text>
+  <!-- 1 solid teal bar + 3 faint empty dashed bars -> INSTANT visual 1/4! -->
+  <g transform="translate(444, 231)">
+    <rect x="0" y="0"  width="56" height="6.5" rx="1.5" fill="#23645c"/>
+    <rect x="0" y="8"  width="56" height="6.5" rx="1.5" fill="none" stroke="#9ac2b5" stroke-dasharray="2 2"/>
+    <rect x="0" y="16" width="56" height="6.5" rx="1.5" fill="none" stroke="#9ac2b5" stroke-dasharray="2 2"/>
+    <rect x="0" y="24" width="56" height="6.5" rx="1.5" fill="none" stroke="#9ac2b5" stroke-dasharray="2 2"/>
+  </g>
+  <text x="546" y="245" text-anchor="middle" font-size="10.5" font-weight="700" fill="#184d46">4 MiB ✓</text>
+  <text x="546" y="258" text-anchor="middle" font-size="8.6" fill="#2e5750">仅存 1/4 分片</text>
+
+  <line x1="598" y1="239" x2="608" y2="239" stroke="#184d46" stroke-width="1.5" marker-end="url(#arr-t)"/>
+
+  <!-- Landed AG block -->
+  <rect x="612" y="218" width="60" height="42" rx="6" fill="#c77a32" stroke="#8b4d0f" stroke-width="1.5"/>
+  <g class="mj-math" transform="translate(625.304,235.34) scale(0.011)"><g stroke="#fff" fill="#fff" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g></g></g></g>
+  <text x="636" y="237" text-anchor="start" font-size="9.8" font-weight="700" fill="#fff">: AG</text>
+  <text x="642" y="252" text-anchor="middle" font-size="8.8" fill="#fff3e0">12 MiB</text>
+
+  <line x1="672" y1="239" x2="682" y2="239" stroke="#184d46" stroke-width="1.5" marker-end="url(#arr-t)"/>
+
+  <rect x="686" y="218" width="52" height="42" rx="6" fill="#e9eff5" stroke="#506c85"/>
+  <text x="712" y="236" text-anchor="middle" font-size="9.8" font-weight="700" fill="#254257">TP 入</text>
+  <text x="712" y="250" text-anchor="middle" font-size="8.5" fill="#466075">下层列切</text>
+
+  <!-- Curved arrow on top moving AG from x=457,y=130 -> x=642,y=214 -->
+  <path d="M 457 130 C 457 182, 642 152, 642 212" fill="none" stroke="#b86b1b" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#arr-gold)"/>
+  <rect x="494" y="155" width="136" height="21" rx="10.5" fill="#fdf1e3" stroke="#c77a32" stroke-width="1.2"/>
+  <text x="562" y="169" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8b5219">挪过逐词区 · 数学等价</text>
+
+  <!-- Compact bottom MathJax + unified PingFang strip -->
+  <rect x="280" y="294" width="468" height="28" rx="6" fill="#dcebe6"/>
+  <g class="mj-math" transform="translate(340.534,310.826) scale(0.011)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="TeXAtom" transform="translate(616,-152.7) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mtext"><use href="#mjg-4" xlink:href="#mjg-4"/><use href="#mjg-5" xlink:href="#mjg-5" transform="translate(750,0)"/></g></g></g><g data-mml-node="mo" transform="translate(1994.5,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mn" transform="translate(3050.3,0)"><use href="#mjg-7" xlink:href="#mjg-7"/><use href="#mjg-8" xlink:href="#mjg-8" transform="translate(500,0)"/></g><g data-mml-node="mtext" transform="translate(4050.3,0)"><path data-c="A0" d=""></path><use href="#mjg-9" xlink:href="#mjg-9" transform="translate(250,0)"/><use href="#mjg-10" xlink:href="#mjg-10" transform="translate(1167,0)"/><use href="#mjg-11" xlink:href="#mjg-11" transform="translate(1445,0)"/></g><g data-mml-node="mstyle" transform="translate(6203.3,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(6759.1,0)"><use href="#mjg-6" xlink:href="#mjg-6"/></g><g data-mml-node="mstyle" transform="translate(7537.1,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(8092.9,0)"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="TeXAtom" transform="translate(616,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mtext"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-12" xlink:href="#mjg-12" transform="translate(736,0)"/></g></g></g><g data-mml-node="mstyle" transform="translate(9672.5,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(9839.5,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mn" transform="translate(10228.5,0)"><use href="#mjg-14" xlink:href="#mjg-14"/><use href="#mjg-7" xlink:href="#mjg-7" transform="translate(500,0)"/></g><g data-mml-node="mo" transform="translate(11228.5,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g><g data-mml-node="mo" transform="translate(11839.7,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="msub" transform="translate(12839.9,0)"><g data-mml-node="mi"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="TeXAtom" transform="translate(616,-152.7) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mtext"><use href="#mjg-4" xlink:href="#mjg-4"/><use href="#mjg-17" xlink:href="#mjg-17" transform="translate(750,0)"/></g></g></g><g data-mml-node="mstyle" transform="translate(14591.3,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mo" transform="translate(14758.3,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mn" transform="translate(15147.3,0)"><use href="#mjg-14" xlink:href="#mjg-14"/><use href="#mjg-7" xlink:href="#mjg-7" transform="translate(500,0)"/></g><g data-mml-node="mo" transform="translate(16147.3,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g></g></g></g>
+  <line x1="582" y1="300" x2="582" y2="316" stroke="#8fb3a7" stroke-width="1.2"/>
+  <text x="665" y="311.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#184d46">Norm 显存：16 → 4 MiB</text>
+</svg>
