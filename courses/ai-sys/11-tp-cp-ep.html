@@ -143,19 +143,24 @@
       <li><strong>SP 动的一刀手术：</strong>因为中间夹着的 <code>Dropout → 残差 + → LayerNorm</code> 全是<strong>逐词独立</strong>的，我们直接把紧跟在后面的 <strong><code>All-Gather</code> 顺着链条往后挪过这三个算子</strong>，放到下一层 TP 入口前再做！链条立刻变成：<code>[行切出口]</code> → <strong><code>Reduce-Scatter</code></strong> → <code>Dropout → 残差 + → 下层 LayerNorm</code>（每卡只算自己的 <code>[S/p, H]</code>！）→ <strong><code>All-Gather</code></strong> → <code>[下层列切入口]</code>！</li>
     </ul>
 
-    <p>通信原语从头到尾还是那半截 <code>Reduce-Scatter</code> 和那半截 <code>All-Gather</code>，只是挪了个位置，<strong>数学输出与经典 TP 100% 严丝合缝，通信总字节一分没增</strong>！对照下面这张上下对比图，把每个边界上 4 个词的分片变化和残差连线一次看清：</p>
+    <p>通信原语从头到尾还是那半截 <code>Reduce-Scatter</code> 和那半截 <code>All-Gather</code>，只是沿着相邻两层的接缝挪了个位置，<strong>数学输出与经典 TP 100% 严丝合缝，通信总字节一分没增</strong>！看下面这张接缝对比图，一秒看清 <code>All-Gather</code> 是怎么被拎过那三个算子的：</p>
 
     <figure>
-      <img src="figs/l11-tp-to-sp-flow.svg" alt="经典 TP 与开启序列并行 SP 的残差旁路、4 词分片状态与通信流量对比图">
-      <figcaption><b>原理图解（整合课件 11 讲 p.12, 15, 18）：</b>上栏经典 TP 在出口把 <code>RS + AG</code> 捆成一次 <code>All-Reduce</code>（24 MiB），导致 <code>LayerNorm</code>、残差旁路和 <code>Dropout</code> 每卡都要重复存完整 4 词（16 MiB）；下栏 SP 只在出口做 <code>Reduce-Scatter</code>（12 MiB）让 Norm 和残差旁路只存本卡分片（4 MiB），等到进入下一层 TP 前再做 <code>All-Gather</code>（12 MiB）拼齐。</figcaption>
+      <img src="figs/l11-sp-shift-equivalence.svg" alt="相邻两层接缝处将 All-Gather 挪过 Dropout、残差与 LayerNorm 的等价变换对比图">
+      <figcaption><b>接缝等价变换（统一按 $p=4$ 卡、单份完整激活 $M=16\text{ MiB}$ 算账，课件 11 p.18）：</b>上栏经典 TP 在出口把 <code>RS(12) + AG(12)</code> 捆成一次 24 MiB <code>All-Reduce</code>，导致中间三步每张卡重复存 16 MiB；下栏把橙色 <code>All-Gather</code> 往后挪过 <code>Dropout → 残差 + → 下层 LayerNorm</code>，通信总字节照旧是 <code>12 + 12 = 24 MiB</code>，中间三步每卡显存直降 4 倍到 4 MiB。</figcaption>
     </figure>
 
     <h3>2. 拿 4 个词、2 张卡走一遍前向与反向（彻底看清每步在传什么）</h3>
 
-    <p>为了绝不再迷糊「进 TP 前为什么要 <code>All-Gather</code>」「出 TP 后为什么刚好对上残差」，我们直接照着课件第 16 页的 4 词（<code>t0, t1, t2, t3</code>）、2 卡（<code>Rank 0, Rank 1</code>）例子，把前向 4 个边界逐一过一遍：</p>
+    <p>明白了「为什么不增加通信」，现在把镜头拉近到两张真实显卡（<code>GPU 0</code> 和 <code>GPU 1</code>）上，跟着 4 个词（<code>t0, t1, t2, t3</code>）看清<strong>每张卡本地到底存着什么、跨卡网线上到底飞过去了什么、两张卡的半份权重又怎么产出部分和并对齐残差</strong>（课件 p.16 原例）：</p>
+
+    <figure>
+      <img src="figs/l11-sp-two-gpu-trace.svg" alt="GPU 0 与 GPU 1 双泳道展示 4 个词经过 LayerNorm、All-Gather、TP 半份权重计算、Reduce-Scatter 与残差相加的完整数据流图">
+      <figcaption><b>双卡实景数据流（统一 2 卡、4 词，课件 11 p.15–16）：</b>上行 <code>GPU 0</code> 负责 <code>t0, t1</code> 与左半权重 $(A_1, B_1)$，下行 <code>GPU 1</code> 负责 <code>t2, t3</code> 与右半权重 $(A_2, B_2)$。注意最上方和最下方的两条虚线残差支路——各自只留本卡 2 个词，与出口 <code>Reduce-Scatter</code> 归位后的结果形状严丝合缝！</figcaption>
+    </figure>
 
     <div class="example">
-      <span class="h">前向四步追踪：4 个词如何跨过一个 SP + TP 子层？（课件 11 p.16 原例）</span>
+      <span class="h">对照上图，前向四步逐边界核对（课件 11 p.16 原例）</span>
       <table>
         <thead><tr><th>前向边界位置</th><th>Rank 0 本地持有的张量</th><th>Rank 1 本地持有的张量</th></tr></thead>
         <tbody>
