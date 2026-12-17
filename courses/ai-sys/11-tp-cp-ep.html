@@ -126,49 +126,123 @@
 
     <h2>三、序列并行（SP）：零额外通信把 Norm 激活显存砍掉 p 倍</h2>
 
-    <p>回头仔细盯一眼上面的经典 TP 图，你会发现一处非常扎眼的显存浪费：夹在 Attention 和 MLP 之间的 <strong>RMSNorm / LayerNorm、Dropout 和残差加法</strong>，它们全都是「按单个词独立计算」的操作，根本不需要切权重。在经典 TP 里，每一张 GPU 在这些区域都傻傻地存了一份<strong>一模一样的完整激活 <code>[S, B, H]</code></strong>！</p>
+    <p>刚刚我们把 Attention 和 MLP 里面的大权重矩阵（<code>W_QKV</code>、<code>W_O</code>、<code>FC1</code>、<code>FC2</code>）全都沿着<strong>特征维 $H$</strong> 切开了。可一个完整的 Transformer 层并不是只有矩阵乘法——在两个 TP 矩阵计算区之间，还夹着一整段<strong>非矩阵区域</strong>：<code>LayerNorm / RMSNorm</code>、<code>Dropout</code> 和<strong>残差加法 <code>+</code></strong>。</p>
 
-    <p>如果 4 张卡都存一份 <code>16 MiB</code>，4 张卡合起来就存了 <code>64 MiB</code> 的重复数据。能不能只让每张卡在 Norm/残差区存自己的 $1/p$ 个 Token（每卡只存 <code>4 MiB</code>）？</p>
+    <p>在经典 TP 里，这一段居然<strong>完全没有切分</strong>，每一张 GPU 上都重复存着一模一样的完整激活 <code>[S, B, H]</code>！为什么经典 TP 不顺手把 LayerNorm 也沿着特征维 $H$ 切给各张卡呢？因为 <strong>RMSNorm / LayerNorm 必须把单个词的全部 $H$ 个特征凑齐才能算均值和方差</strong>（$\mathrm{RMS}(x_t) = \sqrt{\frac{1}{H}\sum_{j=1}^H x_{t,j}^2}$）——如果把一个词的 $H$ 维特征劈到不同卡上，单卡根本没法独立算 Norm！</p>
 
-    <h3>1. 神级巧招：把 1 次 <code>All-Reduce</code> 拆成 <code>All-Gather + Reduce-Scatter</code></h3>
+    <p>那换个方向切呢？仔细看 <code>LayerNorm</code>、<code>Dropout</code> 和残差 <code>+</code>：虽然单个词内部需要完整的 $H$ 维特征，但<strong>词与词之间完全互不相干</strong>——第 0 个词 <code>t0</code> 算 Norm 和残差，根本不需要看 <code>t1, t2, t3</code>！于是<strong>序列并行（Sequence Parallelism, SP）</strong>提出了一个极其自然的想法：<strong>在 Norm / Dropout / 残差区，改成沿着「序列维 $S$（Token 维）」切分！</strong>每张卡只拿 $S/p$ 个词、但每个词都带着完整的 $H$ 维特征，本地零通信跑完 Norm 与残差，需要留给反向的激活显存立刻缩小 $p$ 倍！</p>
 
-    <p>还记得 <a href="09-collectives.html">第 09 讲</a> 集合通信的底层真相吗？一次 Ring <code>All-Reduce</code> 本质上就是<strong>「先跑一遍 <code>Reduce-Scatter</code>，再紧接着跑一遍 <code>All-Gather</code>」</strong>，单卡总发送量 $= 2\frac{p-1}{p}M$！</p>
+    <h3>1. 核心魔术：把 <code>All-Reduce</code> 的后半截 <code>All-Gather</code> 挪过 Norm / 残差区</h3>
 
-    <p>既然 <code>All-Reduce</code> 本来就是这两半拼出来的，<strong>序列并行（Sequence Parallelism, SP）</strong>干脆把它们拆开，挪到 TP 线性计算区的左右两侧：</p>
+    <p>听起来很美，但一个立刻会冒出来的疑问是：进入 TP 矩阵区之前要按全序列算、出来之后又想按 Token 切分，这来回切换格式会不会白白多出一大堆通信？<strong>答案是：一字节都不会多！</strong></p>
 
-    <ol class="steps">
-      <li><strong>Norm / Dropout / 残差区保持按 Token 切分：</strong>每张卡只拿着自己那 $S/p$ 个词（形状 <code>[S/p, B, H]</code>），本地独立做完 RMSNorm 和残差，显存瞬间缩小 $p$ 倍！</li>
-      <li><strong>进列并行（FC1 / $W_{QKV}$）之前跑算子 $g$（前向 <code>All-Gather</code>）：</strong>矩阵乘需要完整序列，此时把各卡的 $S/p$ 分片拼成完整 <code>[S, B, H]</code> 送进 TP 矩阵区。</li>
-      <li><strong>出行并行（FC2 / $W_O$）之后跑算子 $\bar g$（前向 <code>Reduce-Scatter</code>）：</strong>一方面把各卡算出的部分和加起来，另一方面顺手把结果按 Token 切回每卡 $S/p$ 份，刚好喂给下一层的 RMSNorm！</li>
-    </ol>
+    <p>秘诀就藏在 <a href="09-collectives.html">第 09 讲</a> 的那条黄金拆解式里——一次 Ring <code>All-Reduce</code> 本来就是<strong>「先跑 1 遍 <code>Reduce-Scatter</code> + 再紧接着跑 1 遍 <code>All-Gather</code>」</strong>。盯紧经典 TP 相邻两个子层之间的衔接链条：</p>
 
-    <p>反向传播时，$(g, \bar g)$ 同样完美对偶：$g$ 的反向是 <code>Reduce-Scatter</code>，$\bar g$ 的反向是 <code>All-Gather</code>。</p>
+    <ul>
+      <li><strong>经典 TP 的链条：</strong><code>[行切出口产部分和]</code> → <strong><code>Reduce-Scatter</code> → <code>All-Gather</code></strong>（合称 <code>All-Reduce</code>）→ <code>Dropout → 残差 + → 下层 LayerNorm</code>（每卡重复算全量 <code>[S, H]</code>）→ <code>[下层列切入口]</code>。</li>
+      <li><strong>SP 动的一刀手术：</strong>因为中间夹着的 <code>Dropout → 残差 + → LayerNorm</code> 全是<strong>逐词独立</strong>的，我们直接把紧跟在后面的 <strong><code>All-Gather</code> 顺着链条往后挪过这三个算子</strong>，放到下一层 TP 入口前再做！链条立刻变成：<code>[行切出口]</code> → <strong><code>Reduce-Scatter</code></strong> → <code>Dropout → 残差 + → 下层 LayerNorm</code>（每卡只算自己的 <code>[S/p, H]</code>！）→ <strong><code>All-Gather</code></strong> → <code>[下层列切入口]</code>！</li>
+    </ul>
+
+    <p>通信原语从头到尾还是那半截 <code>Reduce-Scatter</code> 和那半截 <code>All-Gather</code>，只是挪了个位置，<strong>数学输出与经典 TP 100% 严丝合缝，通信总字节一分没增</strong>！对照下面这张上下对比图，把每个边界上 4 个词的分片变化和残差连线一次看清：</p>
 
     <figure>
-      <img src="figs/l11-tp-to-sp-flow.svg" alt="经典 TP 与开启序列并行 SP 的通信流量与 Norm 激活显存对比流图">
-      <figcaption><b>原理图解（对应课件 11 讲 p.18 原算例）：</b>把紧挨在出口的 24 MiB <code>All-Reduce</code> 拆成入口 12 MiB <code>All-Gather</code> + 出口 12 MiB <code>Reduce-Scatter</code>，通信总字节一分没多，Norm / 残差区保存激活立砍 4 倍！</figcaption>
+      <img src="figs/l11-tp-to-sp-flow.svg" alt="经典 TP 与开启序列并行 SP 的残差旁路、4 词分片状态与通信流量对比图">
+      <figcaption><b>原理图解（整合课件 11 讲 p.12, 15, 18）：</b>上栏经典 TP 在出口把 <code>RS + AG</code> 捆成一次 <code>All-Reduce</code>（24 MiB），导致 <code>LayerNorm</code>、残差旁路和 <code>Dropout</code> 每卡都要重复存完整 4 词（16 MiB）；下栏 SP 只在出口做 <code>Reduce-Scatter</code>（12 MiB）让 Norm 和残差旁路只存本卡分片（4 MiB），等到进入下一层 TP 前再做 <code>All-Gather</code>（12 MiB）拼齐。</figcaption>
     </figure>
 
+    <h3>2. 拿 4 个词、2 张卡走一遍前向与反向（彻底看清每步在传什么）</h3>
+
+    <p>为了绝不再迷糊「进 TP 前为什么要 <code>All-Gather</code>」「出 TP 后为什么刚好对上残差」，我们直接照着课件第 16 页的 4 词（<code>t0, t1, t2, t3</code>）、2 卡（<code>Rank 0, Rank 1</code>）例子，把前向 4 个边界逐一过一遍：</p>
+
     <div class="example">
-      <span class="h">手算对账：12 + 12 = 24 MiB，白赚 4 倍显存！（课件 11 p.18）</span>
-      <p>设 $p = 4$ 张卡，单个前向子层的完整激活大小 $M = 16\text{ MiB}$，按 Ring 集合通信算单卡发送字节数：</p>
+      <span class="h">前向四步追踪：4 个词如何跨过一个 SP + TP 子层？（课件 11 p.16 原例）</span>
       <table>
-        <thead><tr><th>方案</th><th>TP 计算前 / 计算后通信</th><th>单卡发送字节</th><th>Norm 区单卡保存激活</th></tr></thead>
+        <thead><tr><th>前向边界位置</th><th>Rank 0 本地持有的张量</th><th>Rank 1 本地持有的张量</th></tr></thead>
         <tbody>
           <tr>
-            <td><strong>经典 TP</strong></td>
-            <td>直通 $f$ / <code>All-Reduce</code> $\bar f$</td>
-            <td class="num">$0 + 2\times\frac{3}{4}\times 16 = \mathbf{24\text{ MiB}}$</td>
-            <td class="num"><strong>16 MiB</strong>（每卡存全份）</td>
+            <td><strong>① Norm 输入与残差支路</strong></td>
+            <td><code>t0, t1</code> · 完整 $H$ 维特征</td>
+            <td><code>t2, t3</code> · 完整 $H$ 维特征</td>
           </tr>
           <tr>
-            <td><strong>TP + SP</strong></td>
-            <td><code>All-Gather</code> $g$ / <code>Reduce-Scatter</code> $\bar g$</td>
-            <td class="num">$\frac{3}{4}\times 16 + \frac{3}{4}\times 16 = \mathbf{12 + 12 = 24\text{ MiB}}$</td>
-            <td class="num"><strong>4 MiB</strong>（立省 4 倍！）</td>
+            <td><strong>② 过入口 $g$（<code>All-Gather</code>）后</strong></td>
+            <td><code>t0–t3</code> · 完整 $H$ 维特征（临时）</td>
+            <td><code>t0–t3</code> · 完整 $H$ 维特征（临时）</td>
+          </tr>
+          <tr>
+            <td><strong>③ 经列切 + 行切 TP 计算后</strong></td>
+            <td><code>t0–t3</code> · 左半权重的<strong>部分和</strong></td>
+            <td><code>t0–t3</code> · 右半权重的<strong>部分和</strong></td>
+          </tr>
+          <tr>
+            <td><strong>④ 过出口 $\bar g$（<code>Reduce-Scatter</code>）后</strong></td>
+            <td><code>t0, t1</code> · 求和后的<strong>完整结果</strong></td>
+            <td><code>t2, t3</code> · 求和后的<strong>完整结果</strong></td>
           </tr>
         </tbody>
       </table>
+      <ol>
+        <li><strong>为什么 Norm 和残差不用通信？</strong><code>Rank 0</code> 手里 <code>t0, t1</code> 的 $H$ 维特征是完整的，本地就能直接算完 <code>LayerNorm</code>，同时把输入 <code>[t0, t1]</code> 留作 Saved Tensor 和残差支路（显存比经典 TP 减半）。</li>
+        <li><strong>关键问题：就算 MLP 也是逐词算的，为什么进 <code>FC1</code> 前也非要做 <code>All-Gather</code>？</strong>因为 TP 已经把<strong>权重矩阵劈成了两半</strong>！<code>Rank 0</code> 只存了左半边权重 $(A_1, B_1)$，<code>Rank 1</code> 只存了右半边权重 $(A_2, B_2)$。如果不把 <code>t0, t1</code> 发给 <code>Rank 1</code>、把 <code>t2, t3</code> 发给 <code>Rank 0</code>，<code>t0, t1</code> 就永远见不到右半边权重！（Attention 同理，每卡只持一半注意力头，必须看齐全部 4 个词。）</li>
+        <li><strong>穿过 TP 计算区：</strong>两张卡各自用自己的半份权重跑完 <code>列切 → GeLU/Attn → 行切</code>，分别算出全部 4 个词的左半部分和与右半部分和。</li>
+        <li><strong>出口 $\bar g$（<code>Reduce-Scatter</code>）一箭双雕：</strong>一方面把两张卡对应词的部分和相加得到精确结果，另一方面顺手按词分片——只把 <code>t0, t1</code> 交回 <code>Rank 0</code>、只把 <code>t2, t3</code> 交回 <code>Rank 1</code>。出来以后刚好与第 1 步留在各自本地的残差支路形状严丝合缝，直接本地做 <code>Dropout</code>（各卡独立对自己的词丢弃，甚至不用跨卡同步随机种子！）和残差相加 <code>+</code>！</li>
+      </ol>
+    </div>
+
+    <p>看到第 ② 步，细心的同学一定会立刻冒出一个灵魂反问：</p>
+
+    <div class="intuition">
+      <span class="h">灵魂反问：第 ② 步 <code>All-Gather</code> 不是又把完整的 <code>[S, B, H]</code> 拼回来了吗？显存到底省在哪了？</span>
+      <p>关键在于区分<strong>「只活 1 层的瞬时工作区」</strong>和<strong>「跨 80 层长期囤积的保存激活（Saved Tensors）」</strong>！</p>
+      <ul>
+        <li><code>All-Gather</code> 拼出来的完整 <code>[S, B, H]</code> 只在当前这一层算矩阵乘时短暂存在，<strong>算完这一层立刻释放</strong>（80 层轮流复用同一块瞬时缓冲，全网只占 1 份）；</li>
+        <li>真正把显存撑爆的，是必须从第 1 层一路囤到第 80 层、留到反向传播才能释放的 <strong>LayerNorm 输入、Dropout 掩码与残差激活</strong>（80 层就要囤 80 份！）。开启 SP 后，这 80 层长期保存的激活每张卡只留自己的 $1/p$ 个词——等到反向传播路过某层真需要完整张量给线性层求导时，再临时按层 <code>All-Gather</code> 拼出来、用完即扔！</li>
+      </ul>
+    </div>
+
+    <p>前向通透之后，再看反向传播：为什么入口 $g$（前向 <code>All-Gather</code>）的反向一定是 <strong><code>Reduce-Scatter</code></strong>，而出口 $\bar g$（前向 <code>Reduce-Scatter</code>）的反向一定是 <strong><code>All-Gather</code></strong>？用 <a href="02-autodiff.html">第 02 讲</a> 的自动微分法则加上课件第 17 页的玩具数字，一眼就能自己推出来，完全不用死背：</p>
+
+    <div class="example">
+      <span class="h">反向对偶推演：为什么 <code>All-Gather</code> 的反向必须「求和并切回去」？（课件 11 p.17 原例）</span>
+      <ul>
+        <li><strong>先过出口 $\bar g$（前向 <code>Reduce-Scatter</code> → 反向为何是 <code>All-Gather</code>？）：</strong>反向梯度从右边 <code>Dropout / 残差</code> 传回来时，<code>Rank 0</code> 只拿着 <code>t0, t1</code> 的上游梯度，<code>Rank 1</code> 只拿着 <code>t2, t3</code> 的上游梯度。但前向时两张卡都参与了全部 4 个词的求和——加法的反向是<strong>把上游梯度原样复制给每个加数</strong>，所以两张卡的 <code>FC2</code> 都需要拿到全部 4 个词的完整上游梯度 → 这正是 <strong><code>All-Gather</code></strong>！</li>
+        <li><strong>再过入口 $g$（前向 <code>All-Gather</code> → 反向为何是 <code>Reduce-Scatter</code>？）：</strong>前向 <code>All-Gather</code> 把每个词都<strong>分叉拷贝</strong>送进了 <code>Rank 0</code> 和 <code>Rank 1</code> 两条 TP 支路。反向穿过 <code>FC1</code> 回到 $g$ 处时，两条支路各自算出了全部 4 个词的输入梯度贡献（课件 p.17 原数字）：
+          <table>
+            <thead><tr><th>反向算回的词梯度贡献</th><th class="num">t0</th><th class="num">t1</th><th class="num">t2</th><th class="num">t3</th></tr></thead>
+            <tbody>
+              <tr><td><strong>来自 Rank 0 支路</strong></td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num">4</td></tr>
+              <tr><td><strong>来自 Rank 1 支路</strong></td><td class="num">10</td><td class="num">20</td><td class="num">30</td><td class="num">40</td></tr>
+              <tr><td><strong>分叉汇聚总梯度（两支路相加）</strong></td><td class="num"><strong>11</strong></td><td class="num"><strong>22</strong></td><td class="num"><strong>33</strong></td><td class="num"><strong>44</strong></td></tr>
+            </tbody>
+          </table>
+          按第 02 讲的分叉求和法则，总梯度是 <code>[11, 22, 33, 44]</code>；而左边 <code>LayerNorm</code> 在 <code>Rank 0</code> 上只管 <code>t0, t1</code>、在 <code>Rank 1</code> 上只管 <code>t2, t3</code>。于是刚好跑一次 <strong><code>Reduce-Scatter</code></strong>：求和并把 <strong><code>[11, 22]</code> 交回 <code>Rank 0</code></strong>、把 <strong><code>[33, 44]</code> 交回 <code>Rank 1</code></strong>！</li>
+      </ul>
+    </div>
+
+    <h3>3. 通信与显存总账：<code>12 + 12 = 24 MiB</code>，零额外通信白嫖 4 倍显存</h3>
+
+    <p>最后把具体字节账算透（课件 p.13 &amp; p.18）：设序列长 $S = 2048$、隐藏维 $H = 4096$、BF16（2 字节），则单份完整激活大小 $M = 2048 \times 4096 \times 2\text{ B} = \mathbf{16\text{ MiB}}$，跑在 $p = 4$ 张卡上（按词切分后每卡分片占 $16 / 4 = \mathbf{4\text{ MiB}}$）。套用第 09 讲的 Ring 集合通信公式：</p>
+
+    <div class="example">
+      <span class="h">手算对账：12 + 12 = 24 MiB，白赚 4 倍 Norm 激活显存！（课件 11 p.18）</span>
+      <table>
+        <thead><tr><th>方案</th><th>TP 入口 / 出口通信</th><th>单卡前向发送字节（Ring）</th><th>Norm / 残差区单卡保存激活</th></tr></thead>
+        <tbody>
+          <tr>
+            <td style="white-space:nowrap"><strong>经典 TP</strong></td>
+            <td>直通 $f$ / <code>All-Reduce</code> $\bar f$</td>
+            <td class="num">$0 + 2\times\frac{3}{4}\times 16 = \mathbf{24\text{ MiB}}$</td>
+            <td class="num"><strong>16 MiB</strong>（4 卡重复存，共 64 MiB）</td>
+          </tr>
+          <tr>
+            <td style="white-space:nowrap"><strong>TP + SP</strong></td>
+            <td><code>All-Gather</code> $g$ / <code>Reduce-Scatter</code> $\bar g$</td>
+            <td class="num">$\frac{3}{4}\times 16 + \frac{3}{4}\times 16 = \mathbf{12 + 12 = 24\text{ MiB}}$</td>
+            <td class="num"><strong>4 MiB</strong>（立省 4 倍，零冗余！）</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>拆开看为什么每次都是 <code>12 MiB</code>：入口 <code>All-Gather</code> 时，每张卡把自己手里 <code>4 MiB</code> 的分片沿环传给其余 3 张卡（发 $3 \times 4 = 12\text{ MiB}$）；出口 <code>Reduce-Scatter</code> 时，每张卡把非本卡管的 3 份部分和发走（同样发 $3 \times 4 = 12\text{ MiB}$）。两趟加起来刚好还是 <strong><code>24 MiB</code></strong>（整层含 Attention 和 MLP 两个子层，前向共发 $2 \times 24 = \mathbf{48\text{ MiB}}$，反向对称再发 48 MiB），<strong>通信总量一字节没加，却把全部非矩阵区的保存激活砍掉了 $p$ 倍！</strong></p>
     </div>
 
     <details class="extend">
@@ -210,7 +284,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
 # x_sp [S/p, B, H] -> g(AG) -> 列并行 FC1 -> 本地 GeLU/SwiGLU -> 行并行 FC2 -> g_bar(RS) -> [S/p, B, H]</code></pre>
     </details>
 
-    <h3>2. 算一笔 128k 细账：单层到底要留多少激活给反向传播？</h3>
+    <h3>4. 算一笔 128k 细账：单层到底要留多少激活给反向传播？</h3>
 
     <p>打开了 TP + SP，又配合第 08 讲的 FlashAttention（不再保存 $S\times S$ 的注意力权重矩阵）之后，前向传播到底还有哪些中间张量<strong>必须留下来</strong>给反向求权重梯度 $dW$？</p>
 
