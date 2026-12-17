@@ -149,8 +149,14 @@
     <ul>
       <li><strong>为何只能沿词维 $S$ 切？</strong><code>RMSNorm / LayerNorm</code> 必须凑齐单个词的全部 $H$ 维特征才能算均值与方差（$\mathrm{RMS}(x_t) = \sqrt{\frac{1}{H}\sum_{j=1}^H x_{t,j}^2}$），竖切 $H$ 算不了；而词与词互不相干，横切 $S$ 后每张卡只拿 $S/p$ 个完整词，本地零通信即可算完。</li>
       <li><strong>为何通信一字节不增？</strong>按<a href="09-collectives.html">第 09 讲</a>拆解，<code>All-Reduce = Reduce-Scatter + All-Gather</code>。中间的 <code>Dropout → 残差 + → LayerNorm</code> 逐词独立，直接把后半截 <code>All-Gather</code> 挪过它们放到下一层 TP 入口前，数学结果完全等价。</li>
-      <li><strong>精准对账（课件 p.13, 18）：</strong>设 $S=2048, H=4096, \text{BF16} \Rightarrow$ 单份激活 $M=16\text{ MiB}$，跑 $p=4$ 卡（每片 $4\text{ MiB}$）。Ring 通信量：经典 TP <code>0 + 24 = 24 MiB</code>（4 卡共囤 <code>64 MiB</code>）；TP+SP 入口 <code>AG(12)</code> + 出口 <code>RS(12)</code> 仍是 <strong><code>24 MiB</code></strong>（整层 Attn+MLP 前向 <strong><code>48 MiB</code></strong>、反向 <strong><code>48 MiB</code></strong>），但 Norm 区每卡激活从 <code>16 MiB</code> 砍到 <strong><code>4 MiB</code></strong>。</li>
     </ul>
+
+    <p>图里那几个具体数字（<code>16</code>、<code>4</code>、<code>12</code>、<code>24</code>、<code>48 MiB</code>）到底怎么一笔笔对上的？把整份激活切成 4 块 <code>4 MiB</code>，顺着下面四步直接数出来：</p>
+
+    <figure>
+      <img src="figs/l11-sp-4gpu-byte-ledger.svg" alt="4 张 GPU 按 4 块 4 MiB 可视化拆解 SP 入口 All-Gather 发 12 MiB、出口 Reduce-Scatter 发 12 MiB 以及整层 48 MiB 与 Norm 显存对比图">
+      <figcaption><b>4 卡逐块对账图（课件 11 p.13, 18）：</b>每张卡自己已持 1 片（<code>4 MiB</code>），所以入口 <code>AG</code> 和出口 <code>RS</code> 都只发其余 3 片（$3 \times 4 = 12\text{ MiB}$）；反向传播对称互换 <code>RS/AG</code>，整层同样发 <code>48 MiB</code>。</figcaption>
+    </figure>
 
     <h3>2. 双卡前向实景：数据怎么跨卡？临时拼回全序列为何还省显存？</h3>
 
