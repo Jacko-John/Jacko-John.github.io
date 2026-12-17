@@ -93,7 +93,7 @@
 
     <figure class="slide-fig">
       <img src="figs/slides/l11_tp_mlp.png" alt="Megatron-LM MLP 列切加行切与共轭算子 f 和 f_bar 原版架构图">
-      <figcaption><b>原版课件图（11 讲 p.9 · Megatron-LM 张量并行）：</b>左半虚线框中 $A=[A_1, A_2]$ 按列切，GeLU 在各卡本地零通信执行；右半虚线框中 $B$ 按行切产出部分和 $Z_1, Z_2$，最后经算子 $\bar f$（前向 <code>All-Reduce</code> 求和）汇总成完整输出 $Z$。</figcaption>
+      <figcaption><b>原版课件图（11 讲 p.9 · Megatron-LM 张量并行）：</b>符号：$X$ 输入激活、$A=[A_1,A_2]$ 列切第一层权重、$Y_1,Y_2$ 经 GeLU 后的局部隐层、$B=[B_1;B_2]$ 行切第二层权重、$Z_1,Z_2$ 部分和、$f/\bar f$ 共轭算子（$\bar f$ 前向 <code>All-Reduce</code> 求和得完整输出 $Z$）。</figcaption>
     </figure>
 
     <h3>2. 图里那个神秘的 $(f, \bar f)$ 共轭算子是什么意思？</h3>
@@ -274,7 +274,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
 
     <figure class="slide-fig">
       <img src="figs/slides/l11_ring_attn.png" alt="Ring Attention 固定本地 Query 让 KV 分块绕环流转原版架构图">
-      <figcaption><b>原版课件图（11 讲 p.29 · Ring Attention 环形流转）：</b>4 张 GPU 各自守住本地 $Q_i$，顺时针在环上传递 $(K, V)$ 块，每收到一块就更新一次本地累积输出，最终各自得到精确的 $O_0, O_1, O_2, O_3$。</figcaption>
+      <figcaption><b>原版课件图（11 讲 p.29 · Ring Attention 环形流转）：</b>符号：$Q_i$ 本卡查询分块、$(K,V)$ 绕环顺时针传递的键/值分块、$O_0\text{–}O_3$ 各卡最终累积出的精确注意力输出。</figcaption>
     </figure>
 
     <ul>
@@ -296,7 +296,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
 
     <figure class="slide-fig">
       <img src="figs/slides/l11_ulysses.png" alt="DeepSpeed-Ulysses 通过 All-to-All 按注意力头重分布 QKV 原版架构图">
-      <figcaption><b>原版课件图（11 讲 p.33 · DeepSpeed-Ulysses 头重排）：</b>2 张 GPU 共享 4 个词（<code>t0..t3</code>）和 4 个头（<code>h0..h3</code>）。左侧按词分（GPU 0 拿 <code>t0, t1</code> 全头，GPU 1 拿 <code>t2, t3</code> 全头）；一次 <code>All-to-All</code> 后（黑框示例 <code>t2, h0</code> 从 GPU 1 迁往 GPU 0），变成右侧按头分（GPU 0 集齐 4 个词的 <code>h0, h1</code>）。</figcaption>
+      <figcaption><b>原版课件图（11 讲 p.33 · DeepSpeed-Ulysses 头重排）：</b>符号：<code>t0–t3</code> 为 4 个词、<code>h0–h3</code> 为 4 个注意力头。左侧按词分（GPU 0 拿 <code>t0,t1</code> 全头），一次 <code>All-to-All</code> 后（黑框 <code>t2,h0</code> 跨卡迁移）转为右侧按头分（GPU 0 集齐全部 4 词的 <code>h0,h1</code>）。</figcaption>
     </figure>
 
     <ul>

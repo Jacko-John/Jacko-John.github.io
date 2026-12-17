@@ -642,7 +642,7 @@ const CHAPTERS = [
       { k: "<i>M</i>", name: "单份完整激活字节", desc: "如 S=2048, H=4096, BF16 ⇒ M = 16 MiB；每卡分片 M/p" },
       { k: "<i>h<sub>q</sub>, h<sub>kv</sub></i>", name: "Q / KV 注意力头数", desc: "GQA 硬门槛：p 必须整除 h_kv，否则被迫跨卡复制 KV", tex: ["h_q", "h_{kv}"] },
       { k: "<i>K, I</i>", name: "KV 总宽 / SwiGLU 中间宽", desc: "K = h_kv·d，I 为门控 MLP 宽；单层最小保存激活宽度 4H+2K+2I", tex: ["K", "I"] },
-      { k: "<i>f</i> / <i class='ov'>f</i>", name: "经典 TP 共轭算子", desc: "f 前向直通/反向 AR；f̄ 前向 AR/反向直通", tex: ["f", "\\bar f"] },
+      { k: "<i>f</i> / <i class='ov'>f</i>", name: "经典 TP 共轭算子", desc: "f 前向直通/反向 AR，f̄ 前向 AR/反向直通（注：五节 EP 公式中 f 另指外卡路由比例）", tex: ["\\bar f"] },
       { k: "<i>g</i> / <i class='ov'>g</i>", name: "SP 序列并行共轭算子", desc: "g 前向 AG/反向 RS；ḡ 前向 RS/反向 AG", tex: ["g", "\\bar g"] },
       { k: "<i>E, k</i>", name: "MoE 专家总数 / Top-k", desc: "每词只激活全部 E 个专家里的前 k 个，经 All-to-All 路由" }
     ],
