@@ -1,0 +1,82 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 302" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M492 213Q472 213 472 226Q472 230 477 250T482 285Q482 316 461 323T364 330H312Q311 328 277 192T243 52Q243 48 254 48T334 46Q428 46 458 48T518 61Q567 77 599 117T670 248Q680 270 683 272Q690 274 698 274Q718 274 718 261Q613 7 608 2Q605 0 322 0H133Q31 0 31 11Q31 13 34 25Q38 41 42 43T65 46Q92 46 125 49Q139 52 144 61Q146 66 215 342T285 622Q285 629 281 629Q273 632 228 634H197Q191 640 191 642T193 659Q197 676 203 680H757Q764 676 764 669Q764 664 751 557T737 447Q735 440 717 440H705Q698 445 698 453L701 476Q704 500 704 528Q704 558 697 578T678 609T643 625T596 632T532 634H485Q397 633 392 631Q388 629 386 622Q385 619 355 499T324 377Q347 376 372 376H398Q464 376 489 391T534 472Q538 488 540 490T557 493Q562 493 565 493T570 492T572 491T574 487T577 483L544 351Q511 218 508 216Q505 213 492 213Z"/>
+    <path id="mjg-2" d="M96 585Q152 666 249 666Q297 666 345 640T423 548Q460 465 460 320Q460 165 417 83Q397 41 362 16T301 -15T250 -22Q224 -22 198 -16T137 16T82 83Q39 165 39 320Q39 494 96 585ZM321 597Q291 629 250 629Q208 629 178 597Q153 571 145 525T137 333Q137 175 145 125T181 46Q209 16 250 16Q290 16 318 46Q347 76 354 130T362 333Q362 478 354 524T321 597Z"/>
+    <path id="mjg-3" d="M0 248V285H499V248H0Z"/>
+    <path id="mjg-4" d="M127 463Q100 463 85 480T69 524Q69 579 117 622T233 665Q268 665 277 664Q351 652 390 611T430 522Q430 470 396 421T302 350L299 348Q299 347 308 345T337 336T375 315Q457 262 457 175Q457 96 395 37T238 -22Q158 -22 100 21T42 130Q42 158 60 175T105 193Q133 193 151 175T169 130Q169 119 166 110T159 94T148 82T136 74T126 70T118 67L114 66Q165 21 238 21Q293 21 321 74Q338 107 338 175V195Q338 290 274 322Q259 328 213 329L171 330L168 332Q166 335 166 348Q166 366 174 366Q202 366 232 371Q266 376 294 413T322 525V533Q322 590 287 612Q265 626 240 626Q208 626 181 615T143 592T132 580H135Q138 579 143 578T153 573T165 566T175 555T183 540T186 520Q186 498 172 481T127 463Z"/>
+    <path id="mjg-5" d="M36 443Q37 448 46 558T55 671V677H666V671Q667 666 676 556T685 443V437H645V443Q645 445 642 478T631 544T610 593Q593 614 555 625Q534 630 478 630H451H443Q417 630 414 618Q413 616 413 339V63Q420 53 439 50T528 46H558V0H545L361 3Q186 1 177 0H164V46H194Q264 46 283 49T309 63V339V550Q309 620 304 625T271 630H244H224Q154 630 119 601Q101 585 93 554T81 486T76 443V437H36V443Z"/>
+    <path id="mjg-6" d="M28 214Q28 309 93 378T250 448Q340 448 405 380T471 215Q471 120 407 55T250 -10Q153 -10 91 57T28 214ZM250 30Q372 30 372 193V225V250Q372 272 371 288T364 326T348 362T317 390T268 410Q263 411 252 411Q222 411 195 399Q152 377 139 338T126 246V226Q126 130 145 91Q177 30 250 30Z"/>
+    <path id="mjg-7" d="M36 -148H50Q89 -148 97 -134V-126Q97 -119 97 -107T97 -77T98 -38T98 6T98 55T98 106Q98 140 98 177T98 243T98 296T97 335T97 351Q94 370 83 376T38 385H20V408Q20 431 22 431L32 432Q42 433 61 434T98 436Q115 437 135 438T165 441T176 442H179V416L180 390L188 397Q247 441 326 441Q407 441 464 377T522 216Q522 115 457 52T310 -11Q242 -11 190 33L182 40V-45V-101Q182 -128 184 -134T195 -145Q216 -148 244 -148H260V-194H252L228 -193Q205 -192 178 -192T140 -191Q37 -191 28 -194H20V-148H36ZM424 218Q424 292 390 347T305 402Q234 402 182 337V98Q222 26 294 26Q345 26 384 80T424 218Z"/>
+    <path id="mjg-8" d="M11 179V252H277V179H11Z"/>
+    <path id="mjg-9" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-10" d="M50 252Q50 367 117 473T286 641T490 704Q580 704 633 653Q642 643 648 636T656 626L657 623Q660 623 684 649Q691 655 699 663T715 679T725 690L740 705H746Q760 705 760 698Q760 694 728 561Q692 422 692 421Q690 416 687 415T669 413H653Q647 419 647 422Q647 423 648 429T650 449T651 481Q651 552 619 605T510 659Q484 659 454 652T382 628T299 572T226 479Q194 422 175 346T156 222Q156 108 232 58Q280 24 350 24Q441 24 512 92T606 240Q610 253 612 255T628 257Q648 257 648 248Q648 243 647 239Q618 132 523 55T319 -22Q206 -22 128 53T50 252Z"/>
+    <path id="mjg-11" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-12" d="M109 429Q82 429 66 447T50 491Q50 562 103 614T235 666Q326 666 387 610T449 465Q449 422 429 383T381 315T301 241Q265 210 201 149L142 93L218 92Q375 92 385 97Q392 99 409 186V189H449V186Q448 183 436 95T421 3V0H50V19V31Q50 38 56 46T86 81Q115 113 136 137Q145 147 170 174T204 211T233 244T261 278T284 308T305 340T320 369T333 401T340 431T343 464Q343 527 309 573T212 619Q179 619 154 602T119 569T109 550Q109 549 114 549Q132 549 151 535T170 489Q170 464 154 447T109 429Z"/>
+  </defs>
+  <rect width="780" height="302" fill="#fffdf8"/>
+
+  <!-- LEFT PANEL (x=18..438, w=420): Slide p.47 Exact Hot Expert Bar Chart! -->
+  <rect x="18" y="14" width="420" height="242" rx="11" fill="#ffffff" stroke="#dfd4c2" stroke-width="1.3"/>
+  <rect x="18" y="14" width="420" height="29" rx="11" fill="#f3eee4"/>
+  <rect x="18" y="32" width="420" height="11" fill="#f3eee4"/>
+  <text x="228" y="32.5" text-anchor="middle" font-size="10.6" font-weight="700" fill="#1f1d18">① 8 词 Top-1 路由到 4 卡专家（理想均值 2 词/卡，课件 p.47）</text>
+
+  <!-- Capacity = 2 vertical red dashed threshold line! (shifted cleanly inside panel!) -->
+  <line x1="205" y1="52" x2="205" y2="218" stroke="#b53b27" stroke-width="1.8" stroke-dasharray="5 3"/>
+  <rect x="151" y="220" width="108" height="20" rx="5" fill="#faece4" stroke="#d9a594"/>
+  <text x="205" y="233.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#9a422d">理想均值 / 容量线 = 2</text>
+
+  <!-- E0: 5 tokens (2 teal + 3 overflowing orange!) -->
+  <text x="76" y="83" text-anchor="end" font-size="9.8" font-weight="700" fill="#9a422d">E0 (卡0)</text>
+  <g transform="translate(84, 64)" font-size="9.0" font-weight="700" fill="#fff" text-anchor="middle">
+    <rect x="0"   y="0" width="54" height="28" rx="4.5" fill="#23645c"/><text x="27"  y="17.5">词 1</text>
+    <rect x="59"  y="0" width="54" height="28" rx="4.5" fill="#23645c"/><text x="86"  y="17.5">词 2</text>
+    <!-- Overflowing 3 tokens in bright warning coral/amber! -->
+    <rect x="130" y="0" width="54" height="28" rx="4.5" fill="#d96b38" stroke="#9a422d" stroke-width="1.3"/><text x="157" y="17.5">词 3 !</text>
+    <rect x="189" y="0" width="54" height="28" rx="4.5" fill="#d96b38" stroke="#9a422d" stroke-width="1.3"/><text x="216" y="17.5">词 4 !</text>
+    <rect x="248" y="0" width="54" height="28" rx="4.5" fill="#d96b38" stroke="#9a422d" stroke-width="1.3"/><text x="275" y="17.5">词 5 !</text>
+  </g>
+  <!-- Bracket over 3 overflow tokens -->
+  <path d="M 214 96 L 214 101 L 386 101 L 386 96" fill="none" stroke="#b53b27" stroke-width="1.2"/>
+  <text x="300" y="114" text-anchor="middle" font-size="8.8" font-weight="700" fill="#b53b27">热专家过载 5 ÷ 2 = 2.5×（3 词溢出容量！）</text>
+
+  <!-- E1, E2, E3: only 1 token each (idling!) -->
+  <text x="76" y="142" text-anchor="end" font-size="9.8" font-weight="700" fill="#254257">E1 (卡1)</text>
+  <rect x="84"  y="123" width="54" height="26" rx="4.5" fill="#2f5064"/><text x="111" y="139.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#fff">词 6</text>
+  <rect x="143" y="123" width="54" height="26" rx="4.5" fill="none" stroke="#c2d1de" stroke-dasharray="3 2"/>
+  <text x="260" y="140" font-size="8.8" fill="#6b7a85">算完闲等 →</text>
+
+  <text x="76" y="176" text-anchor="end" font-size="9.8" font-weight="700" fill="#254257">E2 (卡2)</text>
+  <rect x="84"  y="157" width="54" height="26" rx="4.5" fill="#3f6a82"/><text x="111" y="173.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#fff">词 7</text>
+  <rect x="143" y="157" width="54" height="26" rx="4.5" fill="none" stroke="#c2d1de" stroke-dasharray="3 2"/>
+  <text x="260" y="174" font-size="8.8" fill="#6b7a85">算完闲等 →</text>
+
+  <text x="76" y="210" text-anchor="end" font-size="9.8" font-weight="700" fill="#254257">E3 (卡3)</text>
+  <rect x="84"  y="191" width="54" height="26" rx="4.5" fill="#548499"/><text x="111" y="207.5" text-anchor="middle" font-size="9.0" font-weight="700" fill="#fff">词 8</text>
+  <rect x="143" y="191" width="54" height="26" rx="4.5" fill="none" stroke="#c2d1de" stroke-dasharray="3 2"/>
+  <text x="260" y="208" font-size="8.8" fill="#6b7a85">算完闲等 →</text>
+
+  <!-- RIGHT PANEL (x=450..762, w=312): Two Engineering Dilemmas -->
+  <rect x="450" y="14" width="312" height="242" rx="11" fill="#ffffff" stroke="#e4c7ba" stroke-width="1.3"/>
+  <rect x="450" y="14" width="312" height="29" rx="11" fill="#faece4"/>
+  <rect x="450" y="32" width="312" height="11" fill="#faece4"/>
+  <text x="606" y="32.5" text-anchor="middle" font-size="10.6" font-weight="700" fill="#9a422d">② 面对 3 个溢出词的工程两难</text>
+
+  <!-- Dilemma A: Dropless -->
+  <rect x="464" y="56" width="284" height="86" rx="8" fill="#fdf6f2" stroke="#d9a594" stroke-width="1.2"/>
+  <text x="478" y="75" font-size="10" font-weight="700" fill="#9a422d">策略 A · 硬扛不丢词（Dropless）</text>
+  <text x="478" y="95" font-size="9.1" fill="#5c362c">• 卡 1–3 早早算完，全卡死在 Combine 屏障</text>
+  <text x="478" y="112" font-size="9.1" fill="#5c362c">• 热卡 E0 耗时暴涨 2.5×（木桶短板拖垮全网）</text>
+  <text x="478" y="129" font-size="9.1" font-weight="700" fill="#b53b27">• 瞬时激活显存翻倍 → 随时 OOM 崩溃 ✗</text>
+
+  <!-- Dilemma B: Fixed Capacity Drop -->
+  <rect x="464" y="156" width="284" height="86" rx="8" fill="#faf7f0" stroke="#d9c6a3" stroke-width="1.2"/>
+  <text x="478" y="175" font-size="10" font-weight="700" fill="#8b5219">策略 B · 设容量上限丢词（Capacity = 2）</text>
+  <text x="478" y="195" font-size="9.1" fill="#5a4932">• 超过红线的橙色「词 3、4、5」直接跳过专家</text>
+  <text x="478" y="212" font-size="9.1" fill="#5a4932">• 显存封顶、各卡耗时对齐、吞吐稳住了 ✓</text>
+  <text x="478" y="229" font-size="9.1" font-weight="700" fill="#b53b27">• 溢出词丢失专家表征 → 损伤模型精度 ✗</text>
+
+  <!-- Self-contained MathJax Symbol Legend -->
+  <rect x="18" y="268" width="744" height="24" rx="5" fill="#faf6ee" stroke="#e4dac9"/>
+  <g class="mj-line"><text x="103.078" y="283.5" text-anchor="start" font-size="9" font-weight="700" fill="#23645c">符号图例：</text><g class="mj-math" transform="translate(148.978,283.5) scale(0.01)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="msub"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mn" transform="translate(771,-150) scale(0.707)"><use href="#mjg-2" xlink:href="#mjg-2"/></g></g><g data-mml-node="mtext" transform="translate(1174.6,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="msub" transform="translate(1674.6,0)"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mn" transform="translate(771,-150) scale(0.707)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g></g><text x="181.458" y="283.5" text-anchor="start" font-size="9" fill="#4a4337">4 张卡上的专家 ·</text><g class="mj-math" transform="translate(253.998,283.5) scale(0.01)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="TeXAtom" data-mjx-texclass="ORD"><g data-mml-node="mi"><use href="#mjg-5" xlink:href="#mjg-5"/><use href="#mjg-6" xlink:href="#mjg-6" transform="translate(722,0)"/><use href="#mjg-7" xlink:href="#mjg-7" transform="translate(1222,0)"/></g></g><g data-mml-node="mtext" transform="translate(1778,0)"><use href="#mjg-8" xlink:href="#mjg-8"/></g><g data-mml-node="mn" transform="translate(2111,0)"><use href="#mjg-9" xlink:href="#mjg-9"/></g></g></g></g><text x="284.02" y="283.5" text-anchor="start" font-size="9" fill="#4a4337">每词选 1 专家 · 红虚线 = 固定容量上限</text><g class="mj-math" transform="translate(447.28,283.5) scale(0.01)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mo" transform="translate(1037.8,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mn" transform="translate(2093.6,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g></g></g></g><text x="477.122" y="283.5" text-anchor="start" font-size="9" fill="#4a4337">· 解法：训练加负载均衡偏置 / 推理热专家多副本</text></g>
+</svg>

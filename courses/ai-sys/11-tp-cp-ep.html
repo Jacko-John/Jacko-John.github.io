@@ -335,66 +335,45 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
 
     <h2>五、专家并行（EP）：MoE 专属切法与「EP 胜过 TP」的通信不等式</h2>
 
-    <p>最后一块拼图面向如今最火的 <strong>MoE（混合专家）</strong>模型（例如 DeepSeek-V3 一层里塞了 256 个路由专家，每个词只选 Top-8）。</p>
+    <p>面向 <strong>MoE（混合专家）</strong>模型（如 DeepSeek-V3 每层 256 个专家、每词只激活 Top-8），若套用 TP 会把每个很窄的专家切碎且全组必通信。<strong>专家并行（EP）</strong>反其道而行之：<strong>每个完整专家留在单卡，改靠两轮 <code>All-to-All</code> 让 Token 找专家</strong>。</p>
 
-    <p>你可能会问：为什么不对 MoE 层也用张量并行（TP），把 256 个专家的权重全切碎摊到每张卡上？原因有两个：① 每个专家本来就很窄，再切碎会变成细碎低效的小矩阵乘；② 更致命的是，做 TP 时每个 Token 不管选了哪几个专家，出层都得跟全组所有卡做大流量全规约，通信太冤枉！</p>
+    <h3>1. EP 的五步往返：2 卡 4 词看懂 Dispatch 与 Combine</h3>
 
-    <h3>1. EP 的四步往返：专家不动，让 Token 找专家</h3>
+    <figure>
+      <img src="figs/l11-ep-all2all-trace.svg" alt="GPU 0 持 E0,E1 与 GPU 1 持 E2,E3 通过 Gate Top-2 路由、Dispatch All-to-All、本地完整专家 FFN、Combine All-to-All 与加权还原的五步双卡数据流图">
+      <figcaption><b>2 卡 4 词 4 专家实景（课件 11 p.40–45 原例）：</b>每张卡独占 2 个完整专家，<code>Dispatch</code> 发走 6 条外卡路由、本地零通信算完 FFN，<code>Combine</code> 原路回 6 条按权重还原。</figcaption>
+    </figure>
 
-    <p><strong>专家并行（Expert Parallelism, EP）</strong>反其道而行之：<strong>每个专家完整留在某一张卡上，绝不切碎</strong>（比如 Rank 0 独占完整专家 <code>E0, E1</code>，Rank 1 独占完整专家 <code>E2, E3</code>）；反过来靠两轮 <code>All-to-All</code> 把 Token 送到它选中的专家所在的卡上去算！</p>
-
-    <ol class="steps">
-      <li><strong>Gate 路由与 Top-$k$ 重归一化：</strong>路由器给每个 Token 挑出得分最高的 $k$ 个专家，并将它们的权重重归一化（例如课件算例中挑出原始得分 <code>0.45</code> 和 <code>0.30</code> 的两个专家，重归一化为 $\frac{0.45}{0.75} = \mathbf{0.60}$ 与 $\frac{0.30}{0.75} = \mathbf{0.40}$）。</li>
-      <li><strong>Dispatch <code>All-to-All</code>（按目标宿主卡打包发送）：</strong>每张源卡把发往同一目标卡的 Token 激活打包成连续行，一次 <code>All-to-All</code> 送到目标卡凑成本地 Mini-batch。</li>
-      <li><strong>本地专家独立算 FFN：</strong>各卡对收到的 Token 批次跑完整的本地专家矩阵乘，零跨卡通信。</li>
-      <li><strong>Combine <code>All-to-All</code>（原路送回并加权求和）：</strong>再走一轮 <code>All-to-All</code> 把专家输出传回各自的源卡，按第 1 步算好的归一化门控权重加权求和，得到最终输出！</li>
-    </ol>
-
-    <p>反向传播则像倒放电影一样，严格沿着原路由路径逆向跑两轮 <code>All-to-All</code>。</p>
-
-    <div class="example">
-      <span class="h">动手追踪 Dispatch 打包表（课件 11 p.41 原算例）</span>
-      <p>设 2 张卡：Rank 0 持有专家 <code>E0, E1</code> 和输入词 <code>A, B</code>；Rank 1 持有专家 <code>E2, E3</code> 和输入词 <code>C, D</code>，每个词选 Top-2 专家。Dispatch 发出前，每张源卡按「目标宿主卡」把分配记录整理成发送缓冲区行：</p>
-      <table>
-        <thead><tr><th>源卡发送缓冲区（行 = 源卡）</th><th>发往 Rank 0（宿主 <code>E0 / E1</code>）</th><th>发往 Rank 1（宿主 <code>E2 / E3</code>）</th></tr></thead>
-        <tbody>
-          <tr><td><strong>来自 Rank 0（词 A, B）</strong></td><td><code>A→E0</code>（留本地）</td><td><code>A→E2, B→E2, B→E3</code>（跨卡发出）</td></tr>
-          <tr><td><strong>来自 Rank 1（词 C, D）</strong></td><td><code>C→E1, D→E0, D→E1</code>（跨卡发出）</td><td><code>C→E3</code>（留本地）</td></tr>
-        </tbody>
-      </table>
-      <p>经过一次 <code>All-to-All</code> 转置后，Rank 0 立刻收齐第 1 列（<code>A, D</code> 喂给 <code>E0</code>；<code>C, D</code> 喂给 <code>E1</code>），Rank 1 收齐第 2 列（<code>A, B</code> 喂给 <code>E2</code>；<code>B, C</code> 喂给 <code>E3</code>），各自高效跑完本地 FFN！</p>
-    </div>
+    <ul>
+      <li><strong>Top-$k$ 路由与权重重归一化（课件 p.37）：</strong>路由器挑出得分最高的 $k$ 个专家并把权重归一化使之和为 1（例如挑出原始概率 <code>0.45</code> 和 <code>0.30</code> 时，重归一化为 $\frac{0.45}{0.75} = \mathbf{0.60}$ 与 $\frac{0.30}{0.75} = \mathbf{0.40}$）。</li>
+      <li><strong>两轮 <code>All-to-All</code> 往返与对称反向：</strong>前向 <code>Dispatch</code> 按目标宿主卡打包发出外卡词（图中共 6 条远程发送），各专家本地零通信跑完 FFN 后经 <code>Combine</code> 原路送回加权求和；反向传播沿同一路由逆向再走两轮 <code>All-to-All</code>。</li>
+    </ul>
 
     <h3>2. 闭卷必证：EP 什么时候通信字节比 TP 更少？</h3>
 
-    <p>既然 TP 和 EP 都能并行跑 MoE 层，考试和工程架构选型里最常问的一道核心推导就是：<strong>到底在什么条件下，EP 的全网通信量严格小于 TP？</strong></p>
+    <figure>
+      <img src="figs/l11-ep-vs-tp-comm.svg" alt="MoE 层采用 TP 切碎每个专家走 AG+RS 与采用 EP 完整专家驻单卡走两轮 All-to-All 的通信总量对比及 fk 小于 p-1 判据图">
+      <figcaption><b>MoE 层 TP vs EP 全网通信对比（课件 11 p.38–39, 46）：</b>左图 TP 把每个专家切碎跨全组通信；右图 EP 仅跨网传递落到外卡的稀疏路由词。</figcaption>
+    </figure>
 
     <div class="prop">
-      <span class="h">核心定理 · MoE 层 EP 与 TP 全网通信交叉不等式（课件 11 p.46）</span>
-      <p>设 $p$ 张卡组成并行组，全组一共处理 $T$ 个 Token（每张卡最初持有 $T/p$ 个 Token），隐藏维为 $H$，每个元素占 $b$ 字节；每个 Token 激活 Top-$k$ 个专家，其中落到<strong>非本地（外卡）专家</strong>的路由比例为 $f \in [0, 1]$：</p>
-      <ul>
-        <li><strong>TP（含 SP）全网前向通信总量：</strong>一轮入口 <code>All-Gather</code> + 一轮出口 <code>Reduce-Scatter</code>（等价于对总数据量 $THb$ 做一次 Ring <code>All-Reduce</code>），每卡发送 $2\frac{p-1}{p}(THb)$，全网 $p$ 张卡合计：
-          $$V_{\text{TP}} = p \times 2\frac{p - 1}{p}\,THb = \mathbf{2(p - 1)\,THb}$$</li>
-        <li><strong>EP 全网前向通信总量：</strong>全网共有 $kT$ 条「词→专家」路由分配，其中只有外卡比例 $f$ 需要真正跨网传输；Dispatch 发出 $fk\,THb$，Combine 返回 $fk\,THb$，两轮合计：
-          $$V_{\text{EP}} = \mathbf{2 f k\,THb}$$</li>
-      </ul>
-      <p>两式一比，公因子 $2THb$ 瞬间约掉，立得<strong>通信胜负条件</strong>：</p>
-      $$V_{\text{EP}} \lt V_{\text{TP}} \;\Longleftrightarrow\; \mathbf{f k \lt p - 1}$$
-      <p><strong>特别地，在均匀路由假设下</strong>，每个 Token 落到其余 $p - 1$ 张外卡的概率是 $f \approx \frac{p - 1}{p}$，代入化简即得极简判据：</p>
-      $$\frac{p - 1}{p}\,k \lt p - 1 \;\Longleftrightarrow\; \mathbf{k \lt p}$$
-      <p>只要并行卡数 $p$ 大于每个 Token 激活的专家数 $k$，EP 的通信字节就稳赢 TP——而且卡数 $p$ 越大（如 EP32、EP320），EP 相对 TP 的流量优势越是碾压！</p>
+      <span class="h">核心定理 · MoE 层 EP 胜过 TP 的通信不等式（课件 11 p.46）</span>
+      <p>设 $p$ 张卡全组共处理 $T$ 个词、隐藏维 $H$、每元素 $b$ 字节；每词激活 Top-$k$ 专家，落到外卡的路由比例为 $f \in [0, 1]$。TP（含 SP）全网前向通信 $V_{\text{TP}} = p \cdot 2\frac{p-1}{p}THb = \mathbf{2(p-1)THb}$，EP 两轮 <code>All-to-All</code> 合计 $V_{\text{EP}} = fkTHb + fkTHb = \mathbf{2fkTHb}$。约掉 $2THb$ 立得：</p>
+      $$V_{\text{EP}} \lt V_{\text{TP}} \;\Longleftrightarrow\; \mathbf{f k \lt p - 1} \;\xRightarrow{\text{均匀路由 } f \approx \frac{p-1}{p}}\; \mathbf{k \lt p}$$
+      <p>只要并行卡数 $p$ 大于激活专家数 $k$，EP 通信量稳赢 TP，且 $p$ 越大优势越悬殊。</p>
     </div>
 
     <h3>3. EP 的阿喀琉斯之踵：热专家（Hot Expert）过载危机</h3>
 
-    <p>EP 省了通信，却引入了一个 TP 从来没有的棘手难题——<strong>动态负载不均</strong>（课件 p.47）。</p>
+    <figure>
+      <img src="figs/l11-ep-hot-expert.svg" alt="8 个词 Top-1 路由到 4 卡专家时 5 个词扎堆冲进 E0 触发 2.5 倍过载以及 Dropless 与固定容量丢词两难对比图">
+      <figcaption><b>热专家负载失衡与工程两难（课件 11 p.47）：</b>8 词里有 5 词扎堆 <code>E0</code>（容量线 2 词被撑爆 $2.5\times$），其余 3 张卡早早算完在同步屏障处干等。</figcaption>
+    </figure>
 
-    <p>设想一批 8 个 Token 路由到 4 个专家，理想情况下每个专家正好分到 2 个词。但真实文本里总会出现「网红专家」：如果 8 个词里有 <strong>5 个词扎堆冲进了 <code>E0</code></strong>，那么 <code>E0</code> 所在那张卡的瞬时计算量和显存立刻暴涨到均值的 <strong>$5 / 2 = 2.5\times$</strong>！这时系统被迫陷入两难：</p>
     <ul>
-      <li><strong>硬扛不丢词（Dropless）：</strong>其余 3 张卡早就干完活了，只能全员卡死在 <code>Combine</code> 同步屏障处苦等最慢的热卡（木桶效应拉垮吞吐），热卡还随时可能因为临时激活暴涨而 OOM 崩溃；</li>
-      <li><strong>设容量上限强行丢词（Fixed Capacity Factor）：</strong>超过容量的溢出 Token 直接跳过该专家——保住了速度和显存，却白白损伤了模型精度！</li>
+      <li><strong>为什么热专家最致命？</strong><code>Combine</code> 是全局同步屏障，最慢的那张热卡决定整步耗时（木桶效应），且热卡临时激活暴涨随时触发 OOM；而强行设固定容量线丢掉溢出词又会损伤精度。</li>
+      <li><strong>工业界解法：</strong>训练期引入负载均衡损失或无辅助损失动态偏置把词摊匀，推理期（见<a href="12-serving-1.html">第 12 讲</a>）则直接为热门专家动态加开多副本分流。</li>
     </ul>
-    <p>（正因如此，现代 MoE 训练会加负载均衡辅助损失或无辅助损失动态偏置，而下一讲推理系统里还会看到直接为热门专家动态加开多副本的招数！）</p>
 
     <h2>六、初学者最容易踩的三个坑</h2>
 
