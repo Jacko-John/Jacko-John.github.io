@@ -13,7 +13,8 @@ const CHAPTERS = [
   { href: "09-collectives.html",   num: "09", title: "分布式互联与集合通信算法",               tag: "核心" },
   { href: "10-dp-zero-pp.html",    num: "10", title: "数据并行、ZeRO/FSDP 与流水线并行",      tag: "核心" },
   { href: "11-tp-cp-ep.html",      num: "11", title: "张量并行、序列/上下文并行与专家并行",     tag: "核心" },
-  { href: "12-serving-1.html",     num: "12", title: "推理服务（一）：连续批处理、PD/AF 分离与前缀缓存", tag: "新课件" },
+  { href: "12-serving-1.html",     num: "12", title: "推理服务（一）：连续批处理、PD/AF 分离与前缀缓存", tag: "核心" },
+  { href: "13-serving-2.html",     num: "13", title: "推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph", tag: "新课件" },
   { href: "99-cheatsheet.html",    num: "99", title: "考前速查卡",                           tag: "最后" }
 ];
 

@@ -23,7 +23,7 @@
   <main class="content wide">
     <span class="lecture-tag">考前 · 99</span>
     <h1>考前速查卡</h1>
-    <p class="subtitle">13 份已发课件（00–12，共 818 页）的全部闭卷公式、显存账本、通信阈值与推理服务要点压成一页。</p>
+    <p class="subtitle">14 份已发课件（00–13，共 899 页）的全部闭卷公式、显存账本、通信阈值与推理服务要点压成一页。</p>
 
     <div class="note key">
       <span class="h">闭卷考场三条铁律</span>
@@ -158,6 +158,27 @@
           <li><strong>PD vs AF 边界：</strong>PD 在阶段切换传 1 次 Prompt KV；AF 在<strong>每步、每层 MoE</strong> 往返路由激活与结果（靠微批次乒乓流水掩盖 $T_c$）。</li>
           <li><strong>EaaS：</strong>无通信组异步 P2P，服务端将状态为 <code>1 (Write Done)</code> 且同 <code>(Layer ID, Local Expert ID)</code> 的跨客户端激活合并进同一 Grouped GEMM。</li>
           <li><strong>Prefix Cache 铁律：</strong>链式前缀哈希严格从头连续匹配（<code>[abcd][efgX][ijkl]</code> 仅复用第 1 块 <code>abcd</code>，第 3 块 <code>ijkl</code> 因因果历史改变<strong>不可复用</strong>）；Mooncake 池化全集群 DRAM/SSD KV。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>13 · 权重量化、分块预填充与投机解码</h3>
+        $$q=\operatorname{round}\!\left(\frac{w}{s}\right),\quad \hat w = sq,\quad XW=(XS^{-1})(SW)$$
+        $$a(x)=\min\!\left(1,\frac{p(x)}{q(x)}\right),\quad r(x)=\frac{(p(x)-q(x))_+}{\sum_v (p(v)-q(v))_+}$$
+        $$\mathbb{E}[N] = \frac{1-\alpha^{k+1}}{1-\alpha},\qquad \mathrm{Speedup} = \frac{\mathbb{E}[N]\cdot t_{\text{base}}}{t_{\text{draft}}+t_{\text{verify}}+t_{\text{ovh}}}$$
+        <ul>
+          <li><strong>W4A16：</strong>片上按 Tile 反量化；8B INT4（<code>g=128</code>）占 <code>4.125 GB</code>（<code>g=32</code> 占 <code>4.5 GB</code>）；AWQ 放大显著通道权重，SmoothQuant 平滑激活刺；KV 流量大时总加速受 Amdahl 限制。</li>
+          <li><strong>Chunked PP：</strong>横复用本地 KV、纵传层间激活；二次注意力需前大后小切块（<code>7+3+2</code> 压低瓶颈 <code>42→28</code>）。投机拒绝须同步裁掉错误草稿 KV。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>13 · SpecInfer、MTP/DSpark 与 CUDA Graph</h3>
+        $$z_k(v)=U_k(v)+B(x_{k-1},v),\qquad a_k = \prod_{i=1}^{k} c_i$$
+        <ul>
+          <li><strong>SpecInfer：</strong>多草稿合并共享前缀树；树注意力掩码<strong>只看 Prompt、祖先与自身</strong>（屏蔽兄弟）；高并发（<code>BS=16</code>）下过宽树反而变慢。</li>
+          <li><strong>MTP &amp; DSpark：</strong>DeepSeek MTP 共享 Embedding/Head 挂接 1 层块（接受率 85–90%，10 ms 基准下盈亏线 19 ms）；DSpark 并行主干 + 轻量串行马尔可夫头防串味，硬件感知调度按存活率 $a_k$ 选词并随负载自适应控预算。</li>
+          <li><strong>CUDA Graph：</strong>1 次 Launch 消短核 CPU 发射气泡；须满足<strong>静态形状、固定地址（原地 <code>copy_</code>）、固定 DAG</strong>；靠分桶 <code>G4/G8/G16</code> 压填充（38→10 槽），分段图兼容动态 Attention。</li>
         </ul>
       </div>
 

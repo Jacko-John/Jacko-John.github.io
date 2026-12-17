@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 374" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <rect width="780" height="374" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="390" y="25" text-anchor="middle" font-size="15.2" font-weight="700" fill="#1f1d18">CUDA Graph：把 4 次 CPU 发射压成 1 次，消灭 GPU 气泡（附分桶填充对比）</text>
+  <text x="390" y="44" text-anchor="middle" font-size="11.2" fill="#6b6355">对应课件 13 讲 p.67–68, 75：每个 GPU 核仅跑 2 μs，但 CPU 每次提交要花 3 μs → 不打包发射，GPU 干瞪眼！</text>
+
+  <!-- Time scale: x0 = 96, 0..14 us -> 14 * 38 = 532px (x = 96..628), right box x=644..748 -->
+  <!-- PANEL 1: Eager execution (y = 58 .. 166) -->
+  <rect x="20" y="58" width="740" height="106" rx="11" fill="#fdf6f2" stroke="#e4c7ba" stroke-width="1.3"/>
+  <text x="36" y="78" font-size="11.8" font-weight="700" fill="#9a422d">① Eager 逐个提交：CPU 每次发核 3 μs &gt; GPU 执行 2 μs，GPU 每跑完一个核就被迫空等 1 μs！</text>
+
+  <!-- Ticks -->
+  <g font-size="9.5" fill="#7a685c" text-anchor="middle">
+    <text x="96"  y="94">0</text>
+    <text x="172" y="94">2</text>
+    <text x="248" y="94">4</text>
+    <text x="324" y="94">6</text>
+    <text x="400" y="94">8</text>
+    <text x="476" y="94">10</text>
+    <text x="552" y="94">12</text>
+    <text x="628" y="94">14 μs</text>
+  </g>
+  <g stroke="#ebd9ce" stroke-width="0.8" stroke-dasharray="2 2">
+    <line x1="96"  y1="98" x2="96"  y2="156"/>
+    <line x1="210" y1="98" x2="210" y2="156"/>
+    <line x1="324" y1="98" x2="324" y2="156"/>
+    <line x1="438" y1="98" x2="438" y2="156"/>
+    <line x1="552" y1="98" x2="552" y2="156"/>
+    <line x1="628" y1="98" x2="628" y2="156"/>
+  </g>
+
+  <text x="86" y="116" text-anchor="end" font-size="10.5" font-weight="700" fill="#5a5142">CPU</text>
+  <text x="86" y="145" text-anchor="end" font-size="10.5" font-weight="700" fill="#5a5142">GPU</text>
+
+  <!-- CPU submits: 0-3, 3-6, 6-9, 9-12 (width 3*38=114, gap 2) -->
+  <g font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="96"  y="101" width="112" height="21" rx="4" fill="#c77a32"/><text x="152" y="115">Submit 1 (3 μs)</text>
+    <rect x="210" y="101" width="112" height="21" rx="4" fill="#c77a32"/><text x="266" y="115">Submit 2 (3 μs)</text>
+    <rect x="324" y="101" width="112" height="21" rx="4" fill="#c77a32"/><text x="380" y="115">Submit 3 (3 μs)</text>
+    <rect x="438" y="101" width="112" height="21" rx="4" fill="#c77a32"/><text x="494" y="115">Submit 4 (3 μs)</text>
+
+    <!-- GPU kernels: K1 3-5 (210..286), K2 6-8 (324..400), K3 9-11 (438..514), K4 12-14 (552..628) -->
+    <rect x="210" y="130" width="76" height="21" rx="4" fill="#4f6d87"/><text x="248" y="144">K1 (2 μs)</text>
+    <rect x="288" y="130" width="34" height="21" rx="4" fill="#f4eee5" stroke="#d9b2a4" stroke-dasharray="2 2"/><text x="305" y="144" font-size="8.6" fill="#9a422d">空等</text>
+    <rect x="324" y="130" width="76" height="21" rx="4" fill="#4f6d87"/><text x="362" y="144">K2 (2 μs)</text>
+    <rect x="402" y="130" width="34" height="21" rx="4" fill="#f4eee5" stroke="#d9b2a4" stroke-dasharray="2 2"/><text x="419" y="144" font-size="8.6" fill="#9a422d">空等</text>
+    <rect x="438" y="130" width="76" height="21" rx="4" fill="#4f6d87"/><text x="476" y="144">K3 (2 μs)</text>
+    <rect x="516" y="130" width="34" height="21" rx="4" fill="#f4eee5" stroke="#d9b2a4" stroke-dasharray="2 2"/><text x="533" y="144" font-size="8.6" fill="#9a422d">空等</text>
+    <rect x="552" y="130" width="76" height="21" rx="4" fill="#4f6d87"/><text x="590" y="144">K4 (2 μs)</text>
+  </g>
+  <rect x="644" y="103" width="102" height="46" rx="7" fill="#ffffff" stroke="#d9b2a4"/>
+  <text x="695" y="122" text-anchor="middle" font-size="11" font-weight="700" fill="#9a422d">总耗时 14 μs</text>
+  <text x="695" y="139" text-anchor="middle" font-size="9.4" fill="#7a4538">GPU 断断续续</text>
+
+  <!-- PANEL 2: CUDA Graph replay (y = 176 .. 282) -->
+  <rect x="20" y="176" width="740" height="106" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="196" font-size="11.8" font-weight="700" fill="#184d46">② CUDA Graph 重放：CPU 只发起 1 次 Launch（3 μs），GPU 一口气无缝连跑 K1–K4，气泡清零！</text>
+
+  <g font-size="9.5" fill="#5a6b65" text-anchor="middle">
+    <text x="96"  y="212">0</text>
+    <text x="172" y="212">2</text>
+    <text x="248" y="212">4</text>
+    <text x="324" y="212">6</text>
+    <text x="400" y="212">8</text>
+    <text x="476" y="212">10</text>
+    <text x="552" y="212">12</text>
+    <text x="628" y="212">14 μs</text>
+  </g>
+  <g stroke="#d5e4de" stroke-width="0.8" stroke-dasharray="2 2">
+    <line x1="96"  y1="216" x2="96"  y2="274"/>
+    <line x1="210" y1="216" x2="210" y2="274"/>
+    <line x1="514" y1="216" x2="514" y2="274"/>
+    <line x1="628" y1="216" x2="628" y2="274"/>
+  </g>
+
+  <text x="86" y="234" text-anchor="end" font-size="10.5" font-weight="700" fill="#2e5750">CPU</text>
+  <text x="86" y="263" text-anchor="end" font-size="10.5" font-weight="700" fill="#2e5750">GPU</text>
+
+  <g font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="96" y="219" width="112" height="21" rx="4" fill="#c77a32"/><text x="152" y="233">1 次 Graph Launch</text>
+    <!-- GPU K1..K4 contiguous: 3-5, 5-7, 7-9, 9-11 -> x=210, 286, 362, 438 (ends at 514 = 11 us!) -->
+    <rect x="210" y="248" width="75" height="21" rx="4" fill="#23645c"/><text x="247.5" y="262">K1</text>
+    <rect x="286" y="248" width="75" height="21" rx="4" fill="#2a736a"/><text x="323.5" y="262">K2</text>
+    <rect x="362" y="248" width="75" height="21" rx="4" fill="#35857b"/><text x="399.5" y="262">K3</text>
+    <rect x="438" y="248" width="75" height="21" rx="4" fill="#46968c"/><text x="475.5" y="262">K4</text>
+  </g>
+  <text x="571" y="262" text-anchor="middle" font-size="9.8" font-weight="700" fill="#184d46">← 提前 3 μs 完工 ✓</text>
+
+  <rect x="644" y="221" width="102" height="46" rx="7" fill="#ffffff" stroke="#23645c" stroke-width="1.2"/>
+  <text x="695" y="240" text-anchor="middle" font-size="11" font-weight="700" fill="#184d46">总耗时 11 μs ✓</text>
+  <text x="695" y="257" text-anchor="middle" font-size="9.4" fill="#2e5750">GPU 零气泡满载</text>
+
+  <!-- PANEL 3: Bucket padding comparison (y = 294 .. 362) -->
+  <rect x="20" y="294" width="740" height="68" rx="10" fill="#f9f5ee" stroke="#dfd4c2" stroke-width="1.2"/>
+  <text x="36" y="313" font-size="11" font-weight="700" fill="#4a4337">③ 变长批次怎么办？分桶捕获 G4 / G8 / G16（以 4 步活跃请求 3, 5, 7, 11、共 26 个有效输入为例，课件 p.75）</text>
+
+  <!-- Bar 1: G16 only (64 slots: 26 live + 38 pad) scale: 1 slot = 7.5px -> 64*7.5 = 480px -->
+  <text x="116" y="335" text-anchor="end" font-size="10" font-weight="700" fill="#9a422d">仅捕 G16</text>
+  <rect x="124" y="322" width="195" height="16" rx="3" fill="#23645c"/><text x="221.5" y="333.5" text-anchor="middle" font-size="9.3" font-weight="700" fill="#fff">26 有效</text>
+  <rect x="321" y="322" width="285" height="16" rx="3" fill="#e5b8a8"/><text x="463.5" y="333.5" text-anchor="middle" font-size="9.3" font-weight="700" fill="#7a3220">38 填充空跑（浪费 59%！）</text>
+  <text x="616" y="334" font-size="9.6" fill="#7a4538">16+16+16+16 = 64 槽</text>
+
+  <!-- Bar 2: G4/G8/G16 (36 slots: 26 live + 10 pad) -->
+  <text x="116" y="354" text-anchor="end" font-size="10" font-weight="700" fill="#184d46">分桶 G4/8/16</text>
+  <rect x="124" y="341" width="195" height="16" rx="3" fill="#23645c"/><text x="221.5" y="352.5" text-anchor="middle" font-size="9.3" font-weight="700" fill="#fff">26 有效</text>
+  <rect x="321" y="341" width="75" height="16" rx="3" fill="#f0d9a8"/><text x="358.5" y="352.5" text-anchor="middle" font-size="9.3" font-weight="700" fill="#7a561a">仅 10 填充</text>
+  <text x="406" y="353" font-size="9.6" font-weight="700" fill="#184d46">4+8+8+16 = 36 槽（填充直降 74% ✓）</text>
+</svg>

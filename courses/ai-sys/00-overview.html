@@ -24,12 +24,12 @@
   <main class="content">
     <span class="lecture-tag">第 00 讲</span>
     <h1>总纲：这门课在讲什么</h1>
-    <p class="subtitle">先别急着背术语。花五分钟看懂这门课的版图、课件边界和四条主线，后面十二讲你就不会迷路。</p>
+    <p class="subtitle">先别急着背术语。花五分钟看懂这门课的版图、课件边界和四条主线，后面十三讲你就不会迷路。</p>
 
     <div class="lead">
       <b>课程信息：</b>System for Artificial Intelligence（人工智能系统），2026 年秋，上海创智学院（Shanghai Innovation Institute），冯思远（助教：殷子珺、于康；课程致谢 CMU 15-442/642 陈天奇与贾志豪、NUS CS6216 Yao Lu）。<br>
       <b>考核方式：</b>考勤 10%（首次无故缺勤警告，第二次扣半，第三次清零）+ 两次大作业 40%（各 20%）+ <strong>期末闭卷笔试 50%（严禁使用 AI 工具或电子设备）</strong>。<br>
-      <b>本讲义范围：</b>完整覆盖当前已发布的 <strong>13 份 PDF 课件</strong>（<code>00-course-introduction.pdf</code> 至 <code>12-llm-serving-1.pdf</code>，共 818 页），按「会写一点 PyTorch、没碰过系统底层」的起点从零讲起。
+      <b>本讲义范围：</b>完整覆盖当前已发布的 <strong>14 份 PDF 课件</strong>（<code>00-course-introduction.pdf</code> 至 <code>13-llm-serving-2.pdf</code>，共 899 页），按「会写一点 PyTorch、没碰过系统底层」的起点从零讲起。
     </div>
 
     <h2>一、为什么这门课看起来内容很杂，其实只围绕一个矛盾？</h2>
@@ -51,12 +51,12 @@
     <h3>主线 3：单卡装不下时，怎么把大模型切到多机多卡训练（第 07、09、10、11 讲）</h3>
     <p>一个几百亿参数的大模型，光训练状态就需要几百甚至上千 GB 显存。第 09 讲先搞懂多张卡之间怎么高速对话（机内 NVSwitch、跨机 RDMA 以及各类集合通信算法）；第 10–11 讲则一步步拆解工业界常见的并行切分方法：切数据（DP / ZeRO / FSDP2）、按层切（流水线并行 PP）、把单层大矩阵切开（张量并行 TP / 序列并行 SP）、把超长句子切开（上下文并行 CP），以及给 MoE 稀疏专家专用的专家并行（EP）。</p>
 
-    <h3>主线 4：大模型上线后，怎么又快又省地服务海量用户（第 07、08、12 讲）</h3>
-    <p>训练只追求「日夜不停把语料吃完」，但在线聊天服务面对的是屏幕前实时等待的用户：既不能让用户点完回车半天不出第一个字，也不能吐字一卡一卡的。第 07 讲从模型架构层面大幅压缩历史记忆（KV Cache），第 12 讲则从系统调度层面连续做四场手术：连续批处理插空、把「读题」和「逐字作答」拆到两拨机器、把注意力和 MoE 专家解耦，以及跨请求复用公共提示词缓存。</p>
+    <h3>主线 4：大模型上线后，怎么又快又省地服务海量用户（第 07、08、12、13 讲）</h3>
+    <p>训练只追求「日夜不停把语料吃完」，但在线聊天服务面对的是屏幕前实时等待的用户：既不能让用户点完回车半天不出第一个字，也不能吐字一卡一卡的。第 07 讲从模型架构层面大幅压缩历史记忆（KV Cache）；第 12 讲从调度层面连做连续批处理、PD/AF 分离与前缀缓存复用四场手术；第 13 讲则直击单步前向内部，用权重量化、分块预填充流水、投机解码与 SpecInfer、MTP/DSpark 自适应预算和 CUDA Graph 把延迟压到物理极限。</p>
 
     <h2>三、课件给了什么、没给什么（精确边界）</h2>
 
-    <p>全学期共 16 周（10 月 1 日国庆停课一次，共 15 次课）。当前目录已收齐前 13 周全部 13 份 PDF 课件，仅最后三次课尚未发布课件：</p>
+    <p>全学期共 16 周（10 月 1 日国庆停课一次，共 15 次课）。当前目录已收齐前 14 周全部 14 份 PDF 课件，仅最后两次课尚未发布课件：</p>
 
     <table>
       <thead><tr><th>模块</th><th>教学周与大纲主题</th><th>本地 PDF 课件（页数）</th><th>对应讲义</th></tr></thead>
@@ -127,13 +127,18 @@
           <td><a href="11-tp-cp-ep.html">11</a></td>
         </tr>
         <tr>
-          <td rowspan="2">模块五<br>大模型推理服务</td>
-          <td><strong>Dec 10 · LLMs: Serving Techniques I（连续批处理、PD/AF 分离与前缀缓存）</strong></td>
-          <td><strong><code>12-llm-serving-1</code>（44 页，新增）</strong></td>
-          <td><strong><a href="12-serving-1.html">12</a></strong></td>
+          <td rowspan="3">模块五<br>大模型推理服务</td>
+          <td>Dec 10 · LLMs: Serving Techniques I（连续批处理、PD/AF 分离与前缀缓存）</td>
+          <td><code>12-llm-serving-1</code>（44 页）</td>
+          <td><a href="12-serving-1.html">12</a></td>
         </tr>
         <tr>
-          <td>Dec 17 / Dec 24 · LLMs: Serving Techniques II, III（推测解码等后续专题）</td>
+          <td><strong>Dec 17 · LLMs: Serving Techniques II（量化、分块预填充、投机解码、MTP/DSpark 与 CUDA Graph）</strong></td>
+          <td><strong><code>13-llm-serving-2</code>（81 页，新增）</strong></td>
+          <td><strong><a href="13-serving-2.html">13</a></strong></td>
+        </tr>
+        <tr>
+          <td>Dec 24 · LLMs: Serving Techniques III</td>
           <td class="num">无课件</td>
           <td>待课件发布后补充</td>
         </tr>
@@ -151,7 +156,7 @@
     <ol class="steps">
       <li>
         <strong>第一次通读（保持顶栏「基础主线」模式）：</strong>
-        花 15 分钟先过一遍 <a href="0A-hardware-math.html">0A 前置补丁</a>，然后按 <code>01 → 12</code> 顺着读。每一讲都把最核心的直觉、小例子、基础代码和精选架构图放在主线上，遇到默认收起的「进阶拓展」框可以先跳过，等主线读顺了再点开看。
+        花 15 分钟先过一遍 <a href="0A-hardware-math.html">0A 前置补丁</a>，然后按 <code>01 → 13</code> 顺着读。每一讲都把最核心的直觉、小例子、基础代码和精选架构图放在主线上，遇到默认收起的「进阶拓展」框可以先跳过，等主线读顺了再点开看。
       </li>
       <li>
         <strong>边读边动手算每讲末尾的自测题：</strong>

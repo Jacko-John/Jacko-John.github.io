@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 392" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#23645c"/>
+    </marker>
+    <marker id="arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#c77a32"/>
+    </marker>
+  </defs>
+
+  <rect width="780" height="392" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="390" y="25" text-anchor="middle" font-size="15.2" font-weight="700" fill="#1f1d18">分块预填充流水线（Chunked PP）：把 12 ms 首字延迟压到 8 ms，并看清数据怎么流</text>
+  <text x="390" y="44" text-anchor="middle" font-size="11.2" fill="#6b6355">对应课件 13 讲 p.16–20：12 词 Prompt 跑在 2 张 Prefill 卡（GPU 0 管 1–6 层、GPU 1 管 7–12 层），每级整包耗时 6 ms</text>
+
+  <!-- PANEL 1: Timeline comparison (y = 58 .. 226) -->
+  <rect x="20" y="58" width="740" height="168" rx="11" fill="#f9f5ee" stroke="#dfd4c2" stroke-width="1.3"/>
+
+  <!-- Time axis labels (x0 = 130, 12 ms -> 480px, 40px per ms) -->
+  <g font-size="10" fill="#6b6355" text-anchor="middle">
+    <text x="130" y="77">0</text>
+    <text x="210" y="77">2</text>
+    <text x="290" y="77">4</text>
+    <text x="370" y="77">6</text>
+    <text x="450" y="77">8</text>
+    <text x="530" y="77">10</text>
+    <text x="610" y="77">12 ms</text>
+  </g>
+  <!-- Vertical grid guides -->
+  <g stroke="#e6dccb" stroke-width="0.9" stroke-dasharray="2 3">
+    <line x1="130" y1="82" x2="130" y2="215"/>
+    <line x1="210" y1="82" x2="210" y2="215"/>
+    <line x1="290" y1="82" x2="290" y2="215"/>
+    <line x1="370" y1="82" x2="370" y2="215"/>
+    <line x1="450" y1="82" x2="450" y2="215"/>
+    <line x1="530" y1="82" x2="530" y2="215"/>
+    <line x1="610" y1="82" x2="610" y2="215"/>
+  </g>
+
+  <!-- Row A: No split -->
+  <text x="36" y="102" font-size="11.2" font-weight="700" fill="#9a422d">不分块</text>
+  <text x="122" y="101" text-anchor="end" font-size="10.2" fill="#5a5142">GPU 0</text>
+  <text x="122" y="126" text-anchor="end" font-size="10.2" fill="#5a5142">GPU 1</text>
+
+  <rect x="130" y="87"  width="240" height="20" rx="4" fill="#c77a32"/><text x="250" y="100.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">全部 12 词（0–6 ms）</text>
+  <rect x="130" y="112" width="240" height="20" rx="4" fill="#f4eee5" stroke="#d9c9b4" stroke-dasharray="3 2"/><text x="250" y="125.5" text-anchor="middle" font-size="9.8" fill="#9a422d">GPU 1 干瞪眼空等 6 ms</text>
+  <rect x="370" y="112" width="240" height="20" rx="4" fill="#d99049"/><text x="490" y="125.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#ffffff">全部 12 词（6–12 ms）</text>
+
+  <rect x="630" y="92" width="114" height="36" rx="7" fill="#faece4" stroke="#d9b2a4"/>
+  <text x="687" y="108" text-anchor="middle" font-size="10.8" font-weight="700" fill="#9a422d">TTFT = 12 ms</text>
+  <text x="687" y="122" text-anchor="middle" font-size="9.3" fill="#7a4538">气泡占整整 50%</text>
+
+  <!-- Divider -->
+  <line x1="34" y1="145" x2="746" y2="145" stroke="#e2d8c9"/>
+
+  <!-- Row B: 3 Chunks -->
+  <text x="36" y="171" font-size="11.2" font-weight="700" fill="#184d46">切 3 块</text>
+  <text x="122" y="170" text-anchor="end" font-size="10.2" fill="#5a5142">GPU 0</text>
+  <text x="122" y="196" text-anchor="end" font-size="10.2" fill="#5a5142">GPU 1</text>
+
+  <rect x="130" y="156" width="78" height="21" rx="4" fill="#23645c"/><text x="169" y="170" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">C1</text>
+  <rect x="210" y="156" width="78" height="21" rx="4" fill="#2d7a70"/><text x="249" y="170" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">C2</text>
+  <rect x="290" y="156" width="78" height="21" rx="4" fill="#3b9186"/><text x="329" y="170" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">C3</text>
+
+  <rect x="130" y="182" width="78" height="21" rx="4" fill="#e9f1ee" stroke="#c0d7ce" stroke-dasharray="3 2"/><text x="169" y="196" text-anchor="middle" font-size="9.5" fill="#4f6d65">仅等 2ms</text>
+  <rect x="210" y="182" width="78" height="21" rx="4" fill="#23645c"/><text x="249" y="196" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">C1</text>
+  <rect x="290" y="182" width="78" height="21" rx="4" fill="#2d7a70"/><text x="329" y="196" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">C2</text>
+  <rect x="370" y="182" width="78" height="21" rx="4" fill="#3b9186"/><text x="409" y="196" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff">C3</text>
+
+  <rect x="466" y="162" width="278" height="38" rx="7" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+  <text x="605" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#184d46">TTFT 缩至 8 ms（提速 1.5× ✓）</text>
+  <text x="605" y="193" text-anchor="middle" font-size="9.5" fill="#2e5750">2–6 ms 期间两张卡同时满载计算</text>
+
+  <!-- PANEL 2: Data dependencies for C2 (y = 240 .. 378) -->
+  <rect x="20" y="240" width="740" height="138" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="261" font-size="12" font-weight="700" fill="#184d46">算后面块（如 C2）到底要什么？—— 横向复用「本卡历史 KV」，纵向接收「前一级层间激活」</text>
+
+  <!-- 2x2 grid of boxes -->
+  <text x="36" y="294" font-size="10.8" font-weight="700" fill="#254257">GPU 0</text>
+  <text x="36" y="308" font-size="9.6" fill="#5a6b65">第 1–6 层</text>
+
+  <text x="36" y="352" font-size="10.8" font-weight="700" fill="#254257">GPU 1</text>
+  <text x="36" y="366" font-size="9.6" fill="#5a6b65">第 7–12 层</text>
+
+  <!-- GPU 0 C1 & C2 -->
+  <rect x="116" y="275" width="170" height="32" rx="7" fill="#23645c"/>
+  <text x="201" y="295" text-anchor="middle" font-size="10.8" font-weight="700" fill="#fff">C1（0–2 ms）</text>
+
+  <line x1="286" y1="291" x2="460" y2="291" stroke="#23645c" stroke-width="1.8" marker-end="url(#arr-t)"/>
+  <rect x="316" y="279" width="116" height="19" rx="4" fill="#e2efe9"/>
+  <text x="374" y="292" text-anchor="middle" font-size="9.8" font-weight="700" fill="#184d46">横向复用本地 KV</text>
+
+  <rect x="466" y="275" width="170" height="32" rx="7" fill="#c77a32"/>
+  <text x="551" y="295" text-anchor="middle" font-size="10.8" font-weight="700" fill="#fff">C2（2–4 ms）</text>
+
+  <!-- Vertical arrows -->
+  <line x1="201" y1="307" x2="201" y2="331" stroke="#c77a32" stroke-width="1.8" marker-end="url(#arr-o)"/>
+  <text x="210" y="324" font-size="9.6" font-weight="600" fill="#8b5219">传第 6 层激活</text>
+
+  <line x1="551" y1="307" x2="551" y2="331" stroke="#c77a32" stroke-width="1.8" marker-end="url(#arr-o)"/>
+  <text x="560" y="324" font-size="9.6" font-weight="600" fill="#8b5219">传第 6 层激活</text>
+
+  <!-- GPU 1 C1 & C2 -->
+  <rect x="116" y="336" width="170" height="32" rx="7" fill="#d99049"/>
+  <text x="201" y="356" text-anchor="middle" font-size="10.8" font-weight="700" fill="#fff">C1（2–4 ms）</text>
+
+  <line x1="286" y1="352" x2="460" y2="352" stroke="#23645c" stroke-width="1.8" marker-end="url(#arr-t)"/>
+  <rect x="316" y="340" width="116" height="19" rx="4" fill="#e2efe9"/>
+  <text x="374" y="353" text-anchor="middle" font-size="9.8" font-weight="700" fill="#184d46">横向复用本地 KV</text>
+
+  <rect x="466" y="336" width="170" height="32" rx="7" fill="#3b9186"/>
+  <text x="551" y="356" text-anchor="middle" font-size="10.8" font-weight="700" fill="#fff">C2（4–6 ms）</text>
+
+  <!-- Right summary badge -->
+  <rect x="652" y="280" width="94" height="82" rx="8" fill="#ffffff" stroke="#b9d6cc"/>
+  <text x="699" y="302" text-anchor="middle" font-size="10.2" font-weight="700" fill="#184d46">切块两不误</text>
+  <text x="699" y="322" text-anchor="middle" font-size="9.4" fill="#5a5142">KV 留在本地</text>
+  <text x="699" y="338" text-anchor="middle" font-size="9.4" fill="#5a5142">只传薄激活</text>
+  <text x="699" y="354" text-anchor="middle" font-size="9.4" font-weight="700" fill="#8b5219">因果严格等价</text>
+</svg>

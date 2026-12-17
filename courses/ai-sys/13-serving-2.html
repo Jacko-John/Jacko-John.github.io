@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 13 讲</span>
+    <h1>推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph</h1>
+    <p class="subtitle">上一讲靠连续批处理、PD/AF 分离和前缀缓存理顺了「请求怎么排队、谁在哪台机器算」。这一讲把显微镜推到单次前向内部，逐个击碎四堵最顽固的延迟墙：每步搬权重太重、长提示词流水气泡、逐字生成的串行魔咒，以及 CPU 频繁发核拖垮 GPU。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>13-llm-serving-2.pdf</code>（81 页，在线推理核心加速六大武器）。<br>
+      <b>全讲按六个递进问题串成一条清晰主线：</b>① <strong>权重量化（W4A16 / AWQ / SmoothQuant）</strong>把权重搬运砍成 1/4；② <strong>分块预填充流水线（Chunked PP）</strong>压低长 Prompt 首字延迟；③ <strong>投机解码（Speculative Decoding）</strong>靠小模型起草 + 大模型一次批改打破「一步一词」；④ <strong>树状验证（SpecInfer）</strong>一次批改多条草稿分支；⑤ <strong>MTP 与 DSpark</strong> 告别独立草稿模型并让验证预算随并发自适应；⑥ <strong>CUDA Graphs</strong> 把上百次 CPU 发射压成 1 次，消灭 GPU 气泡。
+    </div>
+
+    <h2>一、权重量化（Quantization）：把每步权重搬运直接砍成 1/4</h2>
+
+    <p>回顾 <a href="12-serving-1.html">第 12 讲</a> 的第一条物理账：大模型逐字生成（Decode）每吐出 1 个词，几乎都要把整套权重从慢速显存（HBM）搬进芯片读一遍。拿一个 <strong>8B（80 亿参数）稠密模型</strong>跑在 <strong>2 TB/s 显存带宽</strong>的 GPU 上算个时间地板（课件 p.4）：</p>
+
+    <ul>
+      <li><strong>BF16（2 字节/参数）：</strong>单步读权重 <strong>16 GB</strong> → 光搬运就要 <strong><code>8 ms</code></strong>；</li>
+      <li><strong>INT8（1 字节/参数）：</strong>单步读权重 <strong>8 GB</strong> → 缩到 <strong><code>4 ms</code></strong>；</li>
+      <li><strong>INT4（0.5 字节/参数）：</strong>单步读权重 <strong>4 GB</strong> → 直降到 <strong><code>2 ms</code>（理论 4× 加速！）</strong></li>
+    </ul>
+
+    <p>思路极其朴素：把显存里占 2 字节的 BF16 权重，压缩成只占 4 比特（半字节）的整数存着！但直接硬砍位数会立刻撞上精度灾难——怎么压才能既省 4 倍带宽、又不把模型压成胡言乱语？</p>
+
+    <h3>1. 对称量化、离群值抹零灾难与分组量化（Group Quant）</h3>
+
+    <p>最基础的<strong>对称线性量化（Symmetric INT4）</strong>，只用 15 个整数码 $\{-7, -6, \dots, 0, \dots, +7\}$ 和一个正数缩放因子（Scale）$s$ 来表达一组浮点数：</p>
+
+    <div class="prop">
+      <span class="h">核心公式 · 对称 INT4 量化与反量化重建（课件 13 p.5）</span>
+      $$s = \frac{\max_i |w_i|}{7}, \qquad q = \operatorname{round}\!\left(\frac{w}{s}\right), \qquad \hat w = s\,q$$
+      <p>例如 4 个权重 <code>[-1.2, 0.2, 1.1, 3.5]</code>，最大绝对值是 $3.5$，所以 $s = 3.5 / 7 = \mathbf{0.5}$。除以 $0.5$ 四舍五入得到整数码 <code>[-2, 0, 2, 7]</code>，再乘回 $0.5$ 重建出 <code>[-1.0, 0.0, 1.0, 3.5]</code>——误差很小，还能接受。</p>
+    </div>
+
+    <p>可大模型权重里偏偏总混着极少数特别大的<strong>离群值（Outlier）</strong>！只要上面第 4 个权重从 <code>3.5</code> 变成 <strong><code>28</code></strong>，整组的缩放因子被迫瞬间拉大 8 倍到 $s = 28/7 = \mathbf{4}$——结果前面三个完全正常的小权重 <code>-1.2, 0.2, 1.1</code> 除以 4 后全在 $(-0.5, 0.5)$ 之间，四舍五入<strong>统统被抹成了 <code>0</code></strong>！</p>
+
+    <p>怎么救？解法非常直觉——<strong>分组量化（Group Quantization）</strong>：不再让整行几千个权重共用一个 $s$，而是每 <strong>128 个或 32 个权重分成一小段</strong>，各用各的 $s$，把离群值的破坏力死死关在它自己那一小组里！另外还要看清 <strong>W4A16</strong>（4-bit 权重、16-bit 激活）的反量化究竟发生在哪：<strong>绝不能先在 HBM 里解压成 16 GB 完整 FP16 再读</strong>（那样带宽一字节没省！），而是从 HBM 读入紧致 INT4 + Scales，在<strong>片上寄存器 / SRAM 里按 Tile 即时拆包还原成 FP16</strong>，直接喂给 Tensor Core！</p>
+
+    <figure>
+      <img src="figs/l13-quant-outlier-group.svg" alt="W4A16片上反量化通路与分组量化避免离群值抹零原理示意图">
+      <figcaption><b>原理图解（对应课件 13 p.6–10）：</b>上栏展示 W4A16 的片上反量化数据流（省 4× HBM 带宽的关键在于片上按块还原）；下栏对比单组共享 Scale（<code>28</code> 把前三个权重全抹为 0）与每 2 个权重分组（组 1 步长缩至 <code>0.171</code>，保住 <code>-1.2</code> 和 <code>0.171</code>）。</figcaption>
+    </figure>
+
+    <p>分组越小精度越高，但每组都要额外存一个 FP16（2 字节）的缩放因子 $s$，它会不会反过来吃光省下来的显存？拿 8B 模型算一笔精确账就心里有底了：</p>
+
+    <div class="example">
+      <span class="h">手算账本：分组大小 128 vs 32，Scale 到底多占多少空间？（课件 13 p.8–9）</span>
+      <p>设 <strong>8B（$8\times 10^9$）权重</strong>，按每字节打包 2 个 INT4 整数码、每组附带 1 个 FP16 Scale（2 字节），忽略零点与填充（十进制 GB）：</p>
+      <ul>
+        <li><strong>INT4 整数码本身：</strong>$8\times 10^9 \times 0.5\text{ B} = \mathbf{4\text{ GB}}$（每组 128 个权重占 <code>64 B</code> 码 + <code>2 B</code> Scale）。</li>
+        <li><strong>分组大小 $g = 128$：</strong>共 $8\times 10^9 / 128 = 6.25\times 10^7$ 组，Scale 占 $6.25\times 10^7 \times 2\text{ B} = \mathbf{0.125\text{ GB}}$ → 总计 <strong><code>4.125 GB</code></strong>（Scale 仅占 3% 额外开销！）。</li>
+        <li><strong>分组大小 $g = 32$：</strong>组数翻 4 倍，Scale 涨到 <strong><code>0.5 GB</code></strong> → 总计 <strong><code>4.5 GB</code></strong>（仍比 <code>16 GB</code> 的 BF16 省了 3.55 倍）。</li>
+      </ul>
+    </div>
+
+    <h3>2. 同样 +0.05 的权重误差，影响能差 50 倍！—— AWQ 与 SmoothQuant</h3>
+
+    <p>光看权重本身的大小还不够。看一眼最简单的两通道点积 $y = x_1 w_1 + x_2 w_2$：当权重产生量化误差 $\Delta w_1, \Delta w_2$ 时，最终输出误差是：</p>
+
+    $$\Delta y = x_1 \Delta w_1 + x_2 \Delta w_2$$
+
+    <p>假设两个通道的权重都错了同样的 <code>+0.05</code>，但通道 1 的输入激活高达 $x_1 = \mathbf{10}$，而通道 2 的激活只有 $x_2 = \mathbf{0.2}$——通道 1 给输出捅了 <strong><code>+0.50</code></strong> 的大篓子，通道 2 只偏了 <strong><code>+0.01</code></strong>，<strong>相差整整 50 倍（课件 p.11）！</strong></p>
+
+    <p>两条工业界最经典的量化大法，本质上都在玩同一个等价恒等式——<strong>给激活和权重同乘同除一个正数因子 $s$，乘积不变，但量化难度大变</strong>：</p>
+
+    <ol class="steps">
+      <li>
+        <strong>AWQ（Activation-aware Weight Quantization，攻 W4A16，课件 p.12）：放大显著通道的权重，抢到更细的刻度！</strong><br>
+        面对上面那个 $x = 10$ 的显著通道，假设它的权重 $w = 0.12$（真值乘积 $10\times 0.12 = \mathbf{1.20}$），而所在小组的固定步长是 $s_{\text{grp}} = 0.5$：
+        <ul>
+          <li><strong>直接量化：</strong>$0.12$ 离 $0$ 比离 $0.5$ 近，直接被抹成 <strong><code>0</code></strong>，输出变成 $10 \times 0 = \mathbf{0}$（100% 误差！）；</li>
+          <li><strong>AWQ 保护：</strong>把激活缩小 4 倍（$10 \to 2.5$），把权重放大 4 倍（$0.12 \to 0.48$），数学真值还是 $2.5 \times 0.48 = \mathbf{1.20}$。现在拿 $0.48$ 去按步长 $0.5$ 量化，它稳稳落到 <strong><code>0.50</code></strong>，输出 $2.5 \times 0.50 = \mathbf{1.25}$——几乎分毫不差！</li>
+        </ul>
+      </li>
+      <li>
+        <strong>SmoothQuant（攻 W8A8，课件 p.13）：激活离群值太大没法量化？把刺「平滑」搬给权重！</strong><br>
+        如果要连激活也一起压成 INT8（<strong>W8A8</strong>，直接用 INT8 Tensor Core 翻倍算力），痛点正好反过来：权重分布很温和，但<strong>激活里常有极其尖锐的通道离群值</strong>（比如 $x = 80,\; w = 0.25$，乘积 $= 20$）。插入正对角矩阵 $S$ 改写为：
+        $$XW = (X S^{-1})(S W)$$
+        对该通道取平滑因子 $S = 8$：激活从 <code>80</code> 压平到 <strong><code>10</code></strong>（不再撑爆激活量化步长），权重从 <code>0.25</code> 柔和升到 <strong><code>2.00</code></strong>（仍在权重舒适区），乘积照旧是 $10\times 2.00 = \mathbf{20}$！
+      </li>
+    </ol>
+
+    <div class="note warn">
+      <span class="h">别被 4× 冲昏头：其他流量（KV Cache 等）会锁死权重量化的总加速上限！（课件 p.14）</span>
+      权重量化<strong>只缩减了权重读写</strong>，并不减少 KV Cache 和中间激活的读写。拿同一套 8B 模型（BF16 权重 16 GB → INT4 分组 128 权重 4.125 GB）算两笔总流量账：<br>
+      • <strong>短文 / 小批次（其他流量仅 <code>1 GB / 步</code>）：</strong>总搬运从 $16 + 1 = 17\text{ GB}$ 降到 $4.125 + 1 = 5.125\text{ GB}$ → 流量直降 <strong><code>3.32×</code></strong>，提速极猛！<br>
+      • <strong>超长上下文 / 大批次（KV 等其他流量高达 <code>16 GB / 步</code>）：</strong>总搬运只从 $32\text{ GB}$ 降到 $20.125\text{ GB}$ → 流量仅降 <strong><code>1.59×</code></strong>（典型的 Amdahl 定律约束）。
+    </div>
+
+    <h2>二、分块预填充流水线（Chunked PP）：切短长 Prompt 的首字延迟 TTFT</h2>
+
+    <p>权重量化主攻 Decode（逐字作答），那面对一篇几万字的长 Prompt，如何压低用户点下回车后的<strong>首字延迟（TTFT）</strong>？回想第 12 讲的 PD 分离集群：假设一个 Prefill Worker 由 <strong>2 张 GPU 串联做流水线</strong>（<code>GPU 0</code> 负责第 1–6 层，<code>GPU 1</code> 负责第 7–12 层），单条 12 词 Prompt 在每张卡上跑完需要 <code>6 ms</code>（课件 p.16–20）。</p>
+
+    <p>如果傻傻地把 12 个词整包塞进去：<code>0–6 ms</code> 时 <code>GPU 0</code> 埋头算、<code>GPU 1</code> 全程干瞪眼；<code>6–12 ms</code> 才轮到 <code>GPU 1</code> 算——<strong>首字延迟高达 <code>12 ms</code>，整整一半算力白白浪费在气泡里！</strong></p>
+
+    <p>破局之法与第 10 讲流水线如出一辙，但这里不需要多个请求——<strong>把这 1 条 Prompt 按先后顺序切成 3 个块（<code>C1: 1–4</code>、<code>C2: 5–8</code>、<code>C3: 9–12</code>，每块 2 ms）</strong>，逐块送进流水线！<code>2 ms</code> 刚到，<code>GPU 0</code> 就把 <code>C1</code> 的第 6 层输出发给 <code>GPU 1</code>，自己马上接手算 <code>C2</code>——两张卡在 <code>2–6 ms</code> 同时满载，整条 Prompt 在 <strong><code>8 ms</code> 就全部跑完（TTFT 直降 1/3！）</strong>。</p>
+
+    <figure>
+      <img src="figs/l13-chunked-pp-overlap.svg" alt="不分块12ms与切3块8ms分块预填充流水线重叠及横竖数据依赖示意图">
+      <figcaption><b>原理图解（整合课件 13 p.19–20）：</b>上栏对比不分块（12 ms）与切 3 块流水重叠（8 ms）；下栏点破关键数据依赖——<strong>横向复用本卡上一段刚刚写好的本地 KV Cache</strong>（绝不跨卡搬 KV！），<strong>纵向只向下级传递第 6 层薄激活</strong>，数学结果与整包预填充 100% 等价。</figcaption>
+    </figure>
+
+    <h3>隐形陷阱：为什么「等长分块」会让越往后的块越慢？（二次因果注意力失衡）</h3>
+
+    <p>上面的 <code>2 ms + 2 ms + 2 ms</code> 其实藏了一个理想化假设：我们假装三块计算量一模一样。可真实 Transformer 里有<strong>因果自注意力（Causal Attention）</strong>——排在后面的词能看到前面所有历史词的 Key，计算量是<strong>平方增长</strong>的！</p>
+
+    <p>拿同一条 12 词 Prompt（共 $\frac{12\times 13}{2} = \mathbf{78}$ 对 Query–Key 点积）亲手数一遍，你会立刻明白为什么生产引擎必须采用<strong>「前大后小」的不等长分块</strong>（课件 p.21–22）：</p>
+
+    <div class="example">
+      <span class="h">手算对比：等长切 <code>4 + 4 + 4</code> vs 前大后小切 <code>7 + 3 + 2</code>（课件 13 p.21–22）</span>
+      <table>
+        <thead>
+          <tr><th>切块方案</th><th class="num">C1 注意力对数</th><th class="num">C2 注意力对数</th><th class="num">C3 注意力对数</th><th class="num">最慢块瓶颈（决定流水节拍）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>等长 <code>4 + 4 + 4</code></strong></td>
+            <td class="num">$1+2+3+4 = \mathbf{10}$</td>
+            <td class="num">$5+6+7+8 = \mathbf{26}$</td>
+            <td class="num">$9+10+11+12 = \mathbf{42}$</td>
+            <td class="num"><strong>42 对</strong>（C3 比 C1 慢 4.2 倍！）</td>
+          </tr>
+          <tr>
+            <td><strong>前大后小 <code>7 + 3 + 2</code></strong></td>
+            <td class="num">$1+\dots+7 = \mathbf{28}$</td>
+            <td class="num">$8+9+10 = \mathbf{27}$</td>
+            <td class="num">$11+12 = \mathbf{23}$</td>
+            <td class="num"><strong>28 对</strong>（三块近乎拉平，瓶颈直砍 1/3 ✓）</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>（注：上表仅统计二次注意力对数；真实各阶段耗时还包含随块长线性增长的 QKV 投影与 FFN 矩阵乘，因此工程中会结合两项共同求解最优切分点。）</p>
+    </div>
+
+    <h2>三、投机解码（Speculative Decoding）：打破「一步一词」串行魔咒</h2>
+
+    <p>回到 Decode 阶段。上一讲我们用连续批处理把 8 条请求凑在一起，让 16 GB 的权重每读一次同时产出 8 个词（均摊每词只读 <code>2 GB</code>，课件 p.24）——<strong>但批处理只提升了系统总吞吐，对单个用户的吐字速度毫无帮助！</strong>在普通自回归解码里，想吐出 <code>learning → systems → work → well</code> 这 4 个词，大模型必须老老实实串行跑 <strong>4 遍完整前向</strong>（课件 p.25），因为没算出第 1 个词就不知道第 2 步该输入什么。</p>
+
+    <p>可回头想一想第 03 讲的 Roofline 屋顶线：<strong>单用户 Decode 阶段 GPU 几乎 99% 的算力都在闲着等 HBM 搬权重！</strong>既然把 16 GB 权重搬进芯片一次，顺手同时算 <strong>4 个位置的前向</strong>，和只算 <strong>1 个位置的前向</strong>，耗时几乎一模一样——那为什么不先找个跑得飞快的「小草稿模型」一口气先猜出 3 个词，再交给大模型<strong>花 1 次前向的时间，把这 4 个位置并行批改完</strong>？！</p>
+
+    <h3>1. 「小模型起草 + 大模型并行批改」怎么跑？拒绝时 KV 留哪几条？</h3>
+
+    <p>跟着课件 p.26–30 的具体句子一步步走，彻底看清草稿、验证与 KV Cache 裁剪的每一个动作：</p>
+
+    <ol class="steps">
+      <li><strong>草稿模型先猜 3 词：</strong>当前已确认前缀是 <code>machine</code>。极小的草稿模型飞快地串行猜出 3 个候选词：<code>learning</code> → <code>systems</code> → <code>design</code>。</li>
+      <li><strong>大模型 1 次前向并行打分 4 个位置：</strong>把 <code>[machine, learning, systems, design]</code> 拼成 4 个位置一次性喂进大模型。得益于因果注意力，大模型在 1 次前向里同时吐出这 4 个位置各自的「下一个词预测」：<code>[learning, systems, work, today]</code>。</li>
+      <li><strong>从左到右逐位核对，遇首个不匹配即截断：</strong>
+        <ul>
+          <li>位置 1（接在 <code>machine</code> 后）：草稿猜 <code>learning</code>，大模型也是 <code>learning</code> → <strong>命中 ✓</strong>；</li>
+          <li>位置 2（接在 <code>learning</code> 后）：草稿猜 <code>systems</code>，大模型也是 <code>systems</code> → <strong>命中 ✓</strong>；</li>
+          <li>位置 3（接在 <code>systems</code> 后）：草稿猜 <code>design</code>，但大模型选了 <strong><code>work</code></strong> → <strong>首个不匹配 ✗！</strong>立刻用大模型的 <code>work</code> 替代；而位置 4 输出的 <code>today</code> 是建立在错误前缀 <code>design</code> 之上的，<strong>整条作废</strong>！</li>
+        </ul>
+        这一轮大模型只跑了 <strong>1 次前向</strong>，却稳稳提交了 <strong>3 个百分百忠于大模型的词：<code>learning, systems, work</code></strong>！</li>
+      <li><strong>KV Cache 精准裁剪铁律（必考细节，课件 p.29）：</strong>大模型刚才为 4 个输入 <code>[machine, learning, systems, design]</code> 都写入了临时 KV。既然 <code>design</code> 被拒了，必须<strong>立刻丢弃 <code>design</code> 的 KV</strong>，只保留 <code>[machine, learning, systems]</code> 的 KV；而新纠正出的 <code>work</code> 尚未送进模型算过 KV，刚好作为<strong>下一轮的起始输入</strong>！</li>
+      <li><strong>全中彩蛋（奖励第 4 个词，课件 p.30）：</strong>如果草稿 3 个词 <code>[learning, systems, work]</code> 全都命中大模型，那么位置 4（接在合法的 <code>work</code> 后面）大模型顺手算出的 <code>well</code> 也 100% 合法——1 次前向直接狂揽 <strong>$k + 1 = 4$ 个词</strong>！</li>
+    </ol>
+
+    <p>把上面的「批改 + KV 裁剪」和下面马上要推导的「无损拒绝采样」画在同一张对照图里，投机解码的两大核心机制一眼看透：</p>
+
+    <figure>
+      <img src="figs/l13-spec-decode-flow.svg" alt="投机解码四位置并行批改KV裁剪及无损拒绝采样概率质量还原示意图">
+      <figcaption><b>原理图解（整合课件 13 p.26–34）：</b>上栏演示贪婪核对与精确 KV 裁剪；下栏可视化随机采样下如何用「共享质量 $\min(p,q)$ 直接接受」＋「20% 拒绝分支按 $(p-q)_+$ 补抽」精准还原出目标大模型分布 $p = [0.40, 0.35, 0.25]$。</figcaption>
+    </figure>
+
+    <h3>2. 随机采样（Temperature &gt; 0）如何做到 100% 不改变大模型原分布？</h3>
+
+    <p>刚才讲的是贪婪解码（永远取概率最大的词），核对只要比字符相等就行。可真实聊天服务开启了随机采样（$T &gt; 0$）：同一个前缀下，草稿模型给出的概率分布是 $q(x)$，大模型是 $p(x)$——如果直接接受草稿抽出来的词，长期生成的概率分布不就被草稿模型带偏了吗？</p>
+
+    <p>投机解码最优雅的数学定理——<strong>无损拒绝采样（Lossless Rejection Sampling）</strong>——用两行极简规则就能证明输出分布与单跑大模型<strong>数学上严格完全一致（100% 无损）</strong>！拿课件 p.31–34 的三词算例（词表 $\{A, B, C\}$）亲手验算一遍：</p>
+
+    <div class="example">
+      <span class="h">手算验真：为什么「接受 + 拒绝补抽」合起来分毫不差等于目标分布 $p$？（课件 13 p.31–34）</span>
+      <p>设草稿分布 $q = [0.60,\; 0.30,\; 0.10]$，大模型目标分布 $p = [0.40,\; 0.35,\; 0.25]$。直观一眼就能看出来：草稿把 $A$ 猜得太高了（多出 <code>0.20</code>），把 $B$ 和 $C$ 猜低了（分别少 <code>0.05</code> 和 <code>0.15</code>）——只需把 $A$ 多出来的 <code>0.20</code> 概率质量挪给 $B$ 和 $C$！</p>
+      <ol>
+        <li><strong>第 1 步 · 按共享质量接受：</strong>草稿抽到词 $x$ 后，大模型以概率 $a(x) = \min\!\left(1,\, \frac{p(x)}{q(x)}\right)$ 接受它：
+          <ul>
+            <li>抽到 $A$（概率 $0.60$）：以 $\frac{0.40}{0.60} = \frac{2}{3}$ 接受 → 直接输出 $A$ 的概率质量 $= 0.60 \times \frac{2}{3} = \mathbf{0.40}$；</li>
+            <li>抽到 $B$（概率 $0.30$）：因为 $p(B) \ge q(B)$，接受率 $= 1$ → 直接输出 $B$ 的质量 $= \mathbf{0.30}$；</li>
+            <li>抽到 $C$（概率 $0.10$）：同理接受率 $= 1$ → 直接输出 $C$ 的质量 $= \mathbf{0.10}$。</li>
+          </ul>
+          三条直接接受路径的总概率 $= 0.40 + 0.30 + 0.10 = \mathbf{0.80}$；剩下 <strong>$P_{\text{rej}} = 1 - 0.80 = \mathbf{0.20}$</strong> 的概率落入「拒绝」分支（全是刚才 $A$ 没被接受的那 1/3！）。</li>
+        <li><strong>第 2 步 · 拒绝后按「缺口分布 $r(x)$」重采样补差：</strong>算一下每个词的欠账 $(p(x) - q(x))_+ = \max(0, p(x) - q(x))$，分别为 $A: 0$、$B: 0.05$、$C: 0.15$（总欠账正好等于 $P_{\text{rej}} = 0.20$！）。归一化后得到补抽分布：
+          $$r(x) = \frac{(p(x) - q(x))_+}{\sum_v (p(v) - q(v))_+} = \left[0,\; \frac{0.05}{0.20},\; \frac{0.15}{0.20}\right] = [\mathbf{0},\; \mathbf{0.25},\; \mathbf{0.75}]$$</li>
+        <li><strong>第 3 步 · 两条路径相加验收：</strong>
+          <ul>
+            <li>最终输出 $A$：$0.40 + 0.20 \times 0 = \mathbf{0.40} = p(A)$；</li>
+            <li>最终输出 $B$：$0.30 + 0.20 \times 0.25 = 0.30 + 0.05 = \mathbf{0.35} = p(B)$；</li>
+            <li>最终输出 $C$：$0.10 + 0.20 \times 0.75 = 0.10 + 0.15 = \mathbf{0.25} = p(C)$！</li>
+          </ul>
+          <strong>分毫不差！</strong>无论草稿模型多差，它只影响加速快慢，<strong>永远不会破坏大模型哪怕 0.001% 的输出质量！</strong></li>
+      </ol>
+    </div>
+
+    <h3>3. 期望产出与加速比公式：什么时候投机反而比普通解码更慢？</h3>
+
+    <p>既然 100% 无损，是不是在任何场景下开投机解码都一定更快？<strong>大错特错！</strong>用两条闭卷必考公式一算就现原形（课件 p.35–37）：</p>
+
+    <div class="prop">
+      <span class="h">核心公式 · 投机单轮期望产出与端到端加速比（课件 13 p.35–37）</span>
+      <p>设每轮草稿提议 $k$ 个词，在前面都通过的条件下每个候选词通过概率均为 $\alpha$（不考虑提前遇到 <code>&lt;EOS&gt;</code>）。第 1 个新词保底必然产出（概率 $1$），第 2 个词需第 1 个草稿通过（概率 $\alpha$），第 3 个词需前两个都通过（概率 $\alpha^2$）……因此单轮期望提交的新词数为等比数列求和：</p>
+      $$\mathbb{E}[N] = 1 + \alpha + \alpha^2 + \dots + \alpha^k = \frac{1 - \alpha^{k+1}}{1 - \alpha}$$
+      <p>设普通逐字解码每词耗时 $t_{\text{base}}$，投机一整轮总耗时为 $T_{\text{round}} = t_{\text{draft}} + t_{\text{verify}} + t_{\text{overhead}}$，则端到端加速比为：</p>
+      $$\mathrm{Speedup} = \frac{\mathbb{E}[N] \cdot t_{\text{base}}}{T_{\text{round}}}$$
+    </div>
+
+    <p>把课件 p.35–37 的两组数字代进去，立刻就能看懂为什么<strong>高并发时投机解码会反噬变慢</strong>：</p>
+
+    <div class="example">
+      <span class="h">手算盈亏平衡：验证耗时从 <code>13 ms</code> 涨到 <code>26 ms</code>，加速瞬间变减速！（课件 13 p.35–37）</span>
+      <p>设 $k = 3$ 个草稿词、每步条件接受率 $\alpha = 0.8$、普通解码 $t_{\text{base}} = 10\text{ ms / 词}$：</p>
+      <ul>
+        <li><strong>单轮期望产出：</strong>$\mathbb{E}[N] = 1 + 0.8 + 0.8^2 + 0.8^3 = 1 + 0.8 + 0.64 + 0.512 = \mathbf{2.952\text{ 词 / 轮}}$；普通解码吐这么多词平均需要 $2.952 \times 10 = \mathbf{29.52\text{ ms}}$。</li>
+        <li><strong>低并发场景（验证耗时 <code>13 ms</code>）：</strong>一轮总耗时 $= 3(\text{Draft}) + 13(\text{Verify}) + 2(\text{Overhead}) = \mathbf{18\text{ ms}}$ → 加速比 $= \frac{29.52}{18} = \mathbf{1.64\times\ \checkmark}$！</li>
+        <li><strong>高并发场景（GPU 已被大 Batch 吃满算力，多验证 4 个位置导致验证暴涨至 <code>26 ms</code>）：</strong>一轮总耗时 $= 3 + 26 + 2 = \mathbf{31\text{ ms}}$ → 加速比 $= \frac{29.52}{31} = \mathbf{0.95\times\ \times}$（还不如不开投机！）。</li>
+      </ul>
+      <p><strong>记住本质原因：</strong>投机解码赚的是「GPU 算力过剩、白白空等 HBM 搬权重」的红利；一旦并发高到验证步本身变成计算受限，白猜错的候选词就会反过来挤占宝贵算力！</p>
+    </div>
+
+    <h2>四、树状投机验证（SpecInfer）：一次批改多条草稿分支</h2>
+
+    <p>标准投机解码只押注「一条单链草稿」——只要第 2 个词猜偏，后面全线作废。那能不能同时请<strong>多个轻量小草稿模型（SSM）</strong>（或者同一个草稿模型用 Beam / Top-k 采样）并行提出<strong>好几条不同路径</strong>，然后把它们合并成一棵<strong>候选词树（Token Tree）</strong>，让大模型 <strong>1 次前向同时批改整棵树</strong>？这就是 <strong>SpecInfer</strong> 的核心思想（课件 p.39–43）！</p>
+
+    <p>把不同路径合树还有一个额外红利——<strong>共享前缀节点合并</strong>：例如路径 1 猜 <code>A → B → C</code>、路径 2 猜 <code>A → D → E</code>，原本两条链共 6 个候选位置；因为开头都是 <code>A</code>，合并成树后只需验证 <strong>5 个独立节点</strong>（注意：只有<strong>整个前缀路径完全相同</strong>的节点才能合并成一个节点，课件 p.42–43！）。</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l13_specinfer_overview.png" alt="SpecInfer 多小草稿模型合并词树并由大模型树状并行验证全景架构图">
+      <figcaption><b>原版课件图（13 讲 p.39 · SpecInfer 全景架构）：</b>上方橙色区多个小草稿模型（SSM）针对 <code>machine</code> 提出 3 条路径，合并成 6 节点候选树；下方蓝色区大模型在 1 次树状并行前向中同时给全部节点打分，左下角绿线沿最高匹配路径提交 <code>machine learning system optimization</code>。</figcaption>
+    </figure>
+
+    <h3>1. 树注意力掩码（Tree Attention Mask）：扁平化进显存后，每个节点只能看谁？</h3>
+
+    <p>GPU 算注意力时需要把这棵树拍平成一维数组（例如按深度优先顺序排成 <code>[A, B, C, D, E]</code>）送进矩阵乘法。但拍平之后立刻出现了一个致命问题：<strong>在数组里 <code>D</code> 和 <code>E</code> 排在 <code>B, C</code> 后面，如果套用普通的下三角因果掩码，<code>D</code> 和 <code>E</code> 就会错误地看到兄弟分支里的 <code>B</code> 和 <code>C</code>！</strong></p>
+
+    <p>解法极其干净——构造<strong>树拓扑注意力掩码（Tree Attention Mask，课件 p.44–45）</strong>，只需牢记一条铁律：<strong>树上任意一个节点，只能看到「已缓存的 Prompt」、「从根到它自己的祖先节点」以及「它自己」，绝对屏蔽所有兄弟分支！</strong></p>
+
+    <ul>
+      <li>在树 <code>A → {B → C, D → E}</code> 按 <code>[A, B, C, D, E]</code> 拍平后：<code>C</code> 的可见行是 <code>[1, 1, 1, 0, 0]</code>（看 <code>A, B, C</code>）；而 <code>E</code> 的可见行是 <strong><code>[1, 0, 0, 1, 1]</code></strong>（只看祖先 <code>A, D</code> 和自己 <code>E</code>，彻底屏蔽 <code>B, C</code>！）；</li>
+      <li>验证时（以贪婪为例，课件 p.46）：从根一路顺着大模型的选择往下走——Prompt 后选 <code>A</code> → 在 <code>A</code> 处大模型跳过 <code>B</code> 选中了另一分支的 <code>D</code> → 在 <code>D</code> 处选中 <code>E</code> → 在 <code>E</code> 处顺手奖励输出 <code>F</code> → 1 趟前向稳稳提交 <code>A, D, E, F</code>（4 个词）！</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l13_specinfer_tree_mask.png" alt="5节点候选词树与对应5x5树拓扑注意力掩码矩阵原版示意图">
+      <figcaption><b>原版课件图（13 讲 p.45 · 树拓扑注意力掩码）：</b>左图树分两条支路 <code>A→B→C</code> 与 <code>A→D→E</code>；右图每行对应一个 Query 节点、每列对应一个 Key 节点——清晰可见 <code>D</code> 和 <code>E</code> 两行避开了第 2、3 列的兄弟节点 <code>B, C</code>。</figcaption>
+    </figure>
+
+    <h3>2. 树越宽越好吗？高并发下的验证拥堵与名额博弈</h3>
+
+    <p>既然宽树命中率更高，那把树宽度开到 5 甚至 10 不就无敌了？看下面 SpecInfer 在真实 A10 GPU 上测出的曲线（<code>LLaMA-7B</code> + <code>LLaMA-68M</code>，课件 p.49）：</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l13_specinfer_width_latency.png" alt="SpecInfer 在不同批大小下树宽度1到5对单Token延迟影响的实测曲线" style="max-width:560px">
+      <figcaption><b>原版课件图（13 讲 p.49 · 树宽与批大小的交叉反转）：</b>在 <code>BS = 1, 2</code> 低并发下，更宽的树（Width 4/5）单字延迟最低；可一旦涨到 <strong><code>BS = 16</code></strong>，<strong>Width = 5 的延迟飙破 41 ms，不仅远慢于 Width = 2（~28 ms），甚至比不开宽树的 Width = 1（~35.5 ms）还慢！</strong></figcaption>
+    </figure>
+
+    <p>为什么会反转？归根结底还是<strong>验证位置预算有限</strong>！拿课件 p.50 的一个 8 位置调度小实验就能立刻想透：</p>
+
+    <div class="intuition">
+      <span class="h">8 个验证名额怎么花？「给所有请求保底」vs「全砸给少数请求猜草稿」（课件 13 p.50）</span>
+      <p>假设当前有 8 条活跃请求 <code>A, B, C, D, E, F, G, H</code>，而本轮大模型只给 <strong>8 个输入位置名额</strong>：</p>
+      <ul>
+        <li><strong>普通解码：</strong>8 个名额给 <code>A..H</code> 每人 1 个位置，8 条请求同时推进 1 步，无人排队等待；</li>
+        <li><strong>激进投机：</strong>给 <code>A</code> 分 4 个位置（<code>A, A1, A2, A3</code>）、给 <code>B</code> 分 4 个位置（<code>B, B1, B2, B3</code>）——虽然 <code>A, B</code> 单人跑得飞快，但剩下的 <strong>6 条请求（<code>C..H</code>）全被迫在门外干等！</strong></li>
+      </ul>
+      <p>所以最优策略必须看并发脸色：<strong>只有 1 条活跃请求时，大胆把 8 个位置全给它猜草稿；一旦活跃请求铺满，就必须收紧每个请求的投机预算！</strong>（这正是下一节 DSpark 的设计灵魂。）</p>
+    </div>
+
+    <details class="extend">
+      <summary>进阶原理：SpecInfer 如何做 Boost-tuned 草稿池与跨多 GPU 验证调度？（课件 p.41, 47–48）</summary>
+      <p><strong>1. Boost-tuned SSM 草稿池（p.41）：</strong>如果把 3 个小模型都在同一份数据上独立微调，它们会猜出高度雷同的词，合并树后覆盖面提升很小。SpecInfer 借用 Boosting 思路：先微调 <code>SSM 1</code>，拿它在大模型输出上<strong>猜错的样本过滤出来</strong>专门喂给 <code>SSM 2</code>，再把 <code>SSM 2</code> 漏掉的难例喂给 <code>SSM 3</code>——让不同草稿模型专攻彼此的盲区，最大化词树的有效覆盖！</p>
+      <p><strong>2. 多 GPU 协同验证（p.47–48）：</strong>在跨 4 卡验证 30B/65B 大模型时，CPU 端的 Request Manager 先把请求发往 4 张 GPU 并行运行 <code>SSM 1..4</code>，回收并归并成统一 Token Tree 后，再交由跨 4 卡的大模型执行一次并行树验证，最后由 CPU 完成 Token Tree Verification；实测在 A10 上对 OPT-30B / LLaMA-65B 的单字延迟均显著低于传统增量解码与单链投机。</p>
+    </details>
+
+    <h2>五、MTP 与 DSpark：告别独立草稿模型，再把预算做成自适应</h2>
+
+    <p>虽然 SpecInfer 很强，但在真实线上部署里维护一套独立的「小草稿模型」其实很头疼：权重管理多一套、词表和分布容易漂移、多套模型还占用显存。现代顶尖大模型（如 <strong>DeepSeek-V3 / V4</strong>）走了两条更干净的演进路线：先用 <strong>MTP</strong> 把草稿头直接长在大模型自己身上，再用 <strong>DSpark</strong> 解决多步并行起草与动态预算调度！</p>
+
+    <h3>1. DeepSeek-V3 链式 MTP（Multi-Token Prediction）：自带轻量草稿头</h3>
+
+    <p><strong>MTP（多词预测）</strong>在训练阶段就顺手教模型多看一步：当主模型读到序列 <code>A</code>、预测主目标 <code>B</code> 时，旁边挂接一个极轻量的 <strong>MTP 模块</strong>（只含 RMSNorm、拼接线性投影和 <strong>1 层</strong> Transformer Block，并且<strong>与主模型共享庞大的 Embedding 层和 Output Head！</strong>），让它接着把主状态和 <code>B</code> 的嵌入拼在一起，去预测再下一个词 <code>C</code>（课件 p.52–54）！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l13_deepseek_mtp.png" alt="DeepSeek-V3 链式多词预测 MTP 模块与共享嵌入层和输出头原版架构图">
+      <figcaption><b>原版课件图（13 讲 p.53 · DeepSeek 链式 MTP 模块）：</b>图示展开了 2 层额外深度（DeepSeek-V3 实际训练 1 层 MTP）。核心设计：每个 MTP 模块与主模型共享最底层的 <code>Embedding Layer</code> 和最顶层的 <code>Output Head</code>，中间仅通过 <code>RMSNorm → Concat → Linear → 1×Transformer Block</code> 串接前一级状态与刚生成的词。</figcaption>
+    </figure>
+
+    <p>推理时怎么用这 1 个 MTP 模块白嫖加速（课件 p.54–56）？主模型读完 <code>A</code> 刚吐出 <code>B</code>，立刻把「<code>A</code> 的隐状态 + <code>Embedding(B)</code>」塞进轻量 MTP 模块飞快猜出一个候选词 <code>C</code>；下一轮主模型一次前向同时输入 <code>[B, C]</code> 验证：</p>
+    <ul>
+      <li><strong>命中（<code>B</code> 后预测正是 <code>C</code>）：</strong>接收 <code>C</code> 并白得 <code>C</code> 后顺手算出的 <code>D</code> → 本轮产出 <strong>2 个新词（<code>C, D</code>）</strong>；</li>
+      <li><strong>未命中（<code>B</code> 后预测了 <code>X</code>）：</strong>丢弃 <code>C</code> 及其后的 <code>D</code> → 本轮保底产出 <strong>1 个新词（<code>X</code>）</strong>。</li>
+    </ul>
+
+    <div class="example">
+      <span class="h">手算 DeepSeek-V3 MTP 盈亏线：一轮最多能花几毫秒？（课件 13 p.56）</span>
+      <p>DeepSeek-V3 论文实测单步 MTP 额外候选词接受率高达 <strong><code>85%–90%</code></strong>！按 <code>90%</code> 接受率、普通解码 <code>10 ms / 词</code> 计算：</p>
+      <ul>
+        <li><strong>单轮平均新词数：</strong>$\mathbb{E}[N] = 1 + 0.90 = \mathbf{1.90\text{ 词 / 轮}}$；</li>
+        <li><strong>盈亏平衡点：</strong>普通解码产出 1.9 词需要 $1.90 \times 10 = \mathbf{19.0\text{ ms}}$——只要「跑 1 次轻量 MTP + 1 次 2 词主模型验证」总耗时<strong>严格小于 <code>19 ms</code></strong>，就能稳赚端到端提速！</li>
+      </ul>
+    </div>
+
+    <h3>2. 并行草稿的「串味」矛盾与 DSpark 的「重活并行 + 轻量串行」解法</h3>
+
+    <p>如果想像一次猜 4 个词（而不只是 MTP-1 猜 1 个词），顺着链式 MTP 串行跑 4 遍又有点慢。那能不能把 <code>[D, Mask, Mask, Mask]</code> 一次性喂进草稿网络，<strong>1 遍前向并行吐出 4 个位置的分布</strong>呢？</p>
+
+    <p><strong>直接独立采样会撞上「答案串味」的硬伤（课件 p.57）！</strong>假设面对用户的感谢，模型心中有两个都极其自然的回答：<strong>回答 A = <code>"of course"</code></strong>，<strong>回答 B = <code>"no problem"</code></strong>。如果第 1 位和第 2 位各自独立从并行分布里盲抽，第 1 位抽到了回答 A 的 <code>"of"</code>，第 2 位却抽到了回答 B 的 <code>"problem"</code>——拼出来的 <strong><code>"of problem"</code></strong> 瞬间被大模型拒之门外！</p>
+
+    <p><strong>DSpark</strong>（课件 p.58–60）给出了一招拍案叫绝的折中：<strong>把最费算力的主干（Parallel Block）保留为 1 次并行前向</strong>，一次性算出 4 个位置的基础 Logits $U_1, U_2, U_3, U_4$；随后只用一个<strong>极轻量的串行马尔可夫头（Sequential Markov Block）</strong>按顺序逐个微调再采样——每抽完前一个词 $x_{k-1}$，立刻把转移偏置 $B(x_{k-1}, v)$ 加到下一位的基础 Logit 上：</p>
+
+    $$z_k(v) = U_k(v) + B(x_{k-1}, v)$$
+
+    <p>拿刚才那对短语验算（课件 p.59）：并行主干给第 2 位的基础分本来是 <code>problem (1.2) &gt; course (1.0)</code>；可第 1 位刚刚抽出了 <code>"of"</code>，轻量马尔可夫头立刻加上偏置：<code>course: 1.0 + 0.7 = 1.7</code>，<code>problem: 1.2 − 0.4 = 0.8</code> → 瞬间锁死连贯词组 <strong><code>"of course"</code></strong>！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l13_dspark_arch.png" alt="DSpark 三阶段架构：目标模型、并行主干加轻量串行头与硬件感知前缀调度器原版图">
+      <figcaption><b>原版课件图（13 讲 p.60 · DSpark 核心架构与「调度 vs 验收」分离）：</b>盯紧课件灵魂提问——<strong>为什么 <code>H</code> 在进验证前就消失了，而 <code>G</code> 是在验证里失败的？</strong>因为第 ② 步右侧的<strong>硬件感知前缀调度器（Hardware-Aware Prefix Scheduler）</strong>发现 <code>H</code> 的置信度 $C_4$ 过低（或验证预算已满），提前把它 <code>Drop</code> 剪枝，根本不浪费大模型算力；而留下的 <code>E, F, G</code> 送进第 ③ 步 Target Model 批改后，<code>E, F</code> 命中、<code>G</code> 未命中被改写为 <code>G*</code>！</figcaption>
+    </figure>
+
+    <h3>3. 硬件感知前缀调度器：怎么选候选？为什么多验一个词吞吐反而跌？</h3>
+
+    <p>在真实多用户批次里，DSpark 给每条请求生成了多步草稿和每步条件置信度 $c_1, c_2, c_3$。注意一个极关键的常识：<strong>第 2 个词想被大模型采用，必须先过第 1 个词这一关；第 3 个词必须前两个都过关！</strong>所以每个候选词真正能存活到验收的<strong>前缀存活概率（Prefix Survival）</strong>是连乘（课件 p.61）：</p>
+
+    $$a_1 = c_1, \qquad a_2 = c_1 c_2, \qquad a_3 = c_1 c_2 c_3$$
+
+    <p>有了前缀存活概率，调度器就能按全局收益从高到低挑选最值得送进大模型验证的候选词——并且用实测性能曲线<strong>精准卡住吞吐拐点</strong>，绝不多塞低性价比草稿（课件 p.61–63）：</p>
+
+    <div class="example">
+      <span class="h">全流程手算：5 个验证名额怎么分？为什么加到第 6 个位置吞吐反跌？（课件 13 p.61–63）</span>
+      <p>设两请求 <code>A, B</code> 的草稿条件接受率与连乘前缀存活率如下：</p>
+      <ul>
+        <li><strong>请求 A：</strong>条件率 <code>[0.90, 0.80, 0.50]</code> → 存活率 <code>A1 = 0.90</code>、<code>A2 = 0.72</code>、<code>A3 = 0.36</code>；</li>
+        <li><strong>请求 B：</strong>条件率 <code>[0.80, 0.50, 0.80]</code> → 存活率 <code>B1 = 0.80</code>、<code>B2 = 0.40</code>、<code>B3 = 0.32</code>。</li>
+      </ul>
+      <p><strong>第 1 步（选名额）：</strong>如果本轮给 <strong>5 个输入位置</strong>，先放 2 个必选锚点（<code>A</code> 与 <code>B</code> 当前词），剩下 3 个名额按存活率从高到低挑出 <strong><code>A1 (0.90)</code>、<code>B1 (0.80)</code>、<code>A2 (0.72)</code></strong> → 最终送入 <code>[A, A1, A2, B, B1]</code>！（绝不会去选存活率仅 <code>0.40</code> 的 <code>B2</code>。）</p>
+      <p><strong>第 2 步（定预算大小——为什么停在 5 个位置而不是 6 个？）：</strong>把平均每步产出词数 × 每秒步数（步数随位置增多而变慢）相乘，看系统总吞吐（Outputs/s）的变化：</p>
+      <table>
+        <thead>
+          <tr><th class="num">验证位置数</th><th>新增位置</th><th class="num">均产出 (词/步)</th><th class="num">步频 (步/秒)</th><th class="num">系统总吞吐 (词/秒)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="num">2</td><td>仅锚点 <code>A, B</code></td><td class="num">2.00</td><td class="num">100</td><td class="num">200.0</td></tr>
+          <tr><td class="num">3</td><td>+ <code>A1</code> (+0.90)</td><td class="num">2.90</td><td class="num">96</td><td class="num">278.4</td></tr>
+          <tr><td class="num">4</td><td>+ <code>B1</code> (+0.80)</td><td class="num">3.70</td><td class="num">90</td><td class="num">333.0</td></tr>
+          <tr><td class="num"><strong>5</strong></td><td><strong>+ <code>A2</code> (+0.72)</strong></td><td class="num"><strong>4.42</strong></td><td class="num"><strong>80</strong></td><td class="num"><strong>353.6（全局峰值 ✓）</strong></td></tr>
+          <tr><td class="num">6</td><td>+ <code>B2</code> (+0.40)</td><td class="num">4.82</td><td class="num">70</td><td class="num">337.4（吞吐反跌 ✗！）</td></tr>
+        </tbody>
+      </table>
+      <p>一眼看清拐点：再加进 <code>B2</code> 只让每步产出微涨 <code>+9%</code>（4.42 → 4.82），却把 GPU 每秒步频拖垮了 <code>−12.5%</code>（80 → 70），净吞吐倒跌 16 词/秒！因此最优预算精准停在 <strong>5 个位置</strong>。</p>
+    </div>
+
+    <p>把这套硬件感知预算调度放到真实的 <strong>DeepSeek-V4</strong> 预览流量上跑一遍，你会看到极其漂亮的自适应行为——并发低时放开预算猛猜（接近 5），并发升高时主动收缩预算（降到 ~3.5），全程压着固定预算 2 的 MTP-1 打：</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l13_dspark_budget_throughput.png" alt="DeepSeek-V4 真实流量下 DSpark 随并发数自适应下调验证预算并全面超越固定 MTP 吞吐实测图">
+      <figcaption><b>原版课件图（13 讲 p.64 · 先看下排再看上排）：</b>下排可见蓝色 <code>MTP</code> 验证预算死死锁在 2，而绿色 <code>DSpark</code> 随并发请求从 10 涨到 200 自动把每请求验证预算从 ~5 柔和压低到 ~3.5；上排对应可见 DSpark 在 DeepSeek-V4-Flash 与 Pro 全并发段吞吐全面领先。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>真实线上收益全景：固定单用户速度（TPS）下，DSpark-5 相比 MTP-1 的吞吐帕累托跃升（课件 p.65）</summary>
+      <p>把上面同一批 DeepSeek-V4 流量画成「单用户吐字速度 TPS（横轴）vs 单卡总吞吐（纵轴）」的帕累托前沿曲线，优势更加悬殊：在高体验要求档位，DSpark 可以在保持同样高 TPS 的前提下把单卡吞吐拉高 <strong><code>+51%</code> 至 <code>+661%</code></strong>（Pro 版达 <strong><code>+52%</code> 至 <code>+406%</code></strong>）；或者在相同吞吐下把单用户吐字速度直接拉快 <strong><code>+57%</code> 至 <code>+85%</code></strong>！</p>
+      <figure class="slide-fig">
+        <img src="figs/slides/l13_dspark_pareto.png" alt="DeepSeek-V4 Flash与Pro在固定用户速度下DSpark-5对比MTP-1的吞吐帕累托前沿实测图">
+        <figcaption><b>原版课件图（13 讲 p.65 · DeepSeek-V4 吞吐-延迟帕累托前沿）：</b>绿色 DSpark 曲线将整个吞吐-速度边界大幅推向右上角。</figcaption>
+      </figure>
+    </details>
+
+    <h2>六、CUDA Graphs：把上百次 CPU 发射压成 1 次，消灭 GPU 气泡</h2>
+
+    <p>把权重压小了、批改变并行了，最后还会撞上一堵特别容易被初学者忽略的墙——<strong>CPU 发射开销（CPU Launch Overhead）</strong>！</p>
+
+    <p>在 Decode 单步里（特别是开小 Batch 或低延迟优化时），一个 Transformer 层的许多小算子（RMSNorm、RoPE、小残差加、轻量投影等）在 GPU 上跑得飞快，<strong>每个核可能只花 <code>2 μs</code></strong>；可 Python 解释器加 CUDA 驱动在 CPU 侧每提交一个核却要花 <strong><code>3 μs</code></strong>！结果就出现了荒诞的画面（课件 p.67）：GPU 2 微秒干完活，不得不停下来干等 1 微秒，只为了等慢吞吞的 CPU 把下一个核的指令发下来！</p>
+
+    <p><strong>CUDA Graph（CUDA 计算图）</strong>一招根治这个毛病：在预热阶段把整套算子执行序列（内核清单 + 依赖边）一次性<strong>录制成一张静态执行图（Capture）</strong>，真正跑 Decode 时 CPU 只需发起 <strong>1 次 <code>3 μs</code> 的整图重放（Graph Replay）</strong>，GPU 端就一口气把 <code>K1 → K2 → K3 → K4</code> 背靠背全速跑完，中间气泡彻底清零（从 <code>14 μs</code> 压到 <code>11 μs</code>，课件 p.68）！</p>
+
+    <figure>
+      <img src="figs/l13-cuda-graph-timeline.svg" alt="Eager逐核提交GPU空等气泡对比CUDA Graph一次发射无气泡重放及分桶填充对比图">
+      <figcaption><b>原理图解（整合课件 13 p.67–68, 75）：</b>上中两栏对比 4 个 <code>2 μs</code> 短核在 Eager（14 μs，核间 3 个气泡）与 CUDA Graph（11 μs，无缝紧贴）下的耗时差异；底栏展示批大小分桶 <code>G4/G8/G16</code> 如何把 4 步填充浪费从 38 槽直砍 74% 到仅 10 槽。</figcaption>
+    </figure>
+
+    <h3>1. 一次捕获、反复重放：必须严守的三条硬约束</h3>
+
+    <p>CUDA Graph 这么快，为什么不能直接给任意 PyTorch 代码一键开启？因为它就像「录制下来的机械臂动作剧本」，重放时 GPU 严格照着当初录下的内存地址和算子清单死跑，因此标准重放（不触发图更新）有<strong>三条铁律</strong>（课件 p.69–71）：</p>
+
+    <table>
+      <thead>
+        <tr><th>硬约束</th><th>捕获时锁死什么？</th><th>每步合法变化怎么写？</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. 静态形状（Static Shape）</strong></td>
+          <td>所有张量的尺寸（Shape）与步长（Stride）</td>
+          <td>活请求数不足图容量时，用哑元 <code>Pad</code> 补齐到固定长度</td>
+        </tr>
+        <tr>
+          <td><strong>2. 固定显存地址（Stable Address）</strong></td>
+          <td>输入/输出与中间缓冲区的设备指针</td>
+          <td><strong>原地覆写（In-place Copy）</strong>：绝不 <code>new</code> 新张量，而是把新 Token ID 拷贝进同一块固定槽位！例如 Replay 1 填 <code>[31, 8, 19, 24]</code>，Replay 2 原地覆写为 <code>[72, 15, 36, Pad]</code>（课件 p.71）</td>
+        </tr>
+        <tr>
+          <td><strong>3. 固定执行图（Fixed DAG）</strong></td>
+          <td>内核种类与前后依赖边（不能有依赖数据的 Python <code>if</code>）</td>
+          <td>把动态逻辑改成更新 GPU 里的<strong>设备端掩码张量（Device Mask）</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>把上面这三步落成极简 PyTorch 代码，你会发现 CUDA Graph 的「准备期（Warmup → Capture）+ 运行期（原地填数 → Replay）」接口其实非常直白：</p>
+
+    <pre data-title="PyTorch CUDA Graph 一次捕获、原地覆写反复重放标准范式（课件 13 p.69–71）"><code class="language-python">import torch
+
+# 1. 准备阶段（针对固定容量 B=4 分配永不改变地址的静态缓冲区）
+static_tokens = torch.zeros(4, dtype=torch.long, device="cuda")
+static_logits = torch.empty((4, vocab_size), dtype=torch.bfloat16, device="cuda")
+
+# 先预热几步（完成内存池分配与 cuBLAS 初始化），再正式录制计算图
+for _ in range(3):
+    static_logits.copy_(model.decode_step(static_tokens))
+torch.cuda.synchronize()
+
+g = torch.cuda.CUDAGraph()
+with torch.cuda.graph(g):
+    static_logits.copy_(model.decode_step(static_tokens))  # 录制全部内核与固定显存地址
+
+# 2. 线上每步 Decode：原地覆写同一块地址 -> 1 次 launch 重放整图 -> 读出结果！
+def run_step(new_token_ids_padded_to_4):
+    static_tokens.copy_(new_token_ids_padded_to_4)         # 必须原地 copy_，绝不能改指针！
+    g.replay()                                             # CPU 仅发射 1 次，GPU 零气泡连跑
+    return static_logits</code></pre>
+
+    <h3>2. 变长批次怎么办？分桶捕获（Graph Bucketing）与分段图（Piecewise Graph）</h3>
+
+    <p>在线服务的并发请求数每一步都在跳变：第 1 步来了 3 条请求，第 2 步来了 5 条，第 4 步来了 11 条……只录一张 <code>G4</code> 图，第 5 条请求就没槽可塞（课件 p.72）；如果只录一张大 <code>G16</code> 图，每次都得补一大堆空转的 <code>Pad</code> 槽位！</p>
+
+    <p>工业界推理引擎（如 vLLM、SGLang）的标准解法是<strong>分桶捕获（Graph Bucketing，课件 p.73–75）</strong>：启动时预先为一组阶梯容量（如 <code>G4</code>、<code>G8</code>、<code>G16</code>，对应形状 <code>[4, 4096]</code>、<code>[8, 4096]</code>、<code>[16, 4096]</code>）各录制一张图；每步运行时<strong>挑选能装下当前批次的最小桶</strong>，超出最大桶则安全退回 Eager 模式！</p>
+
+    <div class="example">
+      <span class="h">手算分桶省了多少空转填充？（课件 13 p.74–75）</span>
+      <p>可用图桶为 <code>G4, G8, G16</code>，连续 5 步的活跃请求数依次为 <code>3, 5, 7, 11, 17</code>：</p>
+      <ul>
+        <li><strong>每步选桶结果：</strong><code>3 → G4（补 1 槽）</code>、<code>5 → G8（补 3 槽）</code>、<code>7 → G8（补 1 槽）</code>、<code>11 → G16（补 5 槽）</code>、<code>17 → 超出 16，回退 Eager（补 0 槽）</code>。</li>
+        <li><strong>前 4 步填充对比（共 26 个有效输入）：</strong>
+          <ul>
+            <li>只捕 <code>G16</code>：4 步共跑 $16 \times 4 = 64$ 槽 → 浪费 <strong><code>38</code> 个填充槽</strong>（59% 算力空转）；</li>
+            <li>分桶 <code>G4 / G8 / G16</code>：4 步共跑 $4 + 8 + 8 + 16 = 36$ 槽 → 仅浪费 <strong><code>10</code> 个填充槽</strong>（空转直砍 74% ✓）！</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+
+    <p>最后补上真实引擎落地时的两个高频工程拼图（课件 p.76–78）：</p>
+    <ul>
+      <li><strong>为什么不给每个整数（如 <code>G5</code>）都单独捕一张图？</strong>捕获图越多，启动耗时越长、每张图私有的静态缓冲区也会白白占用宝贵显存（挤占 KV Cache！）。所以像投机验证把 2 条请求打包成 <strong>5 个输入位置</strong> 时，直接复用 <code>G8</code>（补 3 个 Pad）即可；在生产版 <strong>DSpark</strong> 里，调度器还会把「<strong>用历史分数预估选哪个容量桶</strong>」和「<strong>用当前分数往桶里挑具体候选词</strong>」彻底解耦，刚好无缝对接分桶 CUDA Graph！</li>
+      <li><strong>分段 CUDA Graph（Piecewise Graph，vLLM 常用，课件 p.77）：</strong>如果某层里的注意力内核（例如超复杂的变长 FlashInfer / 稀疏索引）不方便塞进静态图，vLLM 支持<strong>分段捕获</strong>——把两头规整的 <code>QKV 投影</code> 和 <code>Output 投影 / FFN</code> 放进 CUDA Graph 加速重放，只把中间动态的 <code>Attention</code> 留给 Eager 执行，在兼容性和零气泡之间拿捏得恰到好处！</li>
+    </ul>
+
+    <h2>七、全讲全景归因：六大武器各自到底在省哪一笔钱？</h2>
+
+    <p>把今天学的六大推理加速手段放进同一张作战地图（对应课件第 79 页终极总表），面试和闭卷做题只要按「<strong>卡在哪笔代价 → 靠哪招解决 → 拿什么指标验收</strong>」去对号入座，绝不会张冠李戴：</p>
+
+    <table>
+      <thead>
+        <tr><th>加速方法</th><th>主攻消除的代价</th><th>核心验收指标</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>权重量化（W4A16 / AWQ / SmoothQuant）</strong></td><td>每步 HBM 权重搬运流量</td><td>生成精度质量与单步 HBM 读写字节</td></tr>
+        <tr><td><strong>分块预填充流水线（Chunked PP）</strong></td><td>超长 Prompt 在多卡 Prefill 流水上的首字气泡</td><td>流水级空转比例与首字延迟 TTFT</td></tr>
+        <tr><td><strong>批处理（Batching）</strong></td><td>单次权重读取被多请求均摊</td><td>系统总吞吐与排队延迟</td></tr>
+        <tr><td><strong>树状投机验证（SpecInfer）</strong></td><td>多路径共享候选前缀、减少重复计算</td><td>单条被接受路径背后的计算代价</td></tr>
+        <tr><td><strong>MTP 与 DSpark</strong></td><td>减少目标大模型前向次数，按负载自动控预算</td><td>平均每提交 1 个词耗时（Time per Committed Token）</td></tr>
+        <tr><td><strong>CUDA Graphs（含分桶 / 分段）</strong></td><td>CPU 频繁发射短核导致的 GPU 空等气泡</td><td>GPU 核间空隙与分桶填充浪费比例</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note warn">
+      <span class="h">初学者最容易踩的三个坑</span>
+      <ul>
+        <li><strong>以为 W4A16 是在 HBM 里先反量化成 FP16 再算矩阵乘：</strong>错！若写回 HBM 反而更慢；W4A16 省带宽的唯一原因是从 HBM 读紧致 INT4 + Scales，在<strong>片上按 Tile 即时解包成 FP16</strong> 喂进 Tensor Core。</li>
+        <li><strong>以为投机解码「100% 无损 = 100% 变快」：</strong>错！无损只保证输出分布数学等价；当并发很高、验证步变成计算受限时（如 <code>Verify = 26 ms</code>，<code>Speedup = 0.95×</code>），盲目开大草稿长度或宽树反而会拖垮延迟与吞吐。</li>
+        <li><strong>以为拒绝了草稿词后只需丢弃输出文本，忘了同步回滚 KV Cache：</strong>错！大模型并行批改 <code>[machine, learning, systems, design]</code> 时已经把 <code>design</code> 的临时 KV 写进显存了，必须丢弃 <code>design</code> 的 KV、只留 <code>[machine, learning, systems]</code>，再拿纠正后的 <code>work</code> 进下一轮！</li>
+      </ul>
+    </div>
+
+    <h2>八、本讲小结</h2>
+
+    <div class="recall">
+      <h4>第 13 讲复习清单</h4>
+      <p>• <strong>权重量化：</strong>$q=\mathrm{round}(w/s),\;\hat w=sq$；分组量化隔离离群值（8B INT4 $g=128$ 占 <code>4.125 GB</code>，$g=32$ 占 <code>4.5 GB</code>）；W4A16 片上解包；AWQ 放大显著通道权重，SmoothQuant 用 $(XS^{-1})(SW)$ 压平激活刺；其他流量（KV 等）限制总带宽加速上限。</p>
+      <p>• <strong>分块预填充流水线：</strong>切块横向复用本地 KV、纵向传层间激活，把 12 ms TTFT 压到 8 ms；因果注意力呈二次增长，需前大后小切块（<code>7+3+2</code> 将最慢块对数从 42 压到 28）。</p>
+      <p>• <strong>投机解码：</strong>小模型猜 $k$ 词、大模型 1 次前向验 $k+1$ 位，遇首个不匹配即截断并精准裁剪 KV；拒绝采样以 $a(x)=\min(1, p/q)$ 接受、按 $r(x)\propto (p-q)_+$ 补抽，严格无损还原 $p(x)$；期望产出 $\mathbb{E}[N]=\frac{1-\alpha^{k+1}}{1-\alpha}$，加速比 $=\frac{\mathbb{E}[N]\cdot t_{\text{base}}}{T_{\text{round}}}$。</p>
+      <p>• <strong>树状验证与 MTP / DSpark：</strong>SpecInfer 合并共享前缀节点，树掩码仅允许看祖先与自身（屏蔽兄弟）；高并发下宽树反慢。DeepSeek MTP 共享 Embedding / Head 挂接链式单层头；DSpark 用「并行主干 + 轻量串行马尔可夫头 $z_k=U_k+B(x_{k-1},v)$」避免并行串味，并按前缀存活率 $a_k=\prod_{i\le k} c_i$ 动态裁剪预算保住吞吐峰值。</p>
+      <p>• <strong>CUDA Graphs：</strong>1 次发射消除短核 CPU 发射气泡；严格要求静态形状、固定地址（原地 <code>copy_</code>）与固定依赖图；靠分桶捕获（<code>G4/G8/G16</code>）压缩填充浪费，靠分段图（Piecewise）兼容动态注意力。</p>
+    </div>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <strong>（量化容量与带宽上限，课件 p.8–9, 14）</strong>一个 <strong>8B</strong> 稠密模型从 BF16 量化到 <strong>INT4 分组量化（每组 $g = 64$ 个权重配 1 个 FP16 Scale，十进制 GB）</strong>：（1）量化后权重 + Scale 共占多少 GB？（2）如果某长上下文场景下每步 Decode 还需要读写 <code>8 GB</code> 的 KV Cache（仅权重流量变化），问权重量化最多能把整步 HBM 总流量压缩多少倍？
+        <details class="answer">
+          <summary>展开参考解答</summary>
+          <p>（1）INT4 整数码占 $8\times 10^9 \times 0.5\text{ B} = \mathbf{4\text{ GB}}$；分组数为 $8\times 10^9 / 64 = 1.25\times 10^8$ 组，每组 1 个 FP16 Scale（2 B）共占 $1.25\times 10^8 \times 2 = \mathbf{0.25\text{ GB}}$ → 总计 <strong><code>4.25 GB</code></strong>。</p>
+          <p>（2）BF16 单步总流量 $= 16 + 8 = \mathbf{24\text{ GB}}$；INT4 单步总流量 $= 4.25 + 8 = \mathbf{12.25\text{ GB}}$ → 总流量压缩比 $= \frac{24}{12.25} \approx \mathbf{1.96\times}$（远小于纯权重 3.76×，受制于 KV 流量）。</p>
+        </details>
+      </li>
+      <li>
+        <strong>（投机解码期望、加速比与拒绝采样，课件 p.31–37）</strong>设单步普通解码耗时 $t_{\text{base}} = 10\text{ ms}$，每轮起草 $k = 2$ 个词，每步条件接受率 $\alpha = 0.8$：（1）平均每轮提交多少个新词？若 <code>Draft = 2 ms</code>、<code>Overhead = 1 ms</code>，大模型验证耗时最多不能超过多少毫秒才能做到比普通解码更快？（2）在某一步采样中，草稿分布 $q = [0.50, 0.50]$、目标分布 $p = [0.20, 0.80]$，求抽到词 1 时的接受率、总拒绝概率 $P_{\text{rej}}$，以及拒绝后的补抽分布 $r$。
+        <details class="answer">
+          <summary>展开参考解答</summary>
+          <p>（1）单轮期望产出 $\mathbb{E}[N] = 1 + 0.8 + 0.8^2 = \mathbf{2.44\text{ 词 / 轮}}$；普通解码耗时 $2.44 \times 10 = \mathbf{24.4\text{ ms}}$。要求 $T_{\text{round}} = 2 + t_{\text{verify}} + 1 \lt 24.4 \implies t_{\text{verify}} \lt \mathbf{21.4\text{ ms}}$。</p>
+          <p>（2）词 1 的接受率 $a(1) = \min(1, 0.20/0.50) = \mathbf{0.40}$；词 2 接受率 $a(2) = \min(1, 0.80/0.50) = 1$。直接接受总质量 $= 0.50\times 0.40 + 0.50\times 1 = 0.70$，故总拒绝概率 $P_{\text{rej}} = \mathbf{0.30}$。正缺口 $(p-q)_+ = [0,\; 0.30]$，归一化后补抽分布 $r = \mathbf{[0,\; 1]}$（拒绝时 100% 改抽词 2，最终总输出 $[0.20,\; 0.50+0.30] = [0.20, 0.80] \equiv p$）。</p>
+        </details>
+      </li>
+      <li>
+        <strong>（DSpark 前缀排序 &amp; CUDA Graph 分桶，课件 p.61–62, 74–75）</strong>（1）两条请求的条件草稿接受率为 <code>A: [0.85, 0.80]</code>、<code>B: [0.90, 0.70]</code>。若验证预算一共 4 个输入位置（含 2 个必选锚点），应挑选哪 2 个候选词？（2）若系统仅捕获了 <code>G4, G8, G16</code> 三个 CUDA Graph 桶，连续 3 步活跃输入位置分别为 <code>2, 6, 9</code>，共产生多少个填充（Pad）槽位？
+        <details class="answer">
+          <summary>展开参考解答</summary>
+          <p>（1）先算前缀存活概率：<code>A1 = 0.85</code>、<code>A2 = 0.85 × 0.80 = 0.68</code>；<code>B1 = 0.90</code>、<code>B2 = 0.90 × 0.70 = 0.63</code>。4 个位置扣掉 2 个锚点剩 2 个候选名额，按存活率选前两名：<strong><code>B1 (0.90)</code></strong> 与 <strong><code>A1 (0.85)</code></strong>，送入 <code>[A, A1, B, B1]</code>。</p>
+          <p>（2）逐轮选最小能装下的桶：<code>2 → G4</code>（补 2 槽）、<code>6 → G8</code>（补 2 槽）、<code>9 → G16</code>（补 7 槽），合计填充槽位 $= 2 + 2 + 7 = \mathbf{11\text{ 槽}}$。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

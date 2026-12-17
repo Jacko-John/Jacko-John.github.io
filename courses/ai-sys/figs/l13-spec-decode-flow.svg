@@ -1,0 +1,156 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 482" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Noto Sans SC',sans-serif">
+  <defs>
+    <path id="mjg-1" d="M33 157Q33 258 109 349T280 441Q331 441 370 392Q386 422 416 422Q429 422 439 414T449 394Q449 381 412 234T374 68Q374 43 381 35T402 26Q411 27 422 35Q443 55 463 131Q469 151 473 152Q475 153 483 153H487Q506 153 506 144Q506 138 501 117T481 63T449 13Q436 0 417 -8Q409 -10 393 -10Q359 -10 336 5T306 36L300 51Q299 52 296 50Q294 48 292 46Q233 -10 172 -10Q117 -10 75 30T33 157ZM351 328Q351 334 346 350T323 385T277 405Q242 405 210 374T160 293Q131 214 119 129Q119 126 119 118T118 106Q118 61 136 44T179 26Q217 26 254 59T298 110Q300 114 325 217T351 328Z"/>
+    <path id="mjg-2" d="M94 250Q94 319 104 381T127 488T164 576T202 643T244 695T277 729T302 750H315H319Q333 750 333 741Q333 738 316 720T275 667T226 581T184 443T167 250T184 58T225 -81T274 -167T316 -220T333 -241Q333 -250 318 -250H315H302L274 -226Q180 -141 137 -14T94 250Z"/>
+    <path id="mjg-3" d="M52 289Q59 331 106 386T222 442Q257 442 286 424T329 379Q371 442 430 442Q467 442 494 420T522 361Q522 332 508 314T481 292T458 288Q439 288 427 299T415 328Q415 374 465 391Q454 404 425 404Q412 404 406 402Q368 386 350 336Q290 115 290 78Q290 50 306 38T341 26Q378 26 414 59T463 140Q466 150 469 151T485 153H489Q504 153 504 145Q504 144 502 134Q486 77 440 33T333 -11Q263 -11 227 52Q186 -10 133 -10H127Q78 -10 57 16T35 71Q35 103 54 123T99 143Q142 143 142 101Q142 81 130 66T107 46T94 41L91 40Q91 39 97 36T113 29T132 26Q168 26 194 71Q203 87 217 139T245 247T261 313Q266 340 266 352Q266 380 251 392T217 404Q177 404 142 372T93 290Q91 281 88 280T72 278H58Q52 284 52 289Z"/>
+    <path id="mjg-4" d="M60 749L64 750Q69 750 74 750H86L114 726Q208 641 251 514T294 250Q294 182 284 119T261 12T224 -76T186 -143T145 -194T113 -227T90 -246Q87 -249 86 -250H74Q66 -250 63 -250T58 -247T55 -238Q56 -237 66 -225Q221 -64 221 250T66 725Q56 737 55 738Q55 746 60 749Z"/>
+    <path id="mjg-5" d="M56 347Q56 360 70 367H707Q722 359 722 347Q722 336 708 328L390 327H72Q56 332 56 347ZM56 153Q56 168 72 173H708Q722 163 722 153Q722 140 707 133H70Q56 140 56 153Z"/>
+    <path id="mjg-6" d="M41 46H55Q94 46 102 60V68Q102 77 102 91T102 122T103 161T103 203Q103 234 103 269T102 328V351Q99 370 88 376T43 385H25V408Q25 431 27 431L37 432Q47 433 65 434T102 436Q119 437 138 438T167 441T178 442H181V402Q181 364 182 364T187 369T199 384T218 402T247 421T285 437Q305 442 336 442Q351 442 364 440T387 434T406 426T421 417T432 406T441 395T448 384T452 374T455 366L457 361L460 365Q463 369 466 373T475 384T488 397T503 410T523 422T546 432T572 439T603 442Q729 442 740 329Q741 322 741 190V104Q741 66 743 59T754 49Q775 46 803 46H819V0H811L788 1Q764 2 737 2T699 3Q596 3 587 0H579V46H595Q656 46 656 62Q657 64 657 200Q656 335 655 343Q649 371 635 385T611 402T585 404Q540 404 506 370Q479 343 472 315T464 232V168V108Q464 78 465 68T468 55T477 49Q498 46 526 46H542V0H534L510 1Q487 2 460 2T422 3Q319 3 310 0H302V46H318Q379 46 379 62Q380 64 380 200Q379 335 378 343Q372 371 358 385T334 402T308 404Q263 404 229 370Q202 343 195 315T187 232V168V108Q187 78 188 68T191 55T200 49Q221 46 249 46H265V0H257L234 1Q210 2 183 2T145 3Q42 3 33 0H25V46H41Z"/>
+    <path id="mjg-7" d="M69 609Q69 637 87 653T131 669Q154 667 171 652T188 609Q188 579 171 564T129 549Q104 549 87 564T69 609ZM247 0Q232 3 143 3Q132 3 106 3T56 1L34 0H26V46H42Q70 46 91 49Q100 53 102 60T104 102V205V293Q104 345 102 359T88 378Q74 385 41 385H30V408Q30 431 32 431L42 432Q52 433 70 434T106 436Q123 437 142 438T171 441T182 442H185V62Q190 52 197 50T232 46H255V0H247Z"/>
+    <path id="mjg-8" d="M41 46H55Q94 46 102 60V68Q102 77 102 91T102 122T103 161T103 203Q103 234 103 269T102 328V351Q99 370 88 376T43 385H25V408Q25 431 27 431L37 432Q47 433 65 434T102 436Q119 437 138 438T167 441T178 442H181V402Q181 364 182 364T187 369T199 384T218 402T247 421T285 437Q305 442 336 442Q450 438 463 329Q464 322 464 190V104Q464 66 466 59T477 49Q498 46 526 46H542V0H534L510 1Q487 2 460 2T422 3Q319 3 310 0H302V46H318Q379 46 379 62Q380 64 380 200Q379 335 378 343Q372 371 358 385T334 402T308 404Q263 404 229 370Q202 343 195 315T187 232V168V108Q187 78 188 68T191 55T200 49Q221 46 249 46H265V0H257L234 1Q210 2 183 2T145 3Q42 3 33 0H25V46H41Z"/>
+    <path id="mjg-9" d="M180 96T180 250T205 541T266 770T353 944T444 1069T527 1150H555Q561 1144 561 1141Q561 1137 545 1120T504 1072T447 995T386 878T330 721T288 513T272 251Q272 133 280 56Q293 -87 326 -209T399 -405T475 -531T536 -609T561 -640Q561 -643 555 -649H527Q483 -612 443 -568T353 -443T266 -270T205 -41Z"/>
+    <path id="mjg-10" d="M213 578L200 573Q186 568 160 563T102 556H83V602H102Q149 604 189 617T245 641T273 663Q275 666 285 666Q294 666 302 660V361L303 61Q310 54 315 52T339 48T401 46H427V0H416Q395 3 257 3Q121 3 100 0H88V46H114Q136 46 152 46T177 47T193 50T201 52T207 57T213 61V578Z"/>
+    <path id="mjg-11" d="M78 35T78 60T94 103T137 121Q165 121 187 96T210 8Q210 -27 201 -60T180 -117T154 -158T130 -185T117 -194Q113 -194 104 -185T95 -172Q95 -168 106 -156T131 -126T157 -76T173 -3V9L172 8Q170 7 167 6T161 3T152 1T140 0Q113 0 96 17Z"/>
+    <path id="mjg-12" d="M23 287Q24 290 25 295T30 317T40 348T55 381T75 411T101 433T134 442Q209 442 230 378L240 387Q302 442 358 442Q423 442 460 395T497 281Q497 173 421 82T249 -10Q227 -10 210 -4Q199 1 187 11T168 28L161 36Q160 35 139 -51T118 -138Q118 -144 126 -145T163 -148H188Q194 -155 194 -157T191 -175Q188 -187 185 -190T172 -194Q170 -194 161 -194T127 -193T65 -192Q-5 -192 -24 -194H-32Q-39 -187 -39 -183Q-37 -156 -26 -148H-6Q28 -147 33 -136Q36 -130 94 103T155 350Q156 355 156 364Q156 405 131 405Q109 405 94 377T71 316T59 280Q57 278 43 278H29Q23 284 23 287ZM178 102Q200 26 252 26Q282 26 310 49T356 107Q374 141 392 215T411 325V331Q411 405 350 405Q339 405 328 402T306 393T286 380T269 365T254 350T243 336T235 326L232 322Q232 321 229 308T218 264T204 212Q178 106 178 102Z"/>
+    <path id="mjg-13" d="M33 157Q33 258 109 349T280 441Q340 441 372 389Q373 390 377 395T388 406T404 418Q438 442 450 442Q454 442 457 439T460 434Q460 425 391 149Q320 -135 320 -139Q320 -147 365 -148H390Q396 -156 396 -157T393 -175Q389 -188 383 -194H370Q339 -192 262 -192Q234 -192 211 -192T174 -192T157 -193Q143 -193 143 -185Q143 -182 145 -170Q149 -154 152 -151T172 -148Q220 -148 230 -141Q238 -136 258 -53T279 32Q279 33 272 29Q224 -10 172 -10Q117 -10 75 30T33 157ZM352 326Q329 405 277 405Q242 405 210 374T160 293Q131 214 119 129Q119 126 119 118T118 106Q118 61 136 44T179 26Q233 26 290 98L298 109L352 326Z"/>
+    <path id="mjg-14" d="M35 1138Q35 1150 51 1150H56H69Q113 1113 153 1069T243 944T330 771T391 541T416 250T391 -40T330 -270T243 -443T152 -568T69 -649H56Q43 -649 39 -647T35 -637Q65 -607 110 -548Q283 -316 316 56Q324 133 324 251Q324 368 316 445Q278 877 48 1123Q36 1137 35 1138Z"/>
+    <path id="mjg-15" d="M21 287Q22 290 23 295T28 317T38 348T53 381T73 411T99 433T132 442Q161 442 183 430T214 408T225 388Q227 382 228 382T236 389Q284 441 347 441H350Q398 441 422 400Q430 381 430 363Q430 333 417 315T391 292T366 288Q346 288 334 299T322 328Q322 376 378 392Q356 405 342 405Q286 405 239 331Q229 315 224 298T190 165Q156 25 151 16Q138 -11 108 -11Q95 -11 87 -5T76 7T74 17Q74 30 114 189T154 366Q154 405 128 405Q107 405 92 377T68 316T57 280Q55 278 41 278H27Q21 284 21 287Z"/>
+    <path id="mjg-16" d="M84 237T84 250T98 270H679Q694 262 694 250T679 230H98Q84 237 84 250Z"/>
+    <path id="mjg-17" d="M56 237T56 250T70 270H369V420L370 570Q380 583 389 583Q402 583 409 568V270H707Q722 262 722 250T707 230H409V-68Q401 -82 391 -82H389H387Q375 -82 369 -68V230H70Q56 237 56 250Z"/>
+    <path id="mjg-18" d="M61 748Q64 750 489 750H913L954 640Q965 609 976 579T993 533T999 516H979L959 517Q936 579 886 621T777 682Q724 700 655 705T436 710H319Q183 710 183 709Q186 706 348 484T511 259Q517 250 513 244L490 216Q466 188 420 134T330 27L149 -187Q149 -188 362 -188Q388 -188 436 -188T506 -189Q679 -189 778 -162T936 -43Q946 -27 959 6H999L913 -249L489 -250Q65 -250 62 -248Q56 -246 56 -239Q56 -234 118 -161Q186 -81 245 -11L428 206Q428 207 242 462L57 717L56 728Q56 744 61 748Z"/>
+    <path id="mjg-19" d="M173 380Q173 405 154 405Q130 405 104 376T61 287Q60 286 59 284T58 281T56 279T53 278T49 278T41 278H27Q21 284 21 287Q21 294 29 316T53 368T97 419T160 441Q202 441 225 417T249 361Q249 344 246 335Q246 329 231 291T200 202T182 113Q182 86 187 69Q200 26 250 26Q287 26 319 60T369 139T398 222T409 277Q409 300 401 317T383 343T365 361T357 383Q357 405 376 424T417 443Q436 443 451 425T467 367Q467 340 455 284T418 159T347 40T241 -11Q177 -11 139 22Q102 54 102 117Q102 148 110 181T151 298Q173 362 173 380Z"/>
+    <path id="mjg-20" d="M287 628Q287 635 230 637Q206 637 199 638T192 648Q192 649 194 659Q200 679 203 681T397 683Q587 682 600 680Q664 669 707 631T751 530Q751 453 685 389Q616 321 507 303Q500 302 402 301H307L277 182Q247 66 247 59Q247 55 248 54T255 50T272 48T305 46H336Q342 37 342 35Q342 19 335 5Q330 0 319 0Q316 0 282 1T182 2Q120 2 87 2T51 1Q33 1 33 11Q33 13 36 25Q40 41 44 43T67 46Q94 46 127 49Q141 52 146 61Q149 65 218 339T287 628ZM645 554Q645 567 643 575T634 597T609 619T560 635Q553 636 480 637Q463 637 445 637T416 636T404 636Q391 635 386 627Q384 621 367 550T332 412T314 344Q314 342 395 342H407H430Q542 342 590 392Q617 419 631 471T645 554Z"/>
+    <path id="mjg-21" d="M28 214Q28 309 93 378T250 448Q340 448 405 380T471 215Q471 120 407 55T250 -10Q153 -10 91 57T28 214ZM250 30Q372 30 372 193V225V250Q372 272 371 288T364 326T348 362T317 390T268 410Q263 411 252 411Q222 411 195 399Q152 377 139 338T126 246V226Q126 130 145 91Q177 30 250 30Z"/>
+    <path id="mjg-22" d="M383 58Q327 -10 256 -10H249Q124 -10 105 89Q104 96 103 226Q102 335 102 348T96 369Q86 385 36 385H25V408Q25 431 27 431L38 432Q48 433 67 434T105 436Q122 437 142 438T172 441T184 442H187V261Q188 77 190 64Q193 49 204 40Q224 26 264 26Q290 26 311 35T343 58T363 90T375 120T379 144Q379 145 379 161T380 201T380 248V315Q380 361 370 372T320 385H302V431Q304 431 378 436T457 442H464V264Q464 84 465 81Q468 61 479 55T524 46H542V0Q540 0 467 -5T390 -11H383V58Z"/>
+    <path id="mjg-23" d="M27 422Q80 426 109 478T141 600V615H181V431H316V385H181V241Q182 116 182 100T189 68Q203 29 238 29Q282 29 292 100Q293 108 293 146V181H333V146V134Q333 57 291 17Q264 -10 221 -10Q187 -10 162 2T124 33T105 68T98 100Q97 107 97 248V385H18V422H27Z"/>
+    <path id="mjg-24" d="M36 46H50Q89 46 97 60V68Q97 77 97 91T98 122T98 161T98 203Q98 234 98 269T98 328L97 351Q94 370 83 376T38 385H20V408Q20 431 22 431L32 432Q42 433 60 434T96 436Q112 437 131 438T160 441T171 442H174V373Q213 441 271 441H277Q322 441 343 419T364 373Q364 352 351 337T313 322Q288 322 276 338T263 372Q263 381 265 388T270 400T273 405Q271 407 250 401Q234 393 226 386Q179 341 179 207V154Q179 141 179 127T179 101T180 81T180 66V61Q181 59 183 57T188 54T193 51T200 49T207 48T216 47T225 47T235 46T245 46H276V0H267Q249 3 140 3Q37 3 28 0H20V46H36Z"/>
+    <path id="mjg-25" d="M28 218Q28 273 48 318T98 391T163 433T229 448Q282 448 320 430T378 380T406 316T415 245Q415 238 408 231H126V216Q126 68 226 36Q246 30 270 30Q312 30 342 62Q359 79 369 104L379 128Q382 131 395 131H398Q415 131 415 121Q415 117 412 108Q393 53 349 21T250 -11Q155 -11 92 58T28 218ZM333 275Q322 403 238 411H236Q228 411 220 410T195 402T166 381T143 340T127 274V267H333V275Z"/>
+    <path id="mjg-26" d="M98 609Q98 637 116 653T160 669Q183 667 200 652T217 609Q217 579 200 564T158 549Q133 549 116 564T98 609ZM28 -163Q58 -168 64 -168Q124 -168 135 -77Q137 -65 137 141T136 353Q132 371 120 377T72 385H52V408Q52 431 54 431L58 432Q62 432 70 432T87 433T108 434T133 436Q151 437 171 438T202 441T214 442H218V184Q217 -36 217 -59T211 -98Q195 -145 153 -175T58 -205Q9 -205 -23 -179T-55 -117Q-55 -94 -40 -79T-2 -64T36 -79T52 -118Q52 -143 28 -163Z"/>
+    <path id="mjg-27" d="M56 444Q56 457 70 464H707Q722 456 722 444Q722 430 706 424H72Q56 429 56 444ZM56 237T56 250T70 270H707Q722 262 722 250T707 230H70Q56 237 56 250ZM56 56Q56 71 72 76H706Q722 70 722 56Q722 44 707 36H70Q56 43 56 56Z"/>
+  </defs>
+  <rect width="780" height="482" fill="#fffdf8"/>
+
+  <!-- Main Title -->
+  <text x="390" y="25" text-anchor="middle" font-size="15.2" font-weight="700" fill="#1f1d18">投机解码全景：一次前向并行批改 4 个位置 ＋ 拒绝采样无损还原目标分布</text>
+  <text x="390" y="44" text-anchor="middle" font-size="11.2" fill="#6b6355">对应课件 13 讲 p.26–34：上栏看「起草-验证-KV 裁剪」；下栏看概率质量如何严格拼回大模型原分布 p(x)</text>
+
+  <!-- ===================================================================== -->
+  <!-- PANEL 1: Draft-Verify + KV retention (y = 58 .. 226) -->
+  <!-- ===================================================================== -->
+  <rect x="20" y="58" width="740" height="168" rx="11" fill="#f9f5ee" stroke="#dfd4c2" stroke-width="1.3"/>
+  <text x="36" y="79" font-size="12.2" font-weight="700" fill="#254257">① 草稿模型先猜 3 个词 → 大模型 1 次前向同时给 4 个位置打分（遇首个不匹配即截断！）</text>
+
+  <!-- Row labels -->
+  <g font-size="10.4" font-weight="600" fill="#5a5142">
+    <text x="36" y="108">送进大模型的 4 个输入</text>
+    <text x="36" y="140">草稿猜的下一个词</text>
+    <text x="36" y="172">大模型并行批改结果</text>
+  </g>
+
+  <!-- 4 columns: x = 188, 316, 444, 572 (width = 114 each) -->
+  <g text-anchor="middle" font-size="10.8" font-weight="700">
+    <!-- Inputs -->
+    <rect x="188" y="92" width="114" height="24" rx="5" fill="#e9eff5" stroke="#506c85"/><text x="245" y="108" fill="#254257">machine</text>
+    <rect x="316" y="92" width="114" height="24" rx="5" fill="#fdf1e3" stroke="#c77a32"/><text x="373" y="108" fill="#8b5219">learning</text>
+    <rect x="444" y="92" width="114" height="24" rx="5" fill="#fdf1e3" stroke="#c77a32"/><text x="501" y="108" fill="#8b5219">systems</text>
+    <rect x="572" y="92" width="114" height="24" rx="5" fill="#faece4" stroke="#b55943" stroke-dasharray="3 2"/><text x="629" y="108" fill="#9a422d">design</text>
+
+    <!-- Draft predictions -->
+    <rect x="188" y="124" width="114" height="24" rx="5" fill="#e2efe9" stroke="#23645c"/><text x="245" y="140" fill="#184d46">learning ✓</text>
+    <rect x="316" y="124" width="114" height="24" rx="5" fill="#e2efe9" stroke="#23645c"/><text x="373" y="140" fill="#184d46">systems ✓</text>
+    <rect x="444" y="124" width="114" height="24" rx="5" fill="#f7e2da" stroke="#a8523c"/><text x="501" y="140" fill="#9a422d">design ✗</text>
+    <rect x="572" y="124" width="114" height="24" rx="5" fill="#f3eee4" stroke="#d5c8b4"/><text x="629" y="140" font-weight="400" fill="#8a7f6f">—（无草稿）</text>
+
+    <!-- Target predictions -->
+    <rect x="188" y="156" width="114" height="24" rx="5" fill="#23645c"/><text x="245" y="172" fill="#ffffff">learning</text>
+    <rect x="316" y="156" width="114" height="24" rx="5" fill="#23645c"/><text x="373" y="172" fill="#ffffff">systems</text>
+    <rect x="444" y="156" width="114" height="24" rx="5" fill="#c77a32"/><text x="501" y="172" fill="#ffffff">work（纠正!）</text>
+    <rect x="572" y="156" width="114" height="24" rx="5" fill="#efe9df" stroke="#cbbda6" stroke-dasharray="3 2"/><text x="629" y="172" font-weight="500" fill="#8a7f6f">today（作废）</text>
+  </g>
+
+  <!-- KV retention badge on bottom of panel 1 -->
+  <rect x="36" y="191" width="708" height="25" rx="6" fill="#dcebe6"/>
+  <text x="390" y="207.5" text-anchor="middle" font-size="10.4" font-weight="600" fill="#184d46">本轮提交 3 词：[learning, systems, work] ｜ KV 裁剪：保留 [machine, learning, systems]，丢弃 design 的 KV，下轮输入 work</text>
+
+  <!-- ===================================================================== -->
+  <!-- PANEL 2: Rejection Sampling Probability Mass Recovery (y = 240 .. 468) -->
+  <!-- ===================================================================== -->
+  <rect x="20" y="240" width="740" height="228" rx="11" fill="#f2f8f6" stroke="#b9d6cc" stroke-width="1.3"/>
+  <text x="36" y="261" font-size="12.2" font-weight="700" fill="#184d46">② 随机采样如何 100% 保真目标分布？——「共享质量直接接受」＋「20% 拒绝后补差」= 严格还原 p(x)</text>
+
+  <!-- Legend -->
+  <g transform="translate(115, 272)" font-size="10.2">
+    <rect x="0" y="0" width="14" height="11" rx="2.5" fill="#7c96ab"/>
+    <text x="19" y="9.5" fill="#3a5368">草稿概率 q(x)</text>
+
+    <rect x="115" y="0" width="14" height="11" rx="2.5" fill="#23645c"/>
+    <text x="134" y="9.5" font-weight="600" fill="#184d46">直接接受质量 min(p, q)（共 0.80）</text>
+
+    <rect x="328" y="0" width="14" height="11" rx="2.5" fill="#c77a32"/>
+    <text x="347" y="9.5" font-weight="600" fill="#8b5219">拒绝后重采样补差 (p − q)₊（共 0.20）</text>
+  </g>
+
+  <!-- Bar chart baseline: y_base = 408, max_h = 110 (scale: 1.0 -> 155px -> 0.60 = 93px) -->
+  <!-- Wait: scale = 150px per 1.0 -> 0.60 = 90px, 0.40 = 60px, 0.35 = 52.5px, 0.30 = 45px, 0.25 = 37.5px, 0.15 = 22.5px, 0.10 = 15px, 0.05 = 7.5px -->
+  <line x1="74" y1="404" x2="516" y2="404" stroke="#8a9b94" stroke-width="1.2"/>
+  <g font-size="9.5" fill="#5a6b65" text-anchor="end">
+    <text x="66" y="407">0.00</text>
+    <text x="66" y="377">0.20</text>
+    <text x="66" y="347">0.40</text>
+    <text x="66" y="317">0.60</text>
+  </g>
+  <g stroke="#d5e4de" stroke-width="0.8" stroke-dasharray="2 2">
+    <line x1="74" y1="374" x2="516" y2="374"/>
+    <line x1="74" y1="344" x2="516" y2="344"/>
+    <line x1="74" y1="314" x2="516" y2="314"/>
+  </g>
+
+  <!-- TOKEN A: q=0.60 (90px), accept=0.40 (60px), excess reject=0.20 (dashed above accept), target=0.40 -->
+  <g text-anchor="middle">
+    <!-- q(A)=0.60 -->
+    <rect x="102" y="314" width="44" height="90" rx="4" fill="#7c96ab"/>
+    <text x="124" y="308" font-size="9.8" font-weight="700" fill="#3a5368">q=0.60</text>
+    <!-- Output A = accept 0.40 + 0 -->
+    <rect x="152" y="344" width="44" height="60" rx="4" fill="#23645c"/>
+    <text x="174" y="378" font-size="9.5" font-weight="700" fill="#fff">0.40</text>
+    <!-- Rejected excess 0.20 shown as dashed cut box above A -->
+    <rect x="152" y="314" width="44" height="30" rx="4" fill="#faece4" stroke="#b55943" stroke-dasharray="3 2"/>
+    <text x="174" y="332" font-size="8.8" font-weight="700" fill="#9a422d">−0.20 拒</text>
+    <text x="149" y="420" font-size="10.8" font-weight="700" fill="#1f1d18">Token A（p = 0.40）</text>
+  </g>
+
+  <!-- TOKEN B: q=0.30 (45px), accept=0.30 (45px) + replace=0.05 (7.5px) = 0.35 (52.5px) -->
+  <g text-anchor="middle">
+    <rect x="248" y="359" width="44" height="45" rx="4" fill="#7c96ab"/>
+    <text x="270" y="353" font-size="9.8" font-weight="700" fill="#3a5368">q=0.30</text>
+    <rect x="298" y="359" width="44" height="45" rx="4" fill="#23645c"/>
+    <text x="320" y="385" font-size="9.5" font-weight="700" fill="#fff">0.30</text>
+    <rect x="298" y="351" width="44" height="8" rx="2.5" fill="#c77a32"/>
+    <text x="320" y="345" font-size="9.3" font-weight="700" fill="#8b5219">+0.05</text>
+    <text x="295" y="420" font-size="10.8" font-weight="700" fill="#1f1d18">Token B（p = 0.35）</text>
+  </g>
+
+  <!-- TOKEN C: q=0.10 (15px), accept=0.10 (15px) + replace=0.15 (22.5px) = 0.25 (37.5px) -->
+  <g text-anchor="middle">
+    <rect x="394" y="389" width="44" height="15" rx="3" fill="#7c96ab"/>
+    <text x="416" y="383" font-size="9.8" font-weight="700" fill="#3a5368">q=0.10</text>
+    <rect x="444" y="389" width="44" height="15" rx="3" fill="#23645c"/>
+    <rect x="444" y="366" width="44" height="23" rx="3" fill="#c77a32"/>
+    <text x="466" y="381" font-size="9.1" font-weight="700" fill="#fff">+0.15</text>
+    <text x="466" y="359" font-size="9.5" font-weight="700" fill="#184d46">0.10+0.15</text>
+    <text x="441" y="420" font-size="10.8" font-weight="700" fill="#1f1d18">Token C（p = 0.25）</text>
+  </g>
+
+  <!-- Right explanation box -->
+  <rect x="536" y="302" width="210" height="118" rx="9" fill="#ffffff" stroke="#b9d6cc" stroke-width="1.2"/>
+  <text x="641" y="322" text-anchor="middle" font-size="10.6" font-weight="700" fill="#184d46">把多猜的 0.20 精准搬给缺口！</text>
+  <text x="548" y="342" font-size="9.8" fill="#4a4337">• 选 A 时仅以 0.40/0.60 = 2/3 接受</text>
+  <text x="548" y="359" font-size="9.8" fill="#4a4337">• 选 B、C 时 p ≥ q，100% 直接接受</text>
+  <text x="548" y="376" font-size="9.8" fill="#4a4337">• 落入 0.20 拒绝分支时，按 r(x) 补抽：</text>
+  <text x="556" y="393" font-size="9.8" font-weight="700" fill="#8b5219">r = [0,  0.25,  0.75] → 补 +0.05 / +0.15</text>
+  <text x="548" y="411" font-size="9.8" font-weight="700" fill="#184d46">• 最终输出 = [0.40, 0.35, 0.25] ≡ p ✓</text>
+
+  <!-- Bottom MathJax Formula Strip -->
+  <rect x="34" y="432" width="712" height="27" rx="6" fill="#dcebe6"/>
+  <g class="mj-math" transform="translate(163.115,448.435) scale(0.012)"><g stroke="#184d46" fill="#184d46" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math"><g data-mml-node="mi"><use href="#mjg-1" xlink:href="#mjg-1"/></g><g data-mml-node="mo" transform="translate(529,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(918,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(1490,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(2156.8,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g><g data-mml-node="mo" transform="translate(3212.6,0)"><use href="#mjg-6" xlink:href="#mjg-6"/><use href="#mjg-7" xlink:href="#mjg-7" transform="translate(833,0)"/><use href="#mjg-8" xlink:href="#mjg-8" transform="translate(1111,0)"/></g><g data-mml-node="mstyle" transform="translate(4879.6,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mrow" transform="translate(4879.2,0)"><g data-mml-node="mo" transform="translate(0 -0.5)"><use href="#mjg-9" xlink:href="#mjg-9"/></g><g data-mml-node="mn" transform="translate(597,0)"><use href="#mjg-10" xlink:href="#mjg-10"/></g><g data-mml-node="mo" transform="translate(1097,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mstyle" transform="translate(1375,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mfrac" transform="translate(1708.7,0)"><g data-mml-node="mrow" transform="translate(220,516.8) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(503,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(892,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(1464,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g><g data-mml-node="mrow" transform="translate(235.2,-370.3) scale(0.707)"><g data-mml-node="mi"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mo" transform="translate(460,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(849,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(1421,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g><rect width="1510.3" height="60" x="120" y="220"></rect></g><g data-mml-node="mo" transform="translate(3458.9,0) translate(0 -0.5)"><use href="#mjg-14" xlink:href="#mjg-14"/></g></g><g data-mml-node="mo" transform="translate(8935.2,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mstyle" transform="translate(9213.2,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(11379.8,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g><g data-mml-node="mo" transform="translate(11830.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(12219.8,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(12791.8,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(13458.6,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g><g data-mml-node="mfrac" transform="translate(14514.4,0)"><g data-mml-node="mrow" transform="translate(682.4,516.8) scale(0.707)"><g data-mml-node="mo"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(389,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(892,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(1281,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(1853,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(2242,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="mi" transform="translate(3020,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mo" transform="translate(3480,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(3869,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(4441,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="msub" transform="translate(4830,0)"><g data-mml-node="mo"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(422,-150) scale(0.707)"><use href="#mjg-17" xlink:href="#mjg-17"/></g></g></g><g data-mml-node="mrow" transform="translate(220,-370.3) scale(0.707)"><g data-mml-node="munder"><g data-mml-node="mo"><use href="#mjg-18" xlink:href="#mjg-18"/></g><g data-mml-node="mi" transform="translate(1089,-285.4) scale(0.707)"><use href="#mjg-19" xlink:href="#mjg-19"/></g></g><g data-mml-node="mo" transform="translate(1481.9,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(1870.9,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(2373.9,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(2762.9,0)"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mo" transform="translate(3247.9,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(3636.9,0)"><use href="#mjg-16" xlink:href="#mjg-16"/></g><g data-mml-node="mi" transform="translate(4414.9,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mo" transform="translate(4874.9,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(5263.9,0)"><use href="#mjg-19" xlink:href="#mjg-19"/></g><g data-mml-node="mo" transform="translate(5748.9,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="msub" transform="translate(6137.9,0)"><g data-mml-node="mo"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(422,-150) scale(0.707)"><use href="#mjg-17" xlink:href="#mjg-17"/></g></g></g><rect width="5262.9" height="60" x="120" y="220"></rect></g><g data-mml-node="mo" transform="translate(20017.3,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mstyle" transform="translate(20295.3,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="msub" transform="translate(22462,0)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="TeXAtom" transform="translate(675,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mtext"><use href="#mjg-21" xlink:href="#mjg-21"/><use href="#mjg-22" xlink:href="#mjg-22" transform="translate(500,0)"/><use href="#mjg-23" xlink:href="#mjg-23" transform="translate(1056,0)"/></g></g></g><g data-mml-node="mo" transform="translate(24208.8,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(24597.8,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(25169.8,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(25836.5,0)"><use href="#mjg-5" xlink:href="#mjg-5"/></g><g data-mml-node="mo" transform="translate(26892.3,0)"><use href="#mjg-6" xlink:href="#mjg-6"/><use href="#mjg-7" xlink:href="#mjg-7" transform="translate(833,0)"/><use href="#mjg-8" xlink:href="#mjg-8" transform="translate(1111,0)"/></g><g data-mml-node="mo" transform="translate(28559.3,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(28948.3,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(29451.3,0)"><use href="#mjg-11" xlink:href="#mjg-11"/></g><g data-mml-node="mi" transform="translate(29896,0)"><use href="#mjg-13" xlink:href="#mjg-13"/></g><g data-mml-node="mo" transform="translate(30356,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(30967.2,0)"><use href="#mjg-17" xlink:href="#mjg-17"/></g><g data-mml-node="msub" transform="translate(31967.4,0)"><g data-mml-node="mi"><use href="#mjg-20" xlink:href="#mjg-20"/></g><g data-mml-node="TeXAtom" transform="translate(675,-150) scale(0.707)" data-mjx-texclass="ORD"><g data-mml-node="mtext"><use href="#mjg-24" xlink:href="#mjg-24"/><use href="#mjg-25" xlink:href="#mjg-25" transform="translate(392,0)"/><use href="#mjg-26" xlink:href="#mjg-26" transform="translate(836,0)"/></g></g></g><g data-mml-node="mstyle" transform="translate(33499.9,0)"><g data-mml-node="mspace"></g></g><g data-mml-node="mi" transform="translate(33666.9,0)"><use href="#mjg-15" xlink:href="#mjg-15"/></g><g data-mml-node="mo" transform="translate(34117.9,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(34506.9,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(35078.9,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g><g data-mml-node="mo" transform="translate(35745.7,0)"><use href="#mjg-27" xlink:href="#mjg-27"/></g><g data-mml-node="mi" transform="translate(36801.5,0)"><use href="#mjg-12" xlink:href="#mjg-12"/></g><g data-mml-node="mo" transform="translate(37304.5,0)"><use href="#mjg-2" xlink:href="#mjg-2"/></g><g data-mml-node="mi" transform="translate(37693.5,0)"><use href="#mjg-3" xlink:href="#mjg-3"/></g><g data-mml-node="mo" transform="translate(38265.5,0)"><use href="#mjg-4" xlink:href="#mjg-4"/></g></g></g></g>
+</svg>
