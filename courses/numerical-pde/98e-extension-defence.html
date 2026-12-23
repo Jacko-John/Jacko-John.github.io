@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>98E 第 4 天：最速降线短推导 + 拓展三讲零概率保底 + 10 条默写清单</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag ext">第 4 天 · 防冷门题与考前验收（对应 06–09 讲）</span>
+    <h1>最速降线短推导 + 拓展三讲零概率保底</h1>
+    <p class="subtitle">只用链式法则拿下 3 页最速降线；不学随机分析也能看懂 SGD、扩散模型与不确定性量化的闭卷得分点。</p>
+
+    <div class="lead">
+      <b>这一篇怎么用：</b>前面四篇（<code>98A–98D</code>）已经盖住主线四次课。这一篇专防拓展专题出冷门题：第 <code>06</code> 讲只有 3 页且只需微积分，建议花 40 分钟稳拿；第 <code>07/08/09</code> 讲重度依赖随机过程，这里全部翻译成不靠概率论底子的简明机制，花 1 小时记清核心公式与简答逻辑即可。
+    </div>
+
+    <h2>一、最速降线与 Beltrami 恒等式（40 分钟稳拿短证明）</h2>
+
+    <p>在 <code>98D</code> 里我们通过让“绳子总势能积分”取极小推出了微分方程。推广到一般情形：给定一条过两端点的曲线 $y(x)$，要让积分泛函 $J[y] = \displaystyle\int_a^b L\bigl(x, y(x), y'(x)\bigr)\,\dd x$ 取极值，曲线必须满足 <strong>Euler–Lagrange（EL）方程</strong>：</p>
+    $$\frac{\partial L}{\partial y} - \frac{\dd}{\dd x}\!\left(\frac{\partial L}{\partial y'}\right) = 0.$$
+    <p><small>（立刻回头验算 <code>98D</code> 绳子：$L = \frac{1}{2}T(y')^2 - fy$，代入得 $-f - \frac{\dd}{\dd x}(Ty') = 0 \implies -Ty'' = f$！）</small></p>
+
+    <div class="deriv">
+      <span class="h">闭卷极简证明：当 $L$ 不显含 $x$（$\frac{\partial L}{\partial x}=0$）时的 Beltrami 恒等式</span>
+      <p>目标：证明 $L - y'\dfrac{\partial L}{\partial y'} = C$（常数）。只用链式法则，一共 3 步：</p>
+      <p><strong>第 1 步（求 $L$ 对 $x$ 的全导数）：</strong>$\dfrac{\dd L}{\dd x} = \underbrace{\frac{\partial L}{\partial x}}_{=0} + \dfrac{\partial L}{\partial y}y' + \dfrac{\partial L}{\partial y'}y''$。</p>
+      <p><strong>第 2 步（把 EL 方程乘 $y'$）：</strong>$\dfrac{\partial L}{\partial y}y' - y'\dfrac{\dd}{\dd x}\!\left(\dfrac{\partial L}{\partial y'}\right) = 0$，即 $\dfrac{\partial L}{\partial y}y' = y'\dfrac{\dd}{\dd x}\!\left(\dfrac{\partial L}{\partial y'}\right)$。</p>
+      <p><strong>第 3 步（把第 2 步代回第 1 步并合并乘积求导）：</strong></p>
+      $$\frac{\dd L}{\dd x} = y'\frac{\dd}{\dd x}\!\left(\frac{\partial L}{\partial y'}\right) + \frac{\partial L}{\partial y'}y'' = \frac{\dd}{\dd x}\!\left(y'\frac{\partial L}{\partial y'}\right) \;\Longrightarrow\; \frac{\dd}{\dd x}\!\left(L - y'\frac{\partial L}{\partial y'}\right) = 0 \;\Longrightarrow\; L - y'\frac{\partial L}{\partial y'} = C.$$
+    </div>
+
+    <p><strong>应用到最速降线：</strong>$y$ 轴向下，质点无初速下滑，能量守恒 $\frac{1}{2}mv^2 = mgy \implies v = \sqrt{2gy}$；弧长微元 $\dd s = \sqrt{1+(y')^2}\,\dd x$，总时间泛函为</p>
+    $$T[y] = \int_0^{x^*} \frac{\dd s}{v} = \int_0^{x^*} \sqrt{\frac{1 + (y')^2}{2gy}}\,\dd x.$$
+    <p>被积函数 $L(y, y')$ 不含 $x$！直接套 Beltrami 恒等式化简得 $[1+(y')^2]y = k^2$，作三角换元 $\frac{\dd x}{\dd y} = \tan\varphi$ 积分即得<strong>摆线（Cycloid）</strong>：</p>
+    $$x(\theta) = R(\theta - \sin\theta), \qquad y(\theta) = R(1 - \cos\theta).$$
+    <p>若题目给定终点 $(x^*, y^*)$，两式相除消去 $R$，用 Newton 法解 $\frac{y^*}{x^*} = \frac{1-\cos\theta^*}{\theta^*-\sin\theta^*}$ 得 $\theta^*$，再回代 $R = \frac{y^*}{1-\cos\theta^*}$。</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/brachistochrone-cycloid.svg" alt="最速降线摆线与直线、抛物线耗时对比">
+      <figcaption><strong>直觉记忆：</strong>从 $(0,0)$ 滑到 $(\pi, 2)$，摆线（$R=1,\theta^*=\pi$）先陡降迅速攒速度，反而比路程最短的直线快得多。</figcaption>
+    </figure>
+
+    <h2>二、不用概率论也能答对的拓展三讲保底机制</h2>
+
+    <h3>1. 随机梯度下降（SGD）及其修正方程（07 讲）</h3>
+    <p><strong>背景：</strong>全批量梯度下降 $\theta_{k+1} = \theta_k - \eta\nabla L(\theta_k)$ 就是梯度流 ODE $\dot\theta = -\nabla L(\theta)$ 的向前欧拉法。实际训练只抽一小批 $m$ 个样本算梯度，每步多出一个均值 $0$、方差 $\Sigma$ 的随机误差 $\xi_k$：$\theta_{k+1} = \theta_k - \eta\nabla L(\theta_k) + \eta\xi_k$。</p>
+    <p><strong>把离散随机抖动写成连续方程（修正 SDE）：</strong>把连续时间步长设为 $\Delta t = \eta$。数学上“标准布朗运动增量 $\Delta W_t$”在一步时间 $\eta$ 内是均值为 $0$、<strong>方差等于步长 $\eta$</strong> 的随机抖动。我们要在连续方程 $\dd\theta_t = -\nabla L(\theta_t)\,\dd t + c\,\dd W_t$ 里选系数 $c$，让一步随机项的方差和 SGD 一样大：</p>
+    $$\text{SGD 一步噪声方差} = \Var(\eta\xi_k) = \eta^2 \Sigma, \qquad \text{连续项方差} = \Var(c\,\Delta W_t) = c^2\eta \;\Longrightarrow\; c = \sqrt{\eta\Sigma}!$$
+    <p>这就是为什么 <strong>SGD 修正方程噪声前面是 $\sqrt{\eta}$ 而不是 $\eta$</strong>（极高频概念题）：</p>
+    $$\dd\theta_t = -\nabla L(\theta_t)\,\dd t + \sqrt{\eta\,\Sigma(\theta_t)}\,\dd W_t.$$
+    <p><strong>三条必背结论（以二次损失 $L=(\theta-\theta^*)^2$ 为例）：</strong></p>
+    <ol>
+      <li><strong>期望速度一样：</strong>平均来看，SGD 误差按 $e^{-2t}$ 衰减，和全批量 GD 一样快；</li>
+      <li><strong>固定步长永远停不下来：</strong>误差方差最终停在一个非零平台（噪声球）$\Var_\infty = \dfrac{\sigma^2 \eta}{m}$——决定噪声大小的旋钮是比值 <strong>$\eta / m$</strong>（批大小 $m$ 扩大 $k$ 倍，学习率 $\eta$ 同步放大 $k$ 倍，噪声球不变，即线性缩放律）；</li>
+      <li><strong>把噪声球压回零的两招：</strong>① <strong>衰减学习率</strong>，满足 Robbins–Monro 条件 $\sum\eta_k = \infty$（走得够远）且 $\sum\eta_k^2 &lt; \infty$（总噪声有限）；② <strong>Polyak–Ruppert 平均（ASGD）</strong>，保持较大固定学习率快速跑进谷底，同时把历史参数取平均 $\bar\theta_k = \frac{1}{k}\sum_{j=1}^k\theta_j$，正负抖动互相抵消，方差以 $O(1/t) \to 0$！</li>
+    </ol>
+
+    <figure>
+      <img class="no-zoom" src="figs/sgd-ou-variance.svg" alt="SGD 稳态噪声球方差与 ASGD 平均对比">
+      <figcaption>固定步长 SGD（红、蓝线）方差停留在噪声球平台；对历史轨迹取平均（绿线 ASGD）方差彻底压向 0。</figcaption>
+    </figure>
+
+    <h3>2. 反向 SDE 与扩散模型（08 讲）</h3>
+    <p><strong>核心思路：</strong>把一张清晰图像 $X_0$ 逐步往里加高斯噪声，按前向 SDE $\dd X_t = f(X_t, t)\,\dd t + g(t)\,\dd W_t$ 跑到终点 $T$ 变成纯白噪声很简单；生成图像要反过来“倒放录像”，令反向时间变量 $Y_s = X_{T-s}$（$s: 0 \to T$），Anderson 定理证明它依然是一条 SDE：</p>
+    $$\dd Y_s = \Bigl[-f(Y_s, T-s) + g^2(T-s)\,\nabla_x\log p(Y_s, T-s)\Bigr]\,\dd s + g(T-s)\,\dd\bar W_s.$$
+    <p><strong>三条必背结论：</strong></p>
+    <ol>
+      <li><strong>多出来的核心项是 Score 函数（得分函数）</strong> $s(x,t) := \nabla_x\log p(x,t)$，它在每一点都指向“真实数据概率密度上升最快的方向”，负责把纯噪声一步步拉回清晰图像分布；</li>
+      <li><strong>怎么训练它？</strong>直接算未知边缘密度 $p(x,t)$ 办不到，但通过去噪得分匹配（Tweedie 恒等式），学 Score <strong>完全等价于训练神经网络预测加进去的高斯噪声 $\varepsilon_\theta$</strong>：$s_\theta(x, t) = -\dfrac{\varepsilon_\theta(x, t)}{\Sigma(t)}$；</li>
+      <li><strong>工业主力 VP-SDE（DDPM 连续版）：</strong>$\dd X_t = -\frac{1}{2}\beta(t)X_t\,\dd t + \sqrt{\beta(t)}\,\dd W_t$，记 $B(t)=\int_0^t\beta(s)\,\dd s$，前向核为 $\mathcal{N}(e^{-B(t)/2}X_0,\ (1-e^{-B(t)})I)$，特点是全程保持总方差恒等于 $I$，既不爆炸也不坍缩。</li>
+    </ol>
+
+    <figure>
+      <img class="no-zoom" src="figs/diffusion-reverse-sde.svg" alt="扩散模型前向加噪与反向去噪 SDE 示意图">
+      <figcaption>前向加噪抹平数据峰；反向 SDE 靠 Score 向量场 $\nabla\log p$ 把随机粒子重新拉回数据分布。</figcaption>
+    </figure>
+
+    <h3>3. 不确定性量化（UQ）与鲁棒路径控制（09 讲，37 页 PPT 浓缩 3 句）</h3>
+    <p><strong>背景：</strong>实际工程（如地下油藏渗透率）中，椭圆方程的物理系数 $a(x, \omega)$ 是随机场，要找最优控制力 $f^*(x,\omega)$ 让状态贴合目标 $U(x)$。</p>
+    <ol>
+      <li><strong>传统 UQ 为什么卡壳？</strong>对随机场做 KL 展开截断，二维问题想留住 95% 能量就需要 <strong>$M = 166$ 维</strong>随机潜变量，遭遇维数灾难，且潜变量传感器测不到。</li>
+      <li><strong>鲁棒路径控制怎么破局？</strong>用神经算子（U-Net）直接学从可观测空间系数场到最优控制的映射 $\mathcal{N}_\theta : a(x,\omega) \mapsto f^*(x,\omega)$。训好后遇到 1000 个未见新样本，在线推断仅需 <strong>0.62 秒</strong>（逐样本重解需 4595 秒，快约 <strong>7400 倍</strong>）。</li>
+      <li><strong>物理驱动（弱监督）为什么比数据驱动省近 9 倍离线时间？</strong>数据驱动要先离线跑完几千个样本的有限元优化攒真值标签（耗时 7 小时）；物理驱动跳过造数据，对每个 mini-batch <strong>只解 1 次状态方程 + 1 次伴随方程</strong>构造单步梯度下降伪控制 $\tilde F_\omega = \mathcal{N}_\theta(A_\omega) - \eta(\beta\mathcal{N}_\theta(A_\omega) + \Xi_\omega)$，直接用物理伴随梯度把网络一路推到最优！</li>
+    </ol>
+
+    <figure>
+      <img class="no-zoom" src="figs/uq-control-taxonomy.svg" alt="不确定性最优控制策略全景图">
+      <figcaption>鲁棒确定性不自适应，逐样本路径泛化太慢；神经算子把两者的优点合二为一。</figcaption>
+    </figure>
+
+    <h2>三、第 5 天验收：进考场前 10 条白纸默写清单</h2>
+
+    <p>合上电脑，拿一张白纸逐条默写。<strong>前 8 条能独立写清，闭卷及格基本稳妥；10 条全通，稳上 75+</strong>（哪条卡壳直接点括号里的页面回查）：</p>
+    <ol class="steps">
+      <li>写出向前欧拉、向后欧拉、梯形法、改进欧拉、经典 RK4 的公式及各自精度阶数 $p$（<a href="98a-ode-step.html">98A</a>）。</li>
+      <li>用二元泰勒展开 4 步推出 2 级 RK 方法的 3 个阶数方程（<a href="98a-ode-step.html">98A</a>）。</li>
+      <li>对 $y'=\lambda y$ 推一遍前 3 种格式的放大因子 $E(\mu)$，写出实轴稳定区间，并指出哪两个是 A-稳定、$\theta$-格式何时 A-稳定（<a href="98b-ode-stability.html">98B</a>）。</li>
+      <li>写出线性多步法的 $\rho(\xi),\sigma(\xi)$、相容条件、根条件以及 Dahlquist 等价定理，并记清多步法不能自启动（<a href="98b-ode-stability.html">98B</a>）。</li>
+      <li>写出阻尼简谐振动标准方程及欠/临界/过阻尼三种通解，并说明强过阻尼为何是刚性系统（<a href="98c-oscillator-shock.html">98C</a>）。</li>
+      <li>写出特征线斜率 $\frac{\dd X}{\dd t}=f'(\rho)$、3 步推完 Rankine–Hugoniot 条件、记住 LWR/Burgers 激波速度，并用 3 句话说明 LELM 升维思想（<a href="98c-oscillator-shock.html">98C</a>）。</li>
+      <li>4 行分部积分默写出 Neural ODE 伴随方程与参数梯度，外加 $O(1)$ 显存原因及 PMP vs HJB 对比（<a href="98d-neural-ode-elliptic.html">98D</a>）。</li>
+      <li>写出受力绳子总势能 $\to$ 弱形式 $\to$ 强形式推导、1D/2D/3D 奇性编码 $\varphi(x,y)$ 与 1D 验证，以及阻尼 Jacobi 与神经格林的谱偏差互补和混合迭代收敛理由（<a href="98d-neural-ode-elliptic.html">98D</a>）。</li>
+      <li>写出 Euler–Lagrange 方程并用 3 步链式法则证完 Beltrami 恒等式（<a href="98e-extension-defence.html">本页</a>）。</li>
+      <li>口述 SGD 为何乘 $\sqrt{\eta}$ 与稳态噪声球 $\frac{\sigma^2\eta}{m}$ 及消噪两招、反向 SDE 的 Score 漂移项、物理驱动 UQ 为何省去离线真值标签（<a href="98e-extension-defence.html">本页</a>）。</li>
+    </ol>
+
+    <div class="note key">
+      <span class="h">考前最后一小时</span>
+      翻到下一页 <a href="99-cheatsheet.html">99 速查卡</a>，把全课公式集中再扫一遍，然后把 <code>98A–98D</code> 的 6 道例题盖住答案各重算一遍。看懂不算数，手算一遍才进得了考场。
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

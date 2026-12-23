@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 拉格朗日对偶、Slater 与 KKT（第 2 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p2">第二部分 · 第 2 讲（并合第 1 讲 p100–113, 126–129）</span>
+    <h1>拉格朗日对偶、Slater 条件与 KKT</h1>
+    <p class="subtitle">给约束装上“价格标签”，把带墙的优化变成无约束的鞍点博弈——并且拿一张无可辩驳的全局最优证书。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>KKT与梯度递降.pdf</code> p9–12；<code>第1讲_优化的难与易_完整版.pdf</code> p100–113、p126–129。<br>
+      <b>核心主线：</b>拉格朗日对偶函数 $g(\lambda, \nu)$（天然凹、天然提供下界 $d^\star \le p^\star$）→ <strong>Slater 条件</strong>（分离超平面保证强对偶 $d^\star = p^\star$）→ <strong>KKT 四条件</strong>（原/对偶可行、互补松弛、驻点平衡）→ 影子价格、SVM 与现代 RLHF / DPO 对偶。
+    </div>
+
+    <h2>一、拉格朗日函数、弱对偶与 Slater 强对偶</h2>
+    <p>考虑一般优化问题（不预先假设凸性）：</p>
+    $$\min_{x \in \mathcal{D}} f(x) \qquad \text{s.t.}\quad g_i(x) \le 0\ (i=1,\dots,m),\quad h_j(x) = 0\ (j=1,\dots,p).$$
+    <p>引入乘子 $\lambda \in \R^m_+$ 与 $\nu \in \R^p$，构造<strong>拉格朗日函数</strong>与<strong>对偶函数</strong>：</p>
+    $$\mathcal{L}(x, \lambda, \nu) = f(x) + \sum_{i=1}^m \lambda_i g_i(x) + \sum_{j=1}^p \nu_j h_j(x), \qquad q(\lambda, \nu) := \inf_{x \in \mathcal{D}} \mathcal{L}(x, \lambda, \nu).$$
+    <p>注意两条“白送的”铁律：无论原问题多非凸，① $q(\lambda, \nu)$ 是关于 $(\lambda, \nu)$ 的一族仿射函数的逐点下确界，因此<strong>永远是凹函数</strong>（对偶问题 $\max_{\lambda \ge 0} q(\lambda, \nu)$ 永远是凸优化！）；② 对任意可行 $x$ 与 $\lambda \ge 0$，必有 $q(\lambda, \nu) \le \mathcal{L}(x,\lambda,\nu) \le f(x)$，故<strong>弱对偶定理恒成立：$d^\star \le p^\star$</strong>。</p>
+
+    <div class="prop blue">
+      <span class="h">Slater 条件与强对偶定理</span>
+      <p>若原问题是凸优化（$f, g_i$ 凸，$h_j$ 仿射），且存在<strong>严格内点</strong> $\tilde x \in \operatorname{relint}\mathcal{D}$ 满足所有不等式严格成立 $g_i(\tilde x) &lt; 0\ (i=1,\dots,m)$（仿射约束只需 $=0$ 或 $\le 0$），则<strong>强对偶成立：$d^\star = p^\star$</strong>，且对偶最优乘子 $(\lambda^\star, \nu^\star)$ 必定存在。</p>
+      <p><small>几何本质：把“目标与约束取值”打包成集合 $\mathcal{A} = \{(g(x), h(x), f(x)) + (\R^m_+, 0, \R_+)\}$，它与“严格更优且可行”的射线 $\mathcal{B} = \{(0, 0, t) : t &lt; p^\star\}$ 不相交，用分离超平面切一刀，超平面的法向量就是 $(\lambda^\star, \nu^\star, 1)$！Slater 条件恰好排除了“法向量在 $f$ 轴分量为 $0$”的垂直退化。</small></p>
+    </div>
+
+    <p><strong>对偶间隙（Duality Gap）：</strong>对任意原可行 $x$ 和对偶可行 $(\lambda, \nu)$，$f(x) - q(\lambda, \nu) \ge f(x) - p^\star \ge 0$。它是一张<strong>绝对可靠的停机证书</strong>：只要把间隙压到 $\varepsilon$ 以下，你就百分之百确定当前解离真正的全局最优不超过 $\varepsilon$！</p>
+
+    <h2>二、完整的 KKT 四条件定理与几何直觉</h2>
+    <p>假设强对偶成立且 $x^\star, (\lambda^\star, \nu^\star)$ 分别最优，那么上面不等式链全部变成等号：</p>
+    $$f(x^\star) = q(\lambda^\star, \nu^\star) = \inf_x \mathcal{L}(x, \lambda^\star, \nu^\star) \le \mathcal{L}(x^\star, \lambda^\star, \nu^\star) = f(x^\star) + \sum_{i=1}^m \lambda_i^\star g_i(x^\star) \le f(x^\star).$$
+    <p>夹逼立刻逼出著名的 <strong>KKT 四组条件</strong>（可微情形）：</p>
+    <ol>
+      <li><strong>原可行性：</strong>$g_i(x^\star) \le 0$，$h_j(x^\star) = 0$；</li>
+      <li><strong>对偶可行性：</strong>$\lambda_i^\star \ge 0$；</li>
+      <li><strong>互补松弛性：</strong>$\lambda_i^\star g_i(x^\star) = 0$（约束未卡紧时，价格必为 $0$）；</li>
+      <li><strong>驻点条件：</strong>$\nabla f(x^\star) + \sum_{i=1}^m \lambda_i^\star \nabla g_i(x^\star) + \sum_{j=1}^p \nu_j^\star \nabla h_j(x^\star) = 0$。</li>
+    </ol>
+
+    <figure>
+      <img class="no-zoom" src="figs/kkt-geometry.svg" alt="KKT 条件的几何直觉：负梯度落入活跃约束外法向正锥">
+      <figcaption><strong>图 1 · 为什么乘子 $\lambda_i$ 必须非负？</strong>$\nabla g_i(x^\star)$ 指向约束被违反的“墙外”。要让最优点无处可逃（不存在既往墙内走、又让 $f$ 下降的方向），目标的下降方向 $-\nabla f(x^\star)$ 必须完全落在活跃约束外法向 $\nabla g_i(x^\star)$ 张成的<strong>非负正锥</strong>里！</figcaption>
+    </figure>
+
+    <div class="note warn">
+      <span class="h">别把两件事混为一谈：Slater vs LICQ &amp; 二阶条件</span>
+      <ul>
+        <li><strong>凸问题：</strong>满足 KKT $\implies$ <strong>全局最优的充分证书</strong>；而要确保“最优点一定存在有限 KKT 乘子”，检查 Slater 条件。</li>
+        <li><strong>一般非凸问题：</strong>局部最优需在 <strong>LICQ</strong>（活跃约束梯度线性无关，同时保证乘子唯一）等约束资格下才必满足 KKT；且算出 KKT 点后必须检查切空间/临界锥上的 Lagrangian Hessian 曲率（反例：$\min_{-1\le x\le 1} -x^2$ 在 $x=0$ 满足 KKT，但 $\nabla^2 \mathcal{L} = -2 &lt; 0$，它是极大值！）。</li>
+      </ul>
+    </div>
+
+    <h2>三、演练：预算约束下的欧氏投影（猜活跃集 → 解 → 回代）</h2>
+    <p>来自 <code>第1讲</code> p105：$\min \frac{1}{2}\bigl[(x_1-2)^2 + (x_2-1)^2\bigr]$，s.t. $x_1+x_2 \le b,\ x_1,x_2 \ge 0$。驻点方程 $x_1 - 2 + \lambda - \alpha_1 = 0$，$x_2 - 1 + \lambda - \alpha_2 = 0$。分三种 $b$ 看活跃集如何切换：</p>
+    <ul>
+      <li>$b = 4$：无约束解 $(2,1)$ 可行（$2+1=3 \le 4$），$\lambda = \alpha_1 = \alpha_2 = 0$。</li>
+      <li>$b = 2$：猜预算卡紧、两坐标均正（$\alpha_1=\alpha_2=0$），则 $x_1=2-\lambda,\ x_2=1-\lambda$，相加 $3-2\lambda=2 \implies \lambda = 0.5 &gt; 0$，得 <strong>$x^\star = (1.5, 0.5)$</strong>。核验全部 KKT 成立！</li>
+      <li>$b = 0.5$：若仍猜两坐标为正会算出 $x_2 &lt; 0$ 违规；改猜 $x_2 = 0$（$\alpha_2 &gt; 0$）、预算卡紧（$\alpha_1 = 0$），则 <strong>$x^\star = (0.5, 0),\ \lambda = 1.5,\ \alpha_2 = 0.5 &gt; 0$</strong>！</li>
+    </ul>
+
+    <h2>四、影子价格、SVM 与现代大模型里的对偶</h2>
+    <ul>
+      <li><strong>影子价格（灵敏度分析）：</strong>把右端项扰动为 $g_i(x) \le u_i$，最优值函数记为 $p^\star(u)$。在强对偶且可微处，恰有 <strong>$\dfrac{\partial p^\star(0)}{\partial u_i} = -\lambda_i^\star$</strong>——乘子 $\lambda_i^\star$ 就是“放宽一单位第 $i$ 个约束，目标函数能改善多少”的边际价格！</li>
+      <li><strong>硬/软间隔 SVM（KKT 互补松弛的巅峰）：</strong>最小化 $\frac{1}{2}\|w\|^2 + C\sum \xi_i$ 受制于 $y_i(w^\top x_i + b) \ge 1 - \xi_i,\ \xi_i \ge 0$。对偶问题只依赖样本内积 $x_i^\top x_j$（从而能无缝接入<strong>核技巧</strong>！）；互补松弛 $\alpha_i^\star[y_i(w^\top x_i+b)-1+\xi_i]=0$ 指出：<strong>只有紧贴或越过间隔边界的“支持向量”乘子才非零</strong>，其余样本权重全为 $0$！</li>
+      <li><strong>约束 RL 与 RLHF / DPO：</strong>在 LLM 对齐中，RLHF 最大化期望奖励并限制策略不能偏离参考模型太远：$\max_\pi \E_{y\sim\pi}[r(x,y)] - \beta\, D_{\mathrm{KL}}(\pi \,\|\, \pi_{\mathrm{ref}})$。这里的 $\beta &gt; 0$ 恰是 KL 约束的拉格朗日乘子！用 KKT 解出闭式最优策略 $\pi^*(y|x) = \frac{1}{Z(x)}\pi_{\mathrm{ref}}(y|x)\exp(r(x,y)/\beta)$，反解奖励函数代回偏好模型即直接导出 <strong>DPO（Direct Preference Optimization）</strong>！</li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：在上面的预算投影算例中，取 $b = 2$ 时算得 $\lambda^\star = 0.5$。若预算微微增加到 $b = 2.02$，预测新的最小目标值 $p^\star(2.02)$ 约为多少？再精确验证。</summary>
+      <div>
+        <p>由影子价格公式，$p^\star(2) = \frac{1}{2}(0.5^2 + 0.5^2) = 0.25$，$\frac{\dd p^\star}{\dd b}\big|_{b=2} = -\lambda^\star = -0.5$，故一阶预测 $p^\star(2.02) \approx 0.25 - 0.5\times 0.02 = 0.2400$。精确值：$b=2.02 \implies \lambda = 0.49$，$x^\star=(1.51, 0.51)$，$p^\star(2.02) = \frac{1}{2}(0.49^2 + 0.49^2) = 0.2401$，只差二阶项 $0.0001$！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

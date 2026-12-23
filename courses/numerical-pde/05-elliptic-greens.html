@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 椭圆型方程、奇性编码格林函数与混合迭代（Lect.02a–b）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">主线课 4 / 4 · 对应 Lect.02a–b</span>
+    <h1>椭圆型方程、奇性编码格林函数与混合迭代</h1>
+    <p class="subtitle">从一根绷紧的弦走进算子学习：用“奇性编码”学会免数据的格林函数，再借它和经典 Jacobi 的谱偏差互补把线性方程组解到飞起。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.02a-椭圆型方程的算子学习方法.pdf</code>（7 页手写笔记）+ <code>Lect.02b-slides-SgEncd-Green's-Fcns.pdf</code>（61 页报告 PPT，发表于 JCP 2026）。<br>
+      <b>全讲演进链：</b>弦平衡变分原理（弱形式）→ 函数学习 vs <strong>算子学习（格林函数 $G(x,y)$）</strong> → 用与上一讲一脉相承的“升维”思想做<strong>奇性编码</strong> → 把学到的 $G^\vee$ 做成<strong>神经预条件子</strong> → 发现<strong>谱偏差互补</strong>，构建<strong>混合迭代求解器</strong>。
+    </div>
+
+    <h2>一、弦的平衡：椭圆型方程与变分原理</h2>
+
+    <p>设一根张力恒为 $T$、两端固定在 $x=0$ 与 $x=1$ 的弦，受到垂直向下分布荷载 $f(x)$ 的作用，求平衡位移 $u(x)$。从能量角度看，平衡位置一定让弦的<strong>总势能泛函</strong>取极小值：</p>
+    $$J(u) = \underbrace{\frac{1}{2}\int_0^1 T \bigl(u'(x)\bigr)^2\,\dd x}_{\text{拉长产生的弹性势能}} - \underbrace{\int_0^1 f(x)\,u(x)\,\dd x}_{\text{外荷载做的功}}.$$
+    <p>对任意满足两端为 $0$ 的虚位移 $v$（即 $v \in H^1_0(0,1)$），令 $\ell(\varepsilon) = J(u + \varepsilon v)$ 并计算一阶导数：</p>
+    $$\ell(\varepsilon) = J(u) + \varepsilon\bigl[a(u, v) - (f, v)\bigr] + \frac{\varepsilon^2}{2}a(v, v),$$
+    <p>其中双线性型 $a(u,v) = \int_0^1 T u' v'\,\dd x$，内积 $(f,v) = \int_0^1 f v\,\dd x$。因为 $a(v,v) \ge 0$，所以<strong>$\ell'(0) = 0$ 不仅是极小值的必要条件，也是充分条件</strong>：</p>
+    <ul>
+      <li><strong>变分（弱）形式：</strong>求 $u \in H^1_0(0,1)$ 使 $a(u, v) = (f, v),\ \forall v \in H^1_0(0,1)$（也是有限元法与 Deep Ritz 方法的出发点）。</li>
+      <li><strong>强形式（Euler–Lagrange 方程）：</strong>对 $\int_0^1 T u' v'\,\dd x$ 做一次分部积分，利用 $v(0)=v(1)=0$ 消去边界项得 $\int_0^1 (-Tu'' - f)v\,\dd x = 0$，即经典一维椭圆边值问题：
+        $$-Tu''(x) = f(x),\quad x \in (0,1), \qquad u(0) = u(1) = 0.$$</li>
+    </ul>
+    <p><small>（注：<code>Lect.02a</code> 第 1 页推导弱→强时中间步骤符号微误，最终得 $\int_0^1 T u' v'\,\dd x$ 正确。）</small></p>
+
+    <h2>二、从“函数学习”跃迁到“算子学习”：格林函数</h2>
+
+    <p>如果只学单个右端项 $f$ 对应的解 $u(x)$（函数学习 / PINN），那每换一次外荷载 $f$ 都要重新训练网络。<strong>算子学习</strong>希望直接学映射 $f \mapsto u$！对一般线性椭圆边值问题：</p>
+    $$\begin{cases} -\nabla\cdot\bigl(c(x)\nabla u(x)\bigr) = f(x), & x \in \Omega \subset \R^d, \\ u(x) = 0, & x \in \partial\Omega, \end{cases} \qquad\xRightarrow{\text{离散}}\qquad AU = F,$$
+    <p>其解算子恰恰是<strong>以格林函数 $G(x,y)$ 为核的积分算子</strong>：</p>
+    $$u(x) = \int_\Omega G(x, y)\,f(y)\,\dd y \qquad\xRightarrow{\text{离散}}\qquad U = A^{-1} F,$$
+    <p>其中固定源点 $y \in \Omega$ 后，$G(x,y)$ 满足脉冲响应方程 $-\nabla\cdot(c(x)\nabla G(x,y)) = \delta(x-y)$（在信号处理里它叫<strong>脉冲响应</strong>，在力学里叫<strong>影响函数</strong>，在光学里叫<strong>点扩散函数</strong>）。最大的诱惑在于：<strong>它不需要成对的 $(f, u)$ 监督数据</strong>——只要学会 $G$，以后遇到任何新外力 $f$，一次数值求积就出解！</p>
+
+    <h3>数值求解格林函数的四大拦路虎</h3>
+    <ol>
+      <li><strong>维度翻倍：</strong>$u(x)$ 定义在 $\R^d$ 上，而 $G(x,y)$ 定义在 $\R^{2d}$ 上，传统网格开销暴增。</li>
+      <li><strong>区域复杂或无界：</strong>不规则边界或无界域难剖分网格。</li>
+      <li><strong>$\delta(x-y)$ 难以直接离散：</strong>用高斯函数 $\rho_\sigma$ 光滑逼近会引入建模误差；用基本解分裂 $G = G_0 + H$ 又局限于常系数等理想情形。</li>
+      <li><strong>对角线 $x = y$ 处的奇性：</strong>在 $d=1$ 时导数发生折点跳变 $c(x)\jump{\partial_x G} = -1$；在 $d=2$ 时本身对数发散 $G \sim \ln\|x-y\|$；在 $d \ge 3$ 时幂律发散 $G \sim \|x-y\|^{2-d}$。光滑神经网络很难同时逼近远场光滑部分与近场尖峰奇性。</li>
+    </ol>
+
+    <h2>三、奇性编码格林函数（Singularity-Encoded Green's Functions）</h2>
+
+    <p>和第 <code>04</code> 讲解决激波的思路如出一辙！既然主奇性的阶数在理论上完全已知，何不<strong>直接把它作为辅助变量 $\varphi(x,y)$ 喂进神经网络</strong>？</p>
+
+    <div class="prop teal">
+      <span class="h">奇性编码升维 ansatz（<code>Lect.02b</code> 第 7 页）</span>
+      $$G(x, y) = \widehat{G}\bigl(x, y, \varphi(x, y)\bigr), \qquad \varphi(x, y) = \begin{cases} |x - y|, & d = 1, \\ \ln\|x - y\|, & d = 2, \\ \|x - y\|^{2-d}, & d \ge 3. \end{cases}$$
+    </div>
+
+    <figure>
+      <img class="no-zoom" src="figs/green-1d-singularity.svg" alt="一维 Poisson 格林函数折点奇性与奇性编码升维">
+      <figcaption><strong>图 1 · 奇性编码为何能把“尖点”变成 $C^\infty$ 光滑曲面？</strong>以 1D Poisson 方程 $-u'' = f$ 为例，真格林函数 $G(x,y) = \frac{1}{2}(x + y - |x - y|) - xy$ 在 $x=y$ 处有一个导数跳变的折点；只要把 $z = |x-y|$ 作为第三维输入，$\widehat G(x,y,z) = \frac{1}{2}(x+y-z) - xy$ 对 $(x,y,z)$ 处处无穷次可微！</figcaption>
+    </figure>
+
+    <p>为了彻底绕开 $\delta(x-y)$，把原方程改写为<strong>域内齐次方程 + 奇点邻域通量归一化条件</strong>：</p>
+    $$\begin{cases} -\nabla\cdot\bigl(c(x)\nabla G(x,y)\bigr) = 0, & x \in \Omega \setminus \Gamma,\quad \Gamma = \{x = y\}, \\[4pt] -\displaystyle\int_{\partial B_\epsilon(y)} c(x)\nabla G(x,y)\cdot \mathbf{n}_x\,\dd S(x) = 1, & \text{对任意 } \epsilon &gt; 0, \\[6pt] G(x,y) = 0, & x \in \partial\Omega. \end{cases}$$
+    <p>把 $G(x,y) = \widehat G(x, y, \varphi(x,y))$ 通过链式法则代入（$\nabla G = \nabla_x \widehat G + \nabla\varphi\,\partial_z \widehat G$）：</p>
+    <ul>
+      <li>在 <strong>1D Poisson</strong>（$c \equiv 1,\ \varphi = |x-y|$）中，由 $\partial_x\varphi = \operatorname{sgn}(x-y)$ 及 $\partial_{xx}\varphi = 2\delta(x-y)$ 推出：
+        $$\begin{cases} (\partial_{xx} + \partial_{zz})\widehat G + 2\operatorname{sgn}(x-y)\,\partial_{xz}\widehat G = 0, & x \ne y, \\ -2\,\partial_z \widehat G(x, y, |x-y|) = 1, & x = y, \\ \widehat G(x, y, |x-y|) = 0, & x \in \partial\Omega. \end{cases}$$</li>
+      <li>在 <strong>一般 $d$ 维</strong>中，域内项为 $\nabla c \cdot (\nabla_x \widehat G + \nabla\varphi\,\partial_z\widehat G) + c\bigl(\Delta_x \widehat G + 2\nabla\varphi\cdot\nabla_x\partial_z\widehat G + \|\nabla\varphi\|^2 \partial_{zz}\widehat G\bigr) = 0$，训练损失即三项残差平方和 $\mathcal{L}_{\text{Reglr}} + \beta_{\text{Snglr}}\mathcal{L}_{\text{Snglr}} + \beta_{\text{Bndry}}\mathcal{L}_{\text{Bndry}}$，<strong>全程无监督、免 $\delta$ 近似</strong>。</li>
+    </ul>
+
+    <p><small>（注：在 <code>Lect.02a</code> 第 6 页求导时，$\partial_{yy}\widehat G$ 的奇异项来自 $2\delta(y-x)\partial_z\widehat G$，正好在 $(0,1)\setminus\Gamma$ 上消失而在 $\Gamma$ 上给出 $-2\partial_z\widehat G = 1$；另外 <code>Lect.02b</code> 第 9 页对 $-u''=f$ 的 1D 算例验证了 $\widehat G = \frac{1}{2}(x+y-z)-xy$ 的确满足 $\partial_{xx}\widehat G = \partial_{zz}\widehat G = \partial_{xz}\widehat G = 0$ 且 $-2\partial_z\widehat G = -2(-1/2) = 1$！）</small></p>
+
+    <figure>
+      <img src="figs/slides/l05_green_2d.png" alt="二维单位圆盘 Poisson 方程 5D 奇性编码格林函数">
+      <figcaption><strong>图 2 · 二维单位圆盘 Poisson 方程（<code>Lect.02b</code> 第 11 页）。</strong>把 $G(x_1,x_2,y_1,y_2)$ 嵌入 5 维空间 $\widehat G(x_1,x_2,y_1,y_2,\ln\|x-y\|)$ 后，源点 $(0,0)$ 和偏心源点 $(0.7,0.2)$ 处的尖峰对数奇性均被精准还原，逐点绝对误差压至 $10^{-3}$ 量级。</figcaption>
+    </figure>
+
+    <h2>四、加速线性求解器（一）：神经预条件子</h2>
+
+    <p>学会 $G^\vee(x,y) \approx G(x,y)$ 之后，除了直接数值积分算解 $u(x)$，它还能用来给经典大型稀疏线性方程组 $AU = F$ 做<strong>预条件</strong>：找一个容易计算的 $B \approx A^{-1}$，改解特征值更聚拢的 $B^\vee A U = B^\vee F$！</p>
+    <ul>
+      <li><strong>小规模系统：</strong>直接显式构造 $(B^\vee)_{ij} = G^\vee(x_i, x_j)$（$x_i, x_j \in \mathcal{T}_h$）。</li>
+      <li><strong>大规模系统：</strong>将其嵌入<strong>两级加性 Schwarz（Additive Schwarz）预条件子</strong>，只在粗网格 $\mathcal{T}_H$ 上调用神经格林函数处理全局低频耦合，局部高频交给并行子区域精确解 $A_\ell^{-1}$：
+        $$B^\vee = R_0^\top B_0^\vee R_0 + \sum_{\ell=1}^{L} R_\ell^\top A_\ell^{-1} R_\ell, \qquad (B_0^\vee)_{ij} = G^\vee(x'_i, x'_j),\quad x'_i,x'_j \in \mathcal{T}_H.$$</li>
+    </ul>
+
+    <p>下表摘录 <code>Lect.02b</code> 第 13 页对一维 Poisson 矩阵 $A = \frac{1}{h}\mathrm{tri}[-1,2,-1]$ 使用 BiCG 迭代的实测数据（括号内为无预条件原始 BiCG）：</p>
+    <table>
+      <thead><tr><th>网格尺寸 $h$</th><th>模式</th><th>条件数 $\kappa$</th><th>BiCG 迭代步数</th><th>$\ell_2$ 误差</th></tr></thead>
+      <tbody>
+        <tr><td class="num">2⁻⁶</td><td>显式 $B^\vee$</td><td><strong>1.01</strong>（原始 $1.66\times 10^3$）</td><td class="num"><strong>6</strong> (63)</td><td class="num">6.54e-15</td></tr>
+        <tr><td class="num">2⁻⁸</td><td>显式 $B^\vee$</td><td><strong>1.06</strong>（原始 $2.66\times 10^4$）</td><td class="num"><strong>6</strong> (255)</td><td class="num">3.27e-14</td></tr>
+        <tr><td class="num">2⁻¹⁰</td><td>显式 $B^\vee$</td><td><strong>1.26</strong>（原始 $4.25\times 10^5$）</td><td class="num"><strong>6</strong> (1023)</td><td class="num">7.60e-13</td></tr>
+        <tr><td class="num">2⁻¹²</td><td>显式 $B^\vee$</td><td><strong>2.04</strong>（原始 $6.80\times 10^6$）</td><td class="num"><strong>6</strong> (4095)</td><td class="num">4.89e-12</td></tr>
+        <tr><td class="num">2⁻¹⁶</td><td>两级 Schwarz（$H=2^{-10}, \delta=30h$）</td><td><strong>7.26</strong></td><td class="num"><strong>23</strong></td><td class="num">7.73e-10</td></tr>
+        <tr><td class="num">2⁻¹⁸</td><td>两级 Schwarz（$H=2^{-10}, \delta=30h$）</td><td><strong>5.51</strong></td><td class="num"><strong>23</strong></td><td class="num">2.5e-8</td></tr>
+      </tbody>
+    </table>
+    <p>网格加密 64 倍（从 $2^{-6}$ 到 $2^{-12}$），原始 BiCG 步数暴涨 65 倍（63 → 4095），而神经预条件 BiCG <strong>死死稳在 6 步</strong>！即便推到 $h = 2^{-18}$（26 万未知数），两级 Schwarz 依然只需 23 步。</p>
+
+    <h2>五、加速线性求解器（二）：谱偏差互补与混合迭代</h2>
+
+    <p>如果不想用 Krylov 方法，只看最朴素的残差修正迭代 $U^{[k+1]} = U^{[k]} + B(F - AU^{[k]})$，误差按 $E^{[k+1]} = (I - BA) E^{[k]}$ 传播。这时两个绝妙的“偏科生”迎面撞上了：</p>
+    <ul>
+      <li><strong>经典阻尼 Jacobi（高频杀手、低频蜗牛）：</strong>对于 1D Poisson 矩阵 $A = \frac{1}{h}\mathrm{tri}[-1,2,-1]$（对角阵 $D = \frac{2}{h}I$），迭代矩阵 $I - \omega D^{-1} A = I - \frac{\omega h}{2} A$ 的特征值为
+        $$\lambda_j = 1 - 2\omega \sin^2\!\left(\frac{j\pi}{2n}\right), \qquad \xi_{j,i} = \sin\!\left(\frac{ji\pi}{n}\right),\quad 1 \le j \le n-1.$$
+        （注：<code>Lect.02b</code> 第 14 页漏写了因子 $h$，正确应为 $I - \frac{\omega h}{2}A$。）高频模态（$j \approx n$）被迅速打成 $0$，而低频光滑模态（$j = 1$）的特征值 $\lambda_1 \approx 1 - O(n^{-2})$，慢如蜗牛。</li>
+      <li><strong>神经格林预条件子（低频王者、高频粗糙）：</strong>由 Mercer 定理展开 $G^\vee(x,y) = \sum_{j=1}^\infty \mu_j \phi_j(x)\phi_j(y)$。神经网络天生偏爱学习低频大特征值（$\mu_j$ 很大），对高频微弱特征值相对误差变大——这就是<strong>神经预条件子的谱偏差（spectral bias）</strong>！</li>
+    </ul>
+
+    <figure>
+      <img class="no-zoom" src="figs/spectral-bias-complement.svg" alt="阻尼 Jacobi 与神经格林预条件子的谱偏差互补示意图">
+      <figcaption><strong>图 3 · 天生一对：两个偏科生怎么互相补短？</strong>阻尼 Jacobi（红）把高频压下去却放过低频；神经格林预条件子（蓝虚线）把低频一扫而空却放过高阶微弱频率；把它们交替串联起来（绿线），<strong>全频段误差放大因子瞬间全部贴地</strong>！</figcaption>
+    </figure>
+
+    <figure>
+      <img src="figs/slides/l05_spectral_bias_green.png" alt="1D Poisson 格林函数特征值谱偏差实测图">
+      <figcaption><strong>图 4 · 1D 神经格林函数特征值精度实测（<code>Lect.02b</code> 第 15 页）。</strong>前 50 个低频大特征值（$\mu_j \sim 10^0$ 至 $10^{-3}$）的相对误差仅约 $10^{-3}$；到了高频区间 $151 \le j \le 200$（$\mu_j \sim 10^{-6}$），数值偏差明显拉开。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">混合迭代算法（Hybrid Iterative Method）与收敛定理</span>
+      <p>每隔 $K$ 步插入一次神经格林修正，其余 $K-1$ 步跑廉价的经典 Jacobi 磨光：</p>
+      $$U^{[k+1]} = \begin{cases} U^{[k]} + B^\vee(F - AU^{[k]}), & k \equiv 0 \pmod{K}, \\ U^{[k]} + B(F - AU^{[k]}), & \text{otherwise}. \end{cases}$$
+      <p>一个完整周期（$K$ 步）的误差传播矩阵为 $M_K = (I - BA)^{K-1}(I - B^\vee A)$，收敛充要条件为 $\rho(M_K) &lt; 1$。</p>
+      <p><strong>收敛定理：</strong>只要经典迭代本身收敛（$\rho(I - BA) &lt; 1$），则<strong>存在足够大的 $K$</strong>，使得混合迭代一定收敛！（直观证明：$(I - BA)^{K-1} \to 0$，总能把神经近似在高频上的有限误差乘小到谱半径小于 $1$。）</p>
+    </div>
+
+    <div class="figrow">
+      <figure>
+        <img src="figs/slides/l05_hybrid_1d_spec.png" alt="1D Poisson 阻尼 Jacobi 与混合迭代频谱误差对比">
+        <figcaption><strong>图 5 · 1D Poisson 频谱误差热图（<code>Lect.02b</code> 第 16 页）。</strong>左：纯阻尼 Jacobi 在 50 步后高频全灭、低频仍一片鲜绿（$10^0$）；右：混合迭代仅十余步便把低中高全频段压至 $10^{-10}$ 以下。</figcaption>
+      </figure>
+      <figure>
+        <img src="figs/slides/l05_hybrid_2d_spec.png" alt="2D 单位圆盘 Poisson 混合迭代频谱误差与模态曲线">
+        <figcaption><strong>图 6 · 2D 单位圆盘 Poisson 实测（<code>Lect.02b</code> 第 18 页）。</strong>无论是最低频（$j=1$）、中频（$j=541$）还是最高频（$j=1083$）模态，混合迭代的误差下降速率均全面碾压纯阻尼 Jacobi。</figcaption>
+      </figure>
+    </div>
+
+    <details class="answer">
+      <summary>自测：请直接验证 $\widehat G(x, y, z) = \frac{1}{2}(x + y - z) - xy$ 确实满足 1D Poisson 奇性编码方程及边界条件（$z = |x-y|$）。</summary>
+      <div>
+        <ul>
+          <li><strong>域内 PDE：</strong>$\partial_{xx}\widehat G = 0$，$\partial_{zz}\widehat G = 0$，$\partial_{xz}\widehat G = 0$，故 $(\partial_{xx}+\partial_{zz})\widehat G + 2\operatorname{sgn}(x-y)\partial_{xz}\widehat G \equiv 0$。</li>
+          <li><strong>奇点归一化：</strong>$\partial_z \widehat G = -\frac{1}{2}$，故 $-2\partial_z\widehat G = -2\cdot(-\frac{1}{2}) = 1$！</li>
+          <li><strong>边界条件：</strong>$x=0$ 时 $z=y$，$\widehat G = \frac{1}{2}(0+y-y) - 0 = 0$；$x=1$ 时 $z=1-y$，$\widehat G = \frac{1}{2}(1+y-(1-y)) - y = y - y = 0$。三条全部严丝合缝！</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

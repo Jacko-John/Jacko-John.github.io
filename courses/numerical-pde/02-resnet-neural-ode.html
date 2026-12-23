@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 残差网络、神经微分方程与最优控制（Lect.04b–c）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">主线课 1 / 4 · 对应 Lect.04b–c</span>
+    <h1>残差网络、神经微分方程与最优控制</h1>
+    <p class="subtitle">把深度网络还原成“加了一步欧拉离散的微分方程”，反向传播立刻就变成了一道伴随常微分方程与最优控制题。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.04b-残差网络与神经微分方程.pdf</code>（7 页手写笔记）+ <code>Lect.04c-PMP-DP-OptCtrl.pdf</code>（2 页 Beamer 补充）。<br>
+      <b>核心跃迁：</b>刚学完向前 Euler 格式 $x_{\ell+1} = x_\ell + h f$，马上回头看 ResNet 的跳跃连接 $x_{\ell+1} = x_\ell + F(x_\ell, w_\ell)$——你会发现，<strong>训练一个超深残差网络，等价于求解一个以微分方程为约束的最优控制问题</strong>。
+    </div>
+
+    <h2>一、从 ResNet 到 Neural ODE</h2>
+
+    <p>考虑有监督分类学习：给定输入特征 $x \in \R^d$ 与标签 $y \in \R$，一个带 $L$ 个残差块的 ResNet 前向传播写为：</p>
+    $$\begin{cases} x_0 = x, & \text{（输入层）} \\ x_{\ell+1} = x_\ell + F(x_\ell, w_\ell), & \ell = 0, 1, \dots, L-1, \\ \hat y = g(x_L, w_L), & \text{（输出层 / 分类头）} \end{cases}$$
+    <p>这里的恒等跳跃项 $x_\ell$ 让信息与梯度能直通跨层传输（主要缓解深层网络中的<strong>梯度消失与退化问题</strong>；注：原手写稿第 1 页写作“梯度爆炸”，严格讲残差连接最核心的作用是防止梯度消失与网络退化，而配合归一化和适当初始化也稳定了前/反向幅值）。训练目标就是最小化损失 $\varphi(x_L, y)$ 对所有层权重 $\{w_\ell\}_{\ell=0}^{L}$ 的期望。</p>
+
+    <p>现在把每层残差显式缩放一个步长 $h = 1/L$，令 $f(x, w) := L \cdot F(x, w)$：</p>
+    $$\frac{x_{\ell+1} - x_\ell}{h} = f(x_\ell, w_\ell) \quad \xRightarrow{h \to 0,\; L \to \infty} \quad \begin{cases} \dfrac{\dd x(t)}{\dd t} = f(x(t), w(t)), & t \in (0, 1], \\[6pt] x(0) = x_0. \end{cases}$$
+    <p>这就是<strong>神经微分方程（Neural ODE）</strong>：离散的层号 $\ell$ 变成了连续时间 $t \in [0, 1]$，层间权重序列 $\{w_\ell\}$ 变成了随时间变化的控制函数 $w(t)$，网络输出就是状态轨迹的终值 $x(1)$！</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/resnet-neural-ode.svg" alt="ResNet 与 Neural ODE 及伴随方程对偶图">
+      <figcaption><strong>图 1 · 离散 ResNet 与连续 Neural ODE 的对偶关系。</strong>上行：离散残差网络每层做一次向前 Euler 推演；下行：取步长 $h = 1/L \to 0$ 得到连续前向 ODE，而它的梯度反传对应一条从 $t=1$ 倒积分回 $t=0$ 的<strong>伴随 ODE</strong>。</figcaption>
+    </figure>
+
+    <h2>二、伴随方程（Adjoint Method）完整推导</h2>
+
+    <p>把 Neural ODE 的训练写成带等式约束的泛函极小化问题（为简化记号，暂忽略输出层 $g$ 与正则项，只看单个样本的终值损失 $\varphi(x(1))$）：</p>
+    $$\min_{w(\cdot)} \; J[x, w] = \varphi(x(1)) \qquad \text{s.t.}\quad \dot x(t) = f(x(t), w(t)),\quad x(0) = x_0.$$
+    <p>难点在于：损失 $\varphi$ 只显式依赖终值 $x(1)$，不直接出现 $w(t)$；而如果对每一步数值求解器的中间激活直接存图反传，显存开销随步数线性暴涨。解决方法是引入<strong>拉格朗日乘子（伴随变量 / 协态）$p(t) \in \R^{1 \times m}$</strong>（写成行向量方便矩阵右乘 Jacobian），构造增广泛函：</p>
+    $$J_a[x, w, p] = \varphi(x(1)) - \int_0^1 p(t)\bigl[\dot x(t) - f(x(t), w(t))\bigr]\,\dd t.$$
+
+    <div class="deriv">
+      <span class="h">推导：用分部积分把导数从 $\dot x$ 挪到 $p$ 上</span>
+      <p>对约束积分中的 $-p(t)\dot x(t)$ 做分部积分（把时间记为 $[t_0, t_1]$，这里 $t_0=0, t_1=1$）：</p>
+      $$-\int_{t_0}^{t_1} p(t)\dot x(t)\,\dd t = -p(t_1)x(t_1) + p(t_0)x(t_0) + \int_{t_0}^{t_1} \dot p(t) x(t)\,\dd t.$$
+      <p>代回增广泛函：</p>
+      $$J_a = \varphi(x(t_1)) - p(t_1)x(t_1) + p(t_0)x(t_0) + \int_{t_0}^{t_1} \bigl[\dot p(t) x(t) + p(t) f(x(t), w(t))\bigr]\,\dd t.$$
+      <p>现在给控制函数一个微小变分 $w \to w + \varepsilon \delta w$，它带动状态变分 $x \to x + \varepsilon \delta x$（因为初值固定，必有 $\delta x(t_0) = 0$）。对 $\varepsilon$ 求导并令 $\varepsilon = 0$，得到一阶变分：</p>
+      $$\delta J_a = \left[\frac{\partial \varphi}{\partial x(t_1)} - p(t_1)\right]\delta x(t_1) + \int_{t_0}^{t_1} \left[\dot p(t) + p(t)\frac{\partial f}{\partial x}\right]\delta x(t)\,\dd t + \int_{t_0}^{t_1} p(t)\frac{\partial f}{\partial w}\,\delta w(t)\,\dd t.$$
+      <p><strong>点睛一步：</strong>$\delta x$ 很难算，但 $p(t)$ 是我们自由选择的乘子！只要让 $p(t)$ 把前两项中 $\delta x(t_1)$ 与 $\delta x(t)$ 的系数<strong>全部清零</strong>，我们就彻底不需要计算 $\delta x$ 了！</p>
+    </div>
+
+    <div class="prop">
+      <span class="h">Neural ODE 伴随方程与梯度公式</span>
+      <p>令伴随变量（行向量）$p(t)$ 满足从终点 $t=1$ <strong>倒向积分</strong>回 $t=0$ 的常微分方程：</p>
+      $$\begin{cases} \dfrac{\dd p(t)}{\dd t} = -p(t)\,\dfrac{\partial f(x(t), w(t))}{\partial x}, & t \in [0, 1), \\[6pt] p(1) = \dfrac{\partial \varphi(x(1))}{\partial x(1)}. \end{cases}$$
+      <p>此时损失泛函对任意时刻权重的变分梯度就是：</p>
+      $$\frac{\delta J}{\delta w(t)} = p(t)\,\frac{\partial f(x(t), w(t))}{\partial w}, \qquad \text{（若 } w \text{ 跨时间共享，则 } \frac{\partial J}{\partial w} = \int_0^1 p(t)\frac{\partial f}{\partial w}\,\dd t\text{）。}$$
+    </div>
+
+    <h3>与离散反向传播（Backpropagation）严丝合缝的对照</h3>
+    <p>把上面这套伴随方程用最简单的欧拉法离散，你会发现它和你在 PyTorch 里天天跑的 ResNet 反向传播其实是同一件事：</p>
+
+    <table>
+      <thead><tr><th>环节</th><th>离散 ResNet（链式法则）</th><th>连续 Neural ODE（伴随方程）</th></tr></thead>
+      <tbody>
+        <tr><td>前向传播</td><td>$x_{\ell+1} = x_\ell + h F(x_\ell, w_\ell)$</td><td>$\dot x = f(x, w)$，从 $0$ 积到 $1$</td></tr>
+        <tr><td>终点初值</td><td>$p_L = \dfrac{\partial \varphi}{\partial x_L}$</td><td>$p(1) = \dfrac{\partial \varphi}{\partial x(1)}$</td></tr>
+        <tr><td>反向递推</td><td>$p_\ell = p_{\ell+1}\!\left(I + h\dfrac{\partial F}{\partial x_\ell}\right) \iff \dfrac{p_\ell - p_{\ell+1}}{h} = p_{\ell+1}\dfrac{\partial F}{\partial x_\ell}$</td><td>$\dot p = -p\dfrac{\partial f}{\partial x}$，从 $1$ 倒积回 $0$</td></tr>
+        <tr><td>参数梯度</td><td>$\dfrac{\partial \varphi}{\partial w_\ell} = h\,p_{\ell+1}\dfrac{\partial F}{\partial w_\ell}$</td><td>$\Delta w = \displaystyle\int_0^1 p(t)\dfrac{\partial f}{\partial w}\,\dd t$</td></tr>
+        <tr><td>显存开销</td><td>需保存所有中间层激活 $O(L)$</td><td>只需终点 $x(1)$ 随伴随方程同步反解 $x(t)$，<strong>理论 $O(1)$</strong></td></tr>
+      </tbody>
+    </table>
+
+    <pre class="algo"><span class="cm"># Neural ODE 一轮梯度更新骨架（对比 Lect.04b 第 5 页）</span>
+<span class="kw">1. 前向积分</span>: x(1) = ODE_Solver(f, x(0), t: 0 → 1, w)
+<span class="kw">2. 终点伴随</span>: p(1) = ∂φ(x(1)) / ∂x(1)
+<span class="kw">3. 反向同步积分</span>: 从 t = 1 倒积到 t = 0：
+     dx/dt = f(x, w)                   <span class="cm"># 重构轨迹，免存中间激活</span>
+     dp/dt = -p · ∂f(x, w) / ∂x        <span class="cm"># 伴随敏感度</span>
+     d(Δw)/dt = -p · ∂f(x, w) / ∂w     <span class="cm"># 累计参数梯度（倒积负负得正）</span>
+<span class="kw">4. 参数更新</span>: w ← w - η · Δw</pre>
+
+    <div class="note key">
+      <span class="h">工程上的小提醒：符号检查 &amp; 数值可逆性</span>
+      倒向积分 $\int_1^0 \bigl(-p\frac{\partial f}{\partial w}\bigr)\,\dd t = +\int_0^1 p\frac{\partial f}{\partial w}\,\dd t$，两个写法等价（<code>Lect.04b</code> 第 5 页直接写正向定积分 $\Delta w = \int_0^1 p\frac{\partial f}{\partial w}\,\dd t$）。另外，在刚性或耗散极强的系统里，把前向 ODE 倒着积分重构 $x(t)$ 可能会数值不稳定（此时需做检查点checkpoint或改用“先离散后伴随”）。
+    </div>
+
+    <h2>三、更宏大的视角：最优控制中的 PMP 与动态规划（HJB）</h2>
+
+    <p><code>Lect.04c</code> 这两页简洁的幻灯片把 Neural ODE 的训练放进了经典最优控制的版图里。考虑带运行代价 $L$ 和终端代价 $G$ 的一般最优控制问题：</p>
+    $$\arginf_{u:[t,T]\to U} \left\{ G(z_T) + \int_t^T L(s, z_s, u_s)\,\dd s \;\middle|\; z_t = x,\ \dd z_s = f(s, z_s, u_s)\,\dd s,\ t &lt; s \le T \right\}.$$
+    <p>定义 <strong>Hamiltonian（哈密顿量）</strong>：</p>
+    $$H(t, x, p) = \sup_{u \in U} \bigl\{-p \cdot f(t, x, u) - L(t, x, u)\bigr\}.$$
+    <p>（注：此处取负号是为了让极小化问题配对 $\sup$，本质仍是 Lagrange 乘子法。）解决这类问题有两条经典路线：</p>
+
+    <div class="prop">
+      <span class="h">路线 A · Pontryagin 极大值原理（PMP）—— 你刚刚推完的伴随方程就是它的特例！</span>
+      <p>若 $H$ 的最优控制存在唯一闭式 $u^*(t,x,p)$，则最优轨迹与协态 $(z_s^*, p_s^*)$ 满足正倒向 Hamiltonian 系统：</p>
+      $$\begin{cases} \dd z_s^* = -\nabla_p H(s, z_s^*, p_s^*), & z_t^* = x, \\ \dd p_s^* = +\nabla_x H(s, z_s^*, p_s^*), & p_T^* = \nabla G(z_T^*), \\ p_s^* \cdot f(s, z_s^*, u_s^*) + L(s, z_s^*, u_s^*) = -H(s, z_s^*, p_s^*). \end{cases}$$
+      <p><small>当 $L \equiv 0$ 时，$H = \sup_u \{-p \cdot f\}$，立刻还原成 $\dot p = -\nabla_x(p\cdot f) = -p\frac{\partial f}{\partial x}$！</small></p>
+    </div>
+
+    <div class="prop teal">
+      <span class="h">路线 B · 动态规划（DP）与 HJB 方程</span>
+      <p>定义<strong>值函数</strong> $\Phi(t, x) = \inf_u \bigl[G(z_T) + \int_t^T L(s, z_s, u_s)\,\dd s\bigr]$（从时空点 $(t,x)$ 出发能拿到的最优总代价）。它是如下非线性一阶 PDE（<strong>Hamilton–Jacobi–Bellman 方程</strong>）的唯一黏性解：</p>
+      $$\begin{cases} -\partial_t \Phi(t, x) + H(t, x, \nabla_x \Phi(t, x)) = 0, & (t, x) \in [t, T] \times \R^d, \\ \Phi(T, x) = G(x). \end{cases}$$
+      <p>一旦算出 $\Phi$，任意状态 $z_s^*$ 的最优反馈控制立刻给出：$u_s^* \in \argmin_{v \in U} \{\nabla_x \Phi(s, z_s^*) \cdot f(s, z_s^*, v) + L(s, z_s^*, v)\}$。</p>
+    </div>
+
+    <table>
+      <thead><tr><th>对比维度</th><th>PMP（极大值原理 / 伴随法）</th><th>DP（HJB 动态规划）</th></tr></thead>
+      <tbody>
+        <tr><td>网格依赖与高维适应</td><td><strong>无网格</strong>，只沿着单条轨迹算，适合高维</td><td>要在整个 $\R^d$ 求解 PDE，面临<strong>维数灾难</strong></td></tr>
+        <tr><td>控制类型与鲁棒性</td><td>只针对固定初值 $x$（<strong>开环 / 逐路径控制</strong>）</td><td>给出任意状态的全局反馈策略（<strong>闭环 / 鲁棒控制</strong>）</td></tr>
+        <tr><td>最优性条件</td><td>必要条件（非凸时易陷局部极值）</td><td>必要且充分条件</td></tr>
+        <tr><td>数值求解难点</td><td>正倒向耦合两点边值问题、非凸</td><td>高维、非线性、黏性解正则性弱</td></tr>
+      </tbody>
+    </table>
+
+    <p>记下这张对比表！第 <code>09</code> 讲做不确定性量化时，你会再次见到“逐路径控制（pathwise）”与“全局鲁棒控制（robust）”这两个词，而神经算子正是想同时兼顾两者的优点。</p>
+
+    <h2>四、拓展：随机微分网络（Neural SDE）与抗噪正则化</h2>
+
+    <p><code>Lect.04b</code> 最后两页展示了一个非常漂亮的洞察：既然 ResNet 可以连续化成 ODE，如果在残差层里<strong>故意加入高斯随机噪声</strong>（类似于 Dropout / 噪声注入），连续极限就变成了一组 <strong>随机微分方程（Neural SDE）</strong>：</p>
+    $$\dd X_s = f(X_s, w(s))\,\dd s + \sigma\,\dd W_s, \qquad X_t = x.$$
+    <p>此时，在终点取期望分类概率 $u(x, t) := \E\bigl[\operatorname{softmax}(X_1) \mid X_t = x\bigr]$。由随机分析中的 <strong>Feynman–Kac 公式</strong>，这个函数 $u(x, t)$ 恰恰满足一个<strong>倒向抛物型（热传导型）偏微分方程</strong>：</p>
+    $$\begin{cases} \partial_t u + \dfrac{1}{2}\sigma^2 \Delta u + f(x, w)\cdot \nabla u = 0, & (x, t) \in \R^d \times [0, 1), \\[6pt] u(x, 1) = \operatorname{softmax}(x). \end{cases}$$
+    <p>（提示：扩散项 $+\frac{1}{2}\sigma^2 \Delta u$ 与 $+\partial_t u$ 同号，配<strong>终值</strong>条件 $t=1$ 倒向求解，正好是适定的！就像把热量顺时间抹平等价于把终值概率分布倒向平滑一样。）</p>
+
+    <p>这种天然的拉普拉斯平滑项 $\frac{1}{2}\sigma^2 \Delta u$ 带来了直接的对抗鲁棒性：当输入受到微小对抗扰动 $\delta$ 时，网络输出偏差可被扩散强度 $\sigma$ 压制——<code>Lect.04b</code> 第 7 页引用的稳定性估计给出 $|u(x+\delta, 0) - u(x, 0)| \le C(\|\delta\|_2 / \sigma)^2$（扩散系数 $\sigma$ 越大，高频尖峰被抹得越平，但过大也会损失分类锐度，需要权衡）。</p>
+
+    <details class="answer">
+      <summary>自测：在 Neural ODE 推导里，为什么一定要假设 $\delta x(t_0) = 0$？如果输入 $x_0$ 本身也要优化（比如做对抗攻击），边界项怎么变？</summary>
+      <div>
+        <p>分部积分留下的边界项是 $-p(t_1)\delta x(t_1) + p(t_0)\delta x(t_0)$。训练网络权重时输入数据 $x_0$ 固定不变，所以 $\delta x(t_0) = 0$，该项自然消失。如果反过来要把 $x_0$ 当作优化变量（如生成对抗样本），则损失对初值的梯度恰好就是 $p(t_0)$——这也与标准反向传播把梯度一直传到输入层完全一致！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

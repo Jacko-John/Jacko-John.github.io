@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>99 速查卡：核心公式与方法总表</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell wide">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content wide">
+    <span class="lecture-tag">速查 · 99</span>
+    <h1>全课核心公式与算法速查卡</h1>
+    <p class="subtitle">覆盖全部 12 份课件的关键方程、稳定域、跳量条件、收敛判据与实验基准。按 Cmd/Ctrl+P 可直接打印为两列复习页。</p>
+
+    <div class="cheat-grid">
+      <div class="cheat">
+        <h3>01 · ODE 单步法与稳定域（Lect.04a）</h3>
+        <p><strong>$\theta$-格式：</strong>$y_{n+1} = y_n + h[\theta f_n + (1-\theta) f_{n+1}]$（A-稳定 $\iff \theta \le \frac{1}{2}$）。</p>
+        <p><strong>改进欧拉（2 阶）：</strong>$\tilde y = y_n + h f_n,\; y_{n+1} = y_n + \frac{h}{2}(f_n + f(x_{n+1},\tilde y))$。</p>
+        <p><strong>经典 RK4（4 阶 4 级）：</strong>$y_{n+1} = y_n + \frac{h}{6}(K_1 + 2K_2 + 2K_3 + K_4)$。</p>
+        <ul>
+          <li>向前欧拉：$E(\mu)=1+\mu$，实轴 $(-2, 0)$，1 阶，$T = +\frac{h^2}{2}y''$；</li>
+          <li>向后欧拉：$E(\mu)=\frac{1}{1-\mu}$，$|1-\mu|&gt;1$，A-稳定，1 阶，$T = -\frac{h^2}{2}y''$；</li>
+          <li>梯形法：$E(\mu)=\frac{1+\mu/2}{1-\mu/2}$，$\operatorname{Re}(\mu)&lt;0$，A-稳定，2 阶，$T = -\frac{h^3}{12}y'''$；</li>
+          <li>RK4 实轴稳定区间：$\approx (-2.785, 0)$，非 A-稳定。</li>
+        </ul>
+        <p><strong>整体误差：</strong>$T_{n+1}=O(h^{p+1}) \implies |e_n| \le \frac{Ch^p}{L}(e^{(b-a)L}-1)$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>01 · 线性多步法与刚性（Lect.04a）</h3>
+        <p>$\rho(\xi) = \xi^k - \sum_{i=0}^{k-1}\alpha_i \xi^i,\quad \sigma(\xi) = \sum_{i=0}^k \beta_i \xi^i$（均非自启动）。</p>
+        <ul>
+          <li><strong>相容：</strong>$\rho(1)=0,\; \rho'(1)=\sigma(1)$。</li>
+          <li><strong>零稳定（根条件）：</strong>$\rho$ 根 $|\xi|\le 1$ 且单位圆上均为单根。</li>
+          <li><strong>Dahlquist 定理：</strong>相容且满足根条件 $\iff$ 收敛。</li>
+          <li><strong>绝对稳定：</strong>$\pi(\xi,\mu)=\rho(\xi)-\mu\sigma(\xi)$ 全部根 $|\xi_r|&lt;1$。</li>
+        </ul>
+        <p><strong>AB3（显 3 阶）：</strong>$y_{n+1} = y_n + \frac{h}{12}(23f_n - 16f_{n-1} + 5f_{n-2})$。</p>
+        <p><strong>AM3（隐 4 阶）：</strong>$y_{n+3} = y_{n+2} + \frac{h}{24}(9f_{n+3}+19f_{n+2}-5f_{n+1}+f_n)$。</p>
+        <p><strong>刚性比：</strong>$S = \frac{\max|\operatorname{Re}(\lambda_j)|}{\min|\operatorname{Re}(\lambda_j)|} \gg 1$，需选 A-稳定隐式方法。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>02 · Neural ODE 与伴随方程（Lect.04b–c）</h3>
+        <p><strong>ResNet 极限：</strong>$x_{\ell+1}=x_\ell + h f(x_\ell,w_\ell) \to \dot x = f(x,w)$，$t \in [0,1]$。</p>
+        <p><strong>伴随 ODE（行向量 $p$）：</strong></p>
+        $$\dot p(t) = -p(t)\,\frac{\partial f}{\partial x}, \quad p(1) = \frac{\partial \varphi}{\partial x(1)}, \quad \frac{\delta J}{\delta w} = \int_0^1 p\frac{\partial f}{\partial w}\,\dd t.$$
+        <p><strong>PMP vs HJB（$H = \sup_u \{-p\cdot f - L\}$）：</strong></p>
+        <ul>
+          <li>PMP：无网格、正倒向 Hamiltonian 系统、开环逐路径（必要条件）；</li>
+          <li>HJB：$-\partial_t \Phi + H(t,x,\nabla_x\Phi)=0,\ \Phi(T,x)=G(x)$，闭环全局反馈（维数灾难）。</li>
+        </ul>
+        <p><strong>Neural SDE 正则：</strong>$\partial_t u + \frac{1}{2}\sigma^2\Delta u + f\cdot\nabla u = 0$，抗扰 $|u(x+\delta,0)-u(x,0)| \le C(\|\delta\|_2/\sigma)^2$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>03 · 阻尼简谐振动（Lect.08）</h3>
+        <p>$u'' + 2\delta u' + \omega_0^2 u = 0$，$\omega_0 = \sqrt{k/m},\ \delta = \mu/(2m)$，特征根 $\lambda_{1,2} = -\delta \pm \sqrt{\delta^2 - \omega_0^2}$。</p>
+        <ul>
+          <li><strong>欠阻尼（$\delta &lt; \omega_0$）：</strong>$u(t) = 2Ae^{-\delta t}\cos(\phi + \omega t)$，$\omega = \sqrt{\omega_0^2-\delta^2}$，周期 $T = 2\pi/\omega$。</li>
+          <li><strong>临界阻尼（$\delta = \omega_0$）：</strong>$u(t) = (A_1 + A_2 t)e^{-\delta t}$（通常最快无振荡回归）。</li>
+          <li><strong>过阻尼（$\delta &gt; \omega_0$）：</strong>$u(t) = A_1 e^{\lambda_1 t} + A_2 e^{\lambda_2 t}$，$\lambda_{1,2} &lt; 0$（强过阻尼对应高刚性比）。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>04 · 双曲守恒律与 LELM（Lect.01a–b）</h3>
+        <p>$\partial_t \rho + \nabla\cdot f(\rho) = 0$；特征线 $\frac{\dd X}{\dd t} = f'(\rho)$ 上 $\rho$ 恒定为直线。</p>
+        <p><strong>Rankine–Hugoniot 条件：</strong>$S'(t)\,\jump{\rho} = \jump{f(\rho)}$。</p>
+        <ul>
+          <li>LWR 交通流：$f(\rho)=\rho(1-\rho)$，堵塞激波 $s = 1 - (\rho^- + \rho^+) = -0.5$；</li>
+          <li>无粘 Burgers：$f(u)=\frac{1}{2}u^2$，激波速度 $s = \frac{1}{2}(u^- + u^+)$。</li>
+        </ul>
+        <p><strong>LELM 升维 ansatz：</strong>$\hat u(x,t,\varphi(x,t)),\ \varphi = H(x - \hat\gamma(t))$，损失 = $\mathcal{L}_{\text{Intrr}} + \beta_S \mathcal{L}_{\text{Shock}}(\hat s) + \beta_B \mathcal{L}_{\text{Bndry}} + \beta_I \mathcal{L}_{\text{Initl}}$（未知激波时 $\{\hat s_i\}$ 与 $\theta$ 联合优化，由 $\hat\gamma'=\hat s$ 重构轨迹）。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>05 · 奇性编码格林函数与混合迭代（Lect.02a–b）</h3>
+        <p><strong>弱形式：</strong>$a(u,v) = \int_0^1 T u' v'\,\dd x = (f,v)$；<strong>算子：</strong>$u(x) = \int_\Omega G(x,y)f(y)\,\dd y$。</p>
+        <p><strong>奇性编码：</strong>$G(x,y) = \widehat G(x,y,\varphi(x,y))$，其中</p>
+        $$\varphi(x,y) = \begin{cases} |x-y|, & d=1, \\ \ln\|x-y\|, & d=2, \\ \|x-y\|^{2-d}, & d\ge 3. \end{cases}$$
+        <p><strong>1D Poisson 验证：</strong>$-2\partial_z\widehat G = 1$；解为 $\widehat G = \frac{1}{2}(x+y-z)-xy$。</p>
+        <p><strong>加速迭代：</strong>两级 Schwarz $B^\vee = R_0^\top B_0^\vee R_0 + \sum_\ell R_\ell^\top A_\ell^{-1} R_\ell$（$h=2^{-12}$ 时 BiCG 4095→6 步）；<strong>混合迭代</strong>每 $K$ 步插一次 $B^\vee$，当 $\rho(I-BA)&lt;1$ 时存在足够大 $K$ 必收敛。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>06 · 变分法与最速降线（Lect.03）</h3>
+        <p><strong>Euler–Lagrange：</strong>$\frac{\partial L}{\partial y} - \frac{\dd}{\dd x}\frac{\partial L}{\partial y'} = 0$。</p>
+        <p><strong>Beltrami 恒等式（$\partial_x L = 0$）：</strong>$L - y'\frac{\partial L}{\partial y'} = C$。</p>
+        <p><strong>最速降线摆线：</strong>$x(\theta)=R(\theta-\sin\theta),\ y(\theta)=R(1-\cos\theta)$；由 $\frac{y^*}{x^*} = \frac{1-\cos\theta^*}{\theta^*-\sin\theta^*}$ 用 Newton 法解 $\theta^*$，再取 $R = \frac{y^*}{1-\cos\theta^*}$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>07 · SGD 修正方程与 ASGD（Lect.05）</h3>
+        <p><strong>一般修正 SDE：</strong>$\dd\theta_t = -\nabla L(\theta_t)\,\dd t + \sqrt{\eta\,\Sigma(\theta_t)}\,\dd W_t$。</p>
+        <p><strong>二次损失 $L=(\theta-\theta^*)^2$：</strong>$\dd e_t = -2e_t\,\dd t + \frac{2\sigma\sqrt{\eta}}{\sqrt{m}}\,\dd W_t$，解得：</p>
+        $$\E[e_t] = e^{-2t}e_0,\qquad \Var[e_t] = \frac{\sigma^2\eta}{m}(1 - e^{-4t}) \to \frac{\sigma^2\eta}{m}.$$
+        <p><strong>消噪：</strong>衰减步长（$\sum\eta_k=\infty,\ \sum\eta_k^2&lt;\infty$）或 Polyak–Ruppert 平均 $\bar\theta_k = \frac{1}{k}\sum_{j=1}^k \theta_j$（方差 $O(1/t)\to 0$）。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>08 · 反向 SDE 与扩散模型（Lect.06）</h3>
+        <p>前向 $\dd X_t = f\,\dd t + g\,\dd W_t$；反向 $Y_s = X_{T-s}$（$s: 0\to T$）：</p>
+        $$\dd Y_s = \bigl[-f + g^2 \nabla_x\log p(Y_s, T-s)\bigr]\dd s + g\,\dd\bar W_s.$$
+        <p><strong>OU / Tweedie 恒等式：</strong>$\nabla_x\log p(x,t) = -\frac{1}{\Sigma^2(t)}\bigl[x-\mu-e^{-\theta t}(\E[X_0\mid X_t=x]-\mu)\bigr]$。</p>
+        <p><strong>VP-SDE：</strong>$\dd X_t = -\frac{1}{2}\beta(t)X_t\,\dd t + \sqrt{\beta(t)}\,\dd W_t$，$B(t)=\int_0^t\beta(s)\,\dd s$，核为 $\mathcal{N}(e^{-B(t)/2}X_0,\ (1-e^{-B(t)})I)$；Score 与预测噪声关系：$s_\theta = -\varepsilon_\theta/\sqrt{1-e^{-B(t)}}$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>09 · UQ 鲁棒路径控制（Lect.07）</h3>
+        <p>学习算子 $\mathcal{N}_\theta : a(x,\omega) \mapsto f^*(x,\omega)$，绕开 $M=166$ 维 KL 潜变量的维数灾难。</p>
+        <ul>
+          <li><strong>数据驱动：</strong>离线逐样本 FEM + U-Net 监督 MSE（离线 25,869 s，误差 $3.29\times 10^{-2}$）；</li>
+          <li><strong>物理驱动（弱监督）：</strong>mini-batch=250 每次仅解 1 次状态+1 次伴随构造单步伪控制 $\tilde F_\omega = \mathcal{N}_\theta(A_\omega) - \eta(\beta \mathcal{N}_\theta(A_\omega) + \Xi_\omega)$（离线 <strong>2,791 s</strong>，误差 $4.09\times 10^{-2}$）；</li>
+          <li><strong>在线速度（$L=10^3$）：</strong>两者均 <strong>0.62 s</strong> vs 逐样本优化 4,595 s（<strong>~7400× 加速</strong>）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

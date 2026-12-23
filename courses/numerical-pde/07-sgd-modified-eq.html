@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 随机梯度下降及其修正方程（Lect.05）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag ext">专题拓展 · 对应 Lect.05</span>
+    <h1>随机梯度下降及其修正方程</h1>
+    <p class="subtitle">固定学习率的 SGD 为什么从来不会真正停在最优点？把它改写成随机微分方程（SDE），一切立刻变得透明。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.05-随机梯度下降算法及其修正方程.pdf</code>（7 页手写笔记）。<br>
+      <b>和主线课的联系：</b>这正是第 <code>01</code> 讲“欧拉离散”的反向操作——第 <code>01</code> 讲把 ODE 离散成算法，第 <code>02</code> 讲把 ResNet 还原成 ODE；这一讲则把 <strong>SGD</strong> 还原成一条 <strong>Itô SDE（修正方程）</strong>，精准算清学习率 $\eta$、批大小 $m$ 与噪声球方差之间的定量关系，并顺势引出 Polyak–Ruppert 平均（ASGD）。
+    </div>
+
+    <h2>一、经验风险最小化与 SGD 迭代</h2>
+
+    <p>监督学习希望最小化期望损失 $R(\theta) = \E_{(X,Y)}[\ell(h(X;\theta), Y)]$；实际手上只有 $n$ 个样本 $\{(x_i, y_i)\}_{i=1}^n$，于是改为最小化经验风险：</p>
+    $$L(\theta) = \frac{1}{n}\sum_{i=1}^{n} L_i(\theta), \qquad L_i(\theta) := \ell\bigl(h(x_i; \theta), y_i\bigr).$$
+    <ul>
+      <li><strong>全批量梯度下降（GD）：</strong>$\theta_{k+1} = \theta_k - \eta_k \nabla L(\theta_k)$。它正是梯度流 ODE $\dot\theta(t) = -\nabla L(\theta(t))$ 的<strong>向前 Euler 离散</strong>（步长 $h = \eta_k$）！</li>
+      <li><strong>小批量随机梯度下降（SGD）：</strong>每步随机抽一个大小为 $m \ll n$ 的微批 $B_k$，用 $\nabla L_{B_k}(\theta_k) = \frac{1}{m}\sum_{i \in B_k} \nabla L_i(\theta_k)$ 代替全梯度：
+        $$\theta_{k+1} = \theta_k - \eta_k \nabla L_{B_k}(\theta_k) = \theta_k - \eta_k \nabla L(\theta_k) + \eta_k \underbrace{\bigl[\nabla L(\theta_k) - \nabla L_{B_k}(\theta_k)\bigr]}_{\text{零均值随机梯度噪声 }\xi_k}.$$</li>
+    </ul>
+
+    <h2>二、玩具例子里的精准算账：估计均值</h2>
+
+    <p>先别急着上复杂神经网络！<code>Lect.05</code> 第 2–5 页选了一个极其漂亮的一维二次函数例子，让你亲眼看清 GD 与 SGD 的本质差异：</p>
+    <p>设有 $n$ 个观测值 $\{w_i\}_{i=1}^n$，真实均值 $\theta^* = \frac{1}{n}\sum_{i=1}^n w_i$，总体方差 $\sigma^2 = \frac{1}{n}\sum_{i=1}^n (w_i - \theta^*)^2$。令损失函数为：</p>
+    $$L(\theta) = \frac{1}{n}\sum_{i=1}^n (w_i - \theta)^2 = (\theta - \theta^*)^2 + \sigma^2.$$
+    <p>（检查导数：$L'(\theta) = 2(\theta - \theta^*)$，小批量梯度 $L'_{B_k}(\theta) = 2\bigl(\theta - \bar w_k\bigr)$，其中 $\bar w_k = \frac{1}{m}\sum_{\nu \in B_k} w_\nu$。）</p>
+
+    <p>于是 SGD 迭代可以拆成“确定性拉回 + 随机抖动”：</p>
+    $$\theta_{k+1} = \theta_k - 2\eta(\theta_k - \theta^*) + 2\eta(\bar w_k - \theta^*).$$
+    <p>对有放回均匀采样 $\bar w_k$，易知随机项的均值与方差分别为（若无放回采样，方差需乘有限总体修正因子 $\frac{n-m}{n-1}$）：</p>
+    $$\E[\bar w_k - \theta^*] = 0, \qquad \Var[\bar w_k - \theta^*] = \frac{\sigma^2}{m}.$$
+
+    <h2>三、连续极限：SGD 的修正方程（Modified Equation）</h2>
+
+    <p>记误差 $e_k := \theta_k - \theta^*$，并把迭代时刻对应到连续时间 $t_k = k\eta$（时间步长 $\Delta t = \eta$）。现在问一个关键问题：<strong>哪一条连续 SDE 在一步 $\Delta t = \eta$ 内，拥有与 SGD 完全相同的漂移均值和噪声方差？</strong></p>
+
+    <div class="prop">
+      <span class="h">一维二次例子的 SGD 修正方程</span>
+      <p>离散更新：$e_{k+1} - e_k = -2\eta e_k + 2\eta (\bar w_k - \theta^*)$，噪声项方差为 $\Var = 4\eta^2 \frac{\sigma^2}{m} = \bigl(\frac{4\sigma^2\eta}{m}\bigr)\cdot \eta$。对照布朗增量 $\Delta W_t \sim \mathcal{N}(0, \eta)$，立即写出同阶矩匹配的连续 SDE：</p>
+      $$\dd e_t^{\text{SGD}} = -2 e_t^{\text{SGD}}\,\dd t + \frac{2\sigma\sqrt{\eta}}{\sqrt{m}}\,\dd W_t.$$
+      <p>推广到一般损失函数 $L(\theta)$ 与梯度噪声协方差矩阵 $\Sigma(\theta) = \frac{1}{m}\Cov(\nabla L_i(\theta))$：</p>
+      $$\dd \theta_t = -\nabla L(\theta_t)\,\dd t + \sqrt{\eta\,\Sigma(\theta_t)}\,\dd W_t.$$
+    </div>
+
+    <p>（回忆 <code>0A</code> 的自测！噪声系数前面出现的是 $\sqrt{\eta / m}$，因为 $\Delta W_t$ 的方差已经占走了一次 $\eta$。另外，若想把修正方程推进到 $O(\eta^2)$ 阶，还会多出著名的隐式正则项 $-\frac{\eta}{4}\nabla \|\nabla L(\theta)\|^2$，促使 SGD 偏好更平坦的极小值。）</p>
+
+    <h3>用常数变易法与 Itô 等距精确解出二次例子</h3>
+    <p>对线性 SDE $\dd e_t = -2 e_t\,\dd t + \frac{2\sigma\sqrt{\eta}}{\sqrt{m}}\,\dd W_t$，两边乘积分因子 $e^{2t}$ 并从 $0$ 积到 $t$：</p>
+    $$e_t^{\text{SGD}} = \underbrace{e^{-2t} e_0}_{\text{GD 确定性解 } e_t^{\text{GD}}} + \frac{2\sigma\sqrt{\eta}}{\sqrt{m}}\int_0^t e^{-2(t-s)}\,\dd W_s.$$
+    <p>立刻读出它的期望和方差：</p>
+    $$\E\!\left[e_t^{\text{SGD}}\right] = e^{-2t} e_0 = e_t^{\text{GD}},$$
+    $$\Var\!\left[e_t^{\text{SGD}}\right] = \frac{4\sigma^2\eta}{m}\int_0^t e^{-4(t-s)}\,\dd s = \frac{\sigma^2\eta}{m}\bigl(1 - e^{-4t}\bigr) \xrightarrow{t \to \infty} \frac{\sigma^2\eta}{m}.$$
+
+    <p>这条公式一口气讲清了三个训练常识：</p>
+    <ol>
+      <li><strong>期望上 SGD 和 GD 一样快</strong>（都按 $e^{-2t}$ 指数衰减），初始偏差很快消失；</li>
+      <li><strong>固定学习率下 SGD 永远不会收敛到一点</strong>，而是在 $\theta^*$ 周围维持一个方差为 $\frac{\sigma^2\eta}{m}$ 的<strong>噪声球（Ornstein–Uhlenbeck 稳态分布）</strong>；</li>
+      <li><strong>线性缩放律的另一面：</strong>想把稳态噪声方差缩小一半，要么把学习率 $\eta$ 减半，要么把 batch size $m$ 翻倍——核心控制旋钮就是比值 <strong>$\eta / m$</strong>！</li>
+    </ol>
+
+    <figure>
+      <img class="no-zoom" src="figs/sgd-ou-variance.svg" alt="SGD 修正方程误差方差演化与 ASGD 平均对比">
+      <figcaption><strong>图 1 · 误差方差 $V[e_t]/\sigma^2$ 的精确演化。</strong>红线（$\eta/m=1$）与蓝虚线（$\eta/m=0.25$）迅速上升后停留在噪声球平台；绿线（Polyak–Ruppert 平均 ASGD）则把随机抖动正负抵消，方差以 $O(1/t)$ 趋于 $0$！</figcaption>
+    </figure>
+
+    <h2>四、怎么把噪声球压回零？衰减步长 vs ASGD 平均</h2>
+
+    <p><code>Lect.05</code> 第 6–7 页给出了两种经典手段：</p>
+    <ul>
+      <li><strong>方案 A · 衰减学习率（Robbins–Monro 条件）：</strong>让 $\eta_k \to 0$，但要同时满足
+        $$\sum_{k=0}^\infty \eta_k = \infty \quad\text{（走得足够远，能到达任意角落）}, \qquad \sum_{k=0}^\infty \eta_k^2 &lt; \infty \quad\text{（总噪声方差有限）}.$$
+        典型取法 $\eta_k = c / (k + k_0)$（或 $k^{-\alpha},\ \frac{1}{2} &lt; \alpha \le 1$）。代价是后期步长变小、收敛变慢。</li>
+      <li><strong>方案 B · Polyak–Ruppert 迭代平均（ASGD）：</strong>依然用较大的固定学习率 $\eta$ 快速冲进噪声球，同时维护历史参数的运行平均（注意不要覆盖原来的 $\theta_{k+1}$）：
+        $$\theta_k^{\text{ASGD}} = \frac{1}{k}\sum_{j=1}^{k} \theta_j \quad\Longleftrightarrow\quad \bar\theta_k = \bar\theta_{k-1} + \frac{1}{k}(\theta_k - \bar\theta_{k-1}).$$
+        在连续时间里即 $\bar e_t = \frac{1}{t}\int_0^t e_s^{\text{SGD}}\,\dd s$。因为不同时刻的 OU 波动近似独立同分布，平均 $t$ 单位时间后方差按 $O\bigl(\frac{\sigma^2\eta}{mt}\bigr) \to 0$ 衰减，兼具<strong>快速度与零稳态噪声</strong>！</li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：若某次训练使用学习率 $\eta = 0.04$、批大小 $m = 32$ 达到稳态损失噪声；现在把批大小扩大 4 倍到 $m = 128$，且想保持同样的噪声球方差，学习率 $\eta$ 应如何调整？这与常见分布式训练启发式一致吗？</summary>
+      <div>
+        <p>由稳态方差 $\Var_\infty = \frac{\sigma^2 \eta}{m}$，保持 $\eta / m$ 不变即可，因此 $\eta$ 可放大 4 倍到 $0.16$！这正是深度学习著名的<strong>线性缩放规则（Linear Scaling Rule）</strong>：在合理步长范围内（不突破离散稳定性条件 $\eta &lt; 2/\lambda_{\max}$），batch size 乘以 $k$，学习率也随之乘以 $k$。</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

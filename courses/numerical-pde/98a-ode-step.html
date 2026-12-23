@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>98A 第 1 天上午：ODE 单步法、截断误差与 RK2 推导</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 1 天上午 · 必拿大题（对应 01 讲前半）</span>
+    <h1>ODE 单步法：怎么一步步算微分方程，以及每步错多少</h1>
+    <p class="subtitle">不背死公式——所有单步法都是你已经学过的“向前/向后差分”和“梯形求积”直接变形出来的。</p>
+
+    <div class="lead">
+      <b>这一篇学完你能拿到什么分：</b>闭卷最稳的两种题——① 给一个方程和步长 $h$，用欧拉/改进欧拉/向后欧拉/RK4 手算一两步；② 用泰勒展开求局部截断误差与精度阶数，以及证明 2 级 RK 的系数条件。
+    </div>
+
+    <h2>一、在解决什么问题？（对比你刚学过的数值微分）</h2>
+
+    <p>你在《数值分析》里刚学过<strong>数值微分</strong>：手里已经有一张函数值表 $(x_n, y_n)$，反过来估导数 $y'(x_n)$。</p>
+    <p><strong>常微分方程（ODE）初值问题</strong>正好反过来：</p>
+    $$\begin{cases} y'(x) = f(x, y), & x \in [a, b], \\ y(x_0) = y_0. \end{cases}$$
+    <p>现在未知的是函数曲线 $y(x)$ 本身。你手里只有两样东西：一个起点 $(x_0, y_0)$，以及一条“指南针规则” $y' = f(x, y)$——只要告诉你坐标 $(x, y)$，代入 $f(x, y)$ 就能立刻算出曲线在这个点的切线斜率。</p>
+    <p>绝大多数方程写不出解析公式。数值解法的思路非常朴素：把区间 $[a, b]$ 切成步长为 $h$ 的等距点 $x_0, x_1, x_2, \dots$（$x_n = x_0 + nh$），从已知的 $y_0$ 出发，设计一个递推式，由当前的近似值 $y_n$ 算出下一步的近似值 $y_{n+1}$。只用到 $y_n$ 就能算 $y_{n+1}$ 的方法，叫做<strong>单步法</strong>。</p>
+
+    <h2>二、4 个基本格式，怎么从旧公式自然长出来</h2>
+
+    <h3>1. 向前欧拉（显式）：用向前差分代替导数</h3>
+    <p>你在数值微分里学过向前差分：$y'(x_n) \approx \dfrac{y(x_{n+1}) - y(x_n)}{h}$。而方程说 $y'(x_n) = f(x_n, y(x_n))$。把两边画等号并解出 $y_{n+1}$：</p>
+    $$\frac{y_{n+1} - y_n}{h} = f(x_n, y_n) \quad\Longrightarrow\quad y_{n+1} = y_n + h\,f(x_n, y_n).$$
+    <p><strong>直觉：</strong>站在当前点 $(x_n, y_n)$，沿着这一点的切线斜率直走一小步 $h$。因为右边全是已知数，直接加减乘除就能算出 $y_{n+1}$，所以叫<strong>显式格式</strong>。</p>
+
+    <h3>2. 向后欧拉（隐式）：改用向后差分代替导数</h3>
+    <p>换在右端点 $x_{n+1}$ 处写向后差分：$y'(x_{n+1}) \approx \dfrac{y(x_{n+1}) - y(x_n)}{h}$，让它等于右端点的斜率 $f(x_{n+1}, y_{n+1})$，移项得：</p>
+    $$y_{n+1} = y_n + h\,f(x_{n+1}, y_{n+1}).$$
+    <p><strong>显式 vs 隐式的本质区别：</strong>向后欧拉的等号右边也出现了未知的 $y_{n+1}$！所以不能直接代入求值，必须把 $y_{n+1}$ 当未知数解一个代数方程（若 $f$ 关于 $y$ 是线性的，移项就能解出；非线性则需迭代）。每步多算一点，换来的是极强的稳定性（下一篇 <code>98B</code> 会亲眼看到）。</p>
+
+    <h3>3. 梯形法（隐式，精度高一阶）：换用定积分视角</h3>
+    <p>把方程 $y'(x) = f(x, y(x))$ 两边从 $x_n$ 积到 $x_{n+1}$，由微积分基本定理：</p>
+    $$y(x_{n+1}) - y(x_n) = \int_{x_n}^{x_{n+1}} f\bigl(x, y(x)\bigr)\,\dd x.$$
+    <p>用你学过的不同求积公式近似右边这块面积，整套家族立刻统一：</p>
+    <ul>
+      <li>用左端点矩形近似积分 $\implies$ 向前欧拉；</li>
+      <li>用右端点矩形近似积分 $\implies$ 向后欧拉；</li>
+      <li>用<strong>梯形求积公式</strong>（两端斜率平均乘宽 $h$）近似积分 $\implies$ <strong>梯形法</strong>：
+        $$y_{n+1} = y_n + \frac{h}{2}\bigl[f(x_n, y_n) + f(x_{n+1}, y_{n+1})\bigr].$$</li>
+    </ul>
+    <p>把起点斜率权重记成 $\theta$、终点权重记成 $1-\theta$，上面三个式子可以合并成一条 <strong>$\theta$-格式</strong>：</p>
+    $$y_{n+1} = y_n + h\bigl[\theta f(x_n, y_n) + (1-\theta) f(x_{n+1}, y_{n+1})\bigr].$$
+    <p>其中 $\theta = 1$ 是向前欧拉，$\theta = \frac{1}{2}$ 是梯形法，$\theta = 0$ 是向后欧拉。</p>
+
+    <h3>4. 改进欧拉法（显式，却保住梯形法的 2 阶精度）</h3>
+    <p>梯形法更准，但右边藏着未知的 $y_{n+1}$。怎么做到既准、又不用解隐式方程？分两步走：</p>
+    <ol>
+      <li><strong>预估：</strong>先用向前欧拉粗算一个临时终点 $\tilde y_{n+1} = y_n + h f(x_n, y_n)$；</li>
+      <li><strong>校正：</strong>把这个临时值塞进梯形法右边的未知位，拿“起点斜率”和“预估终点斜率”的平均走真正这一步：
+        $$y_{n+1} = y_n + \frac{h}{2}\bigl[f(x_n, y_n) + f(x_{n+1}, \tilde y_{n+1})\bigr].$$</li>
+    </ol>
+
+    <h2>三、每步错多少？局部截断误差与“为什么整体少一阶”</h2>
+
+    <p>为了公平比较“公式本身单步犯了多大错”，假定第 $n$ 步出发时没有历史误差（正好站在真解 $y(x_n)$ 上），把<strong>真解的下一步 $y(x_{n+1})$</strong> 减去<strong>格式算出的下一步</strong>（右端也代入真解），定义为<strong>局部截断误差 $T_{n+1}$</strong>。</p>
+
+    <div class="deriv">
+      <span class="h">逐步推导：算出向前欧拉、向后欧拉、梯形法的 $T_{n+1}$</span>
+      <p><strong>1. 向前欧拉：</strong>用 <code>98</code> 补丁里的泰勒展开写出真解：</p>
+      $$y(x_n + h) = y(x_n) + h y'(x_n) + \frac{h^2}{2} y''(x_n) + O(h^3).$$
+      <p>因为真解满足 $y'(x_n) = f(x_n, y(x_n))$，减去向前欧拉右端 $y(x_n) + h f(x_n, y(x_n))$，前两项完美抵消，只剩：</p>
+      $$T_{n+1}^{\text{向前}} = +\frac{h^2}{2} y''(x_n) + O(h^3) = O(h^2).$$
+      <p><strong>2. 向后欧拉：</strong>把 $y(x_n) = y(x_{n+1} - h)$ 在 $x_{n+1}$ 处展开：$y(x_n) = y(x_{n+1}) - h y'(x_{n+1}) + \frac{h^2}{2} y''(x_{n+1}) + O(h^3)$。移项得 $y(x_{n+1}) - y(x_n) - h y'(x_{n+1}) = -\frac{h^2}{2} y''(x_{n+1}) + O(h^3)$，故</p>
+      $$T_{n+1}^{\text{向后}} = -\frac{h^2}{2} y''(x_n) + O(h^3) = O(h^2).$$
+      <p><strong>3. 梯形法：</strong>局部误差恰等于积分 $\int_{x_n}^{x_{n+1}} y'(x)\,\dd x$ 用梯形公式的求积余项 $-\frac{h^3}{12}(y')''(\xi)$，即</p>
+      $$T_{n+1}^{\text{梯形}} = -\frac{h^3}{12} y'''(x_n) + O(h^4) = O(h^3).$$
+    </div>
+
+    <div class="note warn">
+      <span class="h">必考易错点：为什么 $T_{n+1} = O(h^2)$ 叫“1 阶精度”，而不是 2 阶？</span>
+      从起点 $a$ 算到终点 $b$，一共要走 $N = \dfrac{b-a}{h}$ 步。每走一步积累一个 $O(h^{p+1})$ 的局部误差，走完 $O(1/h)$ 步后，最终落点总误差（<strong>整体截断误差</strong> $e_n = y(x_n) - y_n$）被乘上步数 $1/h$，正好<strong>少掉一阶</strong>，变成 $O(h^p)$！<br>
+      记住这个换算：<strong>局部 $T_{n+1} = O(h^{p+1}) \iff$ 整体 $e_n = O(h^p) \iff$ 该方法是 $p$ 阶精度</strong>。因此步长 $h$ 减半时，1 阶方法总误差减为 $1/2$，2 阶减为 $1/4$，4 阶减为 $1/16$。
+    </div>
+
+    <h2>四、闭卷高频证明：2 级 Runge–Kutta（RK2）系数怎么推？</h2>
+
+    <p>改进欧拉法的启示是：在一个步长 $[x_n, x_{n+1}]$ 内多采几个斜率做加权平均，就能消掉更高次误差。写成一般的 <strong>2 级显式 RK 格式</strong>（含 4 个待定常数 $c_1, c_2, \lambda_2, \mu_{21}$）：</p>
+    $$\begin{cases}
+    y_{n+1} = y_n + h(c_1 K_1 + c_2 K_2), \\
+    K_1 = f(x_n, y_n), \\
+    K_2 = f(x_n + \lambda_2 h,\; y_n + \mu_{21} h K_1).
+    \end{cases}$$
+    <p>怎么定这 4 个常数，才能让它达到 <strong>2 阶精度</strong>（即 $T_{n+1} = O(h^3)$，把 $h$ 和 $h^2$ 项误差全消掉）？照下面 4 步，一步不跳：</p>
+
+    <div class="deriv">
+      <span class="h">完整 4 步推导（盖住自己能默出，必拿证明分）</span>
+      <p><strong>第 1 步（展开真解到 $h^2$ 项）：</strong>记 $f_n = f(x_n, y(x_n))$。由方程 $y' = f(x, y(x))$ 及 <code>98</code> 补丁里的链式法则，二阶导数为 $y'' = f_x + f_y y' = f_x + f_y f_n$。于是真解的单步增量为：</p>
+      $$y(x_n + h) - y(x_n) = h f_n + \frac{h^2}{2}(f_x + f_y f_n) + O(h^3). \tag{1}$$
+      <p><strong>第 2 步（二元泰勒展开 $K_2$）：</strong>在 $(x_n, y_n)$ 处，自变量增量是 $\Delta x = \lambda_2 h$、$\Delta y = \mu_{21} h f_n$，展开到一阶得：</p>
+      $$K_2 = f(x_n + \lambda_2 h,\, y_n + \mu_{21} h f_n) = f_n + \lambda_2 h f_x + \mu_{21} h f_n f_y + O(h^2).$$
+      <p><strong>第 3 步（算出格式增量 $h(c_1 K_1 + c_2 K_2)$）：</strong>把 $K_1 = f_n$ 和上面的 $K_2$ 代进去，按 $h$ 与 $h^2$ 合并同类项：</p>
+      $$h(c_1 K_1 + c_2 K_2) = (c_1 + c_2) h f_n + (c_2 \lambda_2) h^2 f_x + (c_2 \mu_{21}) h^2 f_y f_n + O(h^3). \tag{2}$$
+      <p><strong>第 4 步（对比 (1) 与 (2)，令 $h$ 和 $h^2$ 项系数逐个相等）：</strong></p>
+      $$\begin{cases}
+      c_1 + c_2 = 1, \\
+      c_2 \lambda_2 = \dfrac{1}{2}, \\
+      c_2 \mu_{21} = \dfrac{1}{2}.
+      \end{cases}$$
+      <p>4 个未知数只有 3 个方程，留下 1 个自由度：</p>
+      <ul>
+        <li>选 $c_2 = \frac{1}{2} \implies c_1 = \frac{1}{2},\ \lambda_2 = \mu_{21} = 1$：这就是刚刚推过的<strong>改进欧拉法</strong>；</li>
+        <li>选 $c_2 = 1 \implies c_1 = 0,\ \lambda_2 = \mu_{21} = \frac{1}{2}$：这就是<strong>中点欧拉法</strong> $y_{n+1} = y_n + h f(x_n + \frac{h}{2},\, y_n + \frac{h}{2}K_1)$。</li>
+      </ul>
+    </div>
+
+    <h3>顺带背下：经典 4 阶 RK4 公式（只考手算，不考推导）</h3>
+    <p>把斜率试探增加到 4 次，就是工程主力 <strong>RK4</strong>（局部 $O(h^5)$，整体 <strong>4 阶</strong>）：</p>
+    $$\begin{cases}
+    K_1 = f(x_n,\; y_n) & \text{（起点斜率）} \\
+    K_2 = f(x_n + \tfrac{h}{2},\; y_n + \tfrac{h}{2}K_1) & \text{（用 } K_1 \text{ 走到中点测斜率）} \\
+    K_3 = f(x_n + \tfrac{h}{2},\; y_n + \tfrac{h}{2}K_2) & \text{（用更准的 } K_2 \text{ 再到中点测斜率）} \\
+    K_4 = f(x_n + h,\; y_n + h K_3) & \text{（用 } K_3 \text{ 走到终点测斜率）} \\
+    y_{n+1} = y_n + \dfrac{h}{6}(K_1 + 2K_2 + 2K_3 + K_4).
+    \end{cases}$$
+    <p><small>防忘技巧：权重 <strong>$1 : 2 : 2 : 1$</strong>（总和为 6，对应前面 $\frac{h}{6}$）。当 $f$ 不含 $y$ 时 $K_2 = K_3$，它刚好退化成你在数值积分学过的 Simpson 公式 $\frac{h}{6}(f_0 + 4f_{1/2} + f_1)$！</small></p>
+
+    <h2>五、本篇公式卡与 2 道保姆级手算例题</h2>
+
+    <table>
+      <thead><tr><th>格式</th><th>一步递推公式</th><th>局部误差 $T_{n+1}$</th><th>精度阶 $p$</th><th>类型</th></tr></thead>
+      <tbody>
+        <tr><td>向前欧拉</td><td>$y_{n+1} = y_n + h f_n$</td><td>$+\frac{h^2}{2}y''$</td><td class="num">1</td><td>显式</td></tr>
+        <tr><td>向后欧拉</td><td>$y_{n+1} = y_n + h f_{n+1}$</td><td>$-\frac{h^2}{2}y''$</td><td class="num">1</td><td>隐式</td></tr>
+        <tr><td>梯形法</td><td>$y_{n+1} = y_n + \frac{h}{2}(f_n + f_{n+1})$</td><td>$-\frac{h^3}{12}y'''$</td><td class="num">2</td><td>隐式</td></tr>
+        <tr><td>改进欧拉</td><td>$\tilde y = y_n + hf_n,\; y_{n+1} = y_n + \frac{h}{2}(f_n + f(x_{n+1},\tilde y))$</td><td>$O(h^3)$</td><td class="num">2</td><td>显式</td></tr>
+        <tr><td>经典 RK4</td><td>$y_{n+1} = y_n + \frac{h}{6}(K_1 + 2K_2 + 2K_3 + K_4)$</td><td>$O(h^5)$</td><td class="num">4</td><td>显式</td></tr>
+      </tbody>
+    </table>
+
+    <div class="prop">
+      <span class="h">例题 1 · 四种格式同台手算对比</span>
+      <p>求解初值问题 $y' = y - x,\ y(0) = 2$，取步长 $h = 0.2$，分别用向前欧拉、向后欧拉、梯形法、改进欧拉算一步近似值 $y_1$（精确解为 $y(x) = x + 1 + e^x$，故 $y(0.2) \approx 2.4214$）。</p>
+    </div>
+    <p><strong>手算全过程：</strong>记 $f(x, y) = y - x$，起点 $x_0 = 0,\ y_0 = 2$，终点横坐标 $x_1 = 0.2$，起点斜率 $f_0 = 2 - 0 = 2$。</p>
+    <ul>
+      <li><strong>向前欧拉：</strong>$y_1 = 2 + 0.2 \times 2 = \mathbf{2.4}$（误差 $0.0214$）。</li>
+      <li><strong>向后欧拉：</strong>把未知 $y_1$ 代入 $y_1 = y_0 + h(y_1 - x_1)$：
+        $$y_1 = 2 + 0.2(y_1 - 0.2) = 1.96 + 0.2 y_1 \implies 0.8 y_1 = 1.96 \implies y_1 = \mathbf{2.45}.$$</li>
+      <li><strong>梯形法：</strong>$y_1 = 2 + \frac{0.2}{2}\bigl[2 + (y_1 - 0.2)\bigr] = 2 + 0.1(1.8 + y_1) = 2.18 + 0.1 y_1 \implies 0.9 y_1 = 2.18 \implies y_1 = \frac{109}{45} \approx \mathbf{2.4222}$（误差仅 $0.0008$！）。</li>
+      <li><strong>改进欧拉：</strong>① 预估 $\tilde y_1 = 2 + 0.2 \times 2 = 2.4$；② 预估点斜率 $f(0.2, 2.4) = 2.4 - 0.2 = 2.2$；③ 校正 $y_1 = 2 + \frac{0.2}{2}(2 + 2.2) = \mathbf{2.42}$（误差仅 $0.0014$！）。</li>
+    </ul>
+
+    <div class="prop teal">
+      <span class="h">例题 2 · 亲手体验 RK4 的惊人精度</span>
+      <p>对 $y' = y,\ y(0) = 1$（真解 $e^x$），取步长 $h = 0.2$，用经典 RK4 算一步 $y_1$，对照真值 $e^{0.2} \approx 1.221403$。</p>
+    </div>
+    <p><strong>手算全过程：</strong>这里 $f(x, y) = y$（只看第二个参数），$y_0 = 1,\ h = 0.2,\ \frac{h}{2} = 0.1$：</p>
+    <ul>
+      <li>$K_1 = f(0, 1) = 1$；</li>
+      <li>$K_2 = f(0.1,\; 1 + 0.1 \times 1) = 1.1$；</li>
+      <li>$K_3 = f(0.1,\; 1 + 0.1 \times 1.1) = 1.11$；</li>
+      <li>$K_4 = f(0.2,\; 1 + 0.2 \times 1.11) = 1.222$；</li>
+      <li>加权：$y_1 = 1 + \dfrac{0.2}{6}(1 + 2\times 1.1 + 2\times 1.11 + 1.222) = 1 + \dfrac{0.2}{6}\times 6.642 = 1 + 0.2 \times 1.107 = \mathbf{1.2214}$！只走一步就精确到小数点后 4 位。</li>
+    </ul>
+
+    <details class="answer">
+      <summary>练手自测：对 $y' = -2y + 1,\ y(0) = 0,\ h = 0.2$，分别用向前欧拉、改进欧拉和向后欧拉算 $y_1$（先盖住自己算）</summary>
+      <div>
+        <p>$f(x,y)=-2y+1$，$f_0 = 1$：</p>
+        <ul>
+          <li>向前欧拉：$y_1 = 0 + 0.2 \times 1 = \mathbf{0.2}$。</li>
+          <li>改进欧拉：预估 $\tilde y_1 = 0.2$，预估斜率 $f(0.2, 0.2) = -0.4 + 1 = 0.6$，校正 $y_1 = 0 + 0.1(1 + 0.6) = \mathbf{0.16}$。</li>
+          <li>向后欧拉：$y_1 = 0 + 0.2(-2y_1 + 1) \implies 1.4 y_1 = 0.2 \implies y_1 = \mathbf{\frac{1}{7}} \approx 0.1429$。</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

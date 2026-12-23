@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 谱范数、Shampoo、Muon 与低秩（第 3 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p3">第三部分 · 第 3 讲（p87–112）</span>
+    <h1>矩阵谱范数、Shampoo、Muon 与低秩训练</h1>
+    <p class="subtitle">参数空间里的“小更新”必须保证输出特征变化也小——这就是为什么 Transformer 的隐藏权重矩阵该用谱范数和 $\msign(G) = UV^\top$。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Warmup、统一范数优化器框架与Muon.pdf</code> 第四部分后半（p87–112）。<br>
+      <b>全讲四个高光定理：</b>① <strong>Eckart–Young 定理</strong>（SVD 截断即最优低秩逼近）；② <strong>谱范数最速下降 = $\msign(G) = UV^\top$</strong>（核–谱对偶）；③ <strong>Shampoo 恒等式</strong>（$(GG^\top)^{-1/4} G = UV^\top$，预条件与范数两条路线彻底统一）；④ <strong>RMS→RMS 诱导范数</strong>导出自动层形状缩放因子 $\sqrt{d_{\mathrm{out}}/d_{\mathrm{in}}}$！
+    </div>
+
+    <h2>一、SVD、Eckart–Young 与为什么选谱范数？</h2>
+    <p>任意矩阵 $G = U\Sigma V^\top = \sum_{i=1}^r \sigma_i u_i v_i^\top$（$\sigma_1 \ge \cdots \ge \sigma_r &gt; 0$）。<strong>Eckart–Young 定理（1936）</strong>指出：保留前 $k$ 个奇异值构成的 $G_k = \sum_{i=1}^k \sigma_i u_i v_i^\top$，在 Frobenius 范数与谱范数意义下都是唯一（若 $\sigma_k &gt; \sigma_{k+1}$）的最优秩-$k$ 逼近，误差分别为 $\sqrt{\sum_{i&gt;k}\sigma_i^2}$ 与 $\sigma_{k+1}$。</p>
+    <p>那为什么更新权重矩阵 $\Delta W$ 时，要控制<strong>谱范数（算子范数）$\|\Delta W\|_{\mathrm{op}} = \sigma_1(\Delta W)$</strong> 而不是 Frobenius 范数？答案只有一句话：<strong>我们要的是“函数空间安全一步”</strong>——给任意输入 $x$，前向输出变动量为 $\|\Delta W x\|_2 \le \|\Delta W\|_{\mathrm{op}}\|x\|_2$，恰恰由谱范数死死卡住！</p>
+
+    <h2>二、谱范数最速下降的初等三步证明</h2>
+    <div class="prop teal">
+      <span class="h">定理 · 矩阵核–谱对偶与极因子 LMO（<code>Warmup…Muon.pdf</code> p92–96）</span>
+      <p>对任意梯度矩阵 $G \in \R^{m \times n}$（紧 SVD 为 $G = U\Sigma V^\top$），</p>
+      $$\max_{\|\Phi\|_{\mathrm{op}} \le 1}\; \langle G, \Phi \rangle_F = \sum_{i=1}^r \sigma_i = \|G\|_*, \qquad \Phi^\star = \msign(G) := UV^\top.$$
+    </div>
+    <div class="deriv">
+      <span class="h">初等三步证明（美得像一首诗）</span>
+      <ol>
+        <li>将 $G = U\Sigma V^\top$ 代入内积，利用迹的循环不变性：$\tr(G^\top \Phi) = \tr(\Sigma\, U^\top \Phi V) = \sum_{i=1}^r \sigma_i (U^\top \Phi V)_{ii}$。</li>
+        <li>因 $U, V$ 列正交且 $\|\Phi\|_{\mathrm{op}} \le 1$，对角元满足 $|(U^\top \Phi V)_{ii}| = |u_i^\top \Phi v_i| \le \|\Phi\|_{\mathrm{op}}\|u_i\|_2\|v_i\|_2 \le 1$，故上界为 $\sum_i \sigma_i = \|G\|_*$。</li>
+        <li>取 $\Phi^\star = UV^\top$，则 $\|\Phi^\star\|_{\mathrm{op}} = 1$（非零奇异值全为 $1$！）且 $U^\top \Phi^\star V = I_r$，<strong>精确取满上界</strong>！</li>
+      </ol>
+    </div>
+
+    <p><strong>算例验证（课件 p97）：</strong>$G = \begin{pmatrix} 1 &amp; 2 \\ 2 &amp; 1 \end{pmatrix}$。其特征值为 $\sigma_1 = 3, \sigma_2 = 1$（奇异值 3 与 1，对称矩阵正负号全正），故 $G$ 最近的“全 1 奇异值”正交阵为 $\msign(G) = \begin{pmatrix} 0 &amp; 1 \\ 1 &amp; 0 \end{pmatrix}$（注意若逐元素取 $\sign(G)$ 会得到全 $1$ 的秩 1 矩阵，奇异值坍缩为 $(2, 0)$！）。验证 $\tr(G^\top \msign(G)) = 2+2 = 4 = 3+1 = \|G\|_*$！</p>
+
+    <h2>三、Shampoo 恒等式：两条路线的精确汇合</h2>
+    <p>二阶预条件路线发展到顶点是 <strong>Shampoo</strong>（Gupta et al., 2018）：用左右两份二阶协方差 $L_t = \sum G_\tau G_\tau^\top$、$R_t = \sum G_\tau^\top G_\tau$ 做双侧 $-1/4$ 次幂预条件 $L_t^{-1/4} G_t R_t^{-1/4}$。如果退化到<strong>单步无历史（$L = GG^\top,\ R = G^\top G$）</strong>呢？</p>
+    $$\begin{aligned}
+    (GG^\top)^{-1/4} G (G^\top G)^{-1/4}
+    &= \bigl(U\Sigma^2 U^\top\bigr)^{-1/4} \bigl(U\Sigma V^\top\bigr) \bigl(V\Sigma^2 V^\top\bigr)^{-1/4} \\
+    &= U \bigl(\Sigma^{-1/2} \cdot \Sigma \cdot \Sigma^{-1/2}\bigr) V^\top = U I_r V^\top = \msign(G)!
+    \end{aligned}$$
+    <p>（注：右式 $U\Sigma^{-1/2}\Sigma\Sigma^{-1/2}V^\top$ 在 $G$ 非满秩时取 Moore–Penrose 伪逆。）<strong>预条件路线与范数最速下降路线，在这里精确重合为同一个矩阵符号函数！</strong></p>
+
+    <h2>四、RMS → RMS 诱导范数与自动层形状缩放</h2>
+    <p>Transformer 线性层 $W \in \R^{d_{\mathrm{out}} \times d_{\mathrm{in}}}$ 往往是长方形（如 FFN 扩维 $d_{\mathrm{in}} \to 4d_{\mathrm{in}}$ 再压回 $4d_{\mathrm{in}} \to d_{\mathrm{in}}$）。如果输入和输出都按 <strong>RMS 范数</strong> $\|x\|_{\mathrm{RMS}} = \|x\|_2/\sqrt{d}$ 维持 $\Theta(1)$ 尺度，则诱导算子范数多出一个<strong>至关重要的形状因子</strong>：</p>
+    $$\|A\|_{\mathrm{RMS} \to \mathrm{RMS}} = \sup_{\|x\|_{\mathrm{RMS}}=1} \|Ax\|_{\mathrm{RMS}} = \sqrt{\frac{d_{\mathrm{in}}}{d_{\mathrm{out}}}}\,\|A\|_{\mathrm{op}}, \qquad \Delta W^\star = -\eta\,\sqrt{\frac{d_{\mathrm{out}}}{d_{\mathrm{in}}}}\,\msign(G).$$
+    <p><strong>物理直觉一眼看懂：</strong>从 $4d$ 压回 $d$（宽→窄）的投影层，输入求和的项数多出 $4$ 倍，输出方差容易暴涨，因此安全步长必须自动缩小 $\sqrt{1/4} = 0.5$ 倍；反之窄→宽扩维层可安全放大 $2$ 倍！这与 $\mu\mathrm{P}$（Maximal Update Parametrization）的跨宽度学习率迁移法则严丝合缝。</p>
+
+    <h2>五、Muon 优化器、谱熵优势与 LoRA+ / GaLore</h2>
+    <ul>
+      <li><strong>Muon（MomentUm Orthogonalized by Newton–Schulz）：</strong>对二维隐藏层权重维护<strong>一份动量 $M_t$</strong>（比 AdamW 省掉二阶矩 $v_t$ 的一半优化器显存！），然后用 5 步纯矩阵乘法的 <strong>Newton–Schulz 迭代</strong>（下一讲详解）近似算出 $\msign(M_t)$，再乘上形状缩放与解耦权重衰减更新！嵌入层、LM-Head 和 1D 偏置/Norm 参数仍交回 AdamW。</li>
+      <li><strong>为什么谱归一化在 LLM 里表现惊艳？</strong>它把大奇异值压低、把中小奇异值抬高，维持更高的 <strong>SVD 谱熵</strong>，避免训练坍缩成少数主方向独占！</li>
+      <li><strong>低秩高效训练（LoRA+ 与 GaLore）：</strong>
+        <ul>
+          <li><strong>LoRA / LoRA+：</strong>把权重增量参数化为低秩 $BA$（$B \in \R^{m\times r}, A \in \R^{r\times n}$）；LoRA+ 发现必须给 $B$ 配远高于 $A$ 的学习率才能维持特征学习稳定。</li>
+          <li><strong>GaLore（Gradient Low-Rank Projection）：</strong>不限制权重本身低秩（克服 LoRA 表达瓶颈），而是利用梯度矩阵近似低秩的性质，每隔几百步做一次截断 SVD 取投影阵 $P \in \R^{m\times r}$，在 $r$ 维小空间里跑 Adam/状态更新，再投影回原空间 $P R_t$，兼得<strong>全秩参数空间与近乎 LoRA 的显存占用</strong>！</li>
+        </ul>
+      </li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：给定 Transformer FFN 层的两个矩阵 $W_{\mathrm{up}} \in \R^{4096 \times 1024}$ 与 $W_{\mathrm{down}} \in \R^{1024 \times 4096}$，按 RMS→RMS 诱导范数，它们的 Muon 缩放因子 $\sqrt{d_{\mathrm{out}}/d_{\mathrm{in}}}$ 分别是多少？两者相差几倍？</summary>
+      <div>
+        <ul>
+          <li>$W_{\mathrm{up}}$（窄→宽）：$\sqrt{4096 / 1024} = 2$。</li>
+          <li>$W_{\mathrm{down}}$（宽→窄）：$\sqrt{1024 / 4096} = 0.5$。</li>
+          <li>两者最优安全步长整整相差 <strong>4 倍</strong>！如果一刀切给全网同一个学习率而不做形状缩放，不是 $W_{\mathrm{down}}$ 太激进，就是 $W_{\mathrm{up}}$ 爬太慢。</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

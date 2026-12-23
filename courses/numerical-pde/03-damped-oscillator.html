@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 阻尼简谐振动与三态解析解（Lect.08）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">主线课 2 / 4 · 对应 Lect.08</span>
+    <h1>阻尼简谐振动与三态解析解</h1>
+    <p class="subtitle">用一根弹簧和一个阻尼器，把复特征根的实部与虚部、衰减包络与临界阻尼、以及数值刚性彻底连在一起。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.08-手写笔记-阻尼简谐运动.pdf</code>（3 页手写笔记）。<br>
+      <b>为什么要放在主线第二站：</b>刚学完 ODE 数值解与刚性（<code>01</code>），立刻拿最经典的二阶常系数线性 ODE 做一次完整解剖——你会亲眼看到“特征根实部管衰减、虚部管振荡”，并理解为什么汽车减震器总要贴着<strong>临界阻尼</strong>设计，以及过阻尼为什么反而容易产生数值刚性。
+    </div>
+
+    <h2>一、物理建模：从胡克定律到标准阻尼方程</h2>
+
+    <p>考虑由轻弹簧与质量为 $m$ 的振子组成的系统，位移记为 $u(t)$（以平衡位置为原点）：</p>
+    <ul>
+      <li><strong>无阻尼弹簧振子：</strong>仅受胡克弹力 $F = -ku$（负号表示总指向平衡位置，与位移反向），由牛顿第二定律得 $m \frac{\dd^2 u}{\dd t^2} + k u = 0$。</li>
+      <li><strong>引入粘性阻尼：</strong>若再受与速度成正比的阻力 $f = \mu \frac{\dd u}{\dd t}$（$\mu &gt; 0$ 为摩擦/阻尼系数），合力为 $F = -ku - \mu \frac{\dd u}{\dd t}$，于是得到运动方程：
+        $$m \frac{\dd^2 u}{\dd t^2} + \mu \frac{\dd u}{\dd t} + k u = 0.$$</li>
+    </ul>
+
+    <p>两边同除以 $m$，并引入两个极具物理意义的合并参数——<strong>固有角频率</strong> $\omega_0 := \sqrt{k/m}$ 与<strong>阻尼因子</strong> $\delta := \mu / (2m)$：</p>
+    $$\begin{cases} u''(t) + 2\delta u'(t) + \omega_0^2 u(t) = 0, \\ u(0) = u_0,\quad u'(0) = v_0. \end{cases}$$
+
+    <h2>二、特征方程与三种运动状态</h2>
+
+    <p>尝试指数解 $u(t) = e^{\lambda t}$，代入得特征方程 $\lambda^2 + 2\delta\lambda + \omega_0^2 = 0$，求根公式给出：</p>
+    $$\lambda_{1,2} = -\delta \pm \sqrt{\delta^2 - \omega_0^2}.$$
+    <p>通解通常写作 $u(t) = A_1 e^{\lambda_1 t} + A_2 e^{\lambda_2 t}$。判别式 $\delta^2 - \omega_0^2$ 的符号把世界切成了三种截然不同的动力学形态：</p>
+
+    <h3>状态 1 · 欠阻尼振动（$\delta &lt; \omega_0$）：衰减振荡</h3>
+    <p>此时根号内为负，特征方程有两个共轭复根 $\lambda_{1,2} = -\delta \pm i\omega$，其中振动的实际角频率为 $\omega = \sqrt{\omega_0^2 - \delta^2} &lt; \omega_0$（阻尼略微拉长了周期）。</p>
+
+    <details class="deriv">
+      <summary>展开推导：如何把复指数通解 $A_1 e^{\lambda_1 t} + A_2 e^{\lambda_2 t}$ 化为实解 $2A e^{-\delta t}\cos(\phi + \omega t)$？</summary>
+      <div>
+        <p>将复常数写成极坐标形式 $A_1 = \hat A_1 e^{i\phi_1},\ A_2 = \hat A_2 e^{i\phi_2}$，利用欧拉公式展开：</p>
+        $$u(t) = e^{-\delta t}\Bigl[\underbrace{\hat A_1\cos(\phi_1 + \omega t) + \hat A_2\cos(\phi_2 - \omega t)}_{\text{实部}} + i\underbrace{\bigl(\hat A_1\sin(\phi_1 + \omega t) + \hat A_2\sin(\phi_2 - \omega t)\bigr)}_{\text{虚部}}\Bigr].$$
+        <p>物理位移必须是实数，因此虚部对一切 $t$ 恒为 $0$：</p>
+        $$\hat A_1 \sin(\phi_1 + \omega t) = \hat A_2 \sin(-\phi_2 + \omega t) \implies \hat A_1 = \hat A_2 = A,\quad \phi_1 = -\phi_2 = \phi.$$
+        <p>代回实部，两项余弦刚好完全相等合并：</p>
+        $$u(t) = 2A e^{-\delta t}\cos(\phi + \omega t).$$
+        <p>其中 $e^{-\delta t}$ 给出指数衰减的振幅包络 $\pm 2A e^{-\delta t}$，余弦项提供伪周期振荡，周期为 $T = \dfrac{2\pi}{\omega} = \dfrac{2\pi}{\sqrt{\omega_0^2 - \delta^2}}$。</p>
+      </div>
+    </details>
+
+    <p><strong>初值算例（原笔记第 2 页）：</strong>设 $u(0) = 1,\ u'(0) = 0$。由 $u(0)=1$ 得 $2A\cos\phi = 1 \implies A = \frac{1}{2\cos\phi}$；对 $u(t)$ 求导并代入 $t=0$：</p>
+    $$u'(0) = 2A\bigl(-\delta\cos\phi - \omega\sin\phi\bigr) = 0 \implies \tan\phi = -\frac{\delta}{\omega} \implies \phi = \arctan\!\left(-\frac{\delta}{\omega}\right).$$
+    <p><small>核验：利用 $\cos\phi = \frac{\omega}{\sqrt{\omega^2+\delta^2}} = \frac{\omega}{\omega_0}$，得振幅 $2A = \frac{\omega_0}{\omega}$，即 $u(t) = e^{-\delta t}\bigl(\cos\omega t + \frac{\delta}{\omega}\sin\omega t\bigr)$。</small></p>
+
+    <h3>状态 2 · 过阻尼状态（$\delta &gt; \omega_0$）：缓慢拖尾回归</h3>
+    <p>判别式为正，有两个不同的<strong>负实根</strong>：</p>
+    $$\lambda_1 = -\bigl(\delta - \sqrt{\delta^2 - \omega_0^2}\bigr) &lt; 0, \qquad \lambda_2 = -\bigl(\delta + \sqrt{\delta^2 - \omega_0^2}\bigr) &lt; 0.$$
+    <p>解为 $u(t) = A_1 e^{\lambda_1 t} + A_2 e^{\lambda_2 t}$。因为没有虚部，振子<strong>不再来回振荡</strong>，而是从初始位移慢慢滑回平衡位置。然而请注意：当阻尼非常大（$\delta \gg \omega_0$）时，$\lambda_1 \approx -\frac{\omega_0^2}{2\delta}$ 离 $0$ 非常近，导致衰减极其拖沓！</p>
+
+    <h3>状态 3 · 临界阻尼状态（$\delta = \omega_0$）：最快不振荡回归</h3>
+    <p>特征方程出现重根 $\lambda_1 = \lambda_2 = -\delta$。第二个线性无关解需要乘上 $t$，因此通解为：</p>
+    $$u(t) = (A_1 + A_2 t)e^{-\delta t}.$$
+    <p>（以 $u(0)=1,\ u'(0)=0$ 代入得 $A_1 = 1,\ A_2 = \delta$，即 $u(t) = (1 + \delta t)e^{-\delta t}$。）</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/damped-oscillator.svg" alt="欠阻尼、临界阻尼与过阻尼三种运动曲线对比">
+      <figcaption><strong>图 1 · 三种阻尼状态的精确对比（$\omega_0 = 1,\ u(0) = 1,\ u'(0) = 0$）。</strong>蓝线（欠阻尼 $\delta = 0.2$）贴着虚线包络 $\pm 2Ae^{-\delta t}$ 来回振荡；红虚线（过阻尼 $\delta = 2.0$）虽然不振荡，但受慢根 $\lambda_1 \approx -0.268$ 拖累回归缓慢；绿线（临界阻尼 $\delta = 1.0$）以最快的衰减率 $e^{-t}$ 干净利落地回到 $0$。</figcaption>
+    </figure>
+
+    <h2>三、和第 01 讲的隐藏呼应：数值刚性与优化动量</h2>
+
+    <p>把二阶方程令 $y_1 = u,\ y_2 = u'$ 改写成一阶线性系统 $Y' = AY$：</p>
+    $$\frac{\dd}{\dd t}\begin{pmatrix} y_1 \\ y_2 \end{pmatrix} = \begin{pmatrix} 0 & 1 \\ -\omega_0^2 & -2\delta \end{pmatrix}\begin{pmatrix} y_1 \\ y_2 \end{pmatrix}.$$
+    <p>矩阵 $A$ 的特征值正是刚刚求出的 $\lambda_{1,2}$！这马上揭示出两个跨课程的绝妙联系：</p>
+    <ol>
+      <li><strong>强过阻尼 = 教科书级刚性系统：</strong>取 $\omega_0 = 1,\ \delta = 50$，则两个特征值为 $\lambda_1 \approx -0.01$（极慢拖尾）和 $\lambda_2 \approx -99.99$（极快衰减），刚性比 $S = |\lambda_2/\lambda_1| \approx 10^4$！若用显式 RK4 算到 $t = 200$，步长会被快模态死死锁在 $h &lt; 0.028$，而改用向后 Euler 或梯形法可以大步跨过去。</li>
+      <li><strong>深度学习里的“阻尼思维”：</strong>动量梯度下降（Heavy Ball）与 Nesterov 加速在连续极限下正是 $u'' + 2\delta u' + \nabla L(u) = 0$！阻尼太小（欠阻尼）会在谷底来回振荡；阻尼太大（过阻尼）会粘滞缓慢爬行；刚好卡在<strong>临界阻尼</strong> $\delta \approx \omega_0$ 附近时，收敛最快（这就是为什么强凸优化最优动量系数对应临界阻尼！）。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>自测：给定 $\omega_0 = 1,\ u(0) = 1,\ u'(0) = 0$，为什么在相同时间 $t = 4$ 时，临界阻尼比 $\delta = 2$ 的过阻尼离平衡点近得多？请分别算出数值。</summary>
+      <div>
+        <ul>
+          <li><strong>临界阻尼（$\delta = 1$）：</strong>$u(t) = (1 + t)e^{-t} \implies u(4) = 5e^{-4} \approx 0.0916$。</li>
+          <li><strong>过阻尼（$\delta = 2$）：</strong>$\lambda_1 = -2 + \sqrt{3} \approx -0.268,\ \lambda_2 = -2 - \sqrt{3} \approx -3.732$。由初值解得 $A_1 = \frac{-\lambda_2}{\lambda_1-\lambda_2} = \frac{2+\sqrt{3}}{2\sqrt{3}} \approx 1.077$，$A_2 \approx -0.077$。于是 $u(4) \approx 1.077 e^{-1.072} \approx 0.369$，残留误差是临界阻尼的 <strong>4 倍以上</strong>！原因在于过阻尼的总衰减率被靠近虚轴的慢根 $\lambda_1$ 支配。</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

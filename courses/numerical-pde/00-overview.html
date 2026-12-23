@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00 总纲：课程脉络与阅读顺序</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 00 讲 · 导读</span>
+    <h1>总纲：这门课到底在讲什么</h1>
+    <p class="subtitle">先理清上游编号与真实授课顺序的错位，再用“双向桥梁”把 12 份课件拧成一条逻辑线。</p>
+
+    <div class="lead">
+      <b>课件来源：</b>同济大学数学科学学院孙琪老师《人工智能与科学计算（AI4SC / SC4AI）》开源教程，本地共归档 <strong>12 份 PDF（218 页）</strong>。<br>
+      <b>重要提示：</b>上游仓库按专题编号（<code>Lect.01</code>–<code>Lect.08</code>），但<strong>四次主线课的正确阅读顺序是 <code>Lect.04 → Lect.08 → Lect.01 → Lect.02</code></strong>。本讲义已按阅读顺序重新编排为 <code>01</code>–<code>05</code> 讲，随后附 <code>06</code>–<code>09</code> 四个拓展专题。
+    </div>
+
+    <h2>一、为什么不按 Lect.01 到 Lect.08 顺着读？</h2>
+
+    <p>如果你直接按文件名打开 <code>Lect.01a</code> 和 <code>Lect.01b</code>，迎面撞上的就是非线性双曲守恒律、特征线相交、Rankine–Hugoniot 跳量条件和 Heaviside 升维神经网络；而最基础的欧拉格式、Runge–Kutta、稳定域和神经微分方程却排在 <code>Lect.04</code>。对于第一次接触这门课的同学来说，这相当于还没认识“微分方程怎么离散求解”，就先学“怎么用升维神经网络抓激波”。</p>
+
+    <p>按 <code>Lect.04 → Lect.08 → Lect.01 → Lect.02</code> 重排后，知识阶梯会变得非常自然：</p>
+
+    <ol class="steps">
+      <li><strong>先立数值地基（<code>01</code>，Lect.04a）：</strong>用一阶 ODE 初值问题把离散格式、局部/整体截断误差、收敛性、绝对稳定域和刚性概念一次性讲透。后面看 ResNet、SGD、阻尼振动和混合迭代都会反复用到这把尺子。</li>
+      <li><strong>再搭 AI ↔ DE 的第一座桥（<code>02</code>，Lect.04b–c）：</strong>把 ResNet 看成向前 Euler 离散，取连续极限得到 Neural ODE 与伴随敏感度方程，并自然过渡到最优控制的 PMP 与 HJB 视角。</li>
+      <li><strong>用物理例子巩固二阶方程直觉（<code>03</code>，Lect.08）：</strong>把二阶阻尼简谐振动化为一阶系统，看清特征根实部（衰减）与虚部（振荡）如何对应欠阻尼、临界阻尼和过阻尼，并与第 <code>01</code> 讲的绝对稳定域遥相呼应。</li>
+      <li><strong>切入第一类核心 PDE：双曲型与激波（<code>04</code>，Lect.01a–b）：</strong>为什么常规网格格式会产生色散/耗散、常规 PINN 学不好间断？答案不是堆更大网络，而是用特征线与跳量条件构造升维辅助变量 $\varphi(x,t)$，让不连续解在高维空间重新变光滑。</li>
+      <li><strong>切入第二类核心 PDE：椭圆型与算子学习（<code>05</code>，Lect.02a–b）：</strong>从弦平衡变分原理走向格林函数算子学习；再用奇性编码 $\varphi(x,y)$ 剥离 $x=y$ 处的奇点，并利用“神经预条件子偏低频、经典 Jacobi 偏高频”的谱偏差互补，打造混合迭代加速求解器。</li>
+    </ol>
+
+    <h2>二、双向主线：SC4AI 与 AI4SC</h2>
+
+    <p>整套课件的英文副标题叫 <em>AI4SC / SC4AI</em>，刚好把 12 份材料劈成彼此呼应的两半：</p>
+
+    <table>
+      <thead><tr><th style="width:155px">视角</th><th>核心问题</th><th>对应讲义</th><th>贯穿其中的同一个思想</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>SC4AI</strong><br><span style="color:var(--muted);font-size:12.5px">用微分方程理解 AI</span></td>
+          <td>ResNet 为什么能训深？SGD 为什么总在最优点附近抖？扩散模型为什么能把噪声变图像？</td>
+          <td><code>02</code> Neural ODE<br><code>07</code> SGD 修正方程<br><code>08</code> 反向 SDE 扩散</td>
+          <td>把离散迭代算法放进连续时间极限 $\eta, h \to 0$，立刻能用 ODE/SDE 工具解析稳定性、噪声球与时间反演。</td>
+        </tr>
+        <tr>
+          <td><strong>AI4SC</strong><br><span style="color:var(--muted);font-size:12.5px">用 AI 求解微分方程</span></td>
+          <td>激波间断学不准？格林函数奇点逼近难？高维随机系数每次重解太慢？</td>
+          <td><code>04</code> LELM 解激波<br><code>05</code> 奇性编码格林函数<br><code>09</code> 鲁棒路径控制</td>
+          <td><strong>拒绝把神经网络当万能黑箱。</strong>把数学结构（激波面、基本解奇性、物理伴随方程）显式编入输入或损失中。</td>
+        </tr>
+        <tr>
+          <td><strong>经典力学与数值底座</strong></td>
+          <td>格式何时收敛、何时不炸？泛函极值怎么变微分方程？</td>
+          <td><code>01</code> ODE 数值解<br><code>03</code> 阻尼简谐振动<br><code>06</code> 最速降线</td>
+          <td>一切现代方法都在复利调用泰勒展开、分部积分、变分极值与特征谱分析这几件老工具。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>三、12 份本地课件与讲义精确映射表</h2>
+
+    <p>下表列出工作区中全部 12 份 PDF 课件（仅以文件名标注，线上公开站点不含任何 PDF）与本讲义章节的一一对应关系：</p>
+
+    <table>
+      <thead><tr><th>讲义</th><th>类别</th><th>本地课件文件名（页数）</th><th>核心内容与形式</th></tr></thead>
+      <tbody>
+        <tr><td><a href="0A-math.html">0A</a></td><td>前置</td><td>散见各讲</td><td>泰勒展开、分部积分/Gauss–Green、Leibniz、$\delta$ 与跳量、SDE 与谱直觉</td></tr>
+        <tr><td><a href="01-ode-numerics.html">01</a></td><td>主线 1</td><td><code>Lect.04a-常微分方程数值解.pdf</code>（22 页）</td><td>手写笔记 · Lipschitz、Euler/θ、RK1–4、收敛/相容/稳定域、Adams、刚性</td></tr>
+        <tr><td><a href="02-resnet-neural-ode.html">02</a></td><td>主线 1</td><td><code>Lect.04b-残差网络与神经微分方程.pdf</code>（7 页）<br><code>Lect.04c-PMP-DP-OptCtrl.pdf</code>（2 页）</td><td>手写笔记 + Beamer · ResNet、Neural ODE、伴随方程、PMP vs HJB、SDE 正则</td></tr>
+        <tr><td><a href="03-damped-oscillator.html">03</a></td><td>主线 2</td><td><code>Lect.08-手写笔记-阻尼简谐运动.pdf</code>（3 页）</td><td>手写笔记 · 弹簧振子、特征根与欠/过/临界阻尼三态解析解</td></tr>
+        <tr><td><a href="04-hyperbolic-lelm.html">04</a></td><td>主线 3</td><td><code>Lect.01a-双曲守恒律方程的机器学习解法.pdf</code>（8 页）<br><code>Lect.01b-slides-LELM-HCLs.pdf</code>（54 页）</td><td>手写笔记 + 报告 PPT · LWR/Burgers、RH 条件、LELM 升维嵌入与四大算例</td></tr>
+        <tr><td><a href="05-elliptic-greens.html">05</a></td><td>主线 4</td><td><code>Lect.02a-椭圆型方程的算子学习方法.pdf</code>（7 页）<br><code>Lect.02b-slides-SgEncd-Green's-Fcns.pdf</code>（61 页）</td><td>手写笔记 + 报告 PPT · 弦平衡变分、奇性编码格林函数、谱偏差与混合迭代</td></tr>
+        <tr><td><a href="06-brachistochrone.html">06</a></td><td>拓展</td><td><code>Lect.03-最速降线.pdf</code>（3 页）</td><td>手写笔记 · Euler–Lagrange、Beltrami 恒等式、摆线推导与 Newton 定参</td></tr>
+        <tr><td><a href="07-sgd-modified-eq.html">07</a></td><td>拓展</td><td><code>Lect.05-随机梯度下降算法及其修正方程.pdf</code>（7 页）</td><td>手写笔记 · SGD 统计矩、连续修正方程、二次算例 OU 解、ASGD 平均</td></tr>
+        <tr><td><a href="08-diffusion-reverse-sde.html">08</a></td><td>拓展</td><td><code>Lect.06-基于反向随机微分方程的扩散模型.pdf</code>（7 页）</td><td>手写笔记 · 反向 SDE、Score、OU 转移核与条件期望、VP-SDE/DDPM</td></tr>
+        <tr><td><a href="09-uq-robust-control.html">09</a></td><td>拓展</td><td><code>Lect.07-不确定性量化及其算子学习-slides-RpCtrl-UQ.pdf</code>（37 页）</td><td>报告 PPT · KL 展开、数据/物理驱动 U-Net 鲁棒路径控制、离线/在线性能对比</td></tr>
+        <tr><td><a href="98-exam-rescue.html">98 / 98A–E</a></td><td>零基础速通</td><td>闭卷保及格（6 篇）</td><td>5 分钟数学补丁 + 分 5 篇从零手把手讲透闭卷核心考点、推导、手算例题与 10 条默写清单</td></tr>
+        <tr><td><a href="99-cheatsheet.html">99</a></td><td>速查</td><td>全课综合</td><td>核心方程、稳定域、跳量条件、算法伪代码与实验数字速查表</td></tr>
+      </tbody>
+    </table>
+
+    <h2>四、明确边界与阅读路线</h2>
+
+    <div class="note warn">
+      <span class="h">本讲义的边界说明</span>
+      原手写笔记中多次提到“详情参考 Jupyter Notebook”（如 <code>Lect.01a</code> 与 <code>Lect.03</code>），本地目录未附带这些 Notebook 文件；本讲义忠实依据已有 12 份 PDF 编写，不凭空臆造代码细节。另外，<code>Lect.01a</code> 末尾的“2-2 绿灯放行（选讲）”仅提出思考问题“稀疏波连续是否还需升维”，我们在第 <code>04</code> 讲给出严谨的数学分析与结论。
+    </div>
+
+    <p>根据你的当前目标，可以选一条最省力的路线：</p>
+    <ul>
+      <li><strong>3–5 天闭卷考前零基础速通（保及格）：</strong>跳过偏学术的完整讲义，直接从 <a href="98-exam-rescue.html">98 零基础入口</a> 起步，顺次读完 <code>98A → 98B → 98C → 98D → 98E</code> 五篇分块精讲（零跳步推导 + 完整手算例题），最后用 <a href="99-cheatsheet.html">99 速查卡</a> 做考前 10 条白纸默写。</li>
+      <li><strong>系统备考 / 夯实基础：</strong>精读 <code>0A → 01 → 02 → 03 → 04 → 05</code>，重点手推 RK2 待定系数、伴随方程分部积分、Rankine–Hugoniot 条件以及 1D 格林函数跳变条件。</li>
+      <li><strong>做 AI4SC / SciML 科研入门：</strong>先扫一眼 <code>01</code> 的稳定域与谱性质，然后精读 <code>04</code>（LELM）、<code>05</code>（奇性编码格林函数 + 混合迭代）与 <code>09</code>（无监督鲁棒路径控制）这三篇完整的论文级框架。</li>
+      <li><strong>想用数学看懂深度学习算法：</strong>按 <code>02</code>（ResNet/Neural ODE/PMP）→ <code>07</code>（SGD 修正方程/ASGD）→ <code>08</code>（扩散模型反向 SDE）读下来，恰好是一条连贯的“连续化视角”专题。</li>
+    </ul>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

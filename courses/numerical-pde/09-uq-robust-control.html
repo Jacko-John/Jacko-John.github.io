@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 不确定性量化与鲁棒路径控制（Lect.07）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag ext">专题拓展 · 对应 Lect.07</span>
+    <h1>不确定性量化与鲁棒路径控制</h1>
+    <p class="subtitle">当材料渗透率本身是高维随机场时，既不想为每个新样本重算几小时，也不想退回死板的确定性控制——神经算子怎么两全其美？</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.07-不确定性量化及其算子学习-slides-RpCtrl-UQ.pdf</code>（37 页报告 PPT，<em>Learning Optimal Robust-Pathwise Control of Elliptic Equations with Random Coefficients</em>）。<br>
+      <b>全讲收束了前面三股力量：</b>① 第 <code>05</code> 讲的椭圆弱形式与算子学习；② 第 <code>02</code> 讲的伴随最优控制与“逐路径 vs 鲁棒”之争；③ 机器学习的 <strong>mini-batch 泛化加速</strong>——最终让 1000 个新随机样本的在线控制时间从 <strong>4594 秒压到 0.62 秒（加速约 7400 倍）</strong>！
+    </div>
+
+    <h2>一、问题建模与 KL 展开的维数灾难</h2>
+
+    <p>现实工程（如油藏 SPE10 渗透率场、带不确定载荷的拓扑优化）里的物理系数很少是确定常数。给定目标状态 $U(x) : D \to \R$，求控制力 $f \in L^2(\Omega; L^2(D))$ 最小化期望跟踪误差与控制能耗：</p>
+    $$\min_{f} \; J(f) = \E\!\left[\frac{1}{2}\int_D |u(x,\omega) - U(x)|^2\,\dd x + \frac{\beta}{2}\int_D |f(x,\omega)|^2\,\dd x\right],$$
+    <p>受约束于带<strong>随机对数正态系数场</strong> $a(x,\omega) = \exp(g(x,\omega))$ 的椭圆型方程：</p>
+    $$\begin{cases} -\nabla\cdot\bigl(a(x,\omega)\nabla u(x,\omega)\bigr) = f(x,\omega), & \text{in } D \times \Omega, \\ u(x,\omega) = 0, & \text{on } \partial D \times \Omega, \end{cases}$$
+    <p>其中高斯场 $g$ 满足零均值与协方差核 $\Cov_g(x,y) = \sigma^2 \exp\!\left(-\frac{|x-y|^{1+\delta}}{\varrho^{1+\delta}}\right)$。</p>
+
+    <p>传统不确定性量化（UQ）先对 $g$ 做<strong>截断 Karhunen–Loève（KL）展开</strong>：$a(x,\omega) \approx \exp\!\left(\sum_{m=1}^M \sqrt{\lambda_m}\,\varphi_m(x)\theta_m(\omega)\right)$。特征值衰减率取决于核的光滑度：</p>
+    <ul>
+      <li>分段解析核（$\delta = 1$）：指数衰减 $\lambda_m \lesssim e^{-c m^{1/d}}$；</li>
+      <li>仅 $H^k_0$ 光滑（$0 \le \delta &lt; 1$）：代数衰减 $\lambda_m \lesssim m^{-k/d}$。</li>
+    </ul>
+    <p><strong>有多痛苦？</strong><code>Lect.07</code> 第 4 页的算例：即使在二维单位正方形 $D=[0,1]^2$ 上取 $\delta=0, \sigma^2=1, \varrho=0.2$，要留住 $95\%$ 的能量就需要 <strong>$M = 166$ 维随机变量</strong>！多项式混沌展开（PCE）和随机配置点法在这里彻底撞上<strong>维数灾难</strong>。</p>
+
+    <h2>二、控制策略全景图：从确定性到鲁棒路径控制</h2>
+
+    <figure>
+      <img class="no-zoom" src="figs/uq-control-taxonomy.svg" alt="不确定性下椭圆最优控制策略全景图">
+      <figcaption><strong>图 1 · 不确定性最优控制策略谱系（汉化重绘自 <code>Lect.07</code> 第 36 页）。</strong>鲁棒确定性控制算得动但无法随输入自适应；逐样本路径控制最精确却无法泛化到未见样本；<strong>鲁棒路径控制</strong>通过神经算子 $\mathcal{N}_\theta : a_\omega \mapsto f_\omega^*$ 把两者优点合一。</figcaption>
+    </figure>
+
+    <p>在均匀椭圆条件 $0 &lt; a_{\min} \le a(x,\omega) \le a_{\max} &lt; \infty$ 下，最优性系统由三条弱形式组成（状态方程、伴随方程、最优性变分条件）：</p>
+    $$\begin{cases} b[u^*, v] = [f^*, v], & \forall v \in L^2(\Omega; H^1_0(D)), \\ b[\xi^*, \zeta] = [u^* - U, \zeta], & \forall \zeta \in L^2(\Omega; H^1_0(D)), \\ [\beta f^* + \xi^*,\, t - f^*] = 0, & \forall t \in L^2(\Omega; L^2(D)), \end{cases}$$
+    <p>其中 $b[u,v] = \E\int_D a\nabla u\cdot\nabla v\,\dd x$，$[f,v] = \E\int_D fv\,\dd x$（注：原 PPT 第 6 页漏印了 $[f,v]$ 定义里的期望符号 $\E$，此处补齐）。这个良定性直接诱导出一个高维算子：</p>
+    $$\mathcal{S} : L^\infty(\Omega; L^\infty(D)) \longrightarrow L^2(\Omega; L^2(D)), \qquad a(x, \omega) \longmapsto f^*(x, \omega).$$
+    <p>为什么不把随机参数 $\theta_m(\omega)$ 直接喂给 PINN 函数学习（如 AONN）？因为实际工程里 $\theta_m(\omega)$ 是<strong>不可直接测量的潜变量</strong>，传感器测到的往往是空间系数场 $a_\omega(x)$ 本身！因此直接学算子 $a_\omega \mapsto f_\omega^*$ 才真正接地气。</p>
+
+    <h2>三、路线一：数据驱动鲁棒路径控制（监督学习）</h2>
+
+    <p>最直观的做法是把算子学习拆成两阶段：</p>
+    <ol>
+      <li><strong>离线造数据（逐样本路径控制）：</strong>并行抽取 $K$ 个系数场样本 $a_{\omega_k}$，用有限元反复解“状态方程 → 伴随方程 → 梯度更新 $f \leftarrow f - \eta(\beta f + \xi)$”直到收敛，攒下配对数据集 $\{(A_{\omega_k}, F^*_{\omega_k})\}_{k=1}^K$（注：PPT 第 9 页更新式略写了 $\beta$，对应 $\beta=1$ 归一化形式，第 14 页完整保留了 $\beta$）。</li>
+      <li><strong>监督训练神经算子：</strong>用 <strong>U-Net（13M 参数）</strong> 拟合 $\hat F_\omega = \mathcal{N}_\theta(A_\omega)$，最小化均方误差 $\mathrm{MSE}_2(\hat F_\omega, F^*_\omega)$。</li>
+    </ol>
+
+    <figure>
+      <img src="figs/slides/l09_uq_data_driven.png" alt="数据驱动 U-Net 监督学习预测最优控制">
+      <figcaption><strong>图 2 · 数据驱动鲁棒路径控制测试集表现（<code>Lect.07</code> 第 10 页）。</strong>三行展示不同的随机渗透率场 $a_{h,\omega}$、真最优控制 $f^*_{h,\omega}$、U-Net 预测 $f^{\theta^*}_{h,\omega}$ 及差值——预测误差比控制幅值低两个数量级。</figcaption>
+    </figure>
+
+    <p>缺点很明显：<strong>离线造数据太贵了！</strong>光是生成 5000 组真值样本并训练 U-Net，离线耗时高达 <strong>25,869 秒（约 7.2 小时）</strong>。</p>
+
+    <h2>四、路线二：物理驱动鲁棒路径控制（无监督 / 弱监督）</h2>
+
+    <p>既然我们本来就知道控制目标函数 $J$ 和伴随方程，何必先离线花 7 小时把每个样本迭代收敛到 $10^{-6}$？直接把 $f_\theta = \mathcal{N}_\theta(a)$ 塞进泛函，加一条 Tikhonov 权重正则项 $\frac{\gamma}{2}\|\theta\|_2^2$：</p>
+    $$\min_\theta \; J(\theta) = \frac{1}{K}\sum_{k=1}^K \left(\frac{1}{2}\|u_{h,\omega_k} - U\|_{L^2(D)}^2 + \frac{\beta}{2}\|f^\theta_{h,\omega_k}\|_{L^2(D)}^2\right) + \frac{\gamma}{2}\|\theta\|_2^2,$$
+    <p>受约束于离散有限元状态方程。在 <code>Lect.07</code> 第 14 页，作者给出了极其优雅的<strong>弱监督（单步伪标签）实现</strong>：</p>
+
+    <pre class="algo"><span class="cm"># 物理驱动 / 弱监督鲁棒路径控制（Lect.07 第 14 页）</span>
+<span class="kw">1. 前向推理</span>: 对 mini-batch (L=250 ≪ K=5000) 计算 F_ω = N_θ(A_ω)
+<span class="kw">2. 并行有限元解 PDE</span>（每个样本只需 1 次状态 + 1 次伴随！）:
+     a) 解状态方程 → 得位移场 u_{h,ω}
+     b) 解伴随方程 → 得伴随场 ξ_{h,ω}
+     c) 构造单步梯度下降伪控制: F̃_ω = N_θ(A_ω) - η (β N_θ(A_ω) + Ξ_ω)
+<span class="kw">3. 反向传播更新</span>: 最小化质量矩阵加权 MSE  L(θ) = (1/2L) Σ ‖N_θ(A_ω) - F̃_ω‖²_M  (带 weight decay)
+<span class="kw">4. 重复至收敛</span>（梯度范数 ≤ τ）</pre>
+
+    <p><strong>为什么这样能省掉近 10 倍离线时间？</strong>传统全批量路径优化必须对 5000 个样本各自存储并迭代成百上千轮状态/伴随；而 mini-batch 算子训练靠神经网络的泛化能力，<strong>每批只需做 1 次前向 + 1 次伴随微步</strong>就把全样本空间的映射一路推向最优！</p>
+
+    <div class="figrow">
+      <figure>
+        <img src="figs/slides/l09_uq_phys_driven.png" alt="物理驱动无监督 U-Net 控制结果与状态跟踪误差">
+        <figcaption><strong>图 3 · 物理驱动无监督测试结果（<code>Lect.07</code> 第 16 页）。</strong>完全无需离线真值标签，直接预测未见样本的最优控制并使受控状态 $u^*_{h,\omega}$ 精准贴合目标 $U(x)$。</figcaption>
+      </figure>
+      <figure>
+        <img src="figs/slides/l09_uq_loss.png" alt="物理驱动与数据驱动训练损失曲线对比">
+        <figcaption><strong>图 4 · 训练损失收敛对比（<code>Lect.07</code> 第 17 页）。</strong>mini-batch=250 的物理驱动（橙/棕曲线）远快于传统全批量路径基准（蓝曲线），在约 250 个 epoch 内即压低损失。</figcaption>
+      </figure>
+    </div>
+
+    <h2>五、四方法定量对比总表（$L = 10^3$ 测试样本）</h2>
+
+    <p>下表忠实汇总 <code>Lect.07</code> 第 17 页的实测基准（参数标注 $\ell=0.2, \sigma=10, M=166$；注：第 4 页展示 KL 截断算例时取 $\sigma^2=1$ 同样需 $M=166$）：</p>
+    <table>
+      <thead><tr><th>指标（1000 个未见测试样本）</th><th>鲁棒确定性 $\hat f^*_h$</th><th>物理驱动 $\mathcal{N}_{\theta^*}$</th><th>数据驱动 $\mathcal{N}_{\theta^*}$</th><th>逐样本最优 $f^*_{h,\omega}$</th></tr></thead>
+      <tbody>
+        <tr><td>离线耗时（秒）</td><td class="num">17,235.70</td><td class="num"><strong>2,791.18</strong></td><td class="num">25,868.96</td><td class="num">0</td></tr>
+        <tr><td>在线推断耗时（秒）</td><td class="num">0</td><td class="num"><strong>0.62</strong></td><td class="num"><strong>0.62</strong></td><td class="num">4,594.66</td></tr>
+        <tr><td>状态跟踪误差</td><td class="num">1.35×10⁻¹</td><td class="num"><strong>4.09×10⁻²</strong></td><td class="num"><strong>3.29×10⁻²</strong></td><td class="num">3.26×10⁻²</td></tr>
+        <tr><td>控制能耗</td><td class="num">45.29</td><td class="num">48.91</td><td class="num">48.52</td><td class="num">48.48</td></tr>
+      </tbody>
+    </table>
+
+    <p>一眼看清全局取舍：<strong>物理驱动方案以数据驱动约 1/9 的离线成本、接近 0 的数据准备开销，拿到了与逐样本最优几乎一致的跟踪误差（$4.09\times 10^{-2}$ vs $3.26\times 10^{-2}$），同时把在线求解速度拉快了超过 7,400 倍！</strong>（目前仍待突破的短板在于严格的可解释性与误差分析理论。）</p>
+
+    <details class="answer">
+      <summary>自测：为什么在物理驱动算法（第 14 页）的伪标签步骤里，不能直接用 $L(\theta)$ 对 $u_{h,\omega}$ 通过自动微分反传，而要多解一个伴随方程求 $\xi_{h,\omega}$？</summary>
+      <div>
+        <p>实际上，解伴随方程求 $\xi_{h,\omega}$ <strong>正是</strong>对有限元线性求解器 $A(a) u = M f$ 做隐式自动微分的解析形式！因为 $A(a)$ 是高维稀疏矩阵（数万自由度），把它的线性求解器直接展开进 PyTorch 计算图会吃光显存且极慢；而利用对称正定椭圆算子的自伴性，只需以<strong>完全相同的刚度矩阵 $A(a)$</strong> 再解一次右端项为 $(u - U)$ 的线性方程组，就能 $O(1)$ 显存精准拿到损失对控制场 $f$ 的梯度 $\beta f + \xi$（与第 <code>02</code> 讲 Neural ODE 伴随法完全同构！）。</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>99 速查卡：核心定理与 LMO 总表</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell wide">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content wide">
+    <span class="lecture-tag">速查 · 99</span>
+    <h1>凸优化与现代优化器 · 一页速查卡</h1>
+    <p class="subtitle">覆盖全部 324 页讲义的核心判定、收敛速率、临界批量、统一范数 LMO 与 Polar Express 配方。Cmd/Ctrl+P 可直接打印为两列复习页。</p>
+
+    <div class="cheat-grid">
+      <div class="cheat">
+        <h3>01–02 · 复杂度与凸性四大支柱</h3>
+        <ul>
+          <li><strong>两重边界：</strong>停机问题（不可判定）与 P vs NP（难解）；上限=最好算法，下界=信息论极限。</li>
+          <li><strong>凸性判据：</strong>一阶 $f(y)\ge f(x)+\nabla f(x)^\top(y-x)$；二阶 $\nabla^2 f \succeq 0$。</li>
+          <li><strong>$L$-光滑 &amp; $\mu$-强凸：</strong>$\mu I \preceq \nabla^2 f \preceq L I$，条件数 $\kappa = L/\mu$。</li>
+          <li><strong>四重简单性：</strong>局部即全局；一阶证书可验；分离超平面；椭球法多项式时间。</li>
+          <li><strong>层级：</strong>$\mathrm{LP}\subset\mathrm{QP}\subset\mathrm{QCQP}\subset\mathrm{SOCP}\subset\mathrm{SDP}$。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>03 · 线性规划、对偶与内点法</h3>
+        <p><strong>原/对偶：</strong>$\min c^\top x\ (Ax=b, x\ge 0) \;\leftrightarrow\; \max b^\top y\ (A^\top y\le c)$。</p>
+        <ul>
+          <li><strong>单纯形：</strong>$Bx_B=b,\ B^\top y=c_B,\ \bar c_j=c_j-A_j^\top y\ge 0$ 最优；Bland 规则防循环。</li>
+          <li><strong>互补松弛：</strong>$x_j^\star (c_j - A_j^\top y^\star)=0$；有富余资源则影子价格为 $0$。</li>
+          <li><strong>内点法：</strong>$x_js_j=\mu$，对偶间隙 $=n\mu$，复杂度 $O(\sqrt{n}\log(1/\varepsilon))$。</li>
+          <li><strong>MDP 对偶：</strong>占用度量 $\mu(s,a)$；策略迭代 = 块转轴单纯形。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>04 · Slater 与 KKT 四条件</h3>
+        <p><strong>Slater（凸）：</strong>存在严格内点 $g_i(\tilde x)&lt;0 \implies d^\star = p^\star$（强对偶）。</p>
+        <ol>
+          <li>原可行：$g_i(x^\star)\le 0,\ h_j(x^\star)=0$；</li>
+          <li>对偶可行：$\lambda_i^\star \ge 0$；</li>
+          <li>互补松弛：$\lambda_i^\star g_i(x^\star)=0$；</li>
+          <li>驻点：$\nabla f + \sum\lambda_i^\star\nabla g_i + \sum\nu_j^\star\nabla h_j = 0$。</li>
+        </ol>
+        <p><strong>影子价格：</strong>$\partial p^\star/\partial u_i = -\lambda_i^\star$；RLHF 的 $\beta$ 即 KL 乘子（导出 DPO）。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>05 · GD、近端/ADMM 与动量加速</h3>
+        <ul>
+          <li><strong>充分下降（$\eta=1/L$）：</strong>$f(x_{t+1})\le f(x_t)-\frac{1}{2L}\|\nabla f(x_t)\|^2$。</li>
+          <li><strong>凸 / 强凸 GD：</strong>$O(1/T)$ / $(1-1/\kappa)^T$；<strong>NAG 凸：</strong>$O(1/T^2)$。</li>
+          <li><strong>软阈值：</strong>$S_\tau(v)=\sign(v)\max(|v|-\tau,0)$（产生稀疏零）。</li>
+          <li><strong>二次最优 GD：</strong>$\eta^\star=\frac{2}{\mu+L},\ \rho^\star=\frac{\kappa-1}{\kappa+1}$。</li>
+          <li><strong>Heavy Ball Schur 稳定：</strong>$0\le\beta&lt;1,\ 0&lt;\eta\lambda&lt;2(1+\beta)$。</li>
+          <li><strong>Polyak 最优：</strong>$\eta^\star=\frac{4}{(\sqrt{L}+\sqrt{\mu})^2},\ \beta^\star=\bigl(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\bigr)^2,\ \rho^\star=\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}$。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>06 · SGD 精确矩、临界批量与温度</h3>
+        <p><strong>乘性噪声（1D 高斯回归）：</strong>$r_B(\eta)=(1-\eta s^2)^2 + 2\eta^2s^4/B$（均方稳定严于均值稳定 $\eta&lt;2/s^2$！）。</p>
+        <p><strong>加性稳态：</strong>$\E[e_\infty^2]=\frac{\eta\sigma_g^2}{B\lambda(2-\eta\lambda)},\ \E[F(e_\infty)]\approx \frac{\eta\sigma_g^2}{4B}$。</p>
+        <p><strong>临界批量：</strong>$S/S_{\min}=1+B_{\mathrm{crit}}/B,\; E/E_{\min}=1+B/B_{\mathrm{crit}}$；$B_{\mathrm{noise}}=\frac{\tr(H\Sigma)}{g^\top Hg}$。</p>
+        <p><strong>非凸平稳性：</strong>$\E[\|\nabla F(w_{\hat T})\|^2] \le \frac{2\Delta}{\eta T} + \frac{\eta L\sigma^2}{B}$；<strong>等效温度：</strong>$T_{\mathrm{SGD}}\propto \eta/B$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>07–08 · 初始化、EoS 与统一三轴</h3>
+        <ul>
+          <li><strong>Xavier：</strong>$\sigma_w^2 = \frac{2}{d_{\mathrm{in}}+d_{\mathrm{out}}}$；<strong>Kaiming ReLU：</strong>$\sigma_w^2 = \frac{2}{d_{\mathrm{in}}}$。</li>
+          <li><strong>层交换：</strong>$(I+\epsilon f_i)(I+\epsilon f_j)-(I+\epsilon f_j)(I+\epsilon f_i) = \epsilon^2[f_i,f_j]+O(\epsilon^3)$。</li>
+          <li><strong>EoS 天花板：</strong>GD 悬停 $2/\eta$，动量悬停 $2(1+\beta)/\eta$。</li>
+          <li><strong>单层 Hessian：</strong>$H_W = (xx^\top)\otimes H_h$（Kronecker 积）。</li>
+          <li><strong>解耦 WD = 随机 Frank–Wolfe：</strong>$w_{t+1}=(1-\eta\lambda)w_t-\eta\Phi_t$ 隐式锁球 $\|w\|\le 1/\lambda$。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>09–10 · 统一范数 LMO 与 Shampoo 恒等式</h3>
+        <table>
+          <thead><tr><th>原始范数</th><th>对偶</th><th>LMO $\Phi^\star$</th><th>优化器</th></tr></thead>
+          <tbody>
+            <tr><td>$\ell_2$</td><td>$\ell_2$</td><td>$g/\|g\|_2$</td><td>归一化 GD</td></tr>
+            <tr><td>$\ell_\infty$</td><td>$\ell_1$</td><td>$\sign(g)$</td><td>SignGD/Lion/Adam</td></tr>
+            <tr><td>$\|A\|_F$</td><td>$\|G\|_F$</td><td>$G/\|G\|_F$</td><td>归一化 SGD</td></tr>
+            <tr><td>$\|A\|_{\mathrm{op}}$</td><td>$\|G\|_*$</td><td>$\msign(G)=UV^\top$</td><td>Muon</td></tr>
+            <tr><td>$\mathrm{RMS}\!\to\!\mathrm{RMS}$</td><td>—</td><td>$\sqrt{d_{\mathrm{out}}/d_{\mathrm{in}}}\,\msign(G)$</td><td>$\mu\mathrm{P}$-Muon</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Shampoo 恒等式：</strong>$(GG^\top)^{-1/4}G(G^\top G)^{-1/4} = UV^\top = \msign(G)$。</p>
+      </div>
+
+      <div class="cheat">
+        <h3>11 · Newton–Schulz 与 Polar Express</h3>
+        <ul>
+          <li><strong>NS-3：</strong>$p^{(3)}_{\mathrm{NS}}(x)=\frac{3}{2}x-\frac{1}{2}x^3$（$p'(0)=1.5$）。</li>
+          <li><strong>NS-5：</strong>$p^{(5)}_{\mathrm{NS}}(x)=\frac{15}{8}x-\frac{10}{8}x^3+\frac{3}{8}x^5$（$p'(0)=1.875$）。</li>
+          <li><strong>PE-3 闭式：</strong>$p_t(x)=\beta_t p^{(3)}_{\mathrm{NS}}(\alpha_t x)$，$\alpha_t=\sqrt{\frac{3}{u_t^2+\ell_t u_t+\ell_t^2}}$，$\beta_t=\frac{4}{2+\ell_t u_t(\ell_t+u_t)\alpha_t^3}$。</li>
+          <li><strong>双指数上界：</strong>$1-\ell_{T+1}\le (1-\ell^2)^{(q+1)^T}$（$d=3\!\to\!2^T$，$d=5\!\to\!3^T$）。</li>
+          <li><strong>bf16 配方：</strong>高矩阵先转置；留上界安全裕度（如 $1.01$）与下界保护（$\ell_0\approx 10^{-2}$）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

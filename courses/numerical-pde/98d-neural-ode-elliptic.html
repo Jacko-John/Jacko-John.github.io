@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>98D 第 3 天：Neural ODE 伴随方程 + 受力绳子、格林函数与混合迭代</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 3 天 · 稳过 70+（对应 02 讲 + 05 讲）</span>
+    <h1>神经微分方程伴随法 + 受力绳子与奇性编码格林函数</h1>
+    <p class="subtitle">两块看似高大上的主线内容，拆到最底层其实用的都是同一件老工具——你在 98 补丁里刚复习过的“分部积分”。</p>
+
+    <div class="lead">
+      <b>这一篇学完你能拿到什么分：</b>① 把 ResNet 连续化成 Neural ODE 并独立写出 4 行伴随方程分部积分推导（附 PMP vs HJB 对比）；② 写出受力绳子从总势能 $\to$ 弱形式 $\to$ 强形式 $-Tu''=f$ 的推导，完成 1D 奇性编码格林函数验证，并答清“谱偏差互补 + 混合迭代”。
+    </div>
+
+    <h2>一、上半场：ResNet $\to$ Neural ODE 与伴随方程推导</h2>
+
+    <h3>1. ResNet 为什么和欧拉法是一回事？</h3>
+    <p>深度残差网络（ResNet）的每一层更新长这样：$x_{\ell+1} = x_\ell + F(x_\ell, w_\ell)$（多出来的跳跃项 $x_\ell$ 让深层网络不至于梯度消失或退化）。</p>
+    <p>现在假设网络一共有 $L$ 层，定义步长 $h = 1/L$，把残差改写成 $F(x, w) = h\,f(x, w)$：</p>
+    $$x_{\ell+1} = x_\ell + h\,f(x_\ell, w_\ell) \quad\Longleftrightarrow\quad \frac{x_{\ell+1} - x_\ell}{h} = f(x_\ell, w_\ell).$$
+    <p>这和你在 <code>98A</code> 学过的<strong>向前欧拉法</strong>一模一样！令层数 $L \to \infty$（步长 $h \to 0$），离散层号变成连续时间 $t \in [0, 1]$，就得到了<strong>神经微分方程（Neural ODE）</strong>：</p>
+    $$\dot x(t) = f\bigl(x(t), w(t)\bigr), \qquad x(0) = x_0.$$
+    <p>输入是初值 $x_0$，网络最终输出就是时刻 $t=1$ 的状态 $x(1)$，训练目标是让终值损失 $J = \varphi(x(1))$ 最小。</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/resnet-neural-ode.svg" alt="ResNet 与 Neural ODE 及伴随方程对偶关系">
+      <figcaption><strong>整体画面：</strong>正向从 $t=0$ 积到 $t=1$ 算输出 $x(1)$；反向训练时，沿伴随方程从 $t=1$ 倒积回 $t=0$ 算梯度。</figcaption>
+    </figure>
+
+    <h3>2. 伴随方程到底在解决什么困难？（一步不跳拆解 4 行推导）</h3>
+    <p><strong>困难在哪？</strong>损失 $\varphi(x(1))$ 只显式出现终点 $x(1)$，不直接含权重 $w(t)$。想算梯度，就要知道“微调权重 $\delta w$ 会把整条轨迹推偏多少 $\delta x(t)$”——而 $\delta x(t)$ 耦合了所有中间时刻，直接存下中间每一步反传会导致显存随层数 $O(L)$ 暴涨。</p>
+    <p><strong>解决思路：</strong>像高数拉格朗日乘子法一样，给等式约束 $\dot x - f(x,w) = 0$ 配一个自由选择的乘子函数（行向量）$p(t)$，然后用 <code>98</code> 补丁里的<strong>分部积分</strong>把导数从 $\dot x$ 挪给 $\dot p$，最后故意挑一个 $p(t)$ 把难算的 $\delta x$ 系数全部清零！</p>
+
+    <div class="deriv">
+      <span class="h">必背 4 行推导（每一行都标清“为什么要这么做”）</span>
+      <p><strong>第 1 行（写增广泛函）：</strong>因为真实轨迹满足 $\dot x - f = 0$，减去它的积分不改变损失值：</p>
+      $$J_a = \varphi\bigl(x(1)\bigr) - \int_0^1 p(t)\bigl[\dot x(t) - f(x(t), w(t))\bigr]\,\dd t.$$
+      <p><strong>第 2 行（分部积分把导数从 $\dot x$ 搬到 $p$ 上）：</strong>利用 $-\int_0^1 p\dot x\,\dd t = -p(1)x(1) + p(0)x(0) + \int_0^1 \dot p\,x\,\dd t$，代回得：</p>
+      $$J_a = \varphi\bigl(x(1)\bigr) - p(1)x(1) + p(0)x(0) + \int_0^1 \bigl[\dot p(t)\,x(t) + p(t) f(x(t), w(t))\bigr]\,\dd t.$$
+      <p><strong>第 3 行（给权重加微扰 $w \to w+\varepsilon\delta w$，带动 $x \to x+\varepsilon\delta x$，对 $\varepsilon$ 求导取 $\varepsilon=0$）：</strong>输入 $x(0)$ 固定不动，所以 $\delta x(0) = 0$，边界项 $p(0)\delta x(0)$ 消失！按 $\delta x(1)$、$\delta x(t)$、$\delta w(t)$ 归类合并：</p>
+      $$\delta J_a = \underbrace{\left[\frac{\partial\varphi}{\partial x(1)} - p(1)\right]}_{\text{令它 }=0}\delta x(1) + \int_0^1 \underbrace{\left[\dot p(t) + p(t)\frac{\partial f}{\partial x}\right]}_{\text{令它 }=0}\delta x(t)\,\dd t + \int_0^1 p(t)\frac{\partial f}{\partial w}\,\delta w(t)\,\dd t.$$
+      <p><strong>第 4 行（清零 $\delta x$ 的系数，直接收获伴随 ODE 和梯度！）：</strong></p>
+      $$\dot p(t) = -p(t)\,\frac{\partial f}{\partial x},\qquad p(1) = \frac{\partial\varphi}{\partial x(1)},\qquad \frac{\delta J}{\delta w} = \int_0^1 p(t)\frac{\partial f}{\partial w}\,\dd t.$$
+    </div>
+
+    <div class="prop teal">
+      <span class="h">例题 1 · 用最简 1D 例子亲手验证伴随公式（彻底消除神秘感）</span>
+      <p>设 $\dot x = w x,\ x(0) = 1$（$w$ 是常数权重），终值损失 $\varphi(x(1)) = \frac{1}{2}x(1)^2$。先直接求真导数 $\frac{\dd J}{\dd w}$，再用伴随公式算一遍核对。</p>
+    </div>
+    <ul>
+      <li><strong>直接算：</strong>$\dot x = wx \implies x(t) = e^{wt}$，终值 $x(1)=e^w$，损失 $J = \frac{1}{2}e^{2w}$，直接求导得 $\dfrac{\dd J}{\dd w} = \mathbf{e^{2w}}$。</li>
+      <li><strong>用伴随公式算：</strong>这里 $f(x, w) = wx$，所以 $\frac{\partial f}{\partial x} = w$，$\frac{\partial f}{\partial w} = x(t) = e^{wt}$。<br>
+      ① 写伴随方程：$\dot p = -w p$，终值 $p(1) = \frac{\partial}{\partial x(1)}(\frac{1}{2}x(1)^2) = x(1) = e^w$。<br>
+      ② 解出 $p(t) = C e^{-wt}$，代 $t=1$ 得 $C e^{-w} = e^w \implies C = e^{2w}$，故 $p(t) = e^{2w - wt}$。<br>
+      ③ 代进梯度积分：$\dfrac{\dd J}{\dd w} = \displaystyle\int_0^1 e^{2w - wt}\cdot e^{wt}\,\dd t = \int_0^1 e^{2w}\,\dd t = \mathbf{e^{2w}}$！严丝合缝。</li>
+    </ul>
+
+    <h3>3. 闭卷必背 3 条简答要点（显存 / PMP vs HJB / Neural SDE）</h3>
+    <ul>
+      <li><strong>为什么省显存？</strong>普通反向传播必须把全部 $L$ 层的中间激活 $x_1,\dots,x_L$ 存在显存里（$O(L)$）；Neural ODE 只需记住终点 $x(1)$，反算时从 $t=1$ 倒着同步积分 $\dot x = f$ 和 $\dot p = -p\partial_x f$，理论显存只需 <strong>$O(1)$</strong>。</li>
+      <li><strong>最优控制两条路线对比（PMP vs HJB）：</strong>
+        <table>
+          <thead><tr><th>路线</th><th>优点</th><th>缺点</th></tr></thead>
+          <tbody>
+            <tr><td><strong>PMP（极大值原理 / 伴随法）</strong></td><td>无网格，只沿单条轨迹算，适合高维</td><td>只对固定初值有效（<strong>开环逐路径</strong>）；仅是<strong>必要条件</strong></td></tr>
+            <tr><td><strong>DP / HJB 方程（动态规划）</strong></td><td>求全空间值函数，给任意状态最优策略（<strong>闭环反馈</strong>）；<strong>充要条件</strong></td><td>要在全空间 $\R^d$ 解 PDE，面临<strong>维数灾难</strong></td></tr>
+          </tbody>
+        </table>
+      </li>
+      <li><strong>Neural SDE（加噪残差网络）：</strong>如果在残差层加入随机噪声 $\sigma\,\dd W_t$，期望输出满足带拉普拉斯扩散项 $\frac{1}{2}\sigma^2\Delta u$ 的倒向抛物方程，能把高频尖峰抹平，提升对抗扰动鲁棒性。</li>
+    </ul>
+
+    <h2>二、下半场：一根受力绳子、格林函数与混合迭代</h2>
+
+    <h3>1. 弦平衡变分原理：能量最小 $\to$ 弱形式 $\to$ 强形式 $-Tu''=f$</h3>
+    <p>想象一根长度 $1$、张力为 $T$、两端钉死的绳子（$u(0)=u(1)=0$），受到向下的分布外力 $f(x)$，平衡后的下垂形状记为 $u(x)$。物理原理说：平衡态一定让绳子的<strong>总势能</strong>取最小值：</p>
+    $$J(u) = \underbrace{\frac{1}{2}\int_0^1 T\bigl(u'(x)\bigr)^2\,\dd x}_{\text{拉长的弹性势能}} - \underbrace{\int_0^1 f(x)\,u(x)\,\dd x}_{\text{外力做的功}}.$$
+    <p>怎么从“总势能最小”推出微分方程？只需套用高数“极小值点一阶导为 $0$”再做一次分部积分：</p>
+
+    <div class="deriv">
+      <span class="h">必背 3 步推导：总势能 $\to$ 弱形式 $\to$ 强形式</span>
+      <p><strong>第 1 步（加微小扰动变成普通一元函数）：</strong>任取两端也为 $0$ 的虚位移 $v(x)$（$v(0)=v(1)=0$），定义 $\ell(\varepsilon) := J(u + \varepsilon v)$，把平方展开：</p>
+      $$\ell(\varepsilon) = J(u) + \varepsilon\left[\int_0^1 T u' v'\,\dd x - \int_0^1 f v\,\dd x\right] + \frac{\varepsilon^2}{2}\int_0^1 T (v')^2\,\dd x.$$
+      <p><strong>第 2 步（令 $\ell'(0)=0$ 得弱形式）：</strong>因为最后一项 $\ge 0$，极小值的充要条件是 $\varepsilon$ 的一次项系数归零：</p>
+      $$\int_0^1 T u'(x)\,v'(x)\,\dd x = \int_0^1 f(x)\,v(x)\,\dd x \qquad (\text{变分 / 弱形式}).$$
+      <p><strong>第 3 步（用一次分部积分把导数从 $v'$ 挪到 $u'$ 上，得强形式）：</strong></p>
+      $$\int_0^1 T u' v'\,\dd x = \underbrace{\Bigl[T u'(x)\,v(x)\Bigr]_0^1}_{=0\text{（两端 }v=0\text{）}} - \int_0^1 T u''(x)\,v(x)\,\dd x.$$
+      <p>移回同一边得 $\displaystyle\int_0^1 \bigl(-T u''(x) - f(x)\bigr)v(x)\,\dd x = 0$。因为 $v$ 任意，括号内必须处处为 $0$，即经典一维椭圆方程：</p>
+      $$-T u''(x) = f(x),\quad x \in (0, 1), \qquad u(0) = u(1) = 0.$$
+    </div>
+
+    <h3>2. 为什么学格林函数？什么是“奇性编码”？</h3>
+    <p>如果训练一个普通神经网络学某一个外力 $f$ 对应的位移 $u(x)$（<strong>函数学习</strong>），那每次换一个外力 $f$ 都要重新训练，太慢了！<strong>算子学习</strong>想一劳永逸：直接学习从“任意外力 $f$”到“解 $u$”的映射。</p>
+    <p>对于线性椭圆方程 $-\nabla\cdot(c\nabla u)=f$，这个解映射恰恰是积分公式：</p>
+    $$u(x) = \int_\Omega G(x, y)\,f(y)\,\dd y,$$
+    <p>里面的核函数 <strong>$G(x, y)$ 叫格林函数</strong>（物理直觉：在 $y$ 点扎一下单位集中力 $\delta(x-y)$ 时，绳子在 $x$ 点的下垂位移；任意外力 $f$ 只是把每个点的脉冲响应加权叠加）。学好 $G(x,y)$ <strong>不需要成对的 $(f, u)$ 监督数据</strong>！</p>
+    <p><strong>唯一拦路虎：</strong>在扎针点 $x = y$ 处，格林函数不光滑甚至无穷大（1D 是折点尖角 $|x-y|$，2D 是对数发散 $\ln\|x-y\|$，$\ge 3$D 是幂律发散 $\|x-y\|^{2-d}$），光滑神经网络很难学准这个尖点。</p>
+    <p><strong>破局招式（和 98C 的 LELM 同源——奇性编码升维）：</strong>既然尖点的形状 $\varphi(x, y)$ 理论上完全已知，直接把它作为额外坐标塞进网络输入：</p>
+    $$G(x, y) = \widehat G\bigl(x, y, \varphi(x, y)\bigr), \qquad \varphi(x, y) = \begin{cases} |x - y|, & d = 1, \\ \ln\|x - y\|, & d = 2, \\ \|x - y\|^{2-d}, & d \ge 3. \end{cases}$$
+
+    <figure>
+      <img class="no-zoom" src="figs/green-1d-singularity.svg" alt="一维 Poisson 格林函数折点与奇性编码升维">
+      <figcaption><strong>一看就懂：</strong>1D Poisson 方程 $-u''=f$ 的真格林函数 $G(x,y)=\frac{1}{2}(x+y-|x-y|)-xy$ 在 $x=y$ 有尖角；把 $z=|x-y|$ 拎出来当第三个坐标，高维函数 $\widehat G(x,y,z)=\frac{1}{2}(x+y-z)-xy$ 变成一张再平滑不过的平面！</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">例题 2 · 1D Poisson 奇性编码手算验证（闭卷必会）</span>
+      <p>已知 1D Poisson 奇性编码方程组为：① 域内 $(\partial_{xx}+\partial_{zz})\widehat G + 2\operatorname{sgn}(x-y)\partial_{xz}\widehat G = 0$（$x \ne y$）；② 奇点跳变条件 $-2\partial_z\widehat G = 1$（$x=y$）；③ 边界 $\widehat G|_{x=0}=\widehat G|_{x=1}=0$（其中 $z = |x-y|$）。验证 $\widehat G(x,y,z) = \frac{1}{2}(x+y-z) - xy$ 全部满足。</p>
+    </div>
+    <details class="answer">
+      <summary>只需基本求偏导，30 秒算完展开核对</summary>
+      <div>
+        <ul>
+          <li><strong>算一阶与二阶偏导：</strong>$\partial_x\widehat G = \frac{1}{2} - y$，$\partial_z\widehat G = -\frac{1}{2}$；再求一次导全为 $0$（$\partial_{xx}\widehat G = \partial_{zz}\widehat G = \partial_{xz}\widehat G = 0$），故①自然成立。</li>
+          <li><strong>核对奇点条件②：</strong>$-2\partial_z\widehat G = -2\times\bigl(-\frac{1}{2}\bigr) = \mathbf{1}$，精确成立！</li>
+          <li><strong>核对边界③（$y \in (0,1)$）：</strong>$x=0$ 时 $z=|0-y|=y$，$\widehat G = \frac{1}{2}(0+y-y)-0 = \mathbf{0}$；$x=1$ 时 $z=|1-y|=1-y$，$\widehat G = \frac{1}{2}(1+y-(1-y))-y = y-y = \mathbf{0}$。全部通过！</li>
+        </ul>
+      </div>
+    </details>
+
+    <h3>3. 谱偏差互补与混合迭代（直讲机制，61 页 PPT 的核心精华）</h3>
+    <p>把椭圆方程离散成大型线性方程组 $AU = F$。最基础的迭代思路是“算出当前残差 $F - AU^{[k]}$，乘一个近似逆矩阵 $B \approx A^{-1}$ 来修正”：$U^{[k+1]} = U^{[k]} + B(F - AU^{[k]})$，每走一步误差按 $E^{[k+1]} = (I - BA)E^{[k]}$ 缩小。</p>
+    <p>把误差曲线拆成“密密麻麻的锯齿抖动（<strong>高频误差</strong>）”和“平缓的大包起伏（<strong>低频误差</strong>）”，你会发现两种方法正好天生互补：</p>
+    <ul>
+      <li><strong>经典阻尼 Jacobi 迭代（高频杀手、低频蜗牛）：</strong>每次只拿左右相邻网格点平均，几步就能把锯齿状高频误差磨平，但低频大包传得极慢。</li>
+      <li><strong>神经格林预条件子 $B^\vee$（低频王者、高频粗糙）：</strong>神经网络存在<strong>谱偏差（Spectral Bias）</strong>——天生先把平滑的低频大特征值学得极准，而对细碎的高频特征值相对误差偏大。</li>
+    </ul>
+
+    <figure>
+      <img class="no-zoom" src="figs/spectral-bias-complement.svg" alt="阻尼 Jacobi 与神经格林预条件子谱偏差互补">
+      <figcaption><strong>看图秒懂混合迭代：</strong>红线（Jacobi）只压右侧高频；蓝虚线（神经格林）只压左侧低频；把它们串联起来（绿线），低中高全频段误差放大因子同时贴地！</figcaption>
+    </figure>
+
+    <p><strong>混合迭代做法与收敛定理（闭卷简答必背）：</strong>每 $K$ 步插入 1 次神经格林修正 $B^\vee$，其余 $K-1$ 步跑廉价的经典 Jacobi 磨光 $B$。走完一轮（$K$ 步）的误差矩阵是：</p>
+    $$M_K = (I - BA)^{K-1}(I - B^\vee A).$$
+    <p>由 <code>98</code> 数学补丁工具 5，收敛充要条件是谱半径 $\rho(M_K) &lt; 1$。只要经典 Jacobi 本身收敛（$\rho(I-BA) &lt; 1$），随着 $K$ 增大 $(I-BA)^{K-1} \to 0$，因此<strong>一定存在足够大的 $K$，使混合迭代严格收敛</strong>！</p>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

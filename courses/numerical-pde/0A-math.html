@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0A 前置补丁：微积分、变分与随机工具</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">前置补丁 · 0A</span>
+    <h1>微积分、变分与随机工具</h1>
+    <p class="subtitle">不求背完高等数学，只补齐后面九讲推导真正会反复掏出来的六件工具。</p>
+
+    <div class="lead">
+      <b>怎么读这一讲：</b>如果下面某条公式你一眼认得出来，直接跳过；哪一条觉得陌生，花两分钟看清它<strong>在后面哪一讲派上用场</strong>。把这里当作随时可回查的工具抽屉即可。
+    </div>
+
+    <h2>一、泰勒展开与大 $O$ 记号</h2>
+
+    <p>几乎所有的数值格式阶数分析（第 <code>01</code> 讲）与连续修正方程（第 <code>07</code> 讲），都在干同一件事：把离散一步的真实解展开成步长 $h$ 的幂级数，然后和格式右边相减。</p>
+
+    <div class="prop">
+      <span class="h">一元与二元泰勒展开</span>
+      $$y(x_n + h) = y(x_n) + h y'(x_n) + \frac{h^2}{2!} y''(x_n) + \frac{h^3}{3!} y'''(x_n) + O(h^4)$$
+      $$f(x + \Delta x,\, y + \Delta y) = f(x,y) + f_x(x,y)\Delta x + f_y(x,y)\Delta y + O(\Delta x^2 + \Delta y^2)$$
+    </div>
+
+    <p>还要记住链式法则在 ODE 里的典型用法：若 $y'(x) = f(x, y(x))$，则二阶导数为</p>
+    $$y''(x) = \frac{\dd}{\dd x} f(x, y(x)) = f_x + f_y y' = f_x + f_y f.$$
+    <p>此外，收敛性证明里常用到一个小不等式：对任意实数 $x$，恒有 $1 + x \le e^x$，因此 $(1 + hL)^n \le e^{nhL} = e^{(b-a)L}$。</p>
+
+    <h2>二、分部积分、Gauss–Green 与 Leibniz 公式</h2>
+
+    <p>这三个公式干的都是同一件事：<strong>把导数从“不知道怎么处理的变量”挪到“光滑已知的函数”上</strong>。</p>
+
+    <ul>
+      <li><strong>一维分部积分（第 <code>02</code> 讲伴随方程、第 <code>05</code> 讲弦平衡变分）：</strong>
+        $$\int_a^b p(t)\,\dot{x}(t)\,\dd t = \Bigl[p(t)x(t)\Bigr]_a^b - \int_a^b \dot{p}(t)\,x(t)\,\dd t.$$
+        在 Neural ODE 里，我们不想求 $\delta x(t)$，就用分部积分把导数挪到伴随变量 $p(t)$ 上，再令 $\delta x$ 的系数为 $0$。</li>
+      <li><strong>高维 Gauss–Green（散度定理，第 <code>04</code> 讲守恒律、第 <code>05</code> 讲格林函数）：</strong>
+        $$\int_D \nabla \cdot \mathbf{F}\,\dd x = \int_{\partial D} \mathbf{F}\cdot \mathbf{n}\,\dd S,$$
+        其中 $\mathbf{n}$ 是边界 $\partial D$ 的单位<strong>外</strong>法向量。它把区域内的变化率等同于进出边界的净通量。</li>
+      <li><strong>Leibniz 变限积分求导（第 <code>04</code> 讲推导 Rankine–Hugoniot 条件）：</strong>
+        $$\frac{\dd}{\dd t}\int_{a(t)}^{b(t)} g(x,t)\,\dd x = \int_{a(t)}^{b(t)} \frac{\partial g}{\partial t}(x,t)\,\dd x + g(b(t),t)\,b'(t) - g(a(t),t)\,a'(t).$$
+        当激波位置 $S(t)$ 在移动时，积分区间边界跟着动，多出来的两项正是边界移动扫过的质量。</li>
+    </ul>
+
+    <h2>三、跳量记号、Heaviside 与 Dirac $\delta$ 函数</h2>
+
+    <p>第 <code>04</code> 讲（激波）和第 <code>05</code> 讲（1D 格林函数）都面对“函数或导数在一条曲线上发生突变”。</p>
+
+    <div class="prop teal">
+      <span class="h">三个高频记号</span>
+      <ul>
+        <li><strong>Heaviside 阶跃函数：</strong>$H(z) = \mathbb{1}_{z \ge 0}$（$z &lt; 0$ 取 $0$，$z \ge 0$ 取 $1$）；有时也用符号函数 $\operatorname{sgn}(z) = 2H(z) - 1$。</li>
+        <li><strong>广义导数与 Dirac $\delta$ 函数：</strong>$H'(z) = \delta(z)$，$\dfrac{\dd}{\dd z}\operatorname{sgn}(z) = 2\delta(z)$，$\dfrac{\dd}{\dd z}|z| = \operatorname{sgn}(z)$，$\dfrac{\dd^2}{\dd z^2}|z| = 2\delta(z)$。核心筛选性质为 $\int_{-\infty}^{\infty} \phi(x)\delta(x - y)\,\dd x = \phi(y)$。</li>
+        <li><strong>跳量记号 $\jump{g}$：</strong>函数 $g$ 在间断位置 $x = S$ 处的右极限减左极限：
+          $$\jump{g}\big|_{x=S} := \lim_{x \to S^+} g(x) - \lim_{x \to S^-} g(x) = g(S^+) - g(S^-).$$
+          只要分子分母顺序一致，Rankine–Hugoniot 速度 $s = \jump{f(\rho)} / \jump{\rho}$ 不受正负号约定影响；但写 1D 格林函数跳量时务必看清方向：$-u'' = \delta(x-y) \implies \jump{u'} = u'(y^+) - u'(y^-) = -1$。</li>
+      </ul>
+    </div>
+
+    <h2>四、变分法与函数空间 $L^2, H^1_0$</h2>
+
+    <p>所谓“泛函” $J[u]$，就是把一个<strong>函数</strong> $u$ 映射成一个<strong>实数</strong>（比如弦的总势能、下滑的总时间、Neural ODE 的终值损失）。求泛函极小值的通用动作是<strong>一阶变分归零</strong>：</p>
+    $$\text{取任意允许扰动 } v,\quad \ell(\varepsilon) := J[u + \varepsilon v],\quad \text{必要条件为 } \ell'(0) = 0.$$
+    <p>在第 <code>05</code> 讲（椭圆方程）与第 <code>09</code> 讲（随机系数控制）中，会反复看到两个函数空间记号：</p>
+    <ul>
+      <li>$L^2(D)$：平方可积函数空间，内积 $(u,v)_{L^2} = \int_D u(x)v(x)\,\dd x$，物理上常对应有限能量的荷载或控制力 $f$。</li>
+      <li>$H^1_0(D)$：函数本身及一阶弱导数都在 $L^2(D)$ 里，且在边界 $\partial D$ 上取 $0$ 的空间，正好装下固定两端弦或齐次 Dirichlet 边界的位移 $u$。</li>
+      <li>$L^2(\Omega; L^2(D))$：对每个随机样本 $\omega \in \Omega$，函数 $f(\cdot, \omega)$ 属于 $L^2(D)$，且能量期望 $\E_\omega \|f(\cdot,\omega)\|_{L^2(D)}^2 &lt; \infty$。</li>
+    </ul>
+
+    <h2>五、矩阵谱半径、条件数与特征值</h2>
+
+    <p>线性方程组 $AU = F$（第 <code>05</code> 讲）与线性系统 $Y' = AY + G$（第 <code>01</code> 讲刚性、第 <code>03</code> 讲阻尼振动）的核心指标都挂在矩阵 $A$ 的特征值 $\lambda_j$ 上：</p>
+    <ul>
+      <li><strong>谱半径 $\rho(M) = \max_j |\lambda_j(M)|$：</strong>迭代误差 $E^{[k+1]} = M E^{[k]}$ 对任意初值都收敛到 $0$ 的充要条件是 $\rho(M) &lt; 1$。</li>
+      <li><strong>条件数 $\kappa(A)$（对称正定情形）：</strong>$\kappa(A) = \lambda_{\max}(A) / \lambda_{\min}(A)$。对于一维 Poisson 矩阵 $\frac{1}{h}\mathrm{tri}[-1,2,-1]$，$\kappa(A) \sim O(h^{-2})$：网格加密一倍，条件数翻四倍！这也是为什么需要预条件子 $B \approx A^{-1}$ 把特征值聚拢到 $1$ 附近。</li>
+      <li><strong>刚性比（第 <code>01</code> 讲）：</strong>若 $Y' = AY$ 的特征值满足 $\operatorname{Re}(\lambda_j) &lt; 0$，则 $S = \dfrac{\max_j |\operatorname{Re}(\lambda_j)|}{\min_j |\operatorname{Re}(\lambda_j)|} \gg 1$ 称为刚性方程——快模态决定显式步长上限，慢模态决定总积分时长。</li>
+    </ul>
+
+    <h2>六、布朗运动（Wiener 过程）与 Itô SDE 速成</h2>
+
+    <p>第 <code>02</code>、<code>07</code>、<code>08</code> 讲都会出现如下形式的随机微分方程（SDE）：</p>
+    $$\dd X_t = f(X_t, t)\,\dd t + g(t)\,\dd W_t.$$
+    <p>把它当成“带随机抖动的 Euler 迭代”就最容易理解。其中 $W_t$ 是标准布朗运动（Wiener 过程），增量 $\Delta W_t = W_{t+\Delta t} - W_t \sim \mathcal{N}(0, \Delta t\, I)$ 且各时段独立。因此它的标准差量级是 $\sqrt{\Delta t}$（而不是 $\Delta t$！），这直接解释了两条关键结果：</p>
+    <ol>
+      <li><strong>Itô 等距（算方差神器）：</strong>对确定性函数 $h(s)$，有
+        $$\E\!\left[\int_0^t h(s)\,\dd W_s\right] = 0,\qquad \Var\!\left[\int_0^t h(s)\,\dd W_s\right] = \int_0^t h(s)^2\,\dd s.$$
+        第 <code>07</code> 讲算 SGD 修正方程的噪声球方差 $\frac{\sigma^2\eta}{m}(1 - e^{-4t})$、第 <code>08</code> 讲算 OU 过程方差 $\Sigma^2(t)$，全靠这一条。</li>
+      <li><strong>常系数线性 SDE 的解析解（常数变易法）：</strong>对 $\dd X_t = -a X_t\,\dd t + b(t)\,\dd W_t$，两边乘积分因子 $e^{at}$ 后积分得
+        $$X_t = e^{-at} X_0 + \int_0^t e^{-a(t-s)} b(s)\,\dd W_s.$$
+        由于确定性核与高斯噪声的线性叠加仍为高斯，所以 $X_t$ 给定 $X_0$ 服从正态分布！</li>
+    </ol>
+
+    <details class="answer">
+      <summary>自测：为什么 SGD 噪声项前面乘的是 $\sqrt{\eta}$，而不是 $\eta$？</summary>
+      <div>
+        <p>单步 SGD 更新是 $\theta_{k+1} = \theta_k - \eta \nabla L + \eta \xi_k$，其中随机噪声 $\eta \xi_k$ 的方差是 $\eta^2 \Sigma$（因为方差随系数平方放大）。把时间步长设为 $\Delta t = \eta$ 时，布朗运动增量 $\Delta W_t$ 的方差是 $\Delta t = \eta$。要让连续 SDE 的噪声项 $c\,\Delta W_t$ 在一步内和 $\eta \xi_k$ 具有<strong>相同的方差</strong> $c^2 \eta = \eta^2 \Sigma$，就必须取 $c = \sqrt{\eta \Sigma}$！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

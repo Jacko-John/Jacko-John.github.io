@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>98B 第 1 天下午：为什么会算炸（稳定性与刚性）+ 多步法判收敛</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 1 天下午 · 必拿大题（对应 01 讲后半）</span>
+    <h1>为什么算着算着会炸？稳定性、刚性与多步法判收敛</h1>
+    <p class="subtitle">先用三个简单数字亲眼看懂“步长一大就爆炸”，再学 3 步固定套路直接判多步法收不收敛。</p>
+
+    <div class="lead">
+      <b>这一篇学完你能拿到什么分：</b>闭卷高频两类题——① 给一个方程问步长 $h$ 最大能取多少才稳定、或解释刚性方程为什么要用隐式法；② 给一个多步公式，套 3 步检验它是否相容、是否满足根条件、是否收敛（完全机械化，学会就是送分题）。
+    </div>
+
+    <h2>一、先亲眼看一次：真解明明归零，为什么数值解炸了？</h2>
+
+    <p>拿最简单的衰减方程做实验：</p>
+    $$y' = -10 y,\qquad y(0) = 1.$$
+    <p>它的真解是 $y(x) = e^{-10x}$——从 $1$ 出发，乖乖地一路贴着 $0$ 衰减。</p>
+    <p>现在假设我们偷懒，取一个不算小的步长 $h = 0.3$：</p>
+    <ul>
+      <li><strong>用向前欧拉算三步（$y_{n+1} = y_n + 0.3(-10 y_n) = -2 y_n$）：</strong>
+        $$y_0 = 1 \;\longrightarrow\; y_1 = -2 \;\longrightarrow\; y_2 = +4 \;\longrightarrow\; y_3 = -8 \;\longrightarrow\; \cdots$$
+        真解明明在往 $0$ 掉，数值解却每走一步翻倍变号，直接爆炸！哪怕起初有一丁点浮点舍入误差，也会每步乘 $-2$ 越滚越大。</li>
+      <li><strong>改用向后欧拉，同样取 $h = 0.3$（$y_{n+1} = y_n + 0.3(-10 y_{n+1}) \implies 4y_{n+1} = y_n \implies y_{n+1} = 0.25 y_n$）：</strong>
+        $$y_0 = 1 \;\longrightarrow\; y_1 = 0.25 \;\longrightarrow\; y_2 = 0.0625 \;\longrightarrow\; y_3 = 0.0156 \;\longrightarrow\; 0.$$
+        同样的大步长，向后欧拉稳稳地收敛到了 $0$，丝毫不炸！</li>
+    </ul>
+
+    <h2>二、把上面的现象写成通用尺子：放大因子 $E(\mu)$ 与 A-稳定</h2>
+
+    <p>上面那个实验说明了一切：衡量一个格式“会不会把误差越滚越大”，只需要统一拿线性衰减模型方程（<strong>Dahlquist 试金石</strong>）测一测：</p>
+    $$y' = \lambda y \qquad (\lambda \in \mathbb{C},\ \operatorname{Re}(\lambda) &lt; 0).$$
+    <p>（回忆 <code>98</code> 数学补丁工具 4：实部 $\operatorname{Re}(\lambda) &lt; 0$ 保证了真解 $y(x) = y_0 e^{\lambda x}$ 是衰减的！）</p>
+
+    <p>把任意单步法代入 $f(x, y) = \lambda y$，并把步长和 $\lambda$ 合并成一个无量纲数 <strong>$\mu := \lambda h$</strong>，递推式总会化简成极其清爽的形式：</p>
+    $$y_{n+1} = E(\mu)\,y_n.$$
+    <p>每走一步，数值解（以及舍入误差）都乘一次<strong>放大因子 $E(\mu)$</strong>。因此：</p>
+    <ul>
+      <li>只要 <strong>$|E(\mu)| &lt; 1$</strong>，误差就会越乘越小，称该方法在 $\mu$ 处<strong>绝对稳定</strong>；</li>
+      <li>所有满足 $|E(\mu)| &lt; 1$ 的复数 $\mu$ 组成的区域，叫<strong>绝对稳定域</strong>；</li>
+      <li>如果一个格式的绝对稳定域<strong>包住了整个左半平面 $\{\operatorname{Re}(\mu) &lt; 0\}$</strong>，说明对一切衰减问题、无论步长 $h &gt; 0$ 取多大都绝不爆炸，这就叫 <strong>A-稳定</strong>！</li>
+    </ul>
+
+    <div class="deriv">
+      <span class="h">自己动手推一遍：4 个常见格式的 $E(\mu)$ 和稳定范围</span>
+      <p><strong>1. 向前欧拉：</strong>$y_{n+1} = y_n + h(\lambda y_n) = (1 + \mu) y_n \implies E(\mu) = 1 + \mu$。<br>
+      当 $\lambda$ 为负实数时，要求 $|1 + \mu| &lt; 1 \iff -1 &lt; 1 + \mu &lt; 1 \iff \mathbf{-2 &lt; \mu &lt; 0}$。回到开头的例子 $\lambda = -10$，就是 $-2 &lt; -10h &lt; 0 \implies h &lt; 0.2$，所以 $h=0.3$ 必然爆炸！它是<strong>有界的，非 A-稳定</strong>。</p>
+      <p><strong>2. 向后欧拉：</strong>$y_{n+1} = y_n + \mu y_{n+1} \implies (1-\mu)y_{n+1} = y_n \implies E(\mu) = \dfrac{1}{1-\mu}$。<br>
+      只要 $\operatorname{Re}(\mu) &lt; 0$，就有 $\operatorname{Re}(1-\mu) &gt; 1 \implies |1-\mu| &gt; 1 \implies |E(\mu)| &lt; 1$！所以向后欧拉是 <strong>A-稳定</strong>的。</p>
+      <p><strong>3. 梯形法：</strong>$y_{n+1} = y_n + \frac{\mu}{2}(y_n + y_{n+1}) \implies E(\mu) = \dfrac{1 + \mu/2}{1 - \mu/2}$。<br>
+      几何上看，当 $\mu$ 在左半平面时，它离 $+2$ 比离 $-2$ 更远，所以 $|1+\mu/2| &lt; |1-\mu/2| \implies |E(\mu)| &lt; 1$。它的稳定域<strong>恰好就是整个左半平面</strong>，也是 <strong>A-稳定</strong>的。</p>
+      <p><strong>4. 一般 $\theta$-格式：</strong>$E(\mu) = \dfrac{1 + \theta\mu}{1 - (1-\theta)\mu}$。令 $\mu \to -\infty$，极限为 $-\frac{\theta}{1-\theta}$，绝对值 $\le 1 \iff \theta \le 1-\theta \iff \mathbf{\theta \le \frac{1}{2}}$（即 $\theta \le \frac{1}{2}$ 时才 A-稳定）。</p>
+      <p><strong>5. 经典 RK4（记结论即可）：</strong>$E(\mu) = 1 + \mu + \frac{\mu^2}{2} + \frac{\mu^3}{6} + \frac{\mu^4}{24}$，实轴稳定区间约为 <strong>$(-2.785, 0)$</strong>，同样有界、<strong>非 A-稳定</strong>。</p>
+    </div>
+
+    <figure>
+      <img class="no-zoom" src="figs/ode-stability.svg" alt="单步法绝对稳定域对比">
+      <figcaption><strong>看图记住一切：</strong>左图（显式：向前欧拉、RK4）的稳定域都是封闭小圈，特征值越负步长就得越小；右图（隐式：向后欧拉、梯形法）包住整个左半平面，属于 A-稳定。</figcaption>
+    </figure>
+
+    <figure>
+      <img class="no-zoom" src="figs/ode-euler-vs-rk4.svg" alt="大步长下向前欧拉振荡与向后欧拉、RK4 对比">
+      <figcaption><strong>额外小细节（不爆炸但变号振荡）：</strong>对 $y'=-2y$ 取 $h=0.6$（$\mu=-1.2$），向前欧拉 $E = 1 - 1.2 = -0.2$，虽然 $|-0.2|&lt;1$ 没爆炸，但每步正负乱翻；向后欧拉（$E&gt;0$）则平滑单调衰减。</figcaption>
+    </figure>
+
+    <h2>三、什么是“刚性方程”？以及怎么把高阶方程变一阶</h2>
+
+    <p>先看一个 2 行动作——<strong>降阶</strong>：遇到二阶方程 $y'' + a y' + b y = 0$，只需令 $y_1 = y,\ y_2 = y'$，立刻改写成一阶矩阵方程组 $Y' = A Y$：</p>
+    $$\frac{\dd}{\dd t}\begin{pmatrix} y_1 \\ y_2 \end{pmatrix} = \begin{pmatrix} 0 &amp; 1 \\ -b &amp; -a \end{pmatrix}\begin{pmatrix} y_1 \\ y_2 \end{pmatrix}.$$
+    <p>现在设系统 $Y' = AY$ 的全部特征值都满足 $\operatorname{Re}(\lambda_j) &lt; 0$，定义<strong>刚性比</strong>：</p>
+    $$S = \frac{\max_j |\operatorname{Re}(\lambda_j)|}{\min_j |\operatorname{Re}(\lambda_j)|}.$$
+    <p>如果 <strong>$S \gg 1$</strong>，就称为<strong>刚性方程</strong>。举个具体数字就立刻明白为什么麻烦：</p>
+    <p>假设系统的解是 $y(t) = e^{-1000 t} + e^{-t}$（两个特征值是 $\lambda_1 = -1000,\ \lambda_2 = -1$，刚性比 $S = 1000$）。我们要画它从 $t=0$ 到 $t=10$ 的曲线。其实到了 $t = 0.01$ 时，快项 $e^{-10}$ 早就归零消失了，后面整整 9.99 秒曲线都极平缓，精度只需要 $h = 0.1$ 就够。但如果你用显式向前欧拉，稳定性被早就不见踪影的快特征值 $-1000$ 死死锁在 $h &lt; \frac{2}{1000} = 0.002$，算完 10 秒被迫走 5000 步！</p>
+    <p><strong>闭卷简答核心句：</strong>刚性方程中，快衰减模态限制了显式格式的步长上限，慢模态决定了总计算时长；解决办法是选用 <strong>A-稳定的隐式方法</strong>（如向后欧拉、梯形法），步长只按精度选，不受快模态绑架。</p>
+
+    <h2>四、线性多步法判收敛：零门槛 3 步套路（闭卷送分题）</h2>
+
+    <p>单步法每次只用 $y_n$，扔掉了之前的 $y_{n-1}, y_{n-2}$。把过去 $k$ 步的值和斜率一起拿来算 $y_{n+k}$，就是<strong>线性 $k$ 步法</strong>：</p>
+    $$y_{n+k} = \sum_{i=0}^{k-1} \alpha_i y_{n+i} + h \sum_{i=0}^{k} \beta_i f_{n+i}.$$
+    <ul>
+      <li><strong>显式 vs 隐式：</strong>看右边有没有 $f_{n+k}$——若 $\beta_k = 0$ 为显式，若 $\beta_k \ne 0$ 为隐式。</li>
+      <li><strong>必考常识（能否自启动）：</strong>当 $k \ge 2$ 时，算 $y_2$ 需要 $y_0, y_1$，但题目只给了初值 $y_0$！所以<strong>多步法（无论显式还是隐式）都不能自启动</strong>，必须先用单步法（如 RK4）算出前 $k$ 个启动值。</li>
+    </ul>
+
+    <h3>闭卷不需要懂深奥证明，只要把这 3 步套熟就能拿满分</h3>
+    <div class="prop">
+      <span class="h">线性多步法收敛性检验 3 步法（Dahlquist 等价定理）</span>
+      <p><strong>第 1 步（抄系数写两个多项式）：</strong>把含 $y$ 的项全移到等号左边、含 $h f$ 的项全放右边，把 $y_{n+j}$ 换成 $\xi^j$ 得第一特征多项式 $\rho(\xi)$，把 $f_{n+j}$ 换成 $\xi^j$（不要带 $h$）得第二特征多项式 $\sigma(\xi)$：</p>
+      $$\rho(\xi) = \xi^k - \sum_{i=0}^{k-1}\alpha_i \xi^i, \qquad \sigma(\xi) = \sum_{i=0}^{k}\beta_i \xi^i.$$
+      <p><strong>第 2 步（检验相容性）：</strong>把 $\xi = 1$ 代入，检查两条是否同时成立：</p>
+      $$\rho(1) = 0 \qquad \text{且} \qquad \rho'(1) = \sigma(1).$$
+      <p><small>（直觉：$\rho(1)=0$ 保证常数解满足格式，$\rho'(1)=\sigma(1)$ 保证 $h\to 0$ 时格式退回真实导数。）</small></p>
+      <p><strong>第 3 步（检验零稳定性 / 根条件）：</strong>解方程 $\rho(\xi) = 0$，检查所有根是否都满足：</p>
+      $$|\xi| \le 1, \qquad \text{且绝对值恰好等于 } 1 \text{ 的根必须是单根（不能是重根）}.$$
+      <p><strong>最终判决（Dahlquist 等价定理）：</strong>相容 + 满足根条件 $\;\Longleftrightarrow\;$ <strong>收敛</strong>！只要缺一条，就不收敛。</p>
+    </div>
+
+    <h2>五、3 道闭卷标准例题（练完这一篇就过关）</h2>
+
+    <div class="prop">
+      <span class="h">例题 1 · 稳定步长上限计算</span>
+      <p>用向前欧拉求解 $y' = -50y + \sin x,\ y(0) = 1$，为保证绝对稳定，步长 $h$ 最大能取多少？如果改用经典 RK4 和梯形法呢？</p>
+    </div>
+    <p><strong>解答：</strong>齐次部分为 $y' = -50y$，对应特征值 $\lambda = -50$：</p>
+    <ul>
+      <li><strong>向前欧拉：</strong>要求 $-2 &lt; \lambda h &lt; 0 \implies -2 &lt; -50h &lt; 0 \implies 0 &lt; h &lt; \dfrac{2}{50} = \mathbf{0.04}$。</li>
+      <li><strong>经典 RK4：</strong>实轴稳定区间约 $(-2.785, 0)$，故 $0 &lt; h &lt; \dfrac{2.785}{50} \approx \mathbf{0.0557}$。</li>
+      <li><strong>梯形法：</strong>A-稳定，对<strong>任意 $h &gt; 0$</strong> 都绝对稳定。</li>
+    </ul>
+
+    <div class="prop teal">
+      <span class="h">例题 2 · 检验 2 步 Adams–Bashforth（AB2）是否收敛</span>
+      <p>已知 2 步显式公式 $y_{n+2} = y_{n+1} + \dfrac{h}{2}(3f_{n+1} - f_n)$，判断其相容性、零稳定性与收敛性。</p>
+    </div>
+    <p><strong>按 3 步套路走：</strong></p>
+    <ol>
+      <li>移项成 $y_{n+2} - y_{n+1} = h(\frac{3}{2}f_{n+1} - \frac{1}{2}f_n)$，直接抄出：
+        $$\rho(\xi) = \xi^2 - \xi = \xi(\xi - 1), \qquad \sigma(\xi) = \frac{3}{2}\xi - \frac{1}{2}.$$</li>
+      <li><strong>验相容：</strong>$\rho(1) = 1 - 1 = 0$；先求导 $\rho'(\xi) = 2\xi - 1 \implies \rho'(1) = 1$，又 $\sigma(1) = \frac{3}{2} - \frac{1}{2} = 1 = \rho'(1)$。<strong>相容！</strong></li>
+      <li><strong>验根条件：</strong>$\rho(\xi) = \xi(\xi-1) = 0$ 的根是 $\xi_1 = 0,\ \xi_2 = 1$。都满足 $|\xi| \le 1$ 且模为 $1$ 的根只有单根 $\xi_2 = 1$。<strong>零稳定！</strong></li>
+      <li><strong>结论：</strong>由 Dahlquist 等价定理，该方法<strong>收敛</strong>。</li>
+    </ol>
+
+    <div class="prop">
+      <span class="h">例题 3 · 考场高频陷阱（相容却不收敛！）</span>
+      <p>检验两步格式 $y_{n+2} - 3y_{n+1} + 2y_n = h(f_{n+1} - 2f_n)$ 是否收敛。</p>
+    </div>
+    <details class="answer">
+      <summary>先按 3 步自己算一遍，再展开核对</summary>
+      <div>
+        <ol>
+          <li>直接抄出：$\rho(\xi) = \xi^2 - 3\xi + 2 = (\xi - 1)(\xi - 2)$，$\sigma(\xi) = \xi - 2$。</li>
+          <li><strong>验相容：</strong>$\rho(1) = 1 - 3 + 2 = 0$；$\rho'(1) = 2(1) - 3 = -1 = \sigma(1)$，<strong>相容</strong>！</li>
+          <li><strong>验根条件：</strong>$\rho(\xi)=0$ 的根为 $\xi_1 = 1,\ \xi_2 = 2$。因为 $|\xi_2| = 2 &gt; 1$，<strong>不满足根条件（不零稳定）</strong>！</li>
+          <li><strong>结论：</strong>尽管相容，但不零稳定，故<strong>不收敛</strong>。（千万别算完相容就写收敛！）</li>
+        </ol>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

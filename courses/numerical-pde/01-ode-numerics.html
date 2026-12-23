@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 常微分方程初值问题数值解（Lect.04a）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">主线课 1 / 4 · 对应 Lect.04a</span>
+    <h1>常微分方程初值问题数值解</h1>
+    <p class="subtitle">从一句“用切线或面积近似下一步”出发，建立精度、收敛性、相容性、绝对稳定域与刚性的完整标尺。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.04a-常微分方程数值解.pdf</code>（22 页手写整理稿）。<br>
+      <b>这一讲要解决什么：</b>给出初值问题 $y' = f(x,y),\ y(a)=y_0$，计算机怎么一步步算出可靠近似？核心矛盾只有两个——<strong>每一步错多少（阶数与收敛性）</strong>，以及<strong>舍入误差会不会越滚越大（绝对稳定域与刚性）</strong>。
+    </div>
+
+    <h2>一、问题适定性与 Lipschitz 灵敏度</h2>
+
+    <p>讨论一阶常微分方程初值问题：</p>
+    $$\begin{cases} \dfrac{\dd y}{\dd x} = f(x, y), & x \in [a, b], \\[6pt] y(a) = y_0. \end{cases}$$
+    <p>在写任何数值格式之前，先问一个根本问题：解一定存在且唯一吗？初值稍微扰动一点点（比如浮点舍入），真解会不会立刻飞掉？</p>
+
+    <div class="prop">
+      <span class="h">定理 1（Picard–Lindelöf 存在唯一性）</span>
+      <p>若 $f(x,y)$ 在带状区域 $D = \{(x,y) \mid a \le x \le b,\, y \in \R\}$ 上连续，且关于 $y$ 满足 <strong>Lipschitz 条件</strong>——存在常数 $L &gt; 0$ 使得</p>
+      $$|f(x, y_1) - f(x, y_2)| \le L |y_1 - y_2|, \qquad \forall x \in [a,b],\; y_1,y_2 \in \R,$$
+      <p>则初值问题在 $[a,b]$ 上存在唯一解 $y(x) \in C^1[a,b]$。</p>
+      <p><small>实用判据：若 $f$ 对 $y$ 可导，由中值定理，只要 $\left|\dfrac{\partial f}{\partial y}(x,y)\right| \le L$ 在 $D$ 上一致成立，即满足 Lipschitz 条件。</small></p>
+    </div>
+
+    <div class="prop teal">
+      <span class="h">定理 2（对初值的连续依赖性与灵敏度）</span>
+      <p>在定理 1 条件下，设初值分别为 $y_0$ 和 $\tilde y_0$ 的真解为 $y(x; y_0)$ 与 $y(x; \tilde y_0)$，则</p>
+      $$|y(x; y_0) - y(x; \tilde y_0)| \le e^{L|x-a|}\,|y_0 - \tilde y_0|.$$
+    </div>
+
+    <p>因子 $e^{L|x-a|}$ 衡量了问题本身对初值扰动的敏感度：$L$ 较大时，问题病态性加重（一点误差会被指数放大）；$L$ 较小时，问题是好条件的。这与数值格式本身好坏无关，而是方程的固有脾气。</p>
+
+    <h2>二、欧拉法、$\theta$-格式与改进的欧拉公式</h2>
+
+    <p>在 $[a,b]$ 上取等距节点 $a = x_0 &lt; x_1 &lt; \cdots &lt; x_N = b$，步长 $h = \frac{b-a}{N}$，$x_n = x_0 + nh$。用 $y_n$ 表示真解 $y(x_n)$ 的数值近似。导出离散格式有<strong>泰勒展开</strong>和<strong>数值积分</strong>两个完全等价的视角：</p>
+
+    <ul>
+      <li><strong>向前欧拉（显式）：</strong>在 $x_n$ 处一阶泰勒展开，或对积分 $y(x_{n+1}) - y(x_n) = \int_{x_n}^{x_{n+1}} f(t,y(t))\,\dd t$ 用<strong>左矩形公式</strong>近似：
+        $$y_{n+1} = y_n + h f(x_n, y_n).$$</li>
+      <li><strong>向后欧拉（隐式）：</strong>在 $x_{n+1}$ 处一阶泰勒展开，或对积分用<strong>右矩形公式</strong>近似：
+        $$y_{n+1} = y_n + h f(x_{n+1}, y_{n+1}).$$
+        右端含有未知量 $y_{n+1}$，通常需解非线性方程（如不动点迭代或 Newton 法），计算更贵但稳定性远强于显式。</li>
+      <li><strong>梯形方法（隐式）：</strong>对积分用<strong>梯形公式</strong>近似，精度比矩形公式高一阶：
+        $$y_{n+1} = y_n + \frac{h}{2}\bigl[f(x_n, y_n) + f(x_{n+1}, y_{n+1})\bigr].$$</li>
+    </ul>
+
+    <p>把上面三种格式统一写成一个参数家族，就是 <strong>$\theta$-格式</strong>（$\theta \in [0, 1]$）：</p>
+    $$y_{n+1} = y_n + h\bigl[\theta f(x_n, y_n) + (1-\theta) f(x_{n+1}, y_{n+1})\bigr].$$
+    <p>$\theta = 1$ 为向前欧拉，$\theta = \tfrac{1}{2}$ 为梯形法，$\theta = 0$ 为向后欧拉。</p>
+
+    <div class="note">
+      <span class="h">原笔记小勘误（$\theta$-格式的稳定性条件）</span>
+      <code>Lect.04a</code> 第 3 页备注称“当 $\theta \ne 1$ 时算法都是稳定的”。严格来说，所有 $\theta$-格式都是零稳定的；而若指包含整个左半平面的 <strong>A-稳定</strong>（详见第六节），充要条件应为 $\theta \le \tfrac{1}{2}$。反例：取 $\theta = \tfrac{3}{4}$ 与 $\mu = \lambda h = -100$，放大因子 $E(\mu) = \frac{1 + \theta\mu}{1 - (1-\theta)\mu} = \frac{-74}{26}$，绝对值大于 $1$，并不 A-稳定。
+    </div>
+
+    <h3>预估–校正：改进的欧拉公式</h3>
+    <p>梯形法是隐式的，若对其做不动点迭代 $y_{n+1}^{(k+1)} = y_n + \frac{h}{2}[f(x_n,y_n) + f(x_{n+1}, y_{n+1}^{(k)})]$，两式相减得 $|y_{n+1} - y_{n+1}^{(k+1)}| \le \frac{hL}{2}|y_{n+1} - y_{n+1}^{(k)}|$，只要 $\frac{hL}{2} &lt; 1$ 即收敛。为了省去多次迭代，<strong>只做一步预估 + 一步校正</strong>，便得到<strong>改进的欧拉公式（Heun 法）</strong>：</p>
+    $$\begin{cases} \tilde y_{n+1} = y_n + h f(x_n, y_n) & \text{（预估，1 阶）} \\[4pt] y_{n+1} = y_n + \dfrac{h}{2}\bigl[f(x_n, y_n) + f(x_{n+1}, \tilde y_{n+1})\bigr] & \text{（校正，2 阶）} \end{cases}$$
+    <p>它也常写成平均化形式 $y_{n+1} = \frac{1}{2}(y_p + y_c)$，其中 $y_p = y_n + h f(x_n, y_n)$，$y_c = y_n + h f(x_{n+1}, y_p)$。</p>
+
+    <h2>三、单步法与局部截断误差</h2>
+
+    <p>只用 $y_n$ 即可算出 $y_{n+1}$（因此可自启动）的格式叫<strong>单步法</strong>，一般形式为</p>
+    $$y_{n+1} = y_n + h\,\varphi(x_n, y_n, y_{n+1}, h).$$
+    <p>评估单步法“这一步自己犯了多大错”时，我们假定上一步站在真解 $y(x_n)$ 上，定义<strong>局部截断误差</strong>：</p>
+    $$T_{n+1} = y(x_{n+1}) - y(x_n) - h\,\varphi\bigl(x_n, y(x_n), y(x_{n+1}), h\bigr).$$
+    <p>若存在最大整数 $p$ 使 $T_{n+1} = O(h^{p+1})$，则称该方法具有 <strong>$p$ 阶精度</strong>。注意它和<strong>整体截断误差</strong> $e_n = y(x_n) - y_n$ 的区别：整体误差还累积了前面每步误差的传播，通常会比局部截断误差低一阶（$T_{n+1} = O(h^{p+1}) \implies e_n = O(h^p)$）。</p>
+
+    <table>
+      <thead><tr><th>格式</th><th>局部截断误差 $T_{n+1}$</th><th>精度阶 $p$</th><th>类型</th></tr></thead>
+      <tbody>
+        <tr><td>向前欧拉</td><td>$+\dfrac{h^2}{2} y''(x_n) + O(h^3)$</td><td class="num">1</td><td>显式</td></tr>
+        <tr><td>向后欧拉</td><td>$-\dfrac{h^2}{2} y''(x_n) + O(h^3)$</td><td class="num">1</td><td>隐式</td></tr>
+        <tr><td>梯形法</td><td>$-\dfrac{h^3}{12} y'''(x_n) + O(h^4)$</td><td class="num">2</td><td>隐式</td></tr>
+        <tr><td>改进欧拉（校正）</td><td>$O(h^3)$</td><td class="num">2</td><td>显式</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <span class="h">原笔记小勘误（<code>Lect.04a</code> 第 5 页）</span>
+      手写稿在算完向后欧拉的 $T_{n+1} = -\frac{h^2}{2} y''(x_n) + O(h^3)$ 后，结论行误抄成了“向前 Euler 具有 1 阶精度”；下段改进欧拉处又误写了“预估公式仅具有 2 阶精度”（实际预估为向前欧拉，<strong>1 阶精度</strong>，校正后升为 2 阶）。上表已按验算更正。
+    </div>
+
+    <h2>四、Runge–Kutta（龙格–库塔）方法</h2>
+
+    <p>改进欧拉法的核心启发是：在 $[x_n, x_{n+1}]$ 内多采几个斜率做加权平均，就能提高积分近似阶数。推广到 $r$ 次函数求值，即得 <strong>$r$ 级显式 Runge–Kutta 法</strong>：</p>
+    $$\begin{cases} y_{n+1} = y_n + h\displaystyle\sum_{i=1}^{r} c_i K_i, \\[6pt] K_i = f\!\left(x_n + \lambda_i h,\; y_n + h\displaystyle\sum_{j=1}^{i-1} \mu_{ij} K_j\right),\quad i = 1,\dots,r, \end{cases}$$
+    <p>其中 $c_i, \lambda_i, \mu_{ij}$ 是与 $f$ 和 $h$ 无关的常数（$\lambda_1 = 0$）。若局部截断误差达到 $O(h^{p+1})$，则称 $p$ 阶 $r$ 级 RK 方法。</p>
+
+    <details class="deriv">
+      <summary>展开推导：2 级 RK 方法（$r=2$）为什么阶数方程只有 3 个、解却有一族？</summary>
+      <div>
+        <p>令 $f_n = f(x_n, y(x_n))$，记住 $y' = f_n$，$y'' = f_x + f_y f_n$。对 $K_2 = f(x_n + \lambda_2 h, y_n + \mu_{21} h f_n)$ 做二元泰勒展开：</p>
+        $$K_2 = f_n + \lambda_2 h f_x + \mu_{21} h f_y f_n + O(h^2).$$
+        <p>代入局部截断误差 $T_{n+1} = y(x_{n+1}) - y(x_n) - h(c_1 K_1 + c_2 K_2)$ 并按 $h$ 与 $h^2$ 合并同类项：</p>
+        $$T_{n+1} = (1 - c_1 - c_2) f_n h + \left(\tfrac{1}{2} - c_2 \lambda_2\right) f_x h^2 + \left(\tfrac{1}{2} - c_2 \mu_{21}\right) f_y f_n h^2 + O(h^3).$$
+        <p>要令 $p = 2$（消去 $h$ 和 $h^2$ 项），只需满足 3 个方程（4 个未知数，含 1 个自由参数 $c_2 \ne 0$）：</p>
+        $$c_1 + c_2 = 1,\qquad c_2 \lambda_2 = \tfrac{1}{2},\qquad c_2 \mu_{21} = \tfrac{1}{2}.$$
+        <ul>
+          <li>取 $c_2 = \tfrac{1}{2} \implies c_1 = \tfrac{1}{2},\ \lambda_2 = \mu_{21} = 1$：即<strong>改进欧拉法</strong>；</li>
+          <li>取 $c_2 = 1 \implies c_1 = 0,\ \lambda_2 = \mu_{21} = \tfrac{1}{2}$：即<strong>中点欧拉法</strong> $y_{n+1} = y_n + h f(x_n + \tfrac{h}{2}, y_n + \tfrac{h}{2} K_1)$。</li>
+        </ul>
+      </div>
+    </details>
+
+    <ul>
+      <li><strong>$r = 3$（3 阶 3 级）：</strong>有 8 个未知数、6 个方程，常用一组为 $y_{n+1} = y_n + \frac{h}{6}(K_1 + 4K_2 + K_3)$，其中 $K_2$ 取在 $x_n + \frac{h}{2}$，$K_3 = f(x_n + h, y_n - hK_1 + 2hK_2)$。</li>
+      <li><strong>$r = 4$（经典 4 阶 4 级 RK4，工程主力）：</strong>
+        $$\begin{cases} y_{n+1} = y_n + \dfrac{h}{6}(K_1 + 2K_2 + 2K_3 + K_4), \\ K_1 = f(x_n, y_n), \\ K_2 = f(x_n + \tfrac{h}{2},\, y_n + \tfrac{h}{2}K_1), \\ K_3 = f(x_n + \tfrac{h}{2},\, y_n + \tfrac{h}{2}K_2), \\ K_4 = f(x_n + h,\, y_n + hK_3). \end{cases}$$</li>
+      <li><strong>何时不盲目升阶？</strong>当 $r \ge 5$ 时（Butcher 屏障），达到 $p$ 阶所需的函数调用次数 $r &gt; p$，计算开销变大；且高阶 RK 高度依赖解的光滑性——若解不够光滑，RK4 反而可能不如改进欧拉法。</li>
+    </ul>
+
+    <h2>五、收敛性与相容性</h2>
+
+    <p>阶数只描述单步误差，真正保证 $h \to 0$ 时算出来的解趋近真解的，是<strong>收敛性</strong>与<strong>相容性</strong>。</p>
+
+    <div class="prop">
+      <span class="h">定理 3（显式单步法收敛性误差界）</span>
+      <p>设 $p$ 阶显式单步法 $y_{n+1} = y_n + h\varphi(x_n, y_n, h)$ 的增量函数 $\varphi$ 在 $a \le x \le b,\, y \in \R,\, 0 \le h \le h_0$ 上连续且关于 $y$ 满足 Lipschitz 常数 $L$，则整体截断误差满足</p>
+      $$|y(x_n) - y_n| \le \frac{C h^p}{L}\bigl(e^{(b-a)L} - 1\bigr) = O(h^p).$$
+      <p><small>证明主线：$|e_{n+1}| \le (1 + hL)|e_n| + C h^{p+1}$，从 $e_0=0$ 递推求和得 $\frac{(1+hL)^n - 1}{L} C h^p$，再用 $1 + hL \le e^{hL}$ 收束。直观上：<strong>局部多一阶，累加 $N = (b-a)/h$ 步后整体少一阶</strong>。</small></p>
+    </div>
+
+    <div class="prop teal">
+      <span class="h">定义 4 &amp; 定理 4（相容性与等价推论）</span>
+      <p>若 $\varphi(x, y, 0) = f(x, y)$，称该单步法与初值问题<strong>相容</strong>（直觉：步长趋零时离散斜率回归真实导数）。由 $T_{n+1} = h[y'(x_n) - \varphi(x_n, y(x_n), 0)] + O(h^2)$ 立得：</p>
+      <p style="margin-top:6px"><strong>相容 $\iff p \ge 1$。</strong>若 $\varphi$ 连续且满足 Lipschitz 条件，则单步法的<strong>收敛性与相容性等价</strong>。</p>
+    </div>
+
+    <h2>六、绝对稳定域与 A-稳定</h2>
+
+    <p>收敛性讨论的是“无舍入误差、令 $h \to 0$”的理想极限；实际计算里 $h$ 是有限的正数，且每一步都有舍入扰动 $\delta_n$。为了分析扰动如何传播，统一拿<strong>Dahlquist 模型方程</strong>当试金石：</p>
+    $$y' = \lambda y \qquad (\lambda \in \mathbb{C},\ \operatorname{Re}(\lambda) &lt; 0).$$
+    <p>真解 $y(x) = y_0 e^{\lambda x}$ 是衰减的。把单步法代入后得到 $y_{n+1} = E(\mu) y_n$（其中无量纲参数 $\mu := \lambda h$），若放大因子满足 <strong>$|E(\mu)| &lt; 1$</strong>，扰动就会衰减，称此时该方法<strong>绝对稳定</strong>；所有满足 $|E(\mu)| &lt; 1$ 的复数 $\mu$ 集合叫<strong>绝对稳定域</strong>。若绝对稳定域<strong>包含整个左半复平面 $\{\mu \mid \operatorname{Re}(\mu) &lt; 0\}$</strong>，则称该方法 <strong>A-稳定</strong>（步长完全不受稳定性限制！）。</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/ode-stability.svg" alt="常用单步法绝对稳定域对比">
+      <figcaption><strong>图 1 · 绝对稳定域对比（精确边界）。</strong>左图：显式方法（向前 Euler 为圆心 $(-1,0)$、半径 $1$ 的圆盘；RK4 实轴区间约 $[-2.785, 0]$）稳定域均<strong>有界</strong>，特征值越负就必须把步长 $h$ 压得越小。右图：隐式方法（向后 Euler 为圆心 $(1,0)$、半径 $1$ 的圆<strong>外部</strong>；梯形法为整个左半平面）均为 <strong>A-稳定</strong>。</figcaption>
+    </figure>
+
+    <table>
+      <thead><tr><th>格式</th><th>放大因子 $E(\mu)$（$\mu = \lambda h$）</th><th>实轴稳定区间</th><th>是否 A-稳定</th></tr></thead>
+      <tbody>
+        <tr><td>向前欧拉</td><td>$1 + \mu$</td><td class="num">(-2, 0)</td><td>否</td></tr>
+        <tr><td>RK4（4 阶显式）</td><td>$1 + \mu + \frac{\mu^2}{2} + \frac{\mu^3}{6} + \frac{\mu^4}{24}$</td><td class="num">≈ (-2.785, 0)</td><td>否</td></tr>
+        <tr><td>向后欧拉</td><td>$\dfrac{1}{1 - \mu}$</td><td class="num">$(-\infty, 0)$（严格含左半平面）</td><td>是</td></tr>
+        <tr><td>梯形法</td><td>$\dfrac{1 + \mu/2}{1 - \mu/2}$</td><td class="num">$(-\infty, 0)$（恰为左半平面）</td><td>是</td></tr>
+      </tbody>
+    </table>
+
+    <p>特别留心<strong>“不爆炸但会振荡”</strong>的过渡区！以 $y' = -2y,\ y(0) = 1$ 取步长 $h = 0.6$（$\mu = -1.2$）为例：向前欧拉的放大因子 $E = 1 - 1.2 = -0.2$，虽然 $|-0.2| &lt; 1$ 最终收敛到 $0$，但每一步都翻正负号！而向后欧拉与 RK4 均保持单调衰减：</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/ode-euler-vs-rk4.svg" alt="y'=-2y 下不同单步法大步长轨迹对比">
+      <figcaption><strong>图 2 · 大步长（$h = 0.6$）数值轨迹对比。</strong>$y' = -2y$ 的解析解是平滑正值 $e^{-2x}$。向前 Euler 在 $x = 0.6$ 处跌到 $-0.2$（符号反转）；向后 Euler（$E=0.455$）偏保守但无振荡；RK4（$E=0.318$）几乎与真解 $e^{-1.2} \approx 0.301$ 重合。</figcaption>
+    </figure>
+
+    <div class="note">
+      <span class="h">原笔记小勘误（向后欧拉稳定域）</span>
+      <code>Lect.04a</code> 第 14 页写道“向后 Euler 法的绝对稳定域也可表示为 $\operatorname{Re}(\lambda h) &lt; 0$”。更准确的说法是：向后欧拉的绝对稳定域是 $\{|\mu - 1| &gt; 1\}$，它比左半平面 $\{\operatorname{Re}(\mu) &lt; 0\}$ <strong>更大</strong>（包含左半平面外加右半平面的一部分），因此它是 A-稳定的；而绝对稳定域<strong>恰好等于</strong>左半平面的是梯形法。
+    </div>
+
+    <h2>七、线性多步法与特征多项式</h2>
+
+    <p>单步法每走一步都把历史节点 $y_{n-1}, y_{n-2}, \dots$ 扔掉。线性 $k$ 步法把过去 $k$ 步的解与斜率一起用起来：</p>
+    $$\sum_{i=0}^{k} \alpha_i' y_{n+i} \quad\Longrightarrow\quad y_{n+k} = \sum_{i=0}^{k-1} \alpha_i y_{n+i} + h \sum_{i=0}^{k} \beta_i f_{n+i},$$
+    <p>其中 $f_{n+i} = f(x_{n+i}, y_{n+i})$，且 $\alpha_0, \beta_0$ 不全为零。当 $\beta_k = 0$ 时为<strong>显式</strong> $k$ 步法；$\beta_k \ne 0$ 时为<strong>隐式</strong> $k$ 步法。注意：当 $k \ge 2$ 时，<strong>多步法不能自启动</strong>，必须先用单步法（如 RK4）算出前 $k$ 个初值 $y_0, \dots, y_{k-1}$！</p>
+
+    <h3>Adams 公式（用历史斜率做插值积分）</h3>
+    <p>固定 $\alpha_0 = \cdots = \alpha_{k-2} = 0,\ \alpha_{k-1} = 1$（即从 $y_{n+k-1}$ 出发积分到 $y_{n+k}$），用拉格朗日插值多项式逼近 $f$ 后积分，便得到 <strong>Adams 族</strong>：</p>
+    <ul>
+      <li><strong>显式 Adams–Bashforth（AB）：</strong>
+        <ul>
+          <li>$k=1$：$y_{n+1} = y_n + h f_n$（向前欧拉，1 阶）；</li>
+          <li>$k=2$：$y_{n+1} = y_n + \frac{h}{2}(3f_n - f_{n-1})$（2 阶）；</li>
+          <li>$k=3$：$y_{n+1} = y_n + \frac{h}{12}(23f_n - 16f_{n-1} + 5f_{n-2})$（3 阶）。</li>
+        </ul>
+      </li>
+      <li><strong>隐式 Adams–Moulton（AM）：</strong>多纳入 $f_{n+k}$ 点，阶数再高一阶、误差常数小得多。例如 $k=3$ 时得 4 阶公式：
+        $$y_{n+3} = y_{n+2} + \frac{h}{24}(9f_{n+3} + 19f_{n+2} - 5f_{n+1} + f_n).$$</li>
+      <li>其他常见 4 阶多步法：Milne（显式）、Simpson（隐式，$y_{n+1} = y_{n-1} + \frac{h}{3}(f_{n+1}+4f_n+f_{n-1})$）与 Hamming（隐式，$y_{n+1} = \frac{1}{8}(9y_n - y_{n-2}) + \frac{3h}{8}(f_{n+1}+2f_n-f_{n-1})$）。</li>
+    </ul>
+
+    <h3>特征多项式、根条件与 Dahlquist 等价定理</h3>
+    <p>把线性 $k$ 步法的系数打包成第一、第二特征多项式：</p>
+    $$\rho(\xi) = \xi^k - \sum_{i=0}^{k-1} \alpha_i \xi^i, \qquad \sigma(\xi) = \sum_{i=0}^{k} \beta_i \xi^i.$$
+    <div class="prop">
+      <span class="h">多步法的三大定理（定理 5–8）</span>
+      <ul>
+        <li><strong>相容性（$p \ge 1$）：</strong>$\iff \rho(1) = 0$ 且 $\rho'(1) = \sigma(1)$。</li>
+        <li><strong>零稳定性（根条件）：</strong>$\iff$ 第一特征多项式 $\rho(\xi)$ 的所有根都满足 $|\xi| \le 1$，且模为 $1$ 的根均为<strong>单根</strong>。</li>
+        <li><strong>Dahlquist 等价定理（收敛性）：</strong>相容的线性 $k$ 步法收敛 $\iff$ 它满足根条件（零稳定）。</li>
+        <li><strong>绝对稳定性：</strong>给定 $\mu = h\lambda$，稳定多项式 $\pi(\xi, \mu) = \rho(\xi) - \mu \sigma(\xi)$ 的全部根满足 $|\xi_r| &lt; 1$。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <span class="h">原笔记小勘误（<code>Lect.04a</code> 第 22 页小结思维导图）</span>
+      末页思维导图在“多步法 → 显式格式”括号里误写了“自启动”。实际上，<strong>只有单步法是自启动的</strong>；多步法（无论显式还是隐式）都需要先借用 RK4 等单步法提供 $k$ 个启动值。
+    </div>
+
+    <h2>八、一阶方程组与刚性（Stiff）方程</h2>
+
+    <p>任何 $m$ 阶常微分方程 $y^{(m)} = f(x, y, y', \dots, y^{(m-1)})$，只需令 $y_1 = y,\, y_2 = y',\, \dots,\, y_m = y^{(m-1)}$，就能改写成一阶向量方程组 $Y' = F(x, Y)$。单步法（如 RK4）只需把标量 $y, f$ 换成向量 $Y, F$ 即可原样套用——第 <code>03</code> 讲的阻尼简谐振动就是这样化为一阶系统的。</p>
+
+    <p>对于线性系统 $Y'(t) = A Y(t) + G(t)$，若 $A$ 的全部特征值满足 $\operatorname{Re}(\lambda_j) &lt; 0$，且<strong>刚性比</strong></p>
+    $$S = \frac{\max_{1 \le j \le N} |\operatorname{Re}(\lambda_j)|}{\min_{1 \le j \le N} |\operatorname{Re}(\lambda_j)|} \gg 1,$$
+    <p>则称该系统为<strong>刚性方程</strong>。打个比方：一个系统里既有毫秒级就衰减完的抖动（$\lambda_1 = -1000$），又有要观测 10 秒的缓慢变化（$\lambda_2 = -1$），刚性比 $S = 1000$。若用显式格式（如向前欧拉或 RK4），哪怕快模态早已衰减到 $10^{-16}$，只要步长 $h &gt; 2.785 / 1000$，数值误差仍会被放大爆炸！因此刚性问题必须优先选用 <strong>A-稳定的隐式方法</strong>（如向后欧拉、梯形法），摆脱快模态对步长的绑架。</p>
+
+    <details class="answer">
+      <summary>自测 1：用向前 Euler 求解 $y' = -1000y + e^{-t}$，为保证绝对稳定，步长 $h$ 最大能取多少？如果改用向后 Euler 呢？</summary>
+      <div>
+        <p>该系统的齐次特征值为 $\lambda = -1000$。向前 Euler 要求 $|1 + \lambda h| &lt; 1 \implies |1 - 1000h| &lt; 1 \implies 0 &lt; h &lt; 0.002$。即便 $e^{-t}$ 非常光滑、只需要 $h \approx 0.1$ 就能把截断误差压小，显式格式仍被迫走至少 50 倍的碎步！而向后 Euler 是 A-稳定的，对任意 $h &gt; 0$ 均绝对稳定，步长只需按精度需要选取。</p>
+      </div>
+    </details>
+
+    <details class="answer">
+      <summary>自测 2：检验 2 步显式 Adams–Bashforth 公式 $y_{n+2} = y_{n+1} + h(\frac{3}{2}f_{n+1} - \frac{1}{2}f_n)$ 的相容性与零稳定性。</summary>
+      <div>
+        <p>这里 $k = 2$，$\alpha_0 = 0, \alpha_1 = 1$，$\beta_0 = -\frac{1}{2}, \beta_1 = \frac{3}{2}, \beta_2 = 0$。于是特征多项式为 $\rho(\xi) = \xi^2 - \xi = \xi(\xi - 1)$，$\sigma(\xi) = \frac{3}{2}\xi - \frac{1}{2}$。</p>
+        <ul>
+          <li><strong>相容性：</strong>$\rho(1) = 1 - 1 = 0$；$\rho'(1) = 2(1) - 1 = 1 = \sigma(1)$，故相容（至少 1 阶，实际为 2 阶）。</li>
+          <li><strong>零稳定性：</strong>$\rho(\xi)$ 的根为 $\xi_1 = 0,\ \xi_2 = 1$，均在单位圆内或圆上且模为 $1$ 的根为单根，满足根条件，故由 Dahlquist 定理知其收敛！</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

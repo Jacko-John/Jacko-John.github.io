@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>98C 第 2 天：阻尼简谐振动三态 + 双曲守恒律与堵车激波</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 2 天 · 必拿大题（对应 03 讲 + 04 讲）</span>
+    <h1>阻尼振动与堵车激波：两块性价比最高的必拿分</h1>
+    <p class="subtitle">上半场其实就是初中一元二次方程求根；下半场用高速路堵车彻底讲明白什么是特征线、激波速度与升维学习。</p>
+
+    <div class="lead">
+      <b>这一篇学完你能拿到什么分：</b>① 阻尼简谐振动的建模、三态通解与代初值定常数（30 分钟可拿满分）；② 双曲守恒律的特征线判断（激波 vs 稀疏波）、Rankine–Hugoniot 跳量条件推导与激波速度计算，以及 LELM 升维思想简答。
+    </div>
+
+    <h2>一、上半场：阻尼简谐振动（就是解一个一元二次方程）</h2>
+
+    <h3>1. 方程从哪来？</h3>
+    <p>弹簧一端固定、另一端挂着质量为 $m$ 的滑块，位移记为 $u(t)$。它受两个力：弹簧拉力 $-ku$（越拉越往回拽），以及粘性阻力 $-\mu u'$（速度越快阻力越大，方向与速度相反）。代入牛顿第二定律 $m u'' = F$ 并全部移到左边：</p>
+    $$m u'' + \mu u' + k u = 0.$$
+    <p>两边同时除以 $m$，为了写起来简洁，给两个常数起个短名字：<strong>固有角频率</strong> $\omega_0 := \sqrt{k/m}$、<strong>阻尼因子</strong> $\delta := \dfrac{\mu}{2m}$，于是得到标准方程：</p>
+    $$u''(t) + 2\delta\, u'(t) + \omega_0^2\, u(t) = 0.$$
+
+    <h3>2. 怎么解？试代入 $u(t) = e^{\lambda t}$</h3>
+    <p>指数函数求导最省事：$(e^{\lambda t})' = \lambda e^{\lambda t}$，$(e^{\lambda t})'' = \lambda^2 e^{\lambda t}$。代回标准方程，把永远不为 $0$ 的 $e^{\lambda t}$ 约掉，微分方程瞬间变成初中一元二次方程（<strong>特征方程</strong>）：</p>
+    $$\lambda^2 + 2\delta \lambda + \omega_0^2 = 0 \quad\Longrightarrow\quad \lambda_{1,2} = -\delta \pm \sqrt{\delta^2 - \omega_0^2}.$$
+    <p>回忆 <code>98</code> 数学补丁工具 4（$e^{(-\delta+i\omega)t}$ 实部管衰减、虚部管振荡），根号里面 $\delta^2 - \omega_0^2$ 的正负把运动切成三种状态：</p>
+
+    <table>
+      <thead><tr><th style="width:110px">状态</th><th style="width:92px">条件</th><th>特征根 $\lambda_{1,2}$</th><th>闭卷直接套用的实通解</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>欠阻尼</strong><br><small>衰减振荡</small></td>
+          <td>$\delta &lt; \omega_0$</td>
+          <td>共轭复根 $-\delta \pm i\omega$<br>（$\omega = \sqrt{\omega_0^2 - \delta^2}$）</td>
+          <td>$u(t) = e^{-\delta t}\bigl(C_1\cos\omega t + C_2\sin\omega t\bigr)$<br><small>等价写法 $2A e^{-\delta t}\cos(\phi + \omega t)$，周期 $T = \frac{2\pi}{\omega}$</small></td>
+        </tr>
+        <tr>
+          <td><strong>临界阻尼</strong><br><small>最快不振荡回归</small></td>
+          <td>$\delta = \omega_0$</td>
+          <td>重实根 $\lambda_1 = \lambda_2 = -\delta$</td>
+          <td>$u(t) = (A_1 + A_2 t)\,e^{-\delta t}$<br><small>重根时第二个线性无关解乘一个 $t$</small></td>
+        </tr>
+        <tr>
+          <td><strong>过阻尼</strong><br><small>缓慢拖尾回归</small></td>
+          <td>$\delta &gt; \omega_0$</td>
+          <td>两个负实根 $\lambda_1 &gt; \lambda_2$</td>
+          <td>$u(t) = A_1 e^{\lambda_1 t} + A_2 e^{\lambda_2 t}$</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img class="no-zoom" src="figs/damped-oscillator.svg" alt="欠阻尼、临界阻尼与过阻尼运动曲线对比">
+      <figcaption><strong>看图记住三态区别：</strong>阻尼太小（蓝线欠阻尼）会来回晃；阻尼太大（红虚线过阻尼）虽然不晃，但被靠近 $0$ 的慢根拖得很慢；刚好卡在 $\delta = \omega_0$（绿线临界阻尼）最快干脆地回零。</figcaption>
+    </figure>
+
+    <div class="note key">
+      <span class="h">和 98B 的隐藏连线（闭卷常考简答）</span>
+      按 <code>98B</code> 的降阶法，把二阶方程改写成一阶矩阵 $Y' = \begin{pmatrix}0 &amp; 1 \\ -\omega_0^2 &amp; -2\delta\end{pmatrix}Y$，矩阵的特征值正是 $\lambda_{1,2}$。当阻尼极大（<strong>强过阻尼 $\delta \gg \omega_0$</strong>）时，一个根接近 $-2\delta$（极快衰减），另一个根接近 $-\frac{\omega_0^2}{2\delta}$（极慢拖尾），刚性比 $S = |\lambda_2/\lambda_1| \gg 1$，成为教科书级<strong>刚性方程</strong>！
+    </div>
+
+    <div class="prop">
+      <span class="h">例题 1 · 三种阻尼状态一次算通（全是干净数字）</span>
+      <p>已知 $u'' + 2\delta u' + 4u = 0$（即 $\omega_0 = 2$），满足初值 $u(0) = 1,\ u'(0) = 0$。分别求 $\delta = 1$（欠阻尼）、$\delta = 2$（临界阻尼）、$\delta = 2.5$（过阻尼）的特解。</p>
+    </div>
+    <p><strong>保姆级手算：</strong></p>
+    <ul>
+      <li><strong>① $\delta = 1 &lt; 2$（欠阻尼）：</strong>$\lambda_{1,2} = -1 \pm \sqrt{1-4} = -1 \pm i\sqrt{3}$，故 $\omega = \sqrt{3}$。<br>
+      设 $u(t) = e^{-t}(C_1\cos\sqrt{3}t + C_2\sin\sqrt{3}t)$。代入 $t=0$：$u(0) = C_1 = 1$。<br>
+      求导后代 $t=0$：$u'(0) = -C_1 + \sqrt{3}C_2 = 0 \implies C_2 = \frac{1}{\sqrt{3}}$。故 $u(t) = e^{-t}\!\left(\cos\sqrt{3}t + \frac{1}{\sqrt{3}}\sin\sqrt{3}t\right)$。</li>
+      <li><strong>② $\delta = 2 = \omega_0$（临界阻尼）：</strong>重根 $\lambda_{1,2} = -2$，设 $u(t) = (A_1 + A_2 t)e^{-2t}$。<br>
+      $u(0) = A_1 = 1$；求导 $u'(t) = [A_2 - 2(A_1 + A_2 t)]e^{-2t} \implies u'(0) = A_2 - 2A_1 = 0 \implies A_2 = 2$。故 $u(t) = (1 + 2t)e^{-2t}$。</li>
+      <li><strong>③ $\delta = 2.5 &gt; 2$（过阻尼）：</strong>$\sqrt{2.5^2 - 4} = \sqrt{2.25} = 1.5$，两根 $\lambda_1 = -2.5 + 1.5 = -1$、$\lambda_2 = -2.5 - 1.5 = -4$。<br>
+      设 $u(t) = A_1 e^{-t} + A_2 e^{-4t}$。联立初值 $A_1 + A_2 = 1$、$-A_1 - 4A_2 = 0 \implies A_2 = -\frac{1}{3},\ A_1 = \frac{4}{3}$。故 $u(t) = \frac{4}{3}e^{-t} - \frac{1}{3}e^{-4t}$。</li>
+    </ul>
+
+    <h2>二、下半场：双曲守恒律、特征线与堵车激波</h2>
+
+    <h3>1. 守恒律方程从哪来？只靠“进来的减出去的”</h3>
+    <p>把高速公路看成一条 $x$ 轴，用 $\rho(x, t)$ 表示位置 $x$、时刻 $t$ 的车辆密度（单位长度有几辆车），用 $f(\rho)$ 表示车流量（单位时间通过某截面的车数 = 密度 × 车速）。</p>
+    <p>任取一段路 $[x_L, x_R]$，这段路里<strong>总车数的变化率</strong>必然等于<strong>左口开进来的车流减去右口开出去的车流</strong>（车不会凭空诞生或消失）：</p>
+    $$\frac{\dd}{\dd t}\int_{x_L}^{x_R} \rho(x, t)\,\dd x = f\bigl(\rho(x_L, t)\bigr) - f\bigl(\rho(x_R, t)\bigr). \tag{积分守恒律}$$
+    <p>如果密度是光滑的，把右边改写成 $-\int_{x_L}^{x_R} \partial_x f(\rho)\,\dd x$（高维就是 <strong>Gauss–Green 散度定理</strong>），移到左边合并积分。因为区间 $[x_L, x_R]$ 任意，被积函数必须处处为 $0$，这就推出了一维<strong>双曲守恒律</strong>：</p>
+    $$\frac{\partial \rho}{\partial t} + \frac{\partial f(\rho)}{\partial x} = 0.$$
+    <p>闭卷必记两个最常考的具体模型：</p>
+    <ul>
+      <li><strong>LWR 交通流模型：</strong>车越挤开得越慢，设速度 $u = 1 - \rho$，则车流量 $f(\rho) = \rho(1-\rho)$，导数 $f'(\rho) = 1 - 2\rho$。</li>
+      <li><strong>无粘 Burgers 方程：</strong>最简非线性原型，取 $f(u) = \frac{1}{2}u^2$，导数 $f'(u) = u$，方程写作 $u_t + u u_x = 0$。</li>
+    </ul>
+
+    <h3>2. 特征线：为什么光滑的初值会突然撞出断崖（激波）？</h3>
+    <p>用链式法则把 $\partial_x f(\rho)$ 展开为 $f'(\rho)\rho_x$，方程写作 $\rho_t + f'(\rho)\rho_x = 0$。</p>
+    <p>现在想象一位观察者在公路上沿着曲线 $x = X(t)$ 移动，并且故意让自己的速度等于 $\dfrac{\dd X}{\dd t} = f'(\rho)$。他眼里看到的密度随时间怎么变？用链式法则一算：</p>
+    $$\frac{\dd}{\dd t}\rho\bigl(X(t), t\bigr) = \rho_t + \rho_x \frac{\dd X}{\dd t} = \rho_t + f'(\rho)\rho_x = 0!$$
+    <p>这导出了两条极好用的性质：</p>
+    <ol>
+      <li>沿着<strong>特征线</strong> $\dfrac{\dd X}{\dd t} = f'(\rho)$，密度 $\rho$ <strong>永远保持常数</strong>；</li>
+      <li>既然 $\rho$ 是常数，速度 $f'(\rho)$ 也是常数，所以<strong>每条特征线都是一条直线</strong>！</li>
+    </ol>
+    <p>于是，只要看初始左边（$\rho^-$）和右边（$\rho^+$）谁的特征线斜率大，就能一眼定生死：</p>
+    <ul>
+      <li><strong>左斜率 $&gt;$ 右斜率（$f'(\rho^-) &gt; f'(\rho^+)$）：</strong>左边直线追上右边直线并相交！交点处不可能同时有两个密度，物理上必然撞出一道密度突变的断崖——<strong>激波（Shock）</strong>；</li>
+      <li><strong>左斜率 $&lt;$ 右斜率（$f'(\rho^-) &lt; f'(\rho^+)$）：</strong>两族直线像扇子一样散开，中间平滑过渡——<strong>稀疏波（Rarefaction）</strong>，解处处连续。</li>
+    </ul>
+
+    <figure>
+      <img class="no-zoom" src="figs/hcl-traffic-shock-rarefaction.svg" alt="LWR 方程激波与稀疏波特征线图">
+      <figcaption><strong>一眼看懂激波 vs 稀疏波：</strong>左图（交通堵塞）左斜率 $0 &gt;$ 右斜率 $-1$，直线相交被迫出激波；右图（绿灯放行）特征线扇形散开，形成光滑过渡的稀疏波。</figcaption>
+    </figure>
+
+    <h3>3. 必背推导：激波跑多快？（Rankine–Hugoniot 跳量条件）</h3>
+    <p>激波线 $x = S(t)$ 处函数值断崖跳变，导数不存在，微分方程失效；但最原始的<strong>积分守恒律</strong>（总车数守恒）依然成立！</p>
+
+    <div class="deriv">
+      <span class="h">完整 3 步推导（闭卷极高频证明）</span>
+      <p><strong>第 1 步：</strong>取跨过激波 $S(t)$ 的固定区间 $[x_L, x_R]$，写出积分守恒律，并在 $S(t)$ 两侧把积分劈成光滑的两段：</p>
+      $$\frac{\dd}{\dd t}\!\left(\int_{x_L}^{S(t)^-} \rho\,\dd x + \int_{S(t)^+}^{x_R} \rho\,\dd x\right) = f(\rho(x_L,t)) - f(\rho(x_R,t)).$$
+      <p><strong>第 2 步（变限积分求导 Leibniz 公式）：</strong>区间端点 $S(t)$ 在移动，它每移动一点就会扫进/扫出一块密度，所以求导除了积分号里的 $\partial_t\rho$ 外，还多出上限 $\rho^- S'(t)$ 减下限 $\rho^+ S'(t)$：</p>
+      $$\bigl(\rho^- - \rho^+\bigr) S'(t) + \int_{x_L}^{S^-} \partial_t\rho\,\dd x + \int_{S^+}^{x_R} \partial_t\rho\,\dd x = f(\rho(x_L,t)) - f(\rho(x_R,t)).$$
+      <p><strong>第 3 步：</strong>让区间两端无限逼近激波（$x_L \to S^-,\ x_R \to S^+$），两段光滑积分的区间宽度缩成 $0$ 全部消失，剩下：</p>
+      $$(\rho^- - \rho^+) S'(t) = f(\rho^-) - f(\rho^+) \quad\Longleftrightarrow\quad S'(t)\,\jump{\rho} = \jump{f(\rho)}, \qquad s = S'(t) = \frac{f(\rho^+) - f(\rho^-)}{\rho^+ - \rho^-}.$$
+      <p><small>记号 $\jump{g} := g^+ - g^-$ 表示激波右侧极限减左侧极限（跳量）。</small></p>
+    </div>
+
+    <p>把两个常见通量代入这个公式，直接化简成两个极好算的闭卷公式：</p>
+    <ul>
+      <li><strong>LWR 交通流（$f(\rho)=\rho(1-\rho)$）：</strong>$s = \dfrac{\rho^+(1-\rho^+) - \rho^-(1-\rho^-)}{\rho^+ - \rho^-} = \mathbf{1 - (\rho^- + \rho^+)}$。</li>
+      <li><strong>无粘 Burgers（$f(u)=\frac{1}{2}u^2$）：</strong>$s = \dfrac{\frac{1}{2}(u^+)^2 - \frac{1}{2}(u^-)^2}{u^+ - u^-} = \mathbf{\dfrac{1}{2}(u^- + u^+)}$（恰好是左右均值！）。</li>
+    </ul>
+
+    <h3>4. 3 句话看懂 54 页 PPT：什么是 LELM（升维嵌入学习）？</h3>
+    <ol>
+      <li><strong>为什么老方法和普通 PINN 都卡壳？</strong>传统网格格式在激波处要么出现非物理锯齿振荡（二阶中心 Lax–Wendroff，色散），要么把锋利断崖抹成缓坡（一阶迎风，耗散）；而普通神经网络天生是光滑函数，硬去拟合一个 0→1 阶跃也很吃力。</li>
+      <li><strong>LELM 怎么破局（升维再投影）？</strong>既然断崖发生在激波 $x = \hat\gamma(t)$ 处，就人为引入一个阶跃辅助变量 $\varphi(x,t) = H(x - \hat\gamma(t))$（在激波左取 0、右取 1），让网络学习更高维的函数 $\hat u(x, t, \varphi)$。在 $(x, t, \varphi)$ 空间里，原本断掉的两半被分开放到 $\varphi=0$ 和 $\varphi=1$ 两张彼此分离的面上，<strong>每张面都是完全光滑的</strong>！训完再代入 $\varphi(x,t)$ 投影回原空间，就能得到刀切般锋利的激波。</li>
+      <li><strong>损失函数与未知激波怎么算？</strong>损失 = <strong>域内光滑 PDE 残差 + 激波面 RH 跳量残差 + 边界 + 初值</strong>四项；如果激波轨迹事先未知，就把离散时间节点上的激波速度 $\{\hat s_i\}$ 和网络参数 $\theta$ 一起当作可训练变量联合优化，再积分 $\hat\gamma'(t) = \hat s(t)$ 反推出激波位置。</li>
+    </ol>
+
+    <figure>
+      <img class="no-zoom" src="figs/hcl-lift-and-embed.svg" alt="阶跃函数的 Sigmoid、ReLU 与升维嵌入逼近对比">
+      <figcaption><strong>LELM 一眼看懂图：</strong>强行用光滑函数硬弯（左、中）都会在断崖处失真；引入新坐标 $\varphi$ 升维后（右），不连续阶跃变成高维里一张平平无奇的光滑平面。</figcaption>
+    </figure>
+
+    <div class="prop teal">
+      <span class="h">例题 2 · LWR 与 Burgers 激波 / 稀疏波全套手算</span>
+      <p>(1) LWR 交通流 $f(\rho)=\rho(1-\rho)$，前方死堵、后方来车：$\rho_0(x) = 0.5\ (x&lt;0),\ 1\ (x \ge 0)$，判断波型并求激波轨迹 $S(t)$；<br>
+      (2) 若改成 $\rho_0(x) = 0.8\ (x&lt;0),\ 0.2\ (x \ge 0)$，判断波型并求扇区内解析解；<br>
+      (3) Burgers 方程 $u_t + u u_x = 0$，初值 $u_0(x) = 2\ (x&lt;0),\ 0\ (x \ge 0)$，求激波速度与轨迹。</p>
+    </div>
+    <details class="answer">
+      <summary>先自己算特征线斜率和 RH 速度，再展开核对</summary>
+      <div>
+        <ul>
+          <li><strong>(1)</strong> $f'(\rho) = 1 - 2\rho$。左斜率 $f'(0.5)=0$，右斜率 $f'(1)=-1$。左斜率 $0 &gt; -1$（相交）$\implies$ <strong>激波</strong>！<br>
+          激波速度 $s = 1 - (0.5 + 1) = \mathbf{-0.5}$，轨迹 $S(t) = -0.5t$（堵车分界线向车流来向倒退）。</li>
+          <li><strong>(2)</strong> 左斜率 $f'(0.8) = -0.6$，右斜率 $f'(0.2) = +0.6$。左斜率 $-0.6 &lt; +0.6$（散开）$\implies$ <strong>稀疏波</strong>！<br>
+          在中间扇区 $-0.6t \le x \le 0.6t$ 上，由特征线方程 $x/t = f'(\rho) = 1 - 2\rho$ 反解得 $\rho(x,t) = \dfrac{1 - x/t}{2}$（核验：$x=-0.6t$ 时得 $0.8$，$x=0.6t$ 时得 $0.2$，连续无缝）。</li>
+          <li><strong>(3)</strong> Burgers 中 $f'(u) = u$，左斜率 $2 &gt;$ 右斜率 $0 \implies$ <strong>激波</strong>。速度 $s = \frac{1}{2}(2 + 0) = \mathbf{1}$，轨迹 $S(t) = t$。</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 归一化、初始化、Warmup 与 EoS（第 3 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p3">第三部分 · 第 3 讲（p12–47）</span>
+    <h1>归一化、初始化、Warmup 与稳定性边缘</h1>
+    <p class="subtitle">大模型训练前几千步里到底发生了什么？从方差传播、预热与 WSD，到 GPT-2 XL 的中间层交换现象与 Edge of Stability。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Warmup、统一范数优化器框架与Muon.pdf</code> 第一部分（p12–47）。<br>
+      <b>核心主线：</b>深度学习优化的“开局三件套”都在跟<strong>随位置剧变、且被深度指数放大的曲率（Hessian $\lambda_{\max}$）</strong>搏斗：归一化压住输入条件数，Xavier/Kaiming 稳住前反向信号方差，Warmup 熬过初期高曲率陷阱，而进入稳定期后训练则主动悬停在<strong>稳定性边缘（EoS）</strong>上！
+    </div>
+
+    <h2>一、数据归一化与初始化：稳住条件数与方差</h2>
+    <ul>
+      <li><strong>为什么必须归一化？</strong>特征尺度差 $100\times$，二次损失 Hessian 条件数就暴涨 $100^2 = 10^4\times$，深度层叠更会指数爆炸。<strong>Batch Normalization（BN）</strong>沿 batch 维归一化（CNN 常用，依赖批量统计），<strong>Layer Normalization（LN）</strong>沿特征维归一化（Transformer 主力，不依赖 batch 大小，支持自回归推理），两者均配可学习仿射参数 $(\gamma, \beta)$ 恢复表达力。</li>
+      <li><strong>Xavier 与 Kaiming（He）初始化：</strong>在线性层 $y = Wx$ 中（设 $W_{ij}$ 零均值、方差 $\sigma_w^2$），前向保持方差不变需 $d_{\mathrm{in}}\sigma_w^2 = 1$，反向保持梯度方差不变需 $d_{\mathrm{out}}\sigma_w^2 = 1$；两者折中即得 <strong>Xavier（Glorot）</strong>：$\sigma_w^2 = \frac{2}{d_{\mathrm{in}} + d_{\mathrm{out}}}$。当激活换成 ReLU（切掉一半负半轴，方差减半）时，必须乘 $2$ 补偿，即得 <strong>Kaiming（He）</strong>：$\sigma_w^2 = \frac{2}{d_{\mathrm{in}}}$（Leaky-ReLU 负斜率 $a$ 则推广为 $\frac{2}{(1+a^2)d_{\mathrm{in}}}$）。</li>
+      <li><strong>深度指数放大：</strong>哪怕每层方差偏差只有 $1.1\times$，经过 50 层也会被放大成 $1.1^{50} \approx 117\times$；初始化不仅稳激活，更直接决定了第 0 步的 Hessian 曲率！</li>
+    </ul>
+
+    <h2>二、何时需要 Warmup？WSD 与实用技巧</h2>
+    <p>固定曲率的线性最小二乘根本不需要 Warmup——从第 0 步就可以用最优学习率。但非线性网络（如两层网络或 $L$ 层 Sigmoid 网络）的 <strong>Hessian 随参数位置剧变</strong>：刚初始化时权重落在陡峭高曲率区（或曲率随深度指数放大），大步长会直接弹飞发散；<strong>Warmup（学习率预热）</strong>先用小步长稳稳滑进较平坦盆地，再拉高学习率高速推进！</p>
+    <ul>
+      <li><strong>配套技巧：</strong>Gradient Clipping（梯度范数裁剪，兜底防单步异常尖峰）与梯度累积（等效放大批量 $B$，用显存换稳定时间单位）。</li>
+      <li><strong>Warmup–Stable–Decay（WSD）调度：</strong>先预热（Warmup），再恒定高学习率跑主体（Stable，随时可存 checkpoint 分叉），最后迅速退火（Decay）。收尾时 loss 往往断崖式下跌，本质正是第 <code>06</code> 讲的<strong>降温收缩</strong>——从高噪声球落入局部盆地底部！</li>
+    </ul>
+
+    <h2>三、中间层交换实验与残差层 BCH 交换子</h2>
+    <p>在真实深网里，不同深度层承担的角色高度不对称。下面截取自课件 p34 的 GPT-2 XL（52 层）实测热图揭示了一个震撼的“<strong>卷积 + 黑框</strong>”结构：</p>
+
+    <figure>
+      <img src="figs/slides/l07_layer_swap.png" alt="GPT-2 XL 52 层两两交换损失增量热图">
+      <figcaption><strong>图 1 · GPT-2 XL 中间层两两交换的损失增量热图（<code>Warmup…Muon.pdf</code> p34）。</strong>第 0 层（输入边界）与第 51 层（输出边界）交换会引发灾难性 $\Delta\mathrm{loss}$ 飙升；而中间约 79% 的深层（第 4–48 层）形成大片近乎全黑的低损平台（相邻交换 $\Delta\mathrm{loss} \le 0.02$）！</figcaption>
+    </figure>
+
+    <p>背后的两根因果支柱：① 残差支路缩放初始化与 Pre-LN 造成首尾/中段的深度不对称；② 对小残差层 $F_i = I + \epsilon f_i$ 和 $F_j = I + \epsilon f_j$ 做 Taylor / <strong>BCH（Baker–Campbell–Hausdorff）展开</strong>：</p>
+    $$F_i F_j - F_j F_i = \epsilon^2 [f_i, f_j] + O(\epsilon^3), \qquad [f_i, f_j] := f_i f_j - f_j f_i.$$
+    <p>交换误差是<strong>二阶小量 $O(\epsilon^2)$</strong>！这就是为什么中间许多残差层几乎可以互换甚至跳过，而推理/数学多步链等敏感任务仍需关注非零的高阶交换子效应。</p>
+
+    <h2>四、现代视角：稳定性边缘（Edge of Stability, EoS）</h2>
+    <p>经典凸理论告诫我们：“步长必须满足 $\eta &lt; 2 / \lambda_{\max}$，否则发散。”但 <strong>Cohen et al. (2021)</strong> 在真实神经网络里发现了反直觉奇观：即便选了合理固定步长，训练过程中最大 Hessian 特征值（<strong>sharpness</strong> $\lambda_{\max}$）也会一路爬升（Progressive Sharpening），<strong>直接撞上并越过 $2/\eta$</strong>——然而训练损失并没有爆炸，而是在边缘小幅震荡并整体继续下降！</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/eos-sharpness-dynamics.svg" alt="稳定性边缘 Edge of Stability 曲率演化示意">
+      <figcaption><strong>图 2 · 稳定性边缘（EoS）动力学示意。</strong>标准 GD 的最大曲率悬停在 $2/\eta$ 附近；加入 Polyak 动量 $\beta$ 后，则精准悬停在第 <code>05</code> 讲 Schur 稳定性推导出的天花板 $2(1+\beta)/\eta$ 上（动量允许网络承受更高的局部尖锐度！）。</figcaption>
+    </figure>
+
+    <ul>
+      <li><strong>自稳定机制直觉：</strong>当曲率短暂越过 $2/\eta$ 时，参数沿最陡特征方向来回弹跳，恰恰通过三阶导/非对称曲率把该方向的局部曲率“压平”回 $2/\eta$ 下方——形成负反馈闭环！</li>
+      <li><strong>实践启示：</strong>大学习率自带隐式“找平坦区”效应（迫使最终停在 $\lambda_{\max} \le 2/\eta$ 处）；而 <strong>SAM（Sharpness-Aware Minimization）</strong> 则更进一步，主动在邻域最坏点处算梯度 $\nabla L(w + \rho \nabla L / \|\nabla L\|)$ 以显式追求平坦极小值。</li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：若网络隐藏层宽度 $d_{\mathrm{in}} = 1024$、激活函数为 ReLU，按 Kaiming fan-in 初始化权重标准差 $\sigma_w$ 应取多少？若误用 Xavier（方阵）会怎样？</summary>
+      <div>
+        <p>Kaiming 初始化给出 $\sigma_w = \sqrt{2 / 1024} \approx 0.0442$。若误用 Xavier（$\sigma_w = \sqrt{1/1024} \approx 0.03125$），每经过一层 ReLU，激活方差都会缩水成一半；经过 $L = 30$ 层后，输出信号方差会坍缩为 $2^{-30} \approx 10^{-9}$，彻底导致梯度消失！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

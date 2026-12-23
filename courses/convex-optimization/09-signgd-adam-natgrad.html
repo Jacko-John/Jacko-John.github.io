@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 SignGD、Adam、自然梯度与 KFAC（第 3 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p3">第三部分 · 第 3 讲（p74–86）</span>
+    <h1>SignGD、Adam、自然梯度与 KFAC</h1>
+    <p class="subtitle">从超盒顶点跳跃（$\ell_\infty$ 路线）和统计流形曲率（Fisher 路线）两条平行轨道出发，直抵 12 种大模型优化器的三层分化实证。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Warmup、统一范数优化器框架与Muon.pdf</code> 第四部分前半（p74–86）。<br>
+      <b>核心拆解：</b>为什么 Adam 在 Transformer 上大幅碾压 SGD？因为它本质上是 <strong>“动量 + $\ell_\infty$ 盒约束 SignGD”</strong> 的光滑版；而沿另一条追求“正确统计曲率”的路线（Fisher → 自然梯度 → KFAC），两条路径竟即将在 <strong>Shampoo / Muon</strong> 上正面相撞！
+    </div>
+
+    <h2>一、$\ell_\infty$ 范数路线：SignGD、AdamW 与新兴变体</h2>
+    <p>把最速下降的约束换成<strong>超盒 $\|\Delta\|_\infty \le \eta$</strong>（每个坐标单独限幅，不准任何单坐标垄断步长预算），由 $\ell_\infty$–$\ell_1$ 对偶得：</p>
+    $$\argmin_{\|\Delta\|_\infty \le \eta}\; \langle g, \Delta \rangle = -\eta\,\sign(g), \qquad \text{最速下降值} = -\eta\|g\|_1.$$
+
+    <figure>
+      <img class="no-zoom" src="figs/norm-balls-lmo.svg" alt="L2 圆球、L∞ 方盒与矩阵谱范数奇异值方盒三联对比">
+      <figcaption><strong>图 1 · 换一种范数球，就换了一种优化器。</strong>$\ell_2$ 圆球（GD）沿梯度方向走；$\ell_\infty$ 方盒（SignGD / Adam）直接跳到最契合的<strong>顶点</strong> $(\pm 1,\dots,\pm 1)$，拉平不同坐标间的梯度量级差；矩阵谱范数（Muon）则在奇异值空间做完全同构的顶点跃迁，把所有奇异值拉齐到 $1$！</figcaption>
+    </figure>
+
+    <p>看清 <strong>Adam</strong> 的本质：在无噪声或平稳梯度下，一阶动量 $m_t$ 与二阶矩均方根 $\sqrt{v_t}$ 的比值 $m_t / \sqrt{v_t}$ 近似等于 <strong>$\sign(m_t)$</strong>！因此 Adam = <strong>带惯性的光滑 SignGD</strong>，再叠加解耦权重衰减成为工业基石 <strong>AdamW</strong>。近年代表性改进全在同一家族内做手术：</p>
+    <table>
+      <thead><tr><th>优化器</th><th>核心改动（相对 AdamW）</th><th>主要收益 / 代价</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Lion</strong>（2023）</td><td>彻底扔掉 $v_t$，直接对动量插值取 $\sign$</td><td>显存减半（只需存 1 个动量状态）；方向更激进、通常需配更小学习率</td></tr>
+        <tr><td><strong>Cautious</strong>（2024）</td><td>只更新动量与当前梯度<strong>同号</strong>（$m_t \odot g_t &gt; 0$）的坐标</td><td>零额外显存，按下降方向屏蔽反向抖动分量</td></tr>
+        <tr><td><strong>ADOPT</strong>（2024）</td><td>用<strong>上一步</strong>的 $v_{t-1}$ 归一化当前梯度 $g_t$</td><td>消除分子分母同源相关性造成的 Adam 理论收敛偏差</td></tr>
+        <tr><td><strong>Sophia</strong>（2023）</td><td>用轻量随机 Hessian 对角估计取代二阶矩 $v_t$ + 逐坐标裁剪</td><td>比一阶自适应更能感知真实曲率差异</td></tr>
+      </tbody>
+    </table>
+
+    <h2>二、预条件路线：自然梯度、Fisher 与 KFAC</h2>
+    <p>Adam 只用<strong>对角</strong>预条件矩阵（隐含各参数彼此独立）。如果想尊重参数间的耦合，就要问一个更深的问题：<strong>“哪把尺子才能衡量概率分布变化的大小？”</strong></p>
+    <ul>
+      <li><strong>三个层次的曲率：</strong>Euclidean（参数空间距离，怕重参数化）→ Hessian（损失曲面几何，非凸处可能不定）→ <strong>KL 散度 / Fisher 信息矩阵（分布空间距离，重参数化不变！）</strong>。</li>
+      <li><strong>自然梯度（Amari, 1998）：</strong>约束单步 KL 散度 $D_{\mathrm{KL}}(p_{w+\Delta} \| p_w) \approx \frac{1}{2}\Delta^\top F \Delta \le \epsilon$，立得自然梯度方向 <strong>$\Delta = -\eta F^{-1} g$</strong>，其中 $F = \E[\nabla\log p \nabla\log p^\top]$ 为 Fisher 信息矩阵（与《信息科学经典理论》第 <code>08</code> 讲完全呼应！）。在指数族/平方误差等常见情形下，$F$ 正比于 Gauss–Newton 矩阵，天然半正定！</li>
+      <li><strong>KFAC 降维（Kronecker-Factored Approximate Curvature）：</strong>利用第 <code>08</code> 讲单层 Kronecker 结构做独立期望近似：$F \approx \E[xx^\top] \otimes \E[ee^\top] = A \otimes S$，求逆只需分别逆两个 $d\times d$ 小因子：$(A\otimes S)^{-1}\operatorname{vec}(G) = \operatorname{vec}(S^{-1} G A^{-1})$！（局限：仍需定期维护与求逆 $A, S$，受估计滞后与阻尼超参敏感影响。）</li>
+    </ul>
+
+    <h2>三、实证锚点：12 种优化器在 10B Tokens LLM 上的三层分化</h2>
+    <p>课件 p85–86 给出了极其震撼的 10B-token 语言模型预训练实验，验证了统一范数框架的预言：</p>
+
+    <figure>
+      <img src="figs/slides/l09_12_optimizers.png" alt="12 种优化器在 10B tokens 语言模型预训练上的训练与验证损失">
+      <figcaption><strong>图 2 · 12 种优化器三层分化实证（<code>Warmup…Muon.pdf</code> p86）。</strong>纵轴为偏移对数刻度 $\log(y - 2.8)$。上层高损失带（$\approx 6.25$–$7.7$）：$\ell_2$ 欧氏家族（SGD、SGD_WD、HB、Nesterov）及未做尺度嫁接的原始 Shampoo；中下部低损失带（$\approx 3.07$–$3.25$）：$\ell_\infty$/自适应坐标家族（SignGD、Lion、Adam、AdamW、CautiousAdamW、Sophia）；<strong>最底层赢家（$\approx 3.04$）：基于矩阵谱范数瞬时正交化的 Muon！</strong></figcaption>
+    </figure>
+
+    <p>这张图引出了全书最精彩的问题：<strong>为什么矩阵参数的“自然一步”比逐元素 $\ell_\infty$（AdamW）还强一截？</strong>下一讲我们立刻走进 SVD、谱范数与 Shampoo 恒等式！</p>
+
+    <details class="answer">
+      <summary>自测：假设一个两坐标损失的梯度是 $g = (100, 0.01)^\top$，对比 $\ell_2$ 归一化 GD 与 $\ell_\infty$ SignGD（步长均为 $\eta$）在两个方向上的更新量。</summary>
+      <div>
+        <ul>
+          <li><strong>$\ell_2$ 归一化 GD：</strong>$g/\|g\|_2 \approx (1.000, 0.0001)^\top$——第 2 个平坦方向几乎完全停滞！</li>
+          <li><strong>$\ell_\infty$ SignGD：</strong>$\sign(g) = (1, 1)^\top$——两个坐标均走满 $\eta$，平坦方向提速了 <strong>10,000 倍</strong>！代价是靠近最优时若小坐标全是噪声，SignGD 会把噪声也放大到满步长 $\eta$ 引起抖动。</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

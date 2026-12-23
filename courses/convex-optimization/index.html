@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凸优化与非线性优化 · 讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content">
+    <div class="cover">
+      <h1>凸优化与非线性优化<br>课堂讲义</h1>
+      <p class="sub">从图灵机复杂度、凸性与 KKT 对偶，一路通向临界批量大小、统一范数优化器框架、Muon 与 Polar Express</p>
+    </div>
+
+    <div class="meta">
+      <span class="badge">依据 3 份完整讲义 PDF（共 324 页）</span>
+      <span class="badge must">10 幅 TeX 矢量公式 SVG</span>
+      <span class="badge mid">4 幅 420–480 DPI 实证原图（点击放大）</span>
+      <span class="badge read">14 个章节 · 含速查卡</span>
+    </div>
+
+    <p>这门课横跨理论计算机科学、经典凸分析与前沿大模型优化，却用同一根脊梁把 324 页串了起来：<strong>结构决定复杂度，几何决定更新方向，随机性决定批量与学习率的边界</strong>。你先明白一般优化为什么难（停机与 NP-hard），再看到凸性、线性规划与 KKT 如何给最优性颁发可检验的“证书”，然后用谱分解、Schur 稳定性与离散 Lyapunov 方程算清 GD、动量与 SGD 的精确行为，最后把视角升维到<strong>统一范数最速下降框架</strong>——于是 Adam、自然梯度、KFAC、Shampoo、Muon 和 Polar Express 全部落进了同一张几何地图里。</p>
+
+    <h2>课程地图</h2>
+
+    <h3>基础与前置</h3>
+    <div class="cards">
+      <a class="card" href="00-overview.html">
+        <div class="n"><span>00</span><span class="src">必读</span></div>
+        <div class="t">总纲：课程地图与三条暗线</div>
+        <div class="d">三份 PDF 324 页映射表、对偶/几何/随机三条暗线与阅读路线</div>
+      </a>
+      <a class="card" href="0A-math.html">
+        <div class="n"><span>0A</span><span class="src">前置</span></div>
+        <div class="t">记号、矩阵分解与范数工具</div>
+        <div class="d">内积与对称正定阵、SVD 与 Schatten 范数、诱导范数、Kronecker 积</div>
+      </a>
+    </div>
+
+    <h3>第一部分 · 第 1 讲《优化的难与易》（133 页）</h3>
+    <div class="cards">
+      <a class="card" href="01-hard-and-easy.html">
+        <div class="n"><span>01</span><span class="src">第 1 讲</span></div>
+        <div class="t">优化为什么难：图灵机到 GPU</div>
+        <div class="d">停机问题、哥德尔不完备性、P vs NP、拟阵贪心、动态规划与 GPU 观</div>
+      </a>
+      <a class="card" href="02-convex-foundations.html">
+        <div class="n"><span>02</span><span class="src">第 1 讲</span></div>
+        <div class="t">凸集、凸函数与为什么凸“简单”</div>
+        <div class="d">一/二阶判据、光滑与强凸、分离超平面、椭球法、Newton 与预条件</div>
+      </a>
+      <a class="card" href="03-simplex-ipm-lp.html">
+        <div class="n"><span>03</span><span class="src">第 1 讲</span></div>
+        <div class="t">线性规划：单纯形、对偶与内点法</div>
+        <div class="d">生产计划单纯形手算、LP 对偶与互补松弛、中心路径、顶点覆盖与 MDP</div>
+      </a>
+    </div>
+
+    <h3>第二部分 · 第 2 讲《KKT 与梯度递降》（44 页）</h3>
+    <div class="cards">
+      <a class="card p2" href="04-duality-kkt.html">
+        <div class="n"><span>04</span><span class="src">第 2 讲</span></div>
+        <div class="t">拉格朗日对偶、Slater 与 KKT</div>
+        <div class="d">弱/强对偶、KKT 四条件与正锥几何、影子价格、SVM 与 RLHF/DPO</div>
+      </a>
+      <a class="card p2" href="05-gd-prox-momentum.html">
+        <div class="n"><span>05</span><span class="src">第 2 讲</span></div>
+        <div class="t">GD、近端/ADMM、谱分析与动量</div>
+        <div class="d">下降引理、软阈值与 ADMM、二次最优步长、Heavy Ball 与 Nesterov</div>
+      </a>
+      <a class="card p2" href="06-sgd-moments-scaling.html">
+        <div class="n"><span>06</span><span class="src">第 2 讲</span></div>
+        <div class="t">SGD 精确矩、临界批量与非凸预算</div>
+        <div class="d">乘性/加性噪声、Lyapunov 方程、线性缩放与临界批量、Regret 与温度</div>
+      </a>
+    </div>
+
+    <h3>第三部分 · 第 3 讲《Warmup、统一范数框架与 Muon》（147 页）</h3>
+    <div class="cards">
+      <a class="card p3" href="07-init-warmup-eos.html">
+        <div class="n"><span>07</span><span class="src">第 3 讲</span></div>
+        <div class="t">归一化、初始化、Warmup 与 EoS</div>
+        <div class="d">BN/LN、Xavier/Kaiming、Warmup 与 WSD、层交换与 BCH、稳定性边缘</div>
+      </a>
+      <a class="card p3" href="08-unified-norm-geometry.html">
+        <div class="n"><span>08</span><span class="src">第 3 讲</span></div>
+        <div class="t">Hessian、牛顿法与统一范数框架</div>
+        <div class="d">单层 Kronecker Hessian、2-范数困境、三轴统一视角与谱权重衰减</div>
+      </a>
+      <a class="card p3" href="09-signgd-adam-natgrad.html">
+        <div class="n"><span>09</span><span class="src">第 3 讲</span></div>
+        <div class="t">SignGD、Adam、自然梯度与 KFAC</div>
+        <div class="d">ℓ∞ 盒约束与 AdamW/Lion/ADOPT/Sophia、Fisher 自然梯度与 12 优化器对比</div>
+      </a>
+      <a class="card p3" href="10-spectral-muon-lowrank.html">
+        <div class="n"><span>10</span><span class="src">第 3 讲</span></div>
+        <div class="t">谱范数、Shampoo、Muon 与低秩</div>
+        <div class="d">SVD 与 Eckart–Young、核–谱对偶、Shampoo 恒等式、RMS→RMS 与 GaLore</div>
+      </a>
+      <a class="card p3" href="11-newton-schulz-polar.html">
+        <div class="n"><span>11</span><span class="src">第 3 讲</span></div>
+        <div class="t">Newton–Schulz 与 Polar Express</div>
+        <div class="d">Modded NanoGPT、三次/五次 NS、切比雪夫等振荡、Remez 与 bf16 稳定化</div>
+      </a>
+    </div>
+
+    <h3>速查附录</h3>
+    <div class="cards">
+      <a class="card" href="99-cheatsheet.html">
+        <div class="n"><span>99</span><span class="src">速查</span></div>
+        <div class="t">速查卡：核心定理与 LMO 总表</div>
+        <div class="d">收敛率、KKT、临界批量、统一范数 LMO 对照与 Polar Express 配方一页速查</div>
+      </a>
+    </div>
+
+    <div class="note key">
+      <span class="h">与工作区其他课程的呼应</span>
+      本讲义中关于 SGD 等效温度 $T_{\text{SGD}} \propto \eta/B$ 与动量阻尼的分析，与《偏微分方程的数值解》第 <code>03</code> 讲（阻尼简谐振动）、第 <code>07</code> 讲（SGD 修正方程）完全互印；自然梯度与 Fisher 信息矩阵则在《信息科学经典理论》第 <code>08</code> 讲中有概率角度的完整推导。
+    </div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

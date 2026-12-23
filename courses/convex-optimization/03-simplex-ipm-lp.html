@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 线性规划：单纯形、对偶与内点法（第 1 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第一部分 · 第 1 讲（p72–99, 114–118）</span>
+    <h1>线性规划：单纯形、对偶与内点法</h1>
+    <p class="subtitle">最经典的“好结构”舞台：沿多面体顶点跳步的单纯形，穿越内部的中心路径内点法，以及它们如何一举拿下最大流最小割、顶点覆盖与 MDP。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>第1讲_优化的难与易_完整版.pdf</code> p72–99 及 p114–118。<br>
+      <b>这一讲打通三条神级连接：</b>① 单纯形法最终表的乘子“免费”给出 LP 强对偶证明；② 内点法用对数障碍把不等式“软化”，得出 $O(\sqrt{n}\log(1/\varepsilon))$ 迭代复杂度；③ 马尔可夫决策过程（MDP）的策略迭代恰恰就是对偶 LP 上的块转轴单纯形！
+    </div>
+
+    <h2>一、LP 标准形与单纯形法：完整手算生产计划</h2>
+    <p>标准形 LP 为 $\min c^\top x\ \text{s.t.}\ Ax = b,\ x \ge 0$（$A \in \R^{m \times n}$ 行满秩）。其可行域是凸多面体，<strong>只要有有限最优解，必在某个顶点（基本可行解 BFS）取到</strong>——每个顶点对应一组 $m$ 个线性无关列构成的可逆基矩阵 $B$。</p>
+
+    <p><strong>单纯形法三问（每步只做一次转轴 pivot）：</strong>① <strong>最优性检验</strong>——算既约成本 $\bar c_j = c_j - A_j^\top y$（其中 $B^\top y = c_B$），若全部 $\bar c_j \ge 0$，当前顶点已全局最优且 $y$ 为对偶最优解；② <strong>进基变量 $q$</strong>——选 $\bar c_q &lt; 0$（Dantzig 规则挑最负者）；③ <strong>出基变量 $p$（比值检验）</strong>——解 $Bd = A_q$，若 $d \le 0$ 问题无界，否则取 $p = \argmin_{i: d_i &gt; 0} (x_B)_i / d_i$ 保证不穿出非负象限。</p>
+
+    <h3>手算算例：生产计划（最大化利润，字典法）</h3>
+    <p>$\max z = 40x_1 + 30x_2$，约束 $2x_1 + x_2 \le 100$（资源 1，松弛 $s_1$）、$3x_1 + 2x_2 \le 120$（资源 2，松弛 $s_2$）、$x_1, x_2 \ge 0$：</p>
+    <ul>
+      <li><strong>第 0 步，基 $\{s_1, s_2\}$，顶点 $(0,0),\ z=0$：</strong>$s_1 = 100 - 2x_1 - x_2$，$s_2 = 120 - 3x_1 - 2x_2$，$z = 40x_1 + 30x_2$。选系数最大的 $x_1$ 进基；比值检验 $\min(100/2,\, 120/3) = \min(50, 40) = 40$，故 $s_2$ 出基。</li>
+      <li><strong>第 1 步，基 $\{x_1, s_1\}$，顶点 $(40,0),\ z=1600$：</strong>代入 $x_1 = 40 - \frac{2}{3}x_2 - \frac{1}{3}s_2$ 得 $s_1 = 20 + \frac{1}{3}x_2 + \frac{2}{3}s_2$，$z = 1600 + \frac{10}{3}x_2 - \frac{40}{3}s_2$。$x_2$ 系数为正，进基；$x_1 \ge 0 \implies x_2 \le 60$，故 $x_1$ 出基。</li>
+      <li><strong>第 2 步，基 $\{x_2, s_1\}$，顶点 $(0,60),\ z^\star=1800$：</strong>$x_2 = 60 - \frac{3}{2}x_1 - \frac{1}{2}s_2$，$s_1 = 40 - \frac{1}{2}x_1 + \frac{1}{2}s_2$，$z = 1800 - 5x_1 - 15s_2$。所有非基系数为负（$-5, -15 &lt; 0$），<strong>停机最优</strong>！资源 1 尚余 $s_1 = 40$ 小时。</li>
+    </ul>
+
+    <figure>
+      <img class="no-zoom" src="figs/lp-simplex-ipm.svg" alt="生产计划 LP 的可行域、单纯形法顶点路径与内点法中心路径">
+      <figcaption><strong>图 1 · 单纯形法 vs 内点法在生产计划 LP 上的几何对比。</strong>红色折线为单纯形法沿多面体边界跳步 $(0,0) \to (40,0) \to (0,60)$；绿色曲线为内点法沿着障碍参数 $\mu \to 0$ 的<strong>中心路径</strong>从严格内部平滑逼近最优顶点 $(0,60)$。注意第一条约束 $2x_1+x_2 \le 100$ 在可行域上完全冗余。</figcaption>
+    </figure>
+
+    <div class="note">
+      <span class="h">退化、循环与复杂度真相</span>
+      遇到退化顶点（某些基变量为 $0$）时可能原地打转死循环，可用最小下标的 <strong>Bland 规则</strong>彻底杜绝循环。理论最坏情况存在 Klee–Minty 畸形立方体让单纯形跑满 $2^n$ 步（指数级）；但在现实工程问题上平均仅需 $O(m)$ 到 $3m$ 步。
+    </div>
+
+    <h2>二、LP 对偶与互补松弛</h2>
+    <p>给原问题（Primal）$\min c^\top x\ \text{s.t.}\ Ax = b,\ x \ge 0$ 找下界的方法极其朴素：给等式乘上任意乘子 $y \in \R^m$ 得到 $y^\top Ax = y^\top b$；若要求 $A^\top y \le c$，利用 $x \ge 0$ 立刻有 $c^\top x \ge (A^\top y)^\top x = b^\top y$！于是得到<strong>对偶问题（Dual）</strong>：</p>
+    $$\max_{y \in \R^m}\; b^\top y \qquad \text{s.t.}\quad A^\top y \le c.$$
+    <ul>
+      <li><strong>弱对偶：</strong>任一可行对 $(x, y)$ 恒有 $b^\top y \le c^\top x$；若相等，则两者必同时全局最优！</li>
+      <li><strong>强对偶（由单纯形法“免费”证出）：</strong>原问题有有限最优解时，最终表乘子 $y = B^{-\top} c_B$ 同时满足 $A^\top y \le c$（即 $\bar c \ge 0$）且 $b^\top y = c_B^\top B^{-1} b = c^\top x^\star$，故 $p^\star = d^\star$！</li>
+      <li><strong>互补松弛：</strong>最优时必有 $x_j^\star (c_j - A_j^\top y^\star) = 0$。直观读法（对照生产计划！）：资源 1 有富余（$s_1 = 40 &gt; 0$），其影子价格必为 $0$；资源 2 用光（$s_2 = 0$），目标里 $-15s_2$ 正告诉你每多 1 小时资源 2，利润涨 $15$！</li>
+      <li><strong>经典推论：</strong>图论里的<strong>最大流最小割定理</strong>正是最大流 LP 与最小割 LP 的强对偶（得益于关联矩阵的全单模性保证顶点全是整数）。</li>
+    </ul>
+
+    <h2>三、内点法：把硬墙“软化”成中心路径</h2>
+    <p>与其在多面体棱角上蹦迪，内点法直接给每个不等式 $x_j &gt; 0$ 筑起一道<strong>对数障碍墙</strong>（障碍参数 $\mu &gt; 0$）：</p>
+    $$\min_{x}\; c^\top x - \mu \sum_{j=1}^n \ln x_j \qquad \text{s.t.}\quad Ax = b.$$
+    <p>它的最优性条件写出来就是<strong>扰动 KKT 条件</strong>（定义对偶松弛 $s_j := \mu / x_j &gt; 0$）：</p>
+    $$Ax = b,\quad A^\top y + s = c,\quad x_j s_j = \mu \ (j=1,\dots,n),\quad x &gt; 0,\; s &gt; 0.$$
+    <p>当 $\mu$ 从大慢慢缩到 $0$ 时，解轨迹 $(x(\mu), y(\mu), s(\mu))$ 就是<strong>中心路径</strong>。最惊艳的账本在于：此时的<strong>对偶间隙</strong>恰等于 $x^\top s = n\mu$！原始对偶内点法每步沿着 Newton 方向同时更新 $(x, y, s)$，把 $\mu$ 按 $1 - O(1/\sqrt{n})$ 比例收缩，因此达到 $\varepsilon$ 精度只需要 <strong>$O\!\left(\sqrt{n}\log\frac{1}{\varepsilon}\right)$</strong> 步（与条件数无关！代价是每步需做一次矩阵 Cholesky 分解）。</p>
+
+    <h2>四、LP 松弛与 MDP 的三条求解路</h2>
+    <ul>
+      <li><strong>顶点覆盖 2-近似（NP-hard → LP 松弛 + 舍入）：</strong>最小顶点覆盖要求 $x_u + x_v \ge 1,\ x_v \in \{0,1\}$。先松弛成 $x_v \in [0,1]$ 解 LP 得 $x^\star$，再把所有 $x_v^\star \ge \tfrac{1}{2}$ 的点取出来构成覆盖 $S$——每条边必有一端 $\ge \tfrac{1}{2}$ 所以合法，且 $|S| \le 2\sum x_v^\star \le 2\,\mathrm{OPT}$，白捡一个 2-近似保证！</li>
+      <li><strong>MDP 的 LP 形式与策略迭代等价性：</strong>折扣回报 MDP 的 Bellman 最优不等式可写成原 LP：$\min_V (1-\gamma)\sum \rho_0(s) V(s)\ \text{s.t.}\ V(s) \ge r(s,a) + \gamma\sum_{s'} P(s'|s,a)V(s')$。其<strong>对偶 LP 变量正是占用度量（occupancy measure）$\mu(s,a)$</strong>，约束就是流量守恒！惊人的对应关系（Ye, 2011）：</li>
+    </ul>
+
+    <table>
+      <thead><tr><th>对比维度</th><th>值迭代（VI）</th><th>策略迭代（PI）/ 单纯形</th><th>LP 内点法</th></tr></thead>
+      <tbody>
+        <tr><td>每步代价</td><td>轻（Bellman 备份）</td><td>重（解线性方程组求 $V^\pi$）</td><td>重（Cholesky 分解）</td></tr>
+        <tr><td>收敛保证</td><td>线性，速率 $\gamma$</td><td>有限步（固定 $\gamma$ 下<strong>强多项式</strong>！）</td><td>$O(\sqrt{n}\log(1/\varepsilon))$</td></tr>
+        <tr><td>加入安全约束（CMDP）</td><td>困难</td><td>困难</td><td><strong>直接多加一行线性约束</strong></td></tr>
+      </tbody>
+    </table>
+
+    <details class="answer">
+      <summary>自测：生产计划 LP 最优解 $(x_1, x_2) = (0, 60)$ 对应的两个约束影子价格分别是多少？直接从最终字典的 $z$ 行读出并验证对偶目标值 $b^\top y^\star$。</summary>
+      <div>
+        <p>最终目标行 $z = 1800 - 5x_1 - 15s_2$，故约束 1（资源 1，松弛 $s_1$）的影子价格 $y_1^\star = 0$，约束 2（资源 2，松弛 $s_2$）的影子价格 $y_2^\star = 15$。验证对偶目标值：$b^\top y^\star = 100\cdot 0 + 120\cdot 15 = 1800 = z^\star$；再查对偶可行性 $A^\top y^\star = (3\cdot 15,\, 2\cdot 15) = (45, 30) \ge (40, 30) = c$，完全成立且 $x_1^\star (45-40) = 0$！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

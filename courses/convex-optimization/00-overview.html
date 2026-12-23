@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00 总纲：课程地图与三条暗线</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 00 讲 · 导读</span>
+    <h1>总纲：从“难与易”到统一范数优化器</h1>
+    <p class="subtitle">先看清三份共 324 页的课件如何彼此衔接，再决定按哪条路径切入。</p>
+
+    <div class="lead">
+      <b>本地课件：</b><code>第1讲_优化的难与易_完整版.pdf</code>（133 页）、<code>KKT与梯度递降.pdf</code>（44 页）、<code>Warmup、统一范数优化器框架与Muon.pdf</code>（147 页），合计 <strong>324 页</strong>。<br>
+      <b>考核构成（第 1 讲第 6 页）：</b>期末考试 55% + 分组 GPU 训练大作业竞赛 30% + 课堂小测 15%。
+    </div>
+
+    <h2>一、三条贯穿全课的暗线</h2>
+
+    <p>这门课叫《凸优化与非线性优化》，却把图灵机、单纯形、KKT、临界批量大小、稳定性边缘、Muon 与 ICLR 2026 Polar Express 放进同一学期。因为真正贯穿始终的暗线只有三条：</p>
+
+    <table>
+      <thead><tr><th style="width:120px">暗线</th><th>经典凸优化里的形态</th><th>大模型训练里的形态</th><th>主要对应讲义</th></tr></thead>
+      <tbody>
+        <tr><td><strong>对偶 / 证书</strong></td><td>Lagrange 乘子、KKT、互补松弛、对偶间隙</td><td>约束强化学习、RLHF/DPO 的 KL 约束、负载均衡乘子</td><td><code>03</code>、<code>04</code>、<code>05</code></td></tr>
+        <tr><td><strong>几何 / 预条件</strong></td><td>条件数、Newton、内点法障碍几何、Schur 稳定性</td><td>Adam 对角预条件、自然梯度/KFAC、Muon 谱范数与 RMS→RMS 缩放</td><td><code>02</code>、<code>05</code>、<code>08–11</code></td></tr>
+        <tr><td><strong>随机 / 噪声</strong></td><td>随机梯度预言机、偏差–方差分解、在线 Regret</td><td>噪声地板、线性缩放律、临界批量 $B_{\text{crit}}$、SGD 温度与 WSD</td><td><code>06</code>、<code>07</code>、<code>09</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>二、三份 PDF（324 页）与讲义章节映射</h2>
+
+    <p>第 1 讲与第 2 讲在 KKT、近端梯度与 MDP 等处有少量衔接重叠；本讲义把重叠处<strong>归并去重</strong>、把各自独有且最精华的内容全部保留：</p>
+
+    <table>
+      <thead><tr><th>讲义</th><th>所属课件与页码</th><th>核心内容</th></tr></thead>
+      <tbody>
+        <tr><td><a href="0A-math.html">0A</a></td><td>散见各讲记号表</td><td>向量/矩阵内积、SVD、Schatten 范数、诱导范数、Kronecker 积</td></tr>
+        <tr><td><a href="01-hard-and-easy.html">01</a></td><td><code>第1讲_优化的难与易_完整版.pdf</code> p5–37</td><td>图灵机、停机、哥德尔、P vs NP、拟阵贪心、DP、松弛与 GPU 并行观</td></tr>
+        <tr><td><a href="02-convex-foundations.html">02</a></td><td><code>第1讲_优化的难与易_完整版.pdf</code> p38–71</td><td>凸集/凸函数、强凸与光滑、分离超平面、椭球法、Newton 与预条件</td></tr>
+        <tr><td><a href="03-simplex-ipm-lp.html">03</a></td><td><code>第1讲_优化的难与易_完整版.pdf</code> p72–99, 114–118</td><td>单纯形法字典手算、LP 对偶、内点法中心路径、顶点覆盖 2-近似、MDP 三条路</td></tr>
+        <tr><td><a href="04-duality-kkt.html">04</a></td><td><code>第1讲</code> p100–113, 126–129；<code>KKT与梯度递降.pdf</code> p6–12</td><td>Slater 几何证明、KKT 四条件与 LICQ、预算投影算例、影子价格、SVM 与 DPO</td></tr>
+        <tr><td><a href="05-gd-prox-momentum.html">05</a></td><td><code>第1讲</code> p119–125；<code>KKT与梯度递降.pdf</code> p13–24</td><td>充分下降引理、次线性/线性收敛、软阈值/PGD/ADMM、二次谱分析与 Heavy Ball</td></tr>
+        <tr><td><a href="06-sgd-moments-scaling.html">06</a></td><td><code>KKT与梯度递降.pdf</code> p25–44</td><td>乘性/加性噪声、离散 Lyapunov、临界批量大小、非凸平稳性与在线 Regret/温度</td></tr>
+        <tr><td><a href="07-init-warmup-eos.html">07</a></td><td><code>Warmup、统一范数优化器框架与Muon.pdf</code> p12–47</td><td>BN/LN、Xavier/Kaiming、Warmup/WSD、中间层交换与 BCH、EoS 与 SAM</td></tr>
+        <tr><td><a href="08-unified-norm-geometry.html">08</a></td><td><code>Warmup…Muon.pdf</code> p48–73</td><td>单层 Kronecker Hessian、2-范数冲突、三轴统一视角、NAG 与谱权重衰减</td></tr>
+        <tr><td><a href="09-signgd-adam-natgrad.html">09</a></td><td><code>Warmup…Muon.pdf</code> p74–86</td><td>$\ell_\infty$ SignGD/AdamW/Lion/Cautious/ADOPT/Sophia、自然梯度/KFAC、12 优化器实证</td></tr>
+        <tr><td><a href="10-spectral-muon-lowrank.html">10</a></td><td><code>Warmup…Muon.pdf</code> p87–112</td><td>SVD/Eckart–Young、核–谱对偶、Shampoo 恒等式、RMS→RMS、Muon 与 LoRA+/GaLore</td></tr>
+        <tr><td><a href="11-newton-schulz-polar.html">11</a></td><td><code>Warmup…Muon.pdf</code> p113–147</td><td>Modded NanoGPT、NS-3/NS-5、Jordan 式、Polar Express 等振荡与 Remez、bf16/CANS</td></tr>
+        <tr><td><a href="99-cheatsheet.html">99</a></td><td>全课综合</td><td>核心公式、收敛率、LMO 对照总表与 Polar Express 配方</td></tr>
+      </tbody>
+    </table>
+
+    <h2>三、三种阅读路线</h2>
+    <ul>
+      <li><strong>夯实理论与备考：</strong>按顺序精读 <code>02 → 03 → 04 → 05 → 06</code>，把生产计划单纯形表、预算约束 KKT、Polyak 动量最优参数、离散 Lyapunov 稳态方差和临界批量推导亲手盖住重算一遍。</li>
+      <li><strong>冲刺大模型训练与竞赛：</strong>重点吃透 <code>06</code>（临界批量与线性缩放）→ <code>07</code>（初始化、Warmup、WSD、EoS）→ <code>08–11</code>（统一范数框架、AdamW vs Muon、RMS→RMS 缩放与 Polar Express）。</li>
+      <li><strong>看懂理论计算机视野：</strong>先轻松通读 <code>01</code>，体会“结构把指数级问题降为多项式级”的哲学，这会让后面每一讲的凸性、对偶与 Kronecker 降维显得无比顺理成章。</li>
+    </ul>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

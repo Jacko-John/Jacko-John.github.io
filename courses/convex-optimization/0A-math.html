@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0A 前置补丁：记号、分解与范数工具</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">前置补丁 · 0A</span>
+    <h1>记号、矩阵分解与范数工具</h1>
+    <p class="subtitle">三份课件横跨向量优化与矩阵优化，先把维度约定、范数对偶和 Kronecker 积这几件工具摆在手边。</p>
+
+    <div class="lead">
+      <b>核心提醒：</b>整套讲义最容易混淆的地方是<strong>权重矩阵维度与步长/范数记号</strong>。第 2 讲中 $\eta$ 表示学习率、$\mu$ 表示强凸常数、$L$ 表示光滑常数、$\kappa = L/\mu$ 表示条件数；第 3 讲中线性层权重统一记为 $W \in \R^{d_{\mathrm{out}} \times d_{\mathrm{in}}}$，前向输出 $y = Wx$。
+    </div>
+
+    <h2>一、统一记号速览</h2>
+    <table>
+      <thead><tr><th>符号</th><th>含义</th><th>常见上下文</th></tr></thead>
+      <tbody>
+        <tr><td>$\langle u, v \rangle = u^\top v$</td><td>向量欧氏内积</td><td>梯度一阶展开、对偶范数</td></tr>
+        <tr><td>$\langle A, B \rangle_F = \tr(A^\top B)$</td><td>矩阵 Frobenius 内积（逐元素相乘求和）</td><td>矩阵 LMO、Shampoo 与 Muon</td></tr>
+        <tr><td>$\mathbb{S}^d_+,\ \mathbb{S}^d_{++}$</td><td>实对称半正定 / 正定矩阵锥</td><td>Hessian 正定、强凸性、SDP</td></tr>
+        <tr><td>$A \succeq B$</td><td>Loewner 偏序，即 $A - B \in \mathbb{S}^d_+$</td><td>$\mu I \preceq \nabla^2 f(x) \preceq L I$</td></tr>
+        <tr><td>$\dom f,\ \operatorname{relint} C$</td><td>函数有效定义域、集合相对内点</td><td>凸分析与 Slater 条件</td></tr>
+        <tr><td>$\msign(M) = UV^\top$</td><td>矩阵符号函数（极因子正交部分）</td><td>谱范数最速下降、Muon</td></tr>
+      </tbody>
+    </table>
+
+    <h2>二、特征分解、SVD 与常见向量/矩阵范数</h2>
+    <ul>
+      <li><strong>对称矩阵谱分解：</strong>$A \in \mathbb{S}^d$ 必有正交阵 $Q$ 与实特征值 $\lambda_1 \le \cdots \le \lambda_d$，使 $A = Q\Lambda Q^\top$。二次型 $x^\top Ax$ 的分析立刻拆解为 $d$ 个彼此独立的一维坐标（第 <code>05</code> 讲）。</li>
+      <li><strong>奇异值分解（SVD）：</strong>任意矩阵 $G \in \R^{m \times n}$（设 $r = \operatorname{rank}(G)$）可分解为 $G = U\Sigma V^\top = \sum_{i=1}^r \sigma_i u_i v_i^\top$，其中 $\sigma_1 \ge \cdots \ge \sigma_r &gt; 0$，$U^\top U = I_r,\ V^\top V = I_r$。</li>
+      <li><strong>向量 $p$-范数与 RMS 范数：</strong>
+        $$\|x\|_p = \Bigl(\sum_{i=1}^d |x_i|^p\Bigr)^{1/p},\qquad \|x\|_\infty = \max_i |x_i|,\qquad \|x\|_{\mathrm{RMS}} = \frac{\|x\|_2}{\sqrt{d}}.$$</li>
+      <li><strong>Schatten $p$-范数（作用在奇异值向量 $\sigma$ 上）：</strong>
+        $$\|G\|_{S_p} = \Bigl(\sum_{i=1}^r \sigma_i^p\Bigr)^{1/p}.$$
+        三个特例统治了现代大模型优化器：
+        <ul>
+          <li>$p = 1$（<strong>核范数</strong>）：$\|G\|_* = \sum_i \sigma_i$；</li>
+          <li>$p = 2$（<strong>Frobenius 范数</strong>）：$\|G\|_F = \sqrt{\sum_i \sigma_i^2} = \sqrt{\tr(G^\top G)}$；</li>
+          <li>$p = \infty$（<strong>谱范数 / 算子范数</strong>）：$\|G\|_{\mathrm{op}} = \sigma_1 = \sup_{\|x\|_2=1} \|Gx\|_2$。</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h2>三、对偶范数与 Hölder 不等式</h2>
+    <p>给定任意范数 $\|\cdot\|$，其<strong>对偶范数</strong>定义为 $\|g\|_* := \sup_{\|x\| \le 1} \langle g, x \rangle$。对任意向量或矩阵，立刻有广义 Hölder 不等式 $\langle g, x \rangle \le \|g\|_* \|x\|$：</p>
+    <table>
+      <thead><tr><th>原始范数（步长预算）</th><th>对偶范数（梯度尺度）</th><th>极值点（LMO 方向）</th></tr></thead>
+      <tbody>
+        <tr><td>$\ell_2$ 范数 $\|x\|_2$</td><td>$\ell_2$ 范数 $\|g\|_2$</td><td>$g / \|g\|_2$</td></tr>
+        <tr><td>$\ell_\infty$ 范数 $\|x\|_\infty$</td><td>$\ell_1$ 范数 $\|g\|_1$</td><td>$\sign(g)$</td></tr>
+        <tr><td>Frobenius 范数 $\|A\|_F$</td><td>Frobenius 范数 $\|G\|_F$</td><td>$G / \|G\|_F$</td></tr>
+        <tr><td>谱范数 $\|A\|_{\mathrm{op}}$</td><td>核范数 $\|G\|_*$</td><td>$\msign(G) = UV^\top$</td></tr>
+      </tbody>
+    </table>
+    <p>这四行正是第 <code>08–10</code> 讲推导 SGD、SignGD/Adam 与 Muon 的统一发动机：<strong>凡把线性目标 $\langle g, \Delta \rangle$ 放进某个范数球里极小化，最优方向必然由对偶范数的极值点给出！</strong></p>
+
+    <h2>四、Kronecker 积与向量化恒等式</h2>
+    <p>第 <code>08</code> 讲写单层神经网络 Hessian、第 <code>09</code> 讲写 KFAC 自然梯度近似，都只靠两条 Kronecker 积性质（将矩阵按列拉直记为 $\operatorname{vec}(W)$）：</p>
+    <div class="prop blue">
+      <span class="h">Kronecker 积两条黄金法则</span>
+      $$(A \otimes B)(C \otimes D) = (AC) \otimes (BD), \qquad (A \otimes B)^{-1} = A^{-1} \otimes B^{-1},$$
+      $$\operatorname{vec}(U W V^\top) = (V \otimes U)\operatorname{vec}(W).$$
+      <p>第二条的意义极其惊人：对规模 $d \times d$ 的权重矩阵，完整 Hessian 维度高达 $d^2 \times d^2$，求逆需要 $O(d^6)$；如果它能近似分解成 $A \otimes B$（每个只是 $d \times d$），求逆瞬间降到 <strong>$O(d^3)$</strong>！</p>
+    </div>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

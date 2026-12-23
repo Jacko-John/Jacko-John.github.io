@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 Newton–Schulz 与 Polar Express（第 3 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p3">第三部分 · 第 3 讲（p113–147）</span>
+    <h1>Newton–Schulz 与 Polar Express</h1>
+    <p class="subtitle">GPU 最讨厌做精确 SVD，最擅长做矩阵乘法——怎样只用 5 次奇多项式矩阵乘，把所有奇异值又快又稳地拉齐到 $1$？</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Warmup、统一范数优化器框架与Muon.pdf</code> 第五部分及附录（p113–147）。<br>
+      <b>问题本质：</b>对任意预归一化矩阵 $X_0 = M / (\|M\|_F + \epsilon)$（奇异值落在 $[\ell, 1]$ 内），若用奇多项式 $p(X) = aX + b(XX^\top)X + c(XX^\top)^2 X$ 作用在矩阵上，它恰恰把每个奇异值独立映射为 $p(\sigma_i)$，<strong>全程零 SVD、100% bf16 张量核 GEMM！</strong>
+    </div>
+
+    <h2>一、经典 Newton–Schulz 与它的致命短板</h2>
+    <p>把求极因子 $\msign(X) = UV^\top$ 变成只含奇次幂的矩阵多项式迭代（因为奇多项式自动满足 $p(U\Sigma V^\top) = U\, p(\Sigma)\, V^\top$）：</p>
+    <ul>
+      <li><strong>经典三次式（NS-3）：</strong>$p^{(3)}_{\mathrm{NS}}(x) = \frac{3}{2}x - \frac{1}{2}x^3$。在 $x = 1$ 处一阶导为 $0$（局部二次收敛！），从 $\hat\sigma = 0.885$ 出发 3 步就锁死 $1.000$。</li>
+      <li><strong>经典五次式（NS-5）：</strong>$p^{(5)}_{\mathrm{NS}}(x) = \frac{15}{8}x - \frac{10}{8}x^3 + \frac{3}{8}x^5$。从 $x = 0.1$ 出发 5 步轨迹：$0.1 \to 0.19 \to 0.34 \to 0.59 \to 0.88 \to 0.996$，显著快于 NS-3（5 步才爬到 $0.66$）。</li>
+      <li><strong>致命短板——小奇异值处放大倍数有上限！</strong>原点斜率分别为 $p^{(3)\prime}_{\mathrm{NS}}(0) = 1.5$、$p^{(5)\prime}_{\mathrm{NS}}(0) = 1.875$。若真实 LLM 梯度的最小有效奇异值低至 $10^{-3}$，经典 NS 需要十几步才能拉起来！</li>
+    </ul>
+
+    <h2>二、Jordan 五次式与 The Polar Express（ICLR 2026 Finalist）</h2>
+    <p><strong>Keller Jordan（modded-nanogpt speedrun）</strong>打破了“必须在 $x=1$ 处精准收敛到 $1$”的执念：既然 Muon 本身允许更新奇异值在 $[0.7, 1.3]$ 附近轻微振荡，何不用局部一点精度，换取原点处超高的拉升斜率（$a \approx 3.4445$）？</p>
+
+    <p><strong>The Polar Express（ICLR 2026 Finalist）</strong>把这一启发升华为严格的<strong>复合极小极大逼近理论</strong>：<strong>每一步换一个不同的最优奇多项式 $p_t$</strong>，使最终复合多项式 $p_T \circ \cdots \circ p_1$ 在 $[\ell, 1]$ 上最小化 $\max_{x \in [\ell, 1]} |1 - p(x)|$！借助<strong>切比雪夫等振荡定理</strong>和对称性奇迹（Lemma C.2），贪心逐步最优竟等价于全局最优！</p>
+
+    <div class="prop">
+      <span class="h">三次 Polar Express（PE-3）闭式递推公式（<code>Warmup…Muon.pdf</code> p126）</span>
+      <p>给定当前奇异值所在区间 $[\ell_t, u_t]$，第 $t$ 步最优三次奇多项式为经典 NS-3 的缩放版：</p>
+      $$p_t(x) = \beta_t \cdot p^{(3)}_{\mathrm{NS}}(\alpha_t x), \qquad \alpha_t = \sqrt{\frac{3}{u_t^2 + \ell_t u_t + \ell_t^2}}, \qquad \beta_t = \frac{4}{2 + \ell_t u_t (\ell_t + u_t)\alpha_t^3}.$$
+      <p>超指数（双指数）误差上界：$1 - \ell_{T+1} \le (1 - \ell^2)^{(q+1)^T}$（三次 $q=1$ 时指数 $2^T$，五次 $q=2$ 时指数 $3^T$！）。</p>
+    </div>
+
+    <figure>
+      <img class="no-zoom" src="figs/ns-vs-polar-express.svg" alt="经典 NS-3/NS-5 与 Polar Express 首步三次多项式拉升曲线对比">
+      <figcaption><strong>图 1 · 精确计算的奇异值拉升曲线（区间 $[\ell, u] = [0.1, 1]$）。</strong>PE-3 首步 $p_1(x) \approx 3.963x - 3.571x^3$ 在原点斜率高达 $3.96$（是经典 NS-3 的 $2.6$ 倍！），<strong>一步就把 $0.1$ 猛拉到 $0.393$</strong>——比 NS-5（$0.186$）快一倍多！而到第 3 步区间收紧到 $[0.693, 1.307]$ 时，$p_3$ 自动温和回归到经典 NS-3 形态进行精修。</figcaption>
+    </figure>
+
+    <p>验证三步数值演化（起点 $[0.1, 1.0]$，精确校验）：</p>
+    <table>
+      <thead><tr><th>步 $t$</th><th>输入区间 $[\ell_t, u_t]$</th><th>$\alpha_t$</th><th>$\beta_t$</th><th>输出最大误差 $E_t$</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td class="num">[0.1000, 1.0000]</td><td class="num">1.6440</td><td class="num">1.6072</td><td class="num">0.6072（$\ell_2 = 0.3928$）</td></tr>
+        <tr><td class="num">2</td><td class="num">[0.3928, 1.6072]</td><td class="num">0.9437</td><td class="num">1.3067</td><td class="num">0.3067（$\ell_3 = 0.6933$）</td></tr>
+        <tr><td class="num">3</td><td class="num">[0.6933, 1.3067]</td><td class="num">0.9847</td><td class="num">1.0724</td><td class="num">0.0724（$\ell_4 = 0.9276$）</td></tr>
+      </tbody>
+    </table>
+    <p>（五次 PE-5 的系数同样在<strong>离线阶段</strong>用简化 Remez 交替算法一次性算好并查表固定，在线训练<strong>零额外开销</strong>！）</p>
+
+    <h2>三、工程落地：bfloat16 稳定化与 CANS</h2>
+    <p>理论在实数里无比优雅，但 GPU 张量核跑的是只有 7 位尾数的 <code>bfloat16</code>！课件 p132–133 强调了两项保命稳定化技巧：</p>
+    <ol>
+      <li><strong>输入安全上界缩放（如除以 $1.01\,\|X\|_F$ 或留出 $1.01$ 余量）：</strong>防止 bf16 舍入让最大奇异值略微越过多项式有效上界 $u_1 = 1$ 后在三/五次幂下爆炸。</li>
+      <li><strong>对称 Gram 阵计算 &amp; 下界保护（如 $\ell_0 \approx 10^{-2}$）：</strong>每步复用 $A = XX^\top$（高矩阵转置为矮矩阵以省 FLOPs！），避免微小舍入误差引发的奇数次幂发散与正交性漂移。</li>
+      <li><strong>同期方法 CANS / $\delta$-正交化（arXiv:2506.10935）：</strong>另一条用 Chebyshev 级数/$\delta$-近似正交化加速 Muon 的并行思路，同样验证了“动态系数多项式全面击败不动点迭代 NS”。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>自测：为什么在 $M \in \R^{m \times n}$ 为“高矩阵”（$m &gt; n$）时，计算 $p(M) = aM + b(MM^\top)M + c(MM^\top)^2 M$ 前要先把 $M$ 转置成 $M^\top \in \R^{n \times m}$？</summary>
+      <div>
+        <p>Gram 矩阵 $MM^\top$ 的大小是 $m \times m$，而 $M^\top M$ 只有 $n \times n$。当 $m = 4n$（如 Transformer FFN 扩维层 $4096 \times 1024$）时，先转置（利用 $(aX + bXX^\top X)^\top = aX^\top + b X^\top(XX^\top)$），每步 Gram 矩阵规模缩小 $16$ 倍，计算量和显存读写立省数倍，而数学结果完全一致！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

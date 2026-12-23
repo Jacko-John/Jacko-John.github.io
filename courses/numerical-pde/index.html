@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偏微分方程的数值解 · 讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content">
+    <div class="cover">
+      <h1>偏微分方程的数值解<br>课堂讲义</h1>
+      <p class="sub">人工智能与科学计算（AI4SC / SC4AI）——从常微分方程数值格式出发，一路通向神经微分方程、激波升维学习与奇性编码格林函数</p>
+    </div>
+
+    <div class="meta">
+      <span class="badge">依据同济大学孙琪 AI4SC / SC4AI 课件（12 份 · 218 页）</span>
+      <span class="badge must">主线阅读顺序：Lect.04 → 08 → 01 → 02</span>
+      <span class="badge mid">12 幅自绘中文原理 SVG</span>
+      <span class="badge read">11 幅原版数值实验图（点击放大）</span>
+    </div>
+
+    <p>这门课表面上横跨常微分方程、经典力学振动、交通流激波、椭圆型方程、变分最速降线、随机梯度下降、扩散模型和不确定性量化，但真正的主线只有双向的一句话：<strong>用微分方程看懂人工智能（SC4AI），用结构先验改造人工智能去求解微分方程（AI4SC）</strong>。前者把 ResNet、SGD 和扩散采样分别还原成 ODE 与 SDE；后者则拒绝把神经网络当成盲目的“万能逼近器”，而是通过升维嵌入与奇性编码，把激波跳变与格林函数尖点变成高维空间里光滑好学的曲面。</p>
+
+    <p>本讲义严格按照上游仓库给出的<strong>教学阅读顺序</strong>重排章节（先 <code>Lect.04</code>、<code>Lect.08</code> 打好微分方程与神经网络的直觉地基，再推进 <code>Lect.01</code>、<code>Lect.02</code> 两大 PDE 机器学习方法，最后展开 <code>Lect.03 / 05 / 06 / 07</code> 四个专题），并在每讲页首与卡片右上角保留原始 <code>Lect.XX</code> 编号以便对照课件。</p>
+
+    <h2>课程地图</h2>
+
+    <h3>基础与前置</h3>
+    <div class="cards">
+      <a class="card" href="00-overview.html">
+        <div class="n"><span>00</span><span class="src">必读</span></div>
+        <div class="t">总纲：课程脉络与阅读顺序</div>
+        <div class="d">双向主线、12 份 PDF 与讲义精确映射表、不同基础的阅读路线</div>
+      </a>
+      <a class="card" href="0A-math.html">
+        <div class="n"><span>0A</span><span class="src">前置补丁</span></div>
+        <div class="t">微积分、变分与随机工具</div>
+        <div class="d">泰勒展开、分部积分与 Gauss–Green、Leibniz 求导、跳量与 δ 函数、SDE 与条件数直觉</div>
+      </a>
+    </div>
+
+    <h3>考前零基础 3–5 天闭卷速通（数学基础薄弱直接走这条线）</h3>
+    <div class="cards">
+      <a class="card" href="98-exam-rescue.html">
+        <div class="n"><span>98</span><span class="src">零基础入口</span></div>
+        <div class="t">路线图与 5 分钟数学补丁</div>
+        <div class="d">砍掉 70% 科研 PPT 枝节，补齐偏导、泰勒、分部积分、复指数与谱半径 5 件最小工具</div>
+      </a>
+      <a class="card" href="98a-ode-step.html">
+        <div class="n"><span>98A</span><span class="src">第 1 天上</span></div>
+        <div class="t">ODE 单步法、误差与 RK2 推导</div>
+        <div class="d">从向前/向后差分与梯形面积直接推出 5 种单步格式、截断误差阶与 RK2 推导，附手算例题</div>
+      </a>
+      <a class="card" href="98b-ode-stability.html">
+        <div class="n"><span>98B</span><span class="src">第 1 天下</span></div>
+        <div class="t">稳定性、刚性与多步法判收敛</div>
+        <div class="d">用数字实例看懂步长过大为什么算炸、A-稳定与刚性，外加 3 步固定套路判多步法收敛</div>
+      </a>
+      <a class="card" href="98c-oscillator-shock.html">
+        <div class="n"><span>98C</span><span class="src">第 2 天</span></div>
+        <div class="t">阻尼振动三态与堵车激波 LELM</div>
+        <div class="d">弹簧振子一元二次求根三态通解 + 高速路堵车推特征线、RH 激波速度与 LELM 升维思想</div>
+      </a>
+      <a class="card" href="98d-neural-ode-elliptic.html">
+        <div class="n"><span>98D</span><span class="src">第 3 天</span></div>
+        <div class="t">伴随方程与受力绳子、格林函数</div>
+        <div class="d">4 行分部积分推 Neural ODE 伴随方程 + 绳子总势能变分、1D 奇性编码与谱偏差互补迭代</div>
+      </a>
+      <a class="card ext" href="98e-extension-defence.html">
+        <div class="n"><span>98E</span><span class="src">第 4 天</span></div>
+        <div class="t">最速降线、拓展保底与默写清单</div>
+        <div class="d">3 步证完 Beltrami 恒等式 + 零概率看懂 SGD/扩散/UQ 简答得分点 + 10 条闭卷默写清单</div>
+      </a>
+    </div>
+
+    <h3>第一部分 · 主线四次课（Lect.04 → 08 → 01 → 02）</h3>
+    <div class="cards">
+      <a class="card" href="01-ode-numerics.html">
+        <div class="n"><span>01</span><span class="src">Lect.04a</span></div>
+        <div class="t">常微分方程初值问题数值解</div>
+        <div class="d">存在唯一性、Euler/θ-格式、RK1–4 推导、收敛与相容、绝对稳定域与 A-稳定、线性多步法与刚性</div>
+      </a>
+      <a class="card" href="02-resnet-neural-ode.html">
+        <div class="n"><span>02</span><span class="src">Lect.04b–c</span></div>
+        <div class="t">残差网络、神经微分方程与最优控制</div>
+        <div class="d">ResNet 连续极限、伴随敏感度方程、PMP 与 HJB 动态规划对比、随机微分网络正则</div>
+      </a>
+      <a class="card" href="03-damped-oscillator.html">
+        <div class="n"><span>03</span><span class="src">Lect.08</span></div>
+        <div class="t">阻尼简谐振动与三态解析解</div>
+        <div class="d">弹簧振子建模、欠阻尼/过阻尼/临界阻尼完整推导、初值算例与数值刚性呼应</div>
+      </a>
+      <a class="card" href="04-hyperbolic-lelm.html">
+        <div class="n"><span>04</span><span class="src">Lect.01a–b</span></div>
+        <div class="t">双曲守恒律与升维嵌入学习</div>
+        <div class="d">LWR 交通流、特征线、Rankine–Hugoniot 激波与稀疏波、Heaviside 升维嵌入与 LELM 算法</div>
+      </a>
+      <a class="card" href="05-elliptic-greens.html">
+        <div class="n"><span>05</span><span class="src">Lect.02a–b</span></div>
+        <div class="t">椭圆型方程、奇性编码格林函数与混合迭代</div>
+        <div class="d">弦平衡变分原理、奇性编码降奇、神经预条件子、谱偏差互补与混合迭代收敛定理</div>
+      </a>
+    </div>
+
+    <h3>第二部分 · 专题拓展（Lect.03 / 05 / 06 / 07）与速查</h3>
+    <div class="cards">
+      <a class="card ext" href="06-brachistochrone.html">
+        <div class="n"><span>06</span><span class="src">Lect.03</span></div>
+        <div class="t">变分法与最速降线</div>
+        <div class="d">Euler–Lagrange 方程、Beltrami 恒等式证明、摆线参数解与两点定参 Newton 法</div>
+      </a>
+      <a class="card ext" href="07-sgd-modified-eq.html">
+        <div class="n"><span>07</span><span class="src">Lect.05</span></div>
+        <div class="t">随机梯度下降及其修正方程</div>
+        <div class="d">ERM 与批采样噪声、连续 SDE 修正方程、二次函数精确解与 Polyak–Ruppert 平均</div>
+      </a>
+      <a class="card ext" href="08-diffusion-reverse-sde.html">
+        <div class="n"><span>08</span><span class="src">Lect.06</span></div>
+        <div class="t">反向随机微分方程与扩散模型</div>
+        <div class="d">时间反演反向 SDE、Score 函数、OU 过程解析转移核与 VP-SDE / DDPM 调度</div>
+      </a>
+      <a class="card ext" href="09-uq-robust-control.html">
+        <div class="n"><span>09</span><span class="src">Lect.07</span></div>
+        <div class="t">不确定性量化与鲁棒路径控制</div>
+        <div class="d">随机系数椭圆控制、KL 展开维数灾难、数据驱动与物理驱动神经算子及 7400× 在线加速</div>
+      </a>
+      <a class="card ext" href="99-cheatsheet.html">
+        <div class="n"><span>99</span><span class="src">速查</span></div>
+        <div class="t">速查卡：核心公式与算法总表</div>
+        <div class="d">将全部 12 份课件的核心方程、稳定域、跳量条件与关键实验指标压进两列速查卡片</div>
+      </a>
+    </div>
+
+    <h2>使用建议</h2>
+
+    <p><strong>第一，先定路线再深挖。</strong>如果你临近闭卷考试、数学底子较弱或只剩 3–5 天，直接走上方 <a href="98-exam-rescue.html">98 → 98A–98E 零基础闭卷速通轨道</a>（每篇单独从零讲透核心知识点并配手算例题）；若时间充裕或做科研精读，再按完整主线走完 <code>01 → 02 → 03 → 04 → 05</code>，专题拓展 <code>06–09</code> 按需选读。</p>
+
+    <p><strong>第二，留意“勘误与补充”提示框。</strong>手写讲义与学术报告幻灯片难免夹杂个别抄写小笔误（如正负号、下标范围或漏写期望记号）。本讲义在逐页核对时已将这些位置逐一验算修正，并用琥珀色提示框标出，方便对照原课件阅读。</p>
+
+    <p><strong>第三，所有实验原图都可点击放大。</strong>第 <code>04</code>、<code>05</code>、<code>09</code> 讲嵌入了原版论文幻灯片的多子图实验结果，点击任意图片即可进入灯箱查看坐标轴与误差量级；每讲末尾的折叠自测题建议先动手推演再展开核对。</p>
+
+    <div class="note key">
+      <span class="h">与工作区《数值计算》讲义的衔接</span>
+      若你同时在读旁边的《数值计算》，第 <code>01</code> 讲与其中的「常微分方程」相通但推导更深（完整覆盖收敛性、A-稳定域、Adams 线性多步法与刚性比）；第 <code>04–05</code> 讲则把经典的有限差分与迭代法直接推进到了前沿的科学机器学习（SciML）。
+    </div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

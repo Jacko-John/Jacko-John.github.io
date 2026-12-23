@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 变分法与最速降线（Lect.03）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag ext">专题拓展 · 对应 Lect.03</span>
+    <h1>变分法与最速降线（Brachistochrone）</h1>
+    <p class="subtitle">两点之间直线最短，但无初速滑落耗时最短的曲线，却是先陡降再平缓的摆线。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.03-最速降线.pdf</code>（3 页手写笔记）。<br>
+      <b>和主线课的联系：</b>这正是第 <code>02</code> 讲（伴随法 / 最优控制）与第 <code>05</code> 讲（弦平衡最小势能）的经典原型——求一个<strong>泛函</strong> $J[y] = \int_a^b L(x, y, y')\,\dd x$ 的极值曲线，再借 <strong>Beltrami 恒等式</strong>把二阶方程直接降成一阶可积！
+    </div>
+
+    <h2>一、Euler–Lagrange 方程与 Beltrami 恒等式</h2>
+
+    <p>假设满足边界条件 $y(a) = A$ 和 $y(b) = B$ 的光滑曲线 $y(x)$ 使泛函</p>
+    $$J[y] = \int_a^b L\bigl(x, y(x), y'(x)\bigr)\,\dd x$$
+    <p>取得极值，则 $y(x)$ 必须满足 <strong>Euler–Lagrange 方程</strong>：</p>
+    $$\frac{\partial L}{\partial y}\bigl(x, y(x), y'(x)\bigr) - \frac{\dd}{\dd x}\!\left(\frac{\partial L}{\partial y'}\bigl(x, y(x), y'(x)\bigr)\right) = 0.$$
+    <p>（回忆第 <code>05</code> 讲弦平衡：$L = \frac{1}{2}T(y')^2 - fy$，代入立得 $-f - \frac{\dd}{\dd x}(Ty') = 0 \implies -Ty'' = f$！）</p>
+
+    <div class="prop teal">
+      <span class="h">Beltrami 恒等式（当 $L$ 不显含自变量 $x$ 时）</span>
+      <p>若 $\dfrac{\partial L}{\partial x} = 0$，则 Euler–Lagrange 方程存在一个“守恒量”（一阶积分）：</p>
+      $$L - y'(x)\,\frac{\partial L}{\partial y'} = C \qquad (\text{常数}).$$
+    </div>
+
+    <details class="deriv">
+      <summary>展开推导：完整证明 Beltrami 恒等式（原笔记第 1 页）</summary>
+      <div>
+        <p>先对一般的 $L(x, y(x), y'(x))$ 用链式法则求全导数：</p>
+        $$\frac{\dd L}{\dd x} = \frac{\partial L}{\partial x} + \frac{\partial L}{\partial y} y' + \frac{\partial L}{\partial y'} y'' \quad\Longrightarrow\quad \frac{\partial L}{\partial y} y' = \frac{\dd L}{\dd x} - \frac{\partial L}{\partial y'} y'' - \frac{\partial L}{\partial x}.$$
+        <p>再把 Euler–Lagrange 方程两边同乘 $y'(x)$：</p>
+        $$\frac{\partial L}{\partial y} y' - y'\frac{\dd}{\dd x}\!\left(\frac{\partial L}{\partial y'}\right) = 0.$$
+        <p>将第一式代入第二式，并把两项合并成乘积求导：</p>
+        $$\frac{\dd L}{\dd x} - \frac{\partial L}{\partial x} - \underbrace{\left[\frac{\partial L}{\partial y'} y'' + y'\frac{\dd}{\dd x}\!\left(\frac{\partial L}{\partial y'}\right)\right]}_{\frac{\dd}{\dd x}\left(y' \frac{\partial L}{\partial y'}\right)} = 0 \quad\Longrightarrow\quad -\frac{\partial L}{\partial x} + \frac{\dd}{\dd x}\!\left(L - y'\frac{\partial L}{\partial y'}\right) = 0.$$
+        <p>特别地，当 $\dfrac{\partial L}{\partial x} = 0$ 时，括号内全导数为 $0$，即得 $L - y'\dfrac{\partial L}{\partial y'} = C$。</p>
+      </div>
+    </details>
+
+    <h2>二、最速降线：一步步推出摆线</h2>
+
+    <p>建立 <strong>$y$ 轴向下</strong>的坐标系，质点从 $(0, 0)$ 无初速、无摩擦滑到 $(x^*, y^*)$。由机械能守恒 $\frac{1}{2}mv^2 = mgy$ 得瞬时速率 $v = \sqrt{2gy}$；弧长微元 $\dd s = \sqrt{1 + (y')^2}\,\dd x$，故总下落时间泛函为：</p>
+    $$T[y] = \int_0^{x^*} \frac{\dd s}{v} = \int_0^{x^*} \underbrace{\left[\frac{1 + (y'(x))^2}{2g y(x)}\right]^{1/2}}_{L(y, y')}\,\dd x.$$
+    <p>惊喜来了：被积函数 $L$ <strong>完全不显含 $x$</strong>（$\partial L / \partial x = 0$）！直接上 Beltrami 恒等式：</p>
+
+    <div class="deriv">
+      <span class="h">推导：从 Beltrami 恒等式到摆线参数方程（原笔记第 2 页）</span>
+      <p>先算 $\dfrac{\partial L}{\partial y'}$：</p>
+      $$\frac{\partial L}{\partial y'} = \frac{1}{2}\left[\frac{1+(y')^2}{2gy}\right]^{-1/2}\frac{2y'}{2gy} = y'\bigl[1+(y')^2\bigr]^{-1/2}(2gy)^{-1/2}.$$
+      <p>代入 $L - y'\dfrac{\partial L}{\partial y'} = C$ 并提取公因式：</p>
+      $$\bigl[1+(y')^2\bigr]^{1/2}(2gy)^{-1/2}\!\left[1 - \frac{(y')^2}{1+(y')^2}\right] = C \implies \bigl[1+(y')^2\bigr]^{-1/2}(2gy)^{-1/2} = C.$$
+      <p>两边平方并整理，记 $k^2 := \dfrac{1}{2gC^2} &gt; 0$：</p>
+      $$\bigl[1 + (y')^2\bigr] y = k^2 \quad\Longleftrightarrow\quad \frac{\dd x}{\dd y} = \sqrt{\frac{y}{k^2 - y}}.$$
+      <p>做经典三角换元 $\dfrac{\dd x}{\dd y} = \tan\varphi$（$\varphi \in [0, \pi/2]$）：</p>
+      $$\frac{y}{k^2 - y} = \frac{\sin^2\varphi}{\cos^2\varphi} \implies y = k^2\sin^2\varphi = \frac{k^2}{2}(1 - \cos 2\varphi).$$
+      <p>进而 $\dfrac{\dd y}{\dd\varphi} = 2k^2\sin\varphi\cos\varphi$，于是：</p>
+      $$\frac{\dd x}{\dd\varphi} = \sqrt{\frac{y}{k^2-y}}\,\frac{\dd y}{\dd\varphi} = \frac{k\sin\varphi}{k\cos\varphi}\cdot 2k^2\sin\varphi\cos\varphi = 2k^2\sin^2\varphi = k^2(1 - \cos 2\varphi).$$
+      <p>积分（由过原点 $(0,0)$ 确定常数项为 $0$）：$x = \frac{k^2}{2}(2\varphi - \sin 2\varphi)$。最后令 $R := \frac{k^2}{2}$、$\theta := 2\varphi$，得到著名的<strong>摆线（Cycloid）</strong>：</p>
+      $$\begin{cases} x(\theta) = R(\theta - \sin\theta), \\ y(\theta) = R(1 - \cos\theta). \end{cases}$$
+    </div>
+
+    <figure>
+      <img class="no-zoom" src="figs/brachistochrone-cycloid.svg" alt="从 (0,0) 到 (pi, 2) 的最速降线摆线与抛物线、直线耗时对比">
+      <figcaption><strong>图 1 · 精确数值核验：从 $(0,0)$ 滑到 $(\pi, 2)$（取 $g=1$）。</strong>此时摆线精确参数为 $R = 1, \theta^* = \pi$，耗时恰为 $T = \sqrt{R/g}\,\theta^* = \pi \approx 3.142$；抛物线耗时 $3.525$，最短路程的直线反而最慢（$3.982$）！摆线一开始<strong>几乎垂直俯冲</strong>，用势能迅速换取高速度，后面平缓路段就能跑得飞快。</figcaption>
+    </figure>
+
+    <h2>三、算例：给定终点 $(x^*, y^*)$ 如何反求 $(R, \theta^*)$？</h2>
+
+    <p>原笔记第 3 页给出了工程求解的两步流程：既然曲线过 $(0,0)$ 与 $(x^*, y^*)$，就有</p>
+    $$\begin{cases} x^* = R(\theta^* - \sin\theta^*), \\ y^* = R(1 - \cos\theta^*). \end{cases}$$
+    <ol>
+      <li><strong>两式相除消去 $R$，用 Newton 法解单变量非线性方程求 $\theta^*$：</strong>
+        $$g(\theta^*) := \frac{y^*}{x^*} - \frac{1 - \cos\theta^*}{\theta^* - \sin\theta^*} = 0.$$
+        （注意：当终点比最低点还高时，即 $\theta^* &gt; \pi$，最速降线甚至会<strong>先降到比终点更低处，再借惯性冲上去</strong>！）</li>
+      <li><strong>回代求半径 $R$：</strong>$R = \dfrac{y^*}{1 - \cos\theta^*}$。</li>
+    </ol>
+
+    <details class="answer">
+      <summary>自测：若终点恰好是 $(x^*, y^*) = (\pi, 2)$，验证 $\theta^* = \pi, R = 1$ 确实满足方程，并算出此时下落时间（设 $g=1$）。</summary>
+      <div>
+        <p>代入 $\theta^* = \pi$：$\frac{1 - \cos\pi}{\pi - \sin\pi} = \frac{1 - (-1)}{\pi - 0} = \frac{2}{\pi} = \frac{y^*}{x^*}$，精确归零！随后 $R = \frac{2}{1 - (-1)} = 1$。时间积分方面，$\dd s = \sqrt{(\dd x/\dd\theta)^2 + (\dd y/\dd\theta)^2}\,\dd\theta = R\sqrt{2(1-\cos\theta)}\,\dd\theta$，而 $v = \sqrt{2gR(1-\cos\theta)}$，两项 $\sqrt{2(1-\cos\theta)}$ 完美对消，故 $T = \int_0^{\theta^*} \sqrt{\frac{R}{g}}\,\dd\theta = \theta^*\sqrt{\frac{R}{g}} = \pi$。</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

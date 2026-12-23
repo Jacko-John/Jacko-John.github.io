@@ -1,12 +1,47 @@
 {
   "section": "courses",
-  "updated_at": "2026-12-17",
+  "updated_at": "2026-12-22",
   "stats": {
-    "courses": 3,
-    "lectures": 41,
-    "figures": 132
+    "courses": 5,
+    "lectures": 73,
+    "figures": 169
   },
   "recent": [
+    {
+      "kind": "course",
+      "id": "numerical-pde",
+      "title": "偏微分方程的数值解",
+      "summary": "课程围绕神经微分方程与最优控制、简谐振动、双曲守恒律和椭圆型方程展开。另收录最速降线、随机梯度下降、扩散模型和不确定性量化专题。",
+      "href": "numerical-pde/index.html",
+      "updated_at": "2026-12-22",
+      "lectures": 18,
+      "tags": [
+        "pde",
+        "scientific-computing",
+        "operator-learning",
+        "neural-ode",
+        "diffusion",
+        "uq"
+      ]
+    },
+    {
+      "kind": "course",
+      "id": "convex-optimization",
+      "title": "凸优化与非线性优化",
+      "summary": "从图灵机复杂度与 P vs NP 出发，串联凸分析、单纯形与内点法、拉格朗日对偶与 KKT、GD/近端/ADMM/动量、SGD 精确矩与临界批量，直至统一范数最速下降框架、AdamW、KFAC、Shampoo、Muon 与 Polar Express。",
+      "href": "convex-optimization/index.html",
+      "updated_at": "2026-12-21",
+      "lectures": 14,
+      "tags": [
+        "convex-optimization",
+        "optimization",
+        "duality",
+        "kkt",
+        "sgd",
+        "muon",
+        "polar-express"
+      ]
+    },
     {
       "kind": "course",
       "id": "ai-sys",

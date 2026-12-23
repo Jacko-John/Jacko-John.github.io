@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Hessian、牛顿法与统一范数框架（第 3 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p3">第三部分 · 第 3 讲（p48–73）</span>
+    <h1>Hessian、牛顿法与统一范数最速下降框架</h1>
+    <p class="subtitle">所有现代优化器其实只回答同一句话：“我把步长预算定在哪个范数球里，又用谁来记住历史和忘记旧参数？”</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Warmup、统一范数优化器框架与Muon.pdf</code> 第二、三部分（p48–73）。<br>
+      <b>全书总枢纽：</b>这一讲把单层网络 Hessian 的 <strong>Kronecker 积结构</strong>讲透，然后给出统摄 SGD、Adam、SignGD、Lion、Shampoo 和 Muon 的<strong>统一范数最速下降（LMO）+ 三轴框架</strong>——看完这张地图，后面三讲只是在换不同的范数球！
+    </div>
+
+    <h2>一、单层网络的梯度外积与 Kronecker Hessian</h2>
+    <p>对单层网络 $z = Wx,\ y = \sigma(z)$（$W \in \R^{d_{\mathrm{out}} \times d_{\mathrm{in}}}$）配单样本损失 $\ell(y, y^\star)$，令输出反传误差 $e = \frac{\partial \ell}{\partial z} \in \R^{d_{\mathrm{out}}}$。链式法则立刻显露惊人的<strong>低秩结构</strong>：</p>
+    <ul>
+      <li><strong>单样本梯度是秩 1 外积：</strong>$G = \dfrac{\partial \ell}{\partial W} = e x^\top$（一个输出向量乘一个输入向量！）。</li>
+      <li><strong>单样本 Hessian 是 Kronecker 积：</strong>记 $H_h := \frac{\partial^2 \ell}{\partial z \partial z^\top}$（对输出 logits 的局部曲率），则对 $\operatorname{vec}(W)$ 的 Hessian 恰为：
+        $$H_W = \underbrace{(x x^\top)}_{\text{输入协方差 } A} \otimes \underbrace{H_h}_{\text{输出曲率 } B} \qquad\text{（多样本取平均 } \tfrac{1}{n}\sum_i (x_i x_i^\top) \otimes H_{h,i}\text{）}.$$
+        ReLU 激活在死神经元处令 $H_h$ 对应行列归零（揭示低秩坍缩）；一般深网中 $H_h$ 可分解为正定的 <strong>Gauss–Newton 项</strong>（$J^\top H_\ell J$）加残差二阶项，忽略后者保证预条件矩阵恒半正定。</li>
+    </ul>
+    <p><small>这就是第 <code>09</code> 讲 KFAC 和第 <code>10</code> 讲 Shampoo 的共同母体：既然单层曲率天然具有“输入因子 $\otimes$ 输出因子”的 Kronecker 形式，就没有必要存储和求逆 $d^2 \times d^2$ 的大矩阵！</small></p>
+
+    <h2>二、$\ell_2$ 范数最速下降的困境与牛顿法</h2>
+    <p>从最小作用量角度写下“带范数步长约束的最速下降”（<strong>线性极小化预言机 LMO</strong>）：</p>
+    $$\Delta^\star = \argmin_{\|\Delta\| \le \eta}\; \langle g, \Delta \rangle \quad\Longleftrightarrow\quad \Delta^\star = -\eta\,\underbrace{\argmax_{\|\Phi\| \le 1}\; \langle g, \Phi \rangle}_{\text{LMO 方向 }\Phi^\star}.$$
+    <p>或者等价地写为带二次惩罚的“安全性 vs 进步”折中：$\min_\Delta \bigl\{g^\top \Delta + \frac{1}{2\eta}\|\Delta\|^2\bigr\}$。</p>
+    <ul>
+      <li><strong>取欧氏 $\ell_2$ 范数：</strong>得标准梯度下降 $\Delta = -\eta g$。致命弱点是<strong>各特征方向之间的学习率冲突</strong>——大特征值方向要求 $\eta &lt; 2/\lambda_{\max}$，小特征值方向却恨不得步长放大 $\kappa$ 倍！</li>
+      <li><strong>取局部 Hessian 范数 $\|\Delta\|_H = \sqrt{\Delta^\top H \Delta}$：</strong>得牛顿法 $\Delta = -H^{-1} g$，等于<strong>为每个特征方向各自配了精确的最优学习率 $1/\lambda_i$</strong>！代价是 $O(d^2)$ 存储与 $O(d^3)$ 求逆，大模型根本扛不住。</li>
+    </ul>
+
+    <h2>三、三轴统一视角：时间 × 空间 × 遗忘</h2>
+    <p>课件第三部分把现代优化器浓缩成三个正交的旋钮：</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/unified-norm-framework.svg" alt="三轴统一优化框架与两条历史路线的汇合">
+      <figcaption><strong>图 1 · 现代深度学习优化器的统一总地图。</strong>上排三轴分别负责“记住历史方向（动量）”“决定几何步长预算（范数 LMO）”与“遗忘旧权重（解耦权重衰减 / 随机 Frank–Wolfe）”；下排剧透了第 <code>09–10</code> 讲最震撼的结论——二阶预条件路线与一阶范数路线在 <strong>Shampoo 恒等式</strong>处精确汇合！</figcaption>
+    </figure>
+
+    <ol>
+      <li><strong>时间轴（动量记住什么？）：</strong>$m_t = \beta m_{t-1} + (1-\beta) g_t$。除 Heavy Ball 外，<strong>Nesterov 加速梯度（NAG, 1983）</strong>先沿动量“看一眼前方”再算梯度：$y_t = x_t + \beta(x_t - x_{t-1}),\ x_{t+1} = y_t - \eta \nabla f(y_t)$。它在一般光滑凸函数上达到信息论最优 <strong>$O(1/T^2)$</strong>（本质等价于 Krylov 子空间上的 Chebyshev 极小极大最优多项式！）。</li>
+      <li><strong>空间轴（幅度限制什么？）：</strong>用不同范数约束单步更新 $\Phi_t = \argmax_{\|\Phi\|\le 1} \langle m_t, \Phi \rangle$，把向量 $\ell_2$ 换成 $\ell_\infty$ 就得到 SignGD/Adam，换成矩阵谱范数就得到 Muon！</li>
+      <li><strong>遗忘轴（解耦权重衰减忘掉什么？）：</strong>在 $\ell_2$ 范数下，特征基解耦后的权重衰减（$\lambda &gt; 0$）给每个特征方向加了一层低通滤波，把有效条件数从 $L/\mu$ 改善到 $(L+\lambda)/(\mu+\lambda)$（典型的<strong>偏差–方差折中</strong>）。更重要的是，当它以<strong>解耦形式</strong> $w_{t+1} = (1-\eta\lambda)w_t - \eta\Phi_t$ 与任意范数 LMO 结合时，恰是<strong>随机 Frank–Wolfe 算法</strong>：它隐式把参数锁死在对偶可行球 <strong>$\|w\| \le 1/\lambda$</strong> 内！（因此 AdamW 隐式约束 $\|w\|_\infty \le 1/\lambda$，带 WD 的 Muon 隐式约束 $\|W\|_{\mathrm{op}} \le 1/\lambda$！）</li>
+    </ol>
+
+    <div class="note key">
+      <span class="h">为什么“耦合 L2 正则”与“解耦权重衰减（AdamW）”完全不等价？</span>
+      对于纯 SGD，把 $\frac{\lambda}{2}\|w\|^2$ 加进损失（耦合）和在更新步乘 $(1-\eta\lambda)$（解耦）完全等价。但对于 Adam 这种自适应缩放器，耦合进去的 $\lambda w$ 会被除以逐坐标方差 $\sqrt{v_t}$，导致<strong>历史梯度大的方向反而衰减得更弱</strong>！解耦权重衰减（Loshchilov &amp; Hutter, 2019）修复了这一几何错位。
+    </div>
+
+    <details class="answer">
+      <summary>自测：在解耦权重衰减迭代 $w_{t+1} = (1 - \eta\lambda) w_t - \eta \Phi_t$（设 $\|\Phi_t\| \le 1$）中，如果初值满足 $\|w_0\| \le 1/\lambda$ 且 $\eta\lambda \le 1$，证明所有后续参数 $w_t$ 永远留在范数球 $\|w\| \le 1/\lambda$ 内。</summary>
+      <div>
+        <p>用数学归纳法与三角不等式仅需一行：</p>
+        $$\|w_{t+1}\| \le (1 - \eta\lambda)\|w_t\| + \eta \|\Phi_t\| \le (1 - \eta\lambda)\cdot\frac{1}{\lambda} + \eta\cdot 1 = \frac{1}{\lambda}.$$
+        <p>它是一次凸组合：只要 $\Phi_t$ 在单位球内，任意范数的解耦权重衰减都自动把参数维系在半径 $1/\lambda$ 的同类球中！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

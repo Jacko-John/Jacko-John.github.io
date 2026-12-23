@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 凸集、凸函数与为什么凸“简单”（第 1 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第一部分 · 第 1 讲（p38–71）</span>
+    <h1>凸集、凸函数与为什么凸“简单”</h1>
+    <p class="subtitle">只要问题具备“凸性”，局部视野就等价于全局真理，而且我们还能用一根超平面或一把椭球把最优解彻底锁死。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>第1讲_优化的难与易_完整版.pdf</code> p38–71（并衔接 <code>KKT与梯度递降.pdf</code> p6–8）。<br>
+      <b>核心结论：</b>“凸性为什么让优化变简单”有四大支柱——① <strong>局部最优即全局最优</strong>；② <strong>最优性有可检验的证书（一阶变分不等式 / KKT）</strong>；③ <strong>分离超平面定理（对偶的几何根基）</strong>；④ <strong>椭球法给出一般凸规划的多项式时间上界</strong>。
+    </div>
+
+    <h2>一、凸集与凸函数判定</h2>
+    <p>集合 $C \subseteq \R^d$ 称为<strong>凸集</strong>，若对任意 $x, y \in C$ 和 $\theta \in [0, 1]$，连线段 $\theta x + (1-\theta)y \in C$。常见的保凸集合包括仿射集、多面体 $\{x: Ax \le b\}$、范数球、半正定锥 $\mathbb{S}^d_+$、以及任意多个凸集的<strong>交集</strong>（并集一般不保凸！）。</p>
+
+    <p>定义域 $\dom f$ 为凸集的函数 $f : \dom f \to \R$ 称为<strong>凸函数</strong>，若其<strong>上镜图（epigraph）</strong> $\operatorname{epi}(f) = \{(x,t) : f(x) \le t\}$ 是凸集，等价于 Jensen 定义（割线恒在图像上方）：</p>
+    $$f\bigl(\theta x + (1-\theta)y\bigr) \le \theta f(x) + (1-\theta)f(y),\qquad \forall x,y \in \dom f,\;\theta \in [0,1].$$
+
+    <figure>
+      <img class="no-zoom" src="figs/convex-set-vs-epigraph.svg" alt="凸集与非凸集对比以及凸函数的割线、切线和上镜图">
+      <figcaption><strong>图 1 · 凸分析的几何母图。</strong>左：凸集内任意两点连线不越界，非凸集则会“抄近道”穿出集合；右：凸函数的割线总在曲线上方、切线总在曲线下方（一阶全局下界），其上方区域 $\operatorname{epi}(f)$ 恰是一个凸集。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">凸性的微积分判据（光滑情形）</span>
+      <ul>
+        <li><strong>一阶条件（切线全球托底）：</strong>$f$ 凸 $\iff \dom f$ 凸且 $\forall x, y,\ f(y) \ge f(x) + \nabla f(x)^\top (y - x)$。</li>
+        <li><strong>二阶条件（曲率处处非负）：</strong>$f$ 凸 $\iff \dom f$ 凸且 $\forall x,\ \nabla^2 f(x) \succeq 0$。</li>
+      </ul>
+    </div>
+
+    <h3>三个决定收敛速度的关键量化参数：$L$、$\mu$ 与 $\kappa$</h3>
+    <p>光知道“凸”还不够，算法快慢取决于函数有多<strong>平缓（光滑常数 $L$）</strong>与有多<strong>陡峭（强凸常数 $\mu$）</strong>：</p>
+    <ul>
+      <li><strong>$L$-光滑（Lipschitz 梯度）：</strong>$\|\nabla f(x) - \nabla f(y)\|_2 \le L\|x - y\|_2$，等价于二次上界 $f(y) \le f(x) + \nabla f(x)^\top(y-x) + \frac{L}{2}\|y-x\|_2^2$（二阶：$\nabla^2 f(x) \preceq L I$）。它保证了步长不超过 $1/L$ 时不会冲过头。</li>
+      <li><strong>$\mu$-强凸（$\mu &gt; 0$）：</strong>$f(y) \ge f(x) + \nabla f(x)^\top(y-x) + \frac{\mu}{2}\|y-x\|_2^2$（二阶：$\nabla^2 f(x) \succeq \mu I$）。它排除平底锅，保证<strong>最优解唯一</strong>且离最优越远梯度越强。</li>
+      <li><strong>条件数 $\kappa := L / \mu \ge 1$：</strong>几何上是等高线椭球“最长轴 / 最短轴”的平方。$\kappa = 1$ 是完美的圆碗，一步到位；$\kappa \gg 1$ 是狭长峡谷，纯梯度下降会在陡壁间疯狂“之字形”来回弹！</li>
+    </ul>
+
+    <h2>二、为什么凸是“简单”的四重保证</h2>
+    <ol class="steps">
+      <li><strong>局部最优即全局最优：</strong>反证只需一行——若 $x$ 局部最优而存在 $y$ 使 $f(y) &lt; f(x)$，沿线段 $x_\theta = (1-\theta)x + \theta y \in C$ 由凸性得 $f(x_\theta) \le (1-\theta)f(x) + \theta f(y) &lt; f(x)$，无论 $\theta$ 多小都更优，矛盾！</li>
+      <li><strong>最优性可验证（一阶证书）：</strong>$x^\star \in C$ 全局最优 $\iff \nabla f(x^\star)^\top (y - x^\star) \ge 0,\ \forall y \in C$（不存在任何既可行又下降的方向）。无约束时直接简化为 $\nabla f(x^\star) = 0$。</li>
+      <li><strong>分离超平面定理：</strong>两个不相交的非空凸集 $C, D$，必存在非零向量 $a$ 和常数 $b$ 使 $\forall x \in C,\ a^\top x \le b$ 且 $\forall y \in D,\ a^\top y \ge b$。这就是支撑超平面、Farkas 引理、Slater 强对偶定理（第 <code>04</code> 讲）的共同几何根基！</li>
+      <li><strong>椭球法与多项式时间：</strong>给定一个包含最优点的小球和初始大椭球，每次在椭球中心询问分离预言机（梯度/违反约束的超平面），切掉一半空间后用最小体积新椭球包住剩下一半。每步体积按 $\le e^{-1/(2d)}$ 几何收缩，只需 $O(d^2 \log(R/\varepsilon))$ 步即得 $\varepsilon$ 精度解（理论上证明凸规划属多项式时间，虽实用上不如内点法与一阶法快）。</li>
+    </ol>
+
+    <h2>三、标准形式与凸问题层级</h2>
+    <p>标准凸优化问题写为 $\min f_0(x),\ \text{s.t.}\ f_i(x) \le 0\ (i=1,\dots,m),\ h_j(x) = a_j^\top x - b_j = 0\ (j=1,\dots,p)$，其中 $f_0, f_i$ 为凸函数、等式约束必须是<strong>仿射</strong>的。经典问题按表达能力层层包含：</p>
+    $$\mathrm{LP} \;\subset\; \mathrm{QP} \;\subset\; \mathrm{QCQP} \;\subset\; \mathrm{SOCP} \;\subset\; \mathrm{SDP}.$$
+    <p>（线性规划 $\subset$ 二次规划 $\subset$ 二次约束二次规划 $\subset$ 二阶锥规划 $\subset$ 半正定规划。越往左求解越快，越往右建模能力越强。）</p>
+
+    <h2>四、Newton 法、回溯线搜索、预条件与隐式偏置</h2>
+    <ul>
+      <li><strong>不知光滑常数 $L$ 怎么办？Armijo 回溯线搜索：</strong>从 $\eta = 1$ 开始不断折半 $\eta \leftarrow \beta \eta$，直到满足充分下降条件 $f(x + \eta d) \le f(x) + c\,\eta \nabla f(x)^\top d$（常用 $c \in (0, 0.5), \beta = 0.5$）。</li>
+      <li><strong>Newton 法（局部二次模型）：</strong>把 $f(x+\Delta)$ 二阶泰勒展开后极小化，得到步长 $\Delta x_{\mathrm{nt}} = -[\nabla^2 f(x)]^{-1} \nabla f(x)$。它具备<strong>仿射不变性</strong>（换坐标系缩放条件数完全不影响轨迹！），且在解邻域满足<strong>局部二次收敛</strong>（有效数字每步翻倍！），代价是每步要存 $O(d^2)$ Hessian 并做 $O(d^3)$ 求逆。</li>
+      <li><strong>欠定最小二乘与隐式偏置（<code>第1讲</code> p55–56）：</strong>当参数比样本多（$A \in \R^{m \times d},\ m &lt; d$），方程 $Ax = b$ 有无穷多个零误差解。用<strong>零初始化的梯度下降</strong>求解 $\min \frac{1}{2}\|Ax - b\|_2^2$ 时，每步梯度 $A^\top(Ax - b)$ 永远落在行空间 $\operatorname{row}(A)$ 内，因此最终必停在<strong>唯一最小 $\ell_2$ 范数解</strong> $x^\star = A^\top(AA^\top)^{-1} b$！如果换用预条件矩阵 $P \succ 0$ 做 $x_{t+1} = x_t - \eta P \nabla f(x_t)$，则会收敛到最小 <strong>$\|x\|_{P^{-1}}$</strong> 范数解——<strong>优化器的几何，直接决定了欠定过参数化模型挑哪一个解！</strong></li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：为什么 $f(x) = x^2$ 在 $\R$ 上既满足 $L$-光滑也满足 $\mu$-强凸？若换成 $f(x) = |x|$ 呢？换成 $f(x) = x^4$ 呢？</summary>
+      <div>
+        <ul>
+          <li>$f(x) = x^2$：$f''(x) \equiv 2$，故 $L = \mu = 2,\ \kappa = 1$（完美球碗）。</li>
+          <li>$f(x) = |x|$：是凸函数，但在 $0$ 点不可导、斜率跳变，故<strong>不 $L$-光滑</strong>；在 $x \ne 0$ 处斜率恒定无正曲率，故<strong>不 $\mu$-强凸</strong>（需要第 <code>05</code> 讲的近端梯度法！）。</li>
+          <li>$f(x) = x^4$：是凸函数，但 $f''(x) = 12x^2$ 在 $x=0$ 为 $0$（<strong>不全局强凸</strong>），在 $|x| \to \infty$ 时无界（<strong>不全局 $L$-光滑</strong>，但任意紧集上局部光滑）。</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

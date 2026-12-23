@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 双曲守恒律与升维嵌入学习（Lect.01a–b）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">主线课 3 / 4 · 对应 Lect.01a–b</span>
+    <h1>双曲守恒律与升维嵌入学习（LELM）</h1>
+    <p class="subtitle">即使初值完全光滑，非线性双曲方程也会凭空长出“激波”间断。解法不是硬磨光滑网络，而是把解升到高维再切回来。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.01a-双曲守恒律方程的机器学习解法.pdf</code>（8 页手写笔记）+ <code>Lect.01b-slides-LELM-HCLs.pdf</code>（54 页报告 PPT，<em>Lift-and-Embed Learning Methods for Hyperbolic Conservation Laws</em>）。<br>
+      <b>全讲一条主线：</b>传统网格格式在激波处不是振荡（色散）就是抹平（耗散）；普通 PINN 用光滑网络硬拟合阶跃同样吃力。<strong>LELM（升维嵌入学习方法）</strong>把间断结构编进辅助变量 $\varphi(x,t)$，让神经网络在更高维空间里只学一张<strong>光滑曲面</strong>，再沿着特征超平面投影回原空间，实现无耗散、高精度的激波捕捉。
+    </div>
+
+    <h2>一、数学模型：从质量守恒到 LWR 交通流</h2>
+
+    <p>考虑任意闭区域 $D$ 内的物理量密度 $\rho(x,t)$（如水流或车流密度）与速度场 $u(x,t)$。在无源/汇时，时间段 $[t_1, t_2]$ 内 $D$ 中的总量变化，完全等于通过边界 $\partial D$ 的净流入通量（取 $\mathbf{n}$ 为单位<strong>外</strong>法向量，流入带负号）：</p>
+    $$\int_{t_1}^{t_2}\int_D \frac{\partial \rho}{\partial t}\,\dd x\,\dd t = -\int_{t_1}^{t_2}\int_{\partial D} \rho u \cdot \mathbf{n}\,\dd S\,\dd t \xRightarrow{\text{Gauss–Green}} -\int_{t_1}^{t_2}\int_D \nabla\cdot(\rho u)\,\dd x\,\dd t.$$
+    <p>由于 $D$ 和 $[t_1, t_2]$ 任意，得到守恒律的微分形式：</p>
+    $$\frac{\partial \rho}{\partial t} + \nabla\cdot(\rho u) = 0, \qquad \text{一般标量双曲守恒律记为 } \partial_t u + \nabla\cdot f(u) = 0.$$
+    <ul>
+      <li><strong>线性对流方程（一维）：</strong>取 $u(x,t) \equiv a$（常数），得 $\rho_t + a \rho_x = 0$。PPT 中以 $f(u) = -u$（即 $u_t - u_x = 0$）为例，解沿斜率为 $-1$ 的直线以原样平移：$u(x,t) = u_0(x+t)$。</li>
+      <li><strong>LWR 非线性交通流模型（一维）：</strong>路上车稀时司机按最大速度 $u_{\max}$ 开，堵满 $\rho_{\max}$ 时车速降为 $0$，于是建模 $u(\rho) = u_{\max}\bigl(1 - \rho/\rho_{\max}\bigr)$（注：该线性模型与经验公式 $u(\rho) = \alpha\rho\log(\rho_{\max}/\rho)$ 形状十分接近）。归一化令 $u_{\max} = \rho_{\max} = 1$，通量为 $f(\rho) = \rho(1-\rho)$，得：
+        $$\rho_t + \bigl(\rho(1-\rho)\bigr)_x = 0 \quad\Longleftrightarrow\quad \rho_t + (1 - 2\rho)\rho_x = 0.$$</li>
+      <li><strong>无粘 Burgers 方程：</strong>数学分析常用的最简非线性原型，取 $f(u) = \tfrac{1}{2}u^2$，即 $u_t + u u_x = 0$。</li>
+    </ul>
+
+    <h2>二、特征线、交通堵塞激波与绿灯稀疏波</h2>
+
+    <p>对于一维初值问题 $\rho_t + f'(\rho)\rho_x = 0,\ \rho(x,0) = \rho_0(x)$，定义时空平面上的<strong>特征线</strong> $(X(t), t)$ 满足：</p>
+    $$\frac{\dd X(t)}{\dd t} = f'\bigl(\rho(X(t), t)\bigr).$$
+    <p>沿着这条曲线对 $\rho(X(t), t)$ 求全导数：</p>
+    $$\frac{\dd \rho(X(t), t)}{\dd t} = \frac{\partial \rho}{\partial x}\frac{\dd X}{\dd t} + \frac{\partial \rho}{\partial t} = f'(\rho)\rho_x + \rho_t = 0.$$
+    <p>这推出两条极其关键的几何性质：① <strong>$\rho$ 沿着每条特征线恒为常数</strong>；② 既然 $\rho$ 是常数，特征线斜率 $f'(\rho)$ 也是常数，因此<strong>所有特征线都是直线</strong>！</p>
+
+    <div class="note">
+      <span class="h">原笔记小勘误（<code>Lect.01a</code> 第 3、4、7 页）</span>
+      ① 第 3 页第 ② 条把斜率误写成 $\frac{\dd X}{\dd t} = \rho$（那是 Burgers 方程的特例），一般守恒律应为 $\frac{\dd X}{\dd t} = f'(\rho(X(t),t)) = C$。<br>
+      ② 第 4 页红框内的 Rankine–Hugoniot 条件误印成 $S'(t)\jump{\rho} = \jump{f'(\rho)}$，应为 $\jump{f(\rho)}$（其上一行与第 5 页计算均正确使用了 $\jump{f(\rho)}$）。<br>
+      ③ 第 7 页初值 $\rho_0(x)$ 的分段条件把 $x &lt; 0$ 误写成了 $x = 0$，应与第 3 页一致：$\rho_0(x)=0.5\ (x&lt;0),\ 1\ (x \ge 0)$。
+    </div>
+
+    <figure>
+      <img class="no-zoom" src="figs/hcl-traffic-shock-rarefaction.svg" alt="LWR 交通流方程的激波与稀疏波特征线图">
+      <figcaption><strong>图 1 · 同一 LWR 方程的两种命运。</strong>左图（交通堵塞）：后方稀疏车流追上前方拥堵，斜率 $0$ 与 $-1$ 的特征线发生相交，必须引入以速度 $s = -0.5$ 倒退传播的<strong>激波</strong>；右图（绿灯放行）：特征线像扇子一样散开，形成处处连续的<strong>稀疏波</strong>。</figcaption>
+    </figure>
+
+    <h3>例 1 · 交通堵塞与 Rankine–Hugoniot 跳量条件</h3>
+    <p>设初值 $\rho_0(x) = 0.5\ (x&lt;0)$，$\rho_0(x) = 1\ (x \ge 0)$（前方死堵，后方车正在靠近）。计算特征线斜率 $f'(\rho_0) = 1 - 2\rho_0$：左侧为 $0$（竖直），右侧为 $-1$（向左倾）。两族直线相交！如果硬套特征线法，交点处同时要求 $\rho = 0.5$ 又 $\rho = 1$，产生<strong>非物理的多值解</strong>。</p>
+
+    <div class="deriv">
+      <span class="h">推导：从积分守恒律导出 Rankine–Hugoniot（RH）条件</span>
+      <p>既然经典导数在激波曲线 $x = S(t)$ 处失效，就退回到包含 $S(t)$ 的区间 $[x_L, x_R]$ 上的<strong>积分守恒律</strong>：</p>
+      $$\frac{\dd}{\dd t}\int_{x_L}^{x_R} \rho(x,t)\,\dd x = f(\rho(x_L, t)) - f(\rho(x_R, t)).$$
+      <p>把区间在 $S(t)\pm \varepsilon$ 处劈开，并对两段分别使用 Leibniz 变限积分求导公式：</p>
+      $$\frac{\dd}{\dd t}\!\left(\int_{x_L}^{S-\varepsilon} + \int_{S+\varepsilon}^{x_R}\right)\!\rho\,\dd x = \bigl[\rho(S-\varepsilon,t) - \rho(S+\varepsilon,t)\bigr] S'(t) + \int_{x_L}^{S-\varepsilon}\partial_t\rho\,\dd x + \int_{S+\varepsilon}^{x_R}\partial_t\rho\,\dd x.$$
+      <p>令 $x_L \to S^-$、$x_R \to S^+$（光滑区域积分宽度趋于 $0$），两式相等即得 <strong>Rankine–Hugoniot 跳量条件</strong>：</p>
+      $$S'(t)\,\jump{\rho} = \jump{f(\rho)} \qquad\Longleftrightarrow\qquad s = S'(t) = \frac{f(\rho^+) - f(\rho^-)}{\rho^+ - \rho^-}.$$
+    </div>
+
+    <p>代回交通堵塞算例（$f(\rho) = \rho(1-\rho)$）：</p>
+    $$S'(t) = \frac{\rho^+(1-\rho^+) - \rho^-(1-\rho^-)}{\rho^+ - \rho^-} = 1 - (\rho^- + \rho^+) = 1 - (0.5 + 1) = -0.5.$$
+    <p>激波从 $(0,0)$ 出发沿直线 $S(t) = -0.5t$ 向<strong>上游（车流来向）</strong>倒退——这恰恰解释了为什么高速路上前车一脚刹车，拥堵波会一路往后传！</p>
+
+    <h3>例 2 · 绿灯通行与稀疏波（含自相似解）</h3>
+    <p>设初值 $\rho_0(x) = 1\ (x&lt;0)$，$1 - x\ (0 \le x \le 1)$，$0\ (x &gt; 1)$。斜率 $f'(\rho_0) = 2x - 1$ 从 $-1$ 连续增大到 $+1$，特征线完全不交叉，而是在 $[0,1]$ 之间扇形散开。由 $x = x_0 + (2x_0 - 1)t$ 反解出 $x_0 = \frac{x+t}{1+2t}$，代入 $\rho = 1 - x_0$，得到完整解析解：</p>
+    $$\rho(x, t) = \begin{cases} 1, & x &lt; -t, \\ \dfrac{1 + t - x}{1 + 2t}, & -t \le x &lt; t + 1, \\ 0, & x \ge t + 1. \end{cases}$$
+    <p>（另一条捷径是设自相似变量 $\zeta = \frac{x - 1/2}{t + 1/2}$，代入守恒律得 $1 - 2\rho(\zeta) = \zeta$，立刻得到同一个式子！）</p>
+
+    <div class="note key">
+      <span class="h">解答 <code>Lect.01a</code> 2-2 思考题：稀疏波还需要升维嵌入吗？</span>
+      观察上式在 $x = -t$ 与 $x = t+1$ 处的取值：左边趋于 $1$，中间也趋于 $1$；右边趋于 $0$，中间也趋于 $0$。<strong>稀疏波解本身是连续的（$C^0$），只有一阶导数存在折点间断。</strong>因此它不像激波那样存在函数值跳变；常规网络已能逼近其值，若想进一步把折点导数也高精度解析出来，只需把辅助特征变量设为连续的斜坡型变量（而非跳变的 Heaviside 函数）或分段光滑嵌入即可。
+    </div>
+
+    <h2>三、为什么传统网格法和普通 PINN 都卡在激波上？</h2>
+
+    <p>总结 <code>Lect.01b</code> PPT 第 5–9 页的系统回顾：</p>
+    <ul>
+      <li><strong>传统均匀网格格式：</strong>如 Lax–Wendroff（二阶中心，出现非物理<strong>色散振荡</strong> Gibbs 现象）与一阶迎风格式（过度<strong>数值耗散</strong>把激波抹成斜坡）。虽有 ENO/WENO 有限体积和自适应间断 Galerkin（DG），但在复杂高维问题上仍要在效率、精度与鲁棒性间艰难权衡。</li>
+      <li><strong>强形式 PINN：</strong>用自动微分避免网格色散/耗散，但为抑制间断奇性常被迫加人工黏性项 $\epsilon \Delta \hat u$，既引入建模误差又拖慢训练。</li>
+      <li><strong>弱形式 / 对抗 PINN：</strong>把导数挪到光滑测试函数 $\varphi$ 上，并引入熵条件对 $(\eta, q)$ 求解 $\min_\theta \max_\varphi$——理论上保证弱解唯一性，但连续神经网络本身依然很难陡峭复现间断。</li>
+    </ul>
+
+    <h3>本质剖析：看懂 Heaviside 阶跃函数的三种逼近</h3>
+    <p>在 <code>Lect.01b</code> 第 10 页，孙琪老师用最简单的 1D 阶跃函数 $u(x) = \mathbb{1}_{x \ge 0}$ 把核心瓶颈一口气讲透：</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/hcl-lift-and-embed.svg" alt="阶跃函数的三种逼近对比：Sigmoid、ReLU 与升维嵌入">
+      <figcaption><strong>图 2 · 为什么“升维”是破局点？</strong>左：Sigmoid 核光滑化（类比人工黏性）必然存在过渡带宽；中：ReLU 分段线性基函数在 $[-\epsilon, \epsilon]$ 间拉陡斜率，参数易病态；右：<strong>升维嵌入</strong>引入 $\varphi(x) = \operatorname{sgn}(x)$（或 $H(x)$），在 $(x,\varphi)$ 二维平面上只需拟合一张平平无奇的光滑面 $\hat u(x,\varphi) = (1+\varphi)/2$！</figcaption>
+    </figure>
+
+    <p>这一想法的拓扑学靠山是 <strong>Tietze 延拓定理</strong>：正规空间中闭子集上的任意连续实值函数，都可以连续（甚至光滑）地延拓到整个高维空间。原空间里“断掉”的函数，拆开放到 $\varphi = 0$ 与 $\varphi = 1$ 两张彼此分离的超平面上之后，<strong>每一张都是光滑的</strong>，而且不增加任何额外维度灾难（所有配点仍只落在超平面切片上，总配点数不变！）。</p>
+
+    <h2>四、LELM 算法：已知与未知激波位置</h2>
+
+    <p>以一维交通堵塞（或 Burgers）为例，设解的形式为<strong>升维 ansatz</strong>：</p>
+    $$\rho(x, t) = \hat \rho\bigl(x, t, \varphi(x, t)\bigr), \qquad \varphi(x, t) = H(x - st) = \mathbb{1}_{x \ge st}.$$
+    <p>利用链式法则（$\partial_t \varphi = -s\,\delta(x-st),\ \partial_x \varphi = \delta(x-st)$），原本含奇异性的方程就被精准拆解成“<strong>域内光滑 PDE + 激波面跳量条件</strong>”：</p>
+    $$\begin{cases} \partial_t \hat \rho + \bigl(1 - 2\hat \rho\bigr)\partial_x \hat \rho = 0, & (x,t) \in \Omega_T \setminus \Gamma, \\ \hat \rho(x, t, \varphi^+) + \hat \rho(x, t, \varphi^-) = 1.5, & (x,t) \in \Gamma \quad\text{（LWR 算例 RH 条件）}, \\ \hat \rho(x, 0, \varphi(x,0)) = \rho_0(x), & x \in (-1, 1). \end{cases}$$
+    <p><small>注：对无粘 Burgers 方程 $u_t + u u_x = 0$（<code>Lect.01b</code> 第 13 页），RH 条件为 $\frac{1}{2}(\hat u^+ + \hat u^-) = s$。PPT 第 13、15 页个别处将 $+$ 误排成 $-$ 号，正确符号均为 $\partial_t \hat u + \nabla\cdot f(\hat u) = 0$。</small></p>
+
+    <h3>情形 A · 激波位置已知（<code>Lect.01b</code> 第 15 页）</h3>
+    <p>提前生成四组配点集 $X_{\text{Intrr}}, X_{\text{Shock}}, X_{\text{Bndry}}, X_{\text{Initl}}$ 并算好 $\varphi(x,t)$，训练光滑网络 $\hat u(x,t,\varphi; \theta)$ 最小化四项损失之和：</p>
+    $$\min_\theta \; \underbrace{\int_{\Omega\setminus\Gamma} |\partial_t \hat u + \nabla\cdot f(\hat u)|^2\,\dd x\,\dd t}_{\mathcal{L}_{\text{Intrr}}} + \beta_S \underbrace{\int_\Gamma |\jump{f(\hat u)} - s\jump{\hat u}|^2\,\dd s}_{\mathcal{L}_{\text{Shock}}} + \beta_B \mathcal{L}_{\text{Bndry}} + \beta_I \mathcal{L}_{\text{Initl}}.$$
+    <p>推理时直接代入前向：$\check u(x,t) = \hat u(x,t,\varphi(x,t); \theta^*)$。</p>
+
+    <h3>情形 B · 激波位置未知（<code>Lect.01b</code> 第 16–17 页）</h3>
+    <p>更现实的问题里激波速度 $s(t)$ 事先并不知道！LELM 把时间网格上的离散激波速度 $\{\hat s_i = \hat s(t_i)\}_{i=1}^n$ 当作<strong>额外可训练参数</strong>，与网络权重 $\theta$ 联合优化：</p>
+    <pre class="algo"><span class="cm"># LELM（未知激波轨迹）训练流程（Lect.01b 第 17 页）</span>
+<span class="kw">1. 初始化</span>: 采样 X_Intrr, X_Bndry, X_Initl；在时间网格 {t_i} 初始化可训练激波速度 {ŝ_i}
+<span class="kw">2. 循环迭代</span>:
+     a) 数值积分 ODE  γ̂'(t) = ŝ(t) ，重构激波曲线 γ̂(t)
+     b) 构造辅助变量  φ(x, t) = H(x - γ̂(t)) ，并在新激波面上重采样 X_Shock
+     c) 联合更新 (θ, ŝ_i) ← argmin [ L_Intrr(û) + β_S ∫|ŝ_i⟦û⟧ - ⟦f(û)⟧|² ds + β_B L_Bndry + β_I L_Initl ]
+<span class="kw">3. 推理投影</span>: ǔ(x, t) = û(x, t, φ(x, t); θ*)</pre>
+
+    <h2>五、原版数值实验结果精读（点击可放大）</h2>
+
+    <p>下面四幅图直接截取自 <code>Lect.01b</code> 幻灯片，展示了 LELM 在几个令普通 PINN 和传统格式头疼的典型算例上的实测表现：</p>
+
+    <div class="figrow">
+      <figure>
+        <img src="figs/slides/l04_lelm_burgers.png" alt="无粘 Burgers 方程 LELM 升维曲面与误差">
+        <figcaption><strong>图 3 · 无粘 Burgers 方程（已知激波 $s=1$）。</strong>(a) 升维空间中的 $\hat u(x,t,\varphi)$ 是一张完全光滑的分片平面；(b) 投影回 $(x,t)$ 平面得到刀切般锋利的激波；(c) 绝对误差量级压至 $10^{-4}$。</figcaption>
+      </figure>
+      <figure>
+        <img src="figs/slides/l04_lelm_large_c.png" alt="大对流系数 c=50 的周期线性对流方程">
+        <figcaption><strong>图 4 · 大系数周期对流（$u_t - 50u_x = 0$）。</strong>这是文献中著名的普通 PINN 失效工况；用多重 Heaviside 叠加构造周期辅助变量 $\varphi$ 后，逐点误差仍压到 $10^{-4}$ 附近且零色散振荡。</figcaption>
+      </figure>
+    </div>
+
+    <div class="figrow">
+      <figure>
+        <img src="figs/slides/l04_lelm_shock_shock.png" alt="Burgers 方程双激波碰撞">
+        <figcaption><strong>图 5 · 激波–激波碰撞（Shock-Shock Interaction）。</strong>两道激波在演化途中汇合为一道新激波，LELM 依然精准捕捉分叉前后的全部跳变，对数误差达 $-4$ 至 $-6$。</figcaption>
+      </figure>
+      <figure>
+        <img src="figs/slides/l04_lelm_curved.png" alt="未知弯曲激波轨迹反演">
+        <figcaption><strong>图 6 · 未知弯曲激波轨迹（$\gamma(t)=\sqrt{1+4t}$）。</strong>无需先验知道激波位置，联合优化 $\{\hat s_i\}$ 与网络 $\theta$，重构轨迹的逐点对数误差 $\log_{10}|\gamma-\hat\gamma|$ 仅约 $-3.5$。</figcaption>
+      </figure>
+    </div>
+
+    <h2>六、本讲小结：PPT 的三个灵魂发问</h2>
+    <ul>
+      <li><strong>Q1（如何把理论洞察嵌入 SciML？）：</strong>把领域知识（激波结构、特征跳变）编成辅助变量放入解的 ansatz，再交给光滑网络参数化。</li>
+      <li><strong>Q2（何时以及如何用神经网络解低维 PDE？）：</strong>当解带强奇性或间断时，升维嵌入把奇异问题变成高维光滑问题，训完再投影回原空间。</li>
+      <li><strong>Q3（下一代 SciML 的突破口？）：</strong>不是迷信“万能逼近器”，而是<strong>在高维空间里重新思考问题本身</strong>。</li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：对于无粘 Burgers 方程 $u_t + u u_x = 0$，初值 $u_0(x) = 2$（$x&lt;0$）、$0$（$x \ge 0$），请用 Rankine–Hugoniot 条件算出激波速度 $s$ 与激波轨迹，并判断它与特征线法一致吗？</summary>
+      <div>
+        <p>通量 $f(u) = \frac{1}{2}u^2$，左侧 $u^- = 2$（特征斜率 $2$），右侧 $u^+ = 0$（特征斜率 $0$），两族特征线相交产生激波。由 RH 条件：</p>
+        $$s = \frac{f(u^+) - f(u^-)}{u^+ - u^-} = \frac{0 - \frac{1}{2}(4)}{0 - 2} = \frac{-2}{-2} = 1.$$
+        <p>激波轨迹为 $\gamma(t) = t$（即左右特征斜率 $2$ 与 $0$ 的平均值！）。对二次通量 Burgers 方程，激波速度恰为左右状态均值 $\frac{1}{2}(u^- + u^+)$。</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 优化为什么难：图灵机到 GPU（第 1 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第一部分 · 第 1 讲（p8–37）</span>
+    <h1>优化为什么难：从图灵机到 GPU</h1>
+    <p class="subtitle">在学会“怎么解优化”之前，先摸清“计算能做什么、做不到什么”的两道铁墙，以及为什么结构与硬件能改写游戏规则。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>第1讲_优化的难与易_完整版.pdf</code> p8–37。<br>
+      <b>核心洞见：</b>优化的一般形式 $\min_{x \in C} f(x)$ 看起来人畜无害，但只要不加结构假设，它就能轻易藏进停机问题和 NP-hard 组合爆炸。<strong>这门课其余全部章节，都是在寻找“好结构”（凸性、对偶、低秩、光滑、并行度）来突破最坏复杂度下限。</strong>
+    </div>
+
+    <h2>一、看起来简单，其实可能极难</h2>
+    <p>写下一般优化问题：$\min_{x \in \R^d} f(x),\ \text{s.t.}\ x \in C$。即便目标和约束都极简，难度也可能天差地别：</p>
+    <ul>
+      <li><strong>连续变量 vs 整数变量：</strong>$\min c^\top x\ \text{s.t.}\ Ax \le b$ 是线性规划（LP），多项式时间可解；一旦加一句 $x \in \{0,1\}^d$，就变成整数规划（ILP），NP-hard！</li>
+      <li><strong>一个无约束二次/四次式：</strong>$x^2$ 一眼找到最小值；换成一般非凸四次多项式 $f(x) = \sum c_{ijkl} x_i x_j x_k x_l$，判断是否存在 $f(x) \le 0$ 便是 NP-hard。</li>
+      <li><strong>带噪声与离散结构：</strong>旅行商问题（TSP）只需找最短哈密顿回路，规则一句话讲完，却有 $(n-1)!/2$ 条候选路线——$n=25$ 时暴力枚举在现代超算上也要跑宇宙年龄级别。</li>
+    </ul>
+
+    <h2>二、计算的两道铁墙：停机、哥德尔与 P vs NP</h2>
+    <p>课程借用<strong>图灵机</strong>（有限状态机 + 无限纸带 + 读写头）定义什么是“可计算”（Church–Turing 论题：任何合理的确定性计算模型都能被图灵机以多项式开销模拟），由此画出优化算法面对的两重边界：</p>
+
+    <table>
+      <thead><tr><th>边界层级</th><th>代表定理 / 问题</th><th>对优化的含义</th></tr></thead>
+      <tbody>
+        <tr><td><strong>第一重：不可判定</strong><br><span style="color:var(--muted);font-size:12.5px">根本不存在通用算法</span></td><td><strong>停机问题（Turing, 1936）</strong><br>用反证/对角线构造自指程序 $D(P)$：若预测停机则死循环、若预测死循环则停机，矛盾。</td><td>像“判断任意程序输出是否恒为 $0$”或“验证任意丢番图方程是否有整数解”（Hilbert 第十问题），连有限时间内保证给出答案的算法都不存在。数学证明本质上也可等价成某段枚举程序的停机问题（如哥德巴赫猜想）。</td></tr>
+        <tr><td><strong>不完备性</strong></td><td><strong>哥德尔不完备性定理（1931）</strong><br>足够强且一致的形式系统，必有真而不可证的命题。</td><td>不要指望有一套万能自动化推理机能证明一切数学最优性；“简单规则可以涌现极复杂行为”（如元胞自动机/生命游戏）。</td></tr>
+        <tr><td><strong>第二重：难解（Intractable）</strong><br><span style="color:var(--muted);font-size:12.5px">可算，但最坏是指数时间</span></td><td><strong>P vs NP（Cook–Levin）</strong><br>P：多项式时间可<strong>求解</strong>；NP：多项式时间可<strong>验证</strong>一个解证书。</td><td>若一个候选解给到你面前，你能很快检验它好不好，但从零找它可能需要指数时间。完整层级：$\mathrm{P} \subseteq \mathrm{NP} \subseteq \mathrm{PSPACE} \subseteq \mathrm{EXPTIME}$。</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note key">
+      <span class="h">上限–下限框架：科研在哪里？</span>
+      <strong>上界</strong> = 现有最好算法的复杂度（每发明一个更快算法，上界往下压）；<strong>下界</strong> = 任何算法在最坏情况下必须付出的信息论/查询代价（每证明一个不可能定理，下界往上抬）。两者重合处问题被彻底解决；<strong>两者之间那条缝隙，就是研究前沿</strong>。
+    </div>
+
+    <h2>三、四大经典算法思想（与优化不分家）</h2>
+    <p>面对组合或高维问题，课件用 TSP 与最短路串联了四类利用结构的方法：</p>
+    <ol>
+      <li><strong>暴力、贪心与局部搜索：</strong>TSP 暴力 $O(n!)$；最近邻贪心 $O(n^2)$ 快但可能走错很远；<strong>2-opt 局部搜索</strong>每次交换两条交叉边（利用平面最优回路无交叉的几何结构），速度飞快且质量逼近最优。</li>
+      <li><strong>贪心何时保证全局最优？拟阵（Matroid）！</strong>独立集族满足遗传性与交换公理时（如最小生成树 Kruskal 选边），每步挑当前权值最优的合法元素就能精准拿到全局最优。</li>
+      <li><strong>动态规划（DP）与 Bellman 方程：</strong>把大问题拆成重叠子问题，满足最优子结构：$V(s) = \min_a \{c(s,a) + V(s')\}$。这是第 <code>03</code> 讲求解 MDP 的核心基石。</li>
+      <li><strong>分治、松弛与随机化：</strong>难以直接解整数约束 $x \in \{0,1\}$？先<strong>松弛</strong>成连续区间 $x \in [0,1]$ 解凸 LP，再做舍入（第 <code>03</code> 讲顶点覆盖 2-近似）；难以确定性搜索？用随机采样打破对称性。</li>
+    </ol>
+
+    <h2>四、GPU 怎样改写“复杂度观念”？</h2>
+    <p>理论复杂度只数总运算量（FLOPs），并假设 CPU 顺序执行。但现代 GPU 有数万个并发核心，真正决定墙钟时间的是<strong>并行深度（Critical Path）+ 内存带宽 + 同步次数</strong>：</p>
+    <ul>
+      <li>在矩阵乘法实验（<code>第1讲</code> p34，NumPy vs CuPy）中，小矩阵 $n &lt; 256$ 受内核启动开销拖累，GPU 未必快；一旦 $n \ge 1024$，GPU 加速比跃升至两个数量级以上（<strong>注意计时必须调用 <code>synchronize()</code></strong>，否则测到的只是异步提交命令的时间！）。</li>
+      <li>这也预示了后半学期一个巨大的范式转换：<strong>二阶内点法</strong>迭代步数极少但每步要做 $O(d^3)$ 串行求逆，难以并行；<strong>一阶 SGD / Muon</strong> 每步主要做大规模并行矩阵乘法（GEMM），虽然步数多，但在 GPU 上反而统治了 $d \sim 10^{10}$ 的大模型训练！</li>
+    </ul>
+
+    <details class="answer">
+      <summary>自测：为什么 TSP 的“决策版（问：是否存在总长 ≤ K 的回路？）”属于 NP，却不知道它是否属于 P？</summary>
+      <div>
+        <p>只要有人给你一个候选回路（证书）$\pi$，你只需把 $n$ 段距离加起来并检查它是否遍历所有城市且总长 $\le K$，耗时 $O(n)$（多项式时间可验证 $\implies \in \mathrm{NP}$）。但要在没有证书的情况下判定全局是否存在这样的回路，迄今未知任何最坏多项式时间算法（且它是 NP-完全问题，若它属于 P 则 $\mathrm{P}=\mathrm{NP}$）。</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

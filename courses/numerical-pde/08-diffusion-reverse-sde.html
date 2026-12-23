@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 反向随机微分方程与扩散模型（Lect.06）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">偏微分方程的数值解 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag ext">专题拓展 · 对应 Lect.06</span>
+    <h1>基于反向随机微分方程的扩散模型</h1>
+    <p class="subtitle">把一张高清图像慢慢加噪成纯高斯白噪声很简单；难的是怎么“倒放录像”——答案藏在反向 SDE 的 Score 函数里。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>Lect.06-基于反向随机微分方程的扩散模型.pdf</code>（7 页手写笔记；注：原手写稿标题笔误写作“反向微机微分方程”，实为“反向随机微分方程”）。<br>
+      <b>全讲主线：</b>前向加噪 SDE（破坏数据分布 → 趋近 $\mathcal{N}(0, I)$）→ Anderson <strong>反向时间 SDE</strong>（多出一个只依赖 $\nabla_x \log p(x,t)$ 的漂移项！）→ 用可解析的 <strong>OU 过程</strong>算透 Score 与条件期望（Tweedie 公式）→ 过渡到工业界经典的 <strong>VP-SDE / DDPM</strong>。
+    </div>
+
+    <h2>一、前向加噪与 Anderson 反向时间 SDE</h2>
+
+    <p>考虑前向 Itô SDE，从数据分布 $X_0 \sim p_0$ 出发，在 $t \in [0, T]$ 内逐步注入噪声：</p>
+    $$\dd X_t = f(X_t, t)\,\dd t + g(t)\,\dd W_t, \qquad t \in [0, T],$$
+    <p>其中 $X_t \in \R^d$，$W_t$ 是标准 $d$ 维 Wiener 过程，$f$ 为漂移系数，$g(t)$ 为扩散系数。记 $t$ 时刻边际概率密度为 $p(x, t)$。令人惊奇的是（Anderson, 1982），如果我们把时间倒过来定义 $Y_s := X_{T-s}$（$s \in [0, T]$ 从 $0$ 往前走，对应原时间从 $T$ 倒退回 $0$），那么 $Y_s$ <strong>仍然满足一条标准 SDE</strong>！</p>
+
+    <div class="prop">
+      <span class="h">反向时间随机微分方程（Reverse-Time SDE）</span>
+      <p>以<strong>正向递增的反向时间变量 $s \in [0, T]$</strong>（$Y_s = X_{T-s}$，$Y_0 \sim p(\cdot, T)$）写作：</p>
+      $$\dd Y_s = \Bigl[-f(Y_s, T-s) + g^2(T-s)\,\nabla_x \log p(Y_s, T-s)\Bigr]\,\dd s + g(T-s)\,\dd \bar W_s.$$
+      <p>若沿<strong>原时间 $t$ 从 $T$ 倒退到 $0$</strong>（$\dd t &lt; 0$）写作，则为等价形式：</p>
+      $$\dd X_t = \Bigl[f(X_t, t) - g^2(t)\,\nabla_x \log p(X_t, t)\Bigr]\,\dd t + g(t)\,\dd \bar W_t.$$
+    </div>
+
+    <p><strong>符号直觉核验（以最简纯布朗运动 $f=0, g=1$ 为例）：</strong>前向热方程（Fokker–Planck）是 $\partial_t p = +\frac{1}{2}\Delta p$（密度越尖处越往下摊平）。如果倒放时间 $\tilde p(x,s) = p(x, T-s)$，它必须满足 $\partial_s \tilde p = -\frac{1}{2}\Delta \tilde p$。检查上面反向 SDE 的 Fokker–Planck 方程：漂移 $+\nabla \log \tilde p$ 贡献 $-\nabla\cdot(\tilde p \nabla \log \tilde p) = -\Delta \tilde p$，扩散项贡献 $+\frac{1}{2}\Delta \tilde p$，两者相加刚好等于 $-\frac{1}{2}\Delta \tilde p$！</p>
+
+    <p>这里的向量场 <strong>$s(x, t) := \nabla_x \log p(x, t)$</strong> 叫 <strong>Score 函数（得分函数）</strong>，它在每个位置都指向“概率密度上升最快的方向”。只要神经网络能学会它，我们就能从纯高斯噪声 $Y_0 \sim \mathcal{N}(0, I)$ 出发，沿反向 SDE 把样本“拽回”真实数据流形！</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/diffusion-reverse-sde.svg" alt="前向加噪与反向去噪 SDE 及 VP-SDE 方差保持调度">
+      <figcaption><strong>图 1 · 扩散模型双面板直觉。</strong>左：前向加噪把复杂的双峰数据分布慢慢抹平成标准高斯；反向 SDE 依靠 Score 向量场 $\nabla \log p$ 把粒子重新分流送回两个数据峰。右：VP-SDE 线性调度 $\beta(t)$ 下，信号系数衰减趋近 $0$，噪声方差升向 $1$，全程总方差稳在 $O(1)$。</figcaption>
+    </figure>
+
+    <h2>二、热身解析算例：Ornstein–Uhlenbeck（OU）过程</h2>
+
+    <p>在真正用网络拟合 Score 之前，<code>Lect.06</code> 第 2–4 页先用线性的 OU 过程把整套结构算穿：</p>
+    $$\dd X_t = \theta(\mu - X_t)\,\dd t + \sigma\,\dd W_t \qquad (\theta &gt; 0).$$
+    <p>（回忆 <code>0A</code> 的常数变易法！）乘积分因子 $e^{\theta t}$ 积分得：</p>
+    $$X_t = \mu + e^{-\theta t}(X_0 - \mu) + \sigma \int_0^t e^{-\theta(t-s)}\,\dd W_s.$$
+    <p>因此给定初值 $X_0 = x_0$，条件转移核是闭式高斯分布 $p(x, t \mid x_0, 0) = \mathcal{N}\bigl(x;\, \mu_t(x_0),\, \Sigma^2(t)\bigr)$，其中：</p>
+    $$\mu_t(x_0) = \mu + e^{-\theta t}(x_0 - \mu), \qquad \Sigma^2(t) = \sigma^2 \int_0^t e^{-2\theta(t-s)}\,\dd s = \frac{\sigma^2}{2\theta}\bigl(1 - e^{-2\theta t}\bigr).$$
+    <p>当 $t \to \infty$ 时，初值记忆 $e^{-\theta t}$ 归零，收敛至稳态高斯 $\mathcal{N}\bigl(\mu, \frac{\sigma^2}{2\theta}\bigr)$。</p>
+
+    <div class="deriv">
+      <span class="h">推导：哪怕 $p_0(x_0)$ 不是高斯，边缘 Score 也能写成条件期望！</span>
+      <p>边际密度为 $p(x, t) = \int p(x, t \mid x_0, 0)\,p_0(x_0)\,\dd x_0$。对 $x$ 求梯度并把 $\nabla_x p(x,t\mid x_0) = p(x,t\mid x_0)\nabla_x \log p(x,t\mid x_0)$ 塞回积分里：</p>
+      $$\begin{aligned}
+      \nabla_x \log p(x, t) &= \frac{\nabla_x p(x,t)}{p(x,t)} = \int \underbrace{\frac{p(x,t\mid x_0) p_0(x_0)}{p(x,t)}}_{\text{后验 } p(x_0 \mid x, t)}\,\nabla_x \log p(x,t\mid x_0)\,\dd x_0 \\
+      &= \E\!\left[-\frac{x - \mu - e^{-\theta t}(X_0 - \mu)}{\Sigma^2(t)} \;\middle|\; X_t = x\right] \\
+      &= -\frac{1}{\Sigma^2(t)}\Bigl[x - \mu - e^{-\theta t}\bigl(\E[X_0 \mid X_t = x] - \mu\bigr)\Bigr].
+      \end{aligned}$$
+      <p>这就是著名的 <strong>Tweedie 恒等式</strong>：学会 Score $\nabla_x \log p(x,t)$，<strong>完全等价于</strong>给定带噪图 $X_t = x$ 后预测干净原图的后验均值 $\E[X_0 \mid X_t = x]$（即去噪神经网络）！</p>
+    </div>
+
+    <div class="note">
+      <span class="h">原笔记小勘误（<code>Lect.06</code> 第 3–4 页）</span>
+      ① 第 3 页条件期望下标处误写成 $X_t = \mu$，第 4 页已改正为 $X_t = x$；<br>
+      ② 第 4 页回代反向 SDE 时，微分号误写为 $\dd t$（应为 $\dd s$），后验条件误写作 $\E[\bar Y_0 \mid \bar Y_{T-s}=x]$（正确应为 $\E[X_0 \mid X_{T-s} = Y_s]$）；<br>
+      ③ 第 7 页写一般 $t$ 时的积分 $\int_0^t \beta(s)\,\dd s$ 误落下了 $t$ 并写成 $\frac{1}{4}(\beta_{\min}+\beta_{\max})$，下面第四节已给出准确含 $t$ 表达式。
+    </div>
+
+    <h2>三、怎么训练 Score 网络？去噪得分匹配（DSM）</h2>
+
+    <p>上面的证明同时白送了训练目标！直接最小化 $\E[\|s_\theta(X_t, t) - \nabla \log p(X_t, t)\|^2]$ 办不到（因为不知道真实的边缘密度 $p(x,t)$），但由条件期望的正交投影性质，它与<strong>只含已知条件核</strong>的<strong>去噪得分匹配（Denoising Score Matching）</strong>只差一个与 $\theta$ 无关的常数：</p>
+    $$\min_\theta \; \E_{t,\, X_0,\, X_t \mid X_0}\!\left[\bigl\|s_\theta(X_t, t) - \nabla_{X_t}\log p(X_t \mid X_0)\bigr\|_2^2\right].$$
+    <p>因为 $X_t = \mu_t(X_0) + \Sigma(t)\,\varepsilon$（$\varepsilon \sim \mathcal{N}(0, I)$），已知 $\nabla_{X_t}\log p(X_t \mid X_0) = -\varepsilon / \Sigma(t)$！所以如果让网络改预测加入的噪声 $\varepsilon_\theta(X_t, t) \approx \varepsilon$（即 $s_\theta = -\varepsilon_\theta / \Sigma(t)$），训练目标立刻化简成极其清爽的“<strong>猜噪声 MSE</strong>”。</p>
+
+    <h2>四、方差保持调度：VP-SDE 与 DDPM</h2>
+
+    <p>把 OU 过程的阻尼系数换成随时间 $t \in [0, 1]$ 递增的正函数 $\beta(t) = \beta_{\min} + t(\beta_{\max} - \beta_{\min})$（例如 $\beta_{\min}=0.1, \beta_{\max}=20$），令 $\mu = 0,\ \theta(t) = \frac{1}{2}\beta(t),\ \sigma(t) = \sqrt{\beta(t)}$，就得到现代扩散模型主力 <strong>VP-SDE（Variance-Preserving SDE，DDPM 的连续极限）</strong>：</p>
+    $$\dd X_t = -\frac{1}{2}\beta(t) X_t\,\dd t + \sqrt{\beta(t)}\,\dd W_t, \qquad t \in [0, 1].$$
+    <p>记累计噪声积分 $B(t) := \displaystyle\int_0^t \beta(s)\,\dd s = t\beta_{\min} + \frac{t^2}{2}(\beta_{\max} - \beta_{\min})$（只在 $t=1$ 时等于 $\frac{1}{2}(\beta_{\min}+\beta_{\max})$）。则前向条件转移核精确为：</p>
+    $$p(X_t \mid X_0) = \mathcal{N}\!\left(X_t;\; e^{-\frac{1}{2}B(t)} X_0,\; \bigl(1 - e^{-B(t)}\bigr) I\right).$$
+    <p>核验方差保持性：若原数据方差 $\Cov(X_0) = I$，则 $\Cov(X_t) = e^{-B(t)} I + \bigl(1 - e^{-B(t)}\bigr) I \equiv I$，全程不爆炸也不坍缩！取 $\beta_{\min}=0.1, \beta_{\max}=20$，在 $t=1$ 处 $B(1) = 10.05$，$e^{-B(1)/2} \approx 0.0066$，原始信号几乎彻底归零，完美接近 $\mathcal{N}(0, I)$。</p>
+
+    <p>对应的生成阶段，就是从 $Y_0 \sim \mathcal{N}(0, I)$ 出发，用第 <code>01</code> 讲学过的数值格式（如 Euler–Maruyama 法）离散反向 SDE：</p>
+    $$\dd Y_s = \beta(1-s)\left[\frac{1}{2} Y_s + s_\theta(Y_s, 1-s)\right]\dd s + \sqrt{\beta(1-s)}\,\dd \bar W_s, \qquad s \in [0, 1].$$
+
+    <details class="answer">
+      <summary>自测：在 VP-SDE 里，若改用“预测噪声网络” $\varepsilon_\theta(x, t) \approx \varepsilon$，请写出它与 Score 函数 $s_\theta(x, t)$ 的换算关系，并核对 DDPM 的反向漂移方向。</summary>
+      <div>
+        <p>前向采样 $X_t = \sqrt{\bar\alpha_t} X_0 + \sqrt{1 - \bar\alpha_t}\,\varepsilon$（其中 $\bar\alpha_t = e^{-B(t)}$）。条件高斯密度对 $X_t$ 取对数梯度得：</p>
+        $$\nabla_{X_t}\log p(X_t \mid X_0) = -\frac{X_t - \sqrt{\bar\alpha_t} X_0}{1 - \bar\alpha_t} = -\frac{\varepsilon}{\sqrt{1 - \bar\alpha_t}}.$$
+        <p>故 $s_\theta(x, t) = -\dfrac{\varepsilon_\theta(x, t)}{\sqrt{1 - \bar\alpha_t}}$。代入反向 SDE 漂移 $\beta\bigl[\frac{1}{2}Y_s - \frac{\varepsilon_\theta}{\sqrt{1-\bar\alpha}}\bigr]$：负号意味着把网络识别出来的噪声方向从当前带噪样本里<strong>减掉</strong>，同时 $+\frac{1}{2}\beta Y_s$ 负责撤销前向向原点收缩的阻尼，物理直觉完全自洽！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

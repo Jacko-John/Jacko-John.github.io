@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 GD、近端/ADMM、谱分析与动量（第 2 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p2">第二部分 · 第 2 讲（p13–24；并合第 1 讲 p119–125）</span>
+    <h1>确定性一阶方法：GD、近端、ADMM 与动量</h1>
+    <p class="subtitle">从充分下降引理到软阈值与 ADMM，再用二次谱分解和 Schur 稳定性彻底算透最优步长与 Polyak 动量加速。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>KKT与梯度递降.pdf</code> p13–24；<code>第1讲_优化的难与易_完整版.pdf</code> p64–69, p119–125。<br>
+      <b>全讲数字记忆锚：</b>在一般凸函数上，GD 是次线性 <strong>$O(1/T)$</strong>；加上强凸性立刻升级成线性 <strong>$\bigl(1 - \frac{1}{\kappa}\bigr)^T$</strong>；再给二次型加上最优 Heavy Ball 动量，收缩因子直接开根号变成 <strong>$\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}$</strong>（步数从 $O(\kappa)$ 劈成 $O(\sqrt{\kappa})$）！
+    </div>
+
+    <h2>一、充分下降引理与梯度下降收敛率</h2>
+    <p>对于 $L$-光滑函数，把 $x_{t+1} = x_t - \eta \nabla f(x_t)$ 代入二次上界 $f(y) \le f(x) + \nabla f(x)^\top(y-x) + \frac{L}{2}\|y-x\|_2^2$，立得全课最常用的<strong>充分下降引理</strong>：</p>
+    $$f(x_{t+1}) \le f(x_t) - \eta\left(1 - \frac{\eta L}{2}\right)\|\nabla f(x_t)\|_2^2.$$
+    <p>取保守最优步长 <strong>$\eta = 1/L$</strong> 时，每步至少白赚 <strong>$\frac{1}{2L}\|\nabla f(x_t)\|_2^2$</strong> 的下降量！由此立刻推出两大标准收敛定理：</p>
+    <table>
+      <thead><tr><th>函数假设</th><th>步长选择</th><th>收敛速率（到达 $\varepsilon$ 所需步数）</th></tr></thead>
+      <tbody>
+        <tr><td>$L$-光滑 + 凸</td><td>$\eta = 1/L$</td><td>$f(x_T) - f(x^\star) \le \dfrac{L\|x_0 - x^\star\|_2^2}{2T}$ &nbsp;（<strong>次线性</strong>，$O(L/\varepsilon)$ 步）</td></tr>
+        <tr><td>$L$-光滑 + $\mu$-强凸</td><td>$\eta = 1/L$</td><td>$\|x_T - x^\star\|_2^2 \le \left(1 - \dfrac{1}{\kappa}\right)^T \|x_0 - x^\star\|_2^2$ &nbsp;（<strong>线性</strong>，$O(\kappa \log(1/\varepsilon))$ 步）</td></tr>
+      </tbody>
+    </table>
+    <p><small>注意“凸优化里的一句关键提醒”：当目标只有一般凸性、没有强凸性时，即便函数值 $f(x_T) \to f^\star$，参数本身也未必快收敛（例如平底谷底）；强凸性通过 Polyak–Łojasiewicz（PL）不等式 $\|\nabla f(x)\|^2 \ge 2\mu(f(x)-f^\star)$ 把梯度大小和函数差距死死绑在了一起。</small></p>
+
+    <h2>二、复合优化：近端梯度、投影梯度与 ADMM</h2>
+    <p>现实问题常把光滑损失与<strong>非光滑正则项/硬约束</strong>拼在一起：$\min_x f(x) + r(x)$（$f$ 光滑凸，$r$ 凸但可能不可微，如 Lasso 的 $\lambda\|x\|_1$ 或凸集指示函数 $I_C(x)$）。<strong>近端梯度法（PGD / ISTA）</strong>每步先沿光滑部分走一步梯度，再做一次<strong>近端算子</strong>拉回：</p>
+    $$x_{t+1} = \prox_{\eta r}\bigl(x_t - \eta \nabla f(x_t)\bigr), \qquad \prox_{\tau r}(v) := \argmin_x \left\{r(x) + \frac{1}{2\tau}\|x - v\|_2^2\right\}.$$
+    <ul>
+      <li><strong>特例 1 · 投影梯度下降（$r = I_C$）：</strong>近端算子退化为欧氏投影 $\Pi_C(v) = \argmin_{x \in C} \|x - v\|_2^2$，凸与强凸收敛率与无约束 GD 完全一致！</li>
+      <li><strong>特例 2 · Lasso 软阈值（$r = \lambda\|x\|_1$）：</strong>逐坐标闭式解 $S_\tau(v)_i = \sign(v_i)\max(|v_i| - \tau,\, 0)$（其中 $\tau = \eta\lambda$）。</li>
+    </ul>
+
+    <figure>
+      <img class="no-zoom" src="figs/prox-soft-threshold.svg" alt="L1 软阈值近端算子与 L2 线性收缩对比">
+      <figcaption><strong>图 1 · 为什么 Lasso 能选特征（产生精确零）而 Ridge 不能？</strong>$\ell_1$ 近端算子在区间 $[-\tau, \tau]$ 内有一段平坦死区，所有小坐标被<strong>精确归零</strong>；$\ell_2$ 岭回归只是把坐标等比压到 $v/(1+\tau)$，永远不等于 $0$。</figcaption>
+    </figure>
+
+    <p>当约束是线性耦合 $Ax + Bz = c$（如分布式共识、稀疏逆协方差）时，单纯拉格朗日对偶上升不稳定；给它加一个二次罚项 $\frac{\rho}{2}\|Ax + Bz - c\|_2^2$ 成为<strong>增广拉格朗日（ALM / 乘子法）</strong>，再把 $(x, z)$ <strong>交替极小化</strong>拆开，就是大名鼎鼎的 <strong>ADMM</strong>：</p>
+    $$\begin{cases} x^{k+1} = \argmin_x \mathcal{L}_\rho(x, z^k, y^k), \\ z^{k+1} = \argmin_z \mathcal{L}_\rho(x^{k+1}, z, y^k), \\ y^{k+1} = y^k + \rho(Ax^{k+1} + Bz^{k+1} - c). \end{cases}$$
+
+    <h2>三、正定二次型的谱分解与最优步长</h2>
+    <p>把二次函数 $f(x) = \frac{1}{2}x^\top Ax$ 的对称正定矩阵谱分解为 $A = Q\Lambda Q^\top$（特征值 $0 &lt; \mu = \lambda_1 \le \cdots \le \lambda_d = L$），令 $\tilde x = Q^\top x$，GD 立刻解耦成 $d$ 个独立的一维标量递推：$\tilde x_{t+1, i} = (1 - \eta\lambda_i)\tilde x_{t, i}$。</p>
+    <p>最坏收缩因子 $\rho(\eta) = \max_{1\le i\le d} |1 - \eta\lambda_i| = \max(|1 - \eta\mu|,\, |1 - \eta L|)$。令两端等高 $1 - \eta\mu = \eta L - 1$，立得<strong>极小极大最优步长</strong>：</p>
+    $$\eta^\star = \frac{2}{\mu + L}, \qquad \rho^\star = \frac{L - \mu}{L + \mu} = \frac{\kappa - 1}{\kappa + 1}$$
+    <p>（对比无振荡保守步长 $\eta = 1/L$ 的 $\rho = \frac{\kappa-1}{\kappa}$：$\eta^\star$ 故意让最陡峭方向 $\lambda = L$ 产生轻度反号振荡，换取整体收敛快了约一倍，但仍受困于 $O(\kappa)$ 步数！）。</p>
+
+    <h2>四、Heavy Ball 动量与 Polyak 加速（Schur 稳定性）</h2>
+    <p><strong>Heavy Ball（Polyak, 1964）</strong>在更新中加入上一步的惯性：</p>
+    $$x_{t+1} = x_t - \eta \nabla f(x_t) + \beta (x_t - x_{t-1}).$$
+    <p>同样在特征基上解耦，每个模态 $\lambda$ 是一条二阶线性递推 $\tilde x_{t+1} = (1 + \beta - \eta\lambda)\tilde x_t - \beta \tilde x_{t-1}$，伴随特征方程为 $\zeta^2 - (1 + \beta - \eta\lambda)\zeta + \beta = 0$。由 <strong>Schur 稳定判据</strong>（两根均在单位圆内），全部模态稳定的充要条件为：</p>
+    $$0 \le \beta &lt; 1 \qquad\text{且}\qquad 0 &lt; \eta\lambda &lt; 2(1 + \beta).$$
+    <p><strong>（提前剧透第 <code>07</code> 讲！</strong>把 $\beta = 0.9$ 代入，最大稳定曲率立刻从 GD 的 $2/\eta$ 放大到 $3.8/\eta$——这与 Cohen et al. 2021 在真实神经网络稳定性边缘（EoS）测得的悬停高度分毫不差！）</p>
+
+    <div class="prop teal">
+      <span class="h">定理 · Polyak 最优动量参数（把谱端点精准对齐复根带）</span>
+      <p>当特征根变成共轭复数（判别式 $\Delta \le 0$，即 $(1-\sqrt{\beta})^2 \le \eta\lambda \le (1+\sqrt{\beta})^2$）时，两根模长恒为 $|\zeta_\pm| = \sqrt{\beta}$！将 $\mu, L$ 恰好对齐复根带左右端点，解得：</p>
+      $$\eta^\star = \frac{4}{\bigl(\sqrt{L} + \sqrt{\mu}\bigr)^2}, \qquad \beta^\star = \left(\frac{\sqrt{L} - \sqrt{\mu}}{\sqrt{L} + \sqrt{\mu}}\right)^2 = \left(\frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}\right)^2, \qquad \rho^\star_{\mathrm{HB}} = \sqrt{\beta^\star} = \frac{\sqrt{\kappa} - 1}{\sqrt{\kappa} + 1}.$$
+    </div>
+
+    <figure>
+      <img class="no-zoom" src="figs/gd-vs-heavy-ball.svg" alt="一维 V 形收缩曲线与 GD vs Heavy Ball 随条件数收敛率对比">
+      <figcaption><strong>图 2 · 动量究竟改变了什么？</strong>左：一维 GD 收缩曲线 $\rho=|1-\eta\lambda|$ 在 $\eta\lambda=1$ 处触底、在 $\eta\lambda=2$ 处发散；右：当条件数 $\kappa = 100$ 时，最优 GD 的收缩率高达 $0.980$（需约 230 步降到 $1\%$），而 Heavy Ball 仅 $0.818$（只需约 23 步——<strong>整整快 10 倍</strong>！）。</figcaption>
+    </figure>
+
+    <details class="answer">
+      <summary>自测：若某正定二次型的特征值区间为 $[\mu, L] = [1, 100]$（$\kappa = 100$），分别算出 GD 最优步长/收缩率与 Polyak Heavy Ball 的最优 $\eta^\star, \beta^\star, \rho^\star$。</summary>
+      <div>
+        <ul>
+          <li><strong>最优 GD：</strong>$\eta^\star = \frac{2}{1+100} \approx 0.0198$，$\rho^\star = \frac{99}{101} \approx 0.9802$。</li>
+          <li><strong>Polyak Heavy Ball：</strong>$\sqrt{\kappa} = 10$，$\eta^\star = \frac{4}{(10+1)^2} = \frac{4}{121} \approx 0.0331$，$\beta^\star = \left(\frac{9}{11}\right)^2 = \frac{81}{121} \approx 0.6694$，$\rho^\star_{\mathrm{HB}} = \frac{9}{11} \approx 0.8182$。注意 HB 不仅加了动量，<strong>连最优学习率也比 GD 更大</strong>！</li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

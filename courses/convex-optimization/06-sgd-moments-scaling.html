@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 SGD 精确矩、临界批量与非凸预算（第 2 讲）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p2">第二部分 · 第 2 讲（p25–44）</span>
+    <h1>SGD 精确矩、临界批量与非凸预算</h1>
+    <p class="subtitle">为什么均值看着在收敛、参数其实早炸了？batch size 翻倍时学习率能一直跟着翻倍吗？这里给出精确代数答案。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>KKT与梯度递降.pdf</code> p25–44。<br>
+      <b>最硬核的三条反直觉结论：</b>① <strong>乘性噪声</strong>下均值稳定性 $\eta &lt; 2/s^2$ 与均方稳定性 $r_B(\eta) &lt; 1$ 是<strong>彻底分离的</strong>；② <strong>加性噪声</strong>的离散 Lyapunov 稳态误差与因子 2 陷阱；③ <strong>临界批量 $B_{\text{crit}}$</strong> 精准划出线性缩放有效区与算力浪费区的界线。
+    </div>
+
+    <h2>一、高斯线性回归：乘性噪声下的精确矩分离</h2>
+    <p>考虑总体线性回归 $y = x^\top w^\star + \varepsilon$（$\varepsilon \sim \mathcal{N}(0, \sigma_\varepsilon^2)$），小批量梯度 $g_t = \frac{1}{B}\sum_{i=1}^B x_{t,i}(x_{t,i}^\top w_t - y_{t,i}) = A_t e_t - b_t$（误差 $e_t = w_t - w^\star$）。注意条件方差依赖 $e_t$ 本身，<strong>没有全局常数方差上界</strong>！</p>
+    <p>在一维高斯情形（$x \sim \mathcal{N}(0, s^2)$），记均值 $m_t = \E[e_t]$、二阶矩 $q_t = \E[e_t^2]$，可算出<strong>零近似精确递推</strong>：</p>
+    $$m_{t+1} = (1 - \eta s^2) m_t, \qquad q_{t+1} = r_B(\eta)\, q_t + \frac{\eta^2 s^2 \sigma_\varepsilon^2}{B},$$
+    <p>其中二阶矩单步收缩系数（用了高斯四阶矩 $\E[x^4] = 3s^4$）为：</p>
+    $$r_B(\eta) = \E\bigl[(1 - \eta A_t)^2\bigr] = (1 - \eta s^2)^2 + \frac{2\eta^2 s^4}{B}.$$
+    <div class="note warn">
+      <span class="h">均值抵消误区 &amp; 重尾 Monte Carlo 警示</span>
+      均值收敛只需 $0 &lt; \eta &lt; \frac{2}{s^2}$；而均方收敛要求 $r_B(\eta) &lt; 1 \iff 0 &lt; \eta &lt; \frac{2}{s^2(1 + 2/B)}$！当 $B=1$ 时，取 $\eta \in [\frac{2}{3s^2}, \frac{2}{s^2})$ 会出现<strong>平均误差趋于 $0$、但每次单跑的均方误差指数爆炸</strong>的奇景！且乘性噪声呈重尾分布，少量离群轨道主导真实二阶矩，画图时严禁偷偷删掉离群种子。
+    </div>
+
+    <h2>二、加性噪声稳态误差与因子 2 辨析</h2>
+    <p>在最优点邻域且步长较小时，退化为固定曲率加性噪声模型 $g_t = \lambda e_t + \xi_t$（$\Var(\xi_t) = \sigma_g^2 / B$）。令 $t \to \infty$ 得精确稳态（对比《偏微分方程的数值解》第 <code>07</code> 讲的连续 SDE 近似 $\frac{\eta\sigma_g^2}{2B\lambda}$）：</p>
+    $$\E[e_\infty^2] = \frac{\eta \sigma_g^2}{B\lambda(2 - \eta\lambda)}, \qquad \E[F(e_\infty)] = \frac{\lambda}{2}\E[e_\infty^2] = \frac{\eta \sigma_g^2}{2B(2 - \eta\lambda)} \approx \frac{\eta \sigma_g^2}{4B}\quad(\eta\lambda \ll 1).$$
+    <p><strong>两种噪声的方向偏好截然相反！</strong></p>
+    <ul>
+      <li><strong>各向同性噪声（$\sigma_{g,i}^2 \equiv \sigma_g^2$）：</strong>参数方差 $\propto 1/\lambda_i$（平坦方向参数晃得凶），但各方向超额风险相等；</li>
+      <li><strong>线性回归观测噪声（$\sigma_{g,i}^2 = \lambda_i \sigma_\varepsilon^2$）：</strong>分子分母 $\lambda_i$ 约掉！参数方差 $\approx \frac{\eta\sigma_\varepsilon^2}{2B}$ 均匀，<strong>超额风险 $\frac{1}{2}\lambda_i V_{\infty, i} \propto \lambda_i$ 反倒集中在陡峭方向</strong>！（高维矩阵一般形式由离散 Lyapunov 方程 $V_\infty = (I-\eta H)V_\infty(I-\eta H) + \frac{\eta^2}{B}\Sigma$ 决定。）</li>
+    </ul>
+
+    <h2>三、偏差–方差分解、线性缩放与临界批量 $B_{\text{crit}}$</h2>
+    <p>把总期望超额风险拆成“遗忘初值的偏差项 + 稳态噪声地板”：</p>
+    $$\E[F(e_T)] \approx (1 - \eta\lambda)^{2T} F(e_0) + \frac{\eta\sigma_g^2}{4B}.$$
+    <p>一眼看清<strong>线性缩放法则（Linear Scaling Law）</strong>为什么有效又何时失效：保持 $\eta / B$ 恒定就能守住同一块噪声地板，并把所需步数压低 $B$ 倍——但前提是 $\eta$ 没撞上稳定天花板 $2/\lambda_{\max}$ 且 $B$ 没超过<strong>临界批量大小 $B_{\text{crit}}$</strong>！</p>
+
+    <figure>
+      <img class="no-zoom" src="figs/sgd-critical-batch.svg" alt="临界批量大小的双曲线权衡：步数 vs 总算力">
+      <figcaption><strong>图 1 · 临界批量 $B_{\text{crit}}$ 的双曲线帕累托前沿。</strong>步数 $S(B)/S_{\min} = 1 + B_{\text{crit}}/B$ 随 $B$ 增大迅速饱和，而总样本计算量 $E(B)/E_{\min} = 1 + B/B_{\text{crit}}$ 线性飙升。在拐点 $B = B_{\text{crit}}$ 处，步数与算力恰各为理论最小值的 $2$ 倍。</figcaption>
+    </figure>
+
+    <p>在真实高维网络中（McCandlish et al., 2018），局部 Hessian 加权把梯度的<strong>噪声尺度（Gradient Noise Scale）</strong>统一定义为：</p>
+    $$B_{\text{noise}} = \frac{\tr(H\Sigma)}{g^\top H g}, \qquad \frac{B_{\text{simple}}}{B_{\text{simple}} + B_{\text{noise}}} \text{ 决定并行效率}.$$
+    <figure>
+      <img src="figs/slides/l06_critical_batch.png" alt="McCandlish et al. 2018 梯度噪声尺度与实测临界批量跨 7 个数量级吻合">
+      <figcaption><strong>图 2 · 跨 7 个数量级的实证核验（<code>KKT与梯度递降.pdf</code> p35，引自 McCandlish et al. 2018）。</strong>从 MNIST、CIFAR10、ImageNet 到 Billion Word LSTM 与 Dota 5v5，简单噪声尺度 $B_{\text{noise}}$ 精准预测了实测临界批量 $B_{\text{crit}}$。</figcaption>
+    </figure>
+
+    <h2>四、非凸光滑 SGD、在线 Regret 与等效温度</h2>
+    <ul>
+      <li><strong>非凸光滑 SGD 平稳性定理（Ghadimi &amp; Lan, 2013）：</strong>对下界有界 $F_{\inf} &gt; -\infty$ 的 $L$-光滑非凸函数（记 $\Delta = F(w_0) - F_{\inf}$），固定步长 $\eta \le 1/L$ 下随机选一步 $\hat T$ 满足：
+        $$\E\bigl[\|\nabla F(w_{\hat T})\|_2^2\bigr] \le \frac{2\Delta}{\eta T} + \frac{\eta L \sigma^2}{B}.$$
+        三轴预算（步数 $T$、批量 $B$、步长 $\eta$）互相牵制；取最优 $\eta \propto \sqrt{B/T}$ 时，平均梯度平方按 $O\bigl(1/\sqrt{BT}\bigr)$ 衰减。</li>
+      <li><strong>在线学习 Regret 视角：</strong>把 SGD 当成面对抗性序列的在线梯度下降，取 $\eta \propto 1/\sqrt{T}$ 可得 $O(\sqrt{T})$ 累积遗憾界（平均遗憾 $O(1/\sqrt{T}) \to 0$）。</li>
+      <li><strong>SGD 等效温度与退火对偶性（Smith &amp; Le, 2017）：</strong>在统计物理类比下，稳态分布近似 Gibbs 分布 $\propto \exp(-F/T_{\mathrm{SGD}})$，等效温度正比于 <strong>$T_{\mathrm{SGD}} \propto \eta / B$</strong>！因此“按 epoch 衰减学习率 $\eta$”和“按 epoch 增大批量 $B$”在动力学上几乎完全等价！</li>
+    </ul>
+
+    <figure>
+      <img src="figs/slides/l06_sgd_temp.png" alt="Smith et al. 2018 衰减学习率与增大批量的训练曲线重合实验">
+      <figcaption><strong>图 3 · 退火对偶性实验（<code>KKT与梯度递降.pdf</code> p40，引自 Smith et al. 2018）。</strong>(a) 按 epoch 计，“衰减学习率”“混合”与“增大批量”三条训练曲线几乎完全重合；(b) 按参数更新步数计，大批量显著压低了串行更新总步数（约 8 万步降至约 3 万步）。</figcaption>
+    </figure>
+
+    <details class="answer">
+      <summary>自测：在一维高斯线性回归中取 $s = 1,\ B = 1$，如果把学习率设在 $\eta = 1.0$，请问参数均值 $m_t$ 和二阶矩 $q_t$ 各会发生什么？</summary>
+      <div>
+        <p>代入 $m_{t+1} = (1 - \eta s^2) m_t = 0$——<strong>均值一步就精准归零</strong>！然而看二阶矩收缩系数：$r_1(1.0) = (1-1)^2 + \frac{2\cdot 1^2}{1} = 2 &gt; 1$！所以 $q_t = \E[e_t^2]$ 会以 $2^t$ <strong>指数爆炸</strong>。这正是“绝不能只看平均参数误差判断 SGD 收敛”的教科书级反例！</p>
+      </div>
+    </details>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
