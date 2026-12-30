@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 大模型强化学习后训练系统（RL Post-Training）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">人工智能系统 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 14 讲</span>
+    <h1>大模型强化学习后训练系统（RL Post-Training）</h1>
+    <p class="subtitle">前面十三讲分别把「大模型训练」和「在线推理服务」各做到了极致。但强化学习后训练（RLHF / RLVR / GRPO）偏偏把两者首尾咬合成一个闭环：推理引擎刚生成一批带工具调用的轨迹、送进沙盒跑完单测，训练引擎立刻算梯度、再把几百 GB 的新权重同步回推理引擎。这一讲专门拆解这套「推训耦合闭环」里最棘手的六类系统难题。</p>
+
+    <div class="lead">
+      <b>课件定位：</b><code>14-post-training.pdf</code>（85 页，RL Post-Training for LLMs）。<br>
+      <b>全讲围绕六个递进的系统问题展开：</b>① <strong>算法边界与模型角色</strong>（GRPO 组内基线、动态采样、PPO 裁剪与谁需要梯度）；② <strong>轨迹数据保真</strong>（Loss Mask、重编码错位与 Miles TITO、回滚分叉与组池）；③ <strong>GPU 放置与权重同步</strong>（共置 vs 分离池、3D-HybridEngine 搭档重分片与 470 GB MoE Sharded P2P）；④ <strong>推训调度与版本新鲜度</strong>（同步 vs 一步重叠 vs 全异步、队列流体账本、AReaL 部分采样重算 KV 与队内过期）；⑤ <strong>沙盒资源与长尾调度</strong>（Little 定律、准满组优先、VenusRL 优先级 KV 淘汰与 slime/AReaL 2.0）；⑥ <strong>训练–推理概率错配与生产闭环</strong>（解耦双比率、MoE 路由回放 R3、Miles × GLM-5.2 实测与「低空转却更慢」的评估铁律）。
+    </div>
+
+    <h2>一、推训闭环的起点：GRPO、PPO 裁剪与谁需要梯度？</h2>
+
+    <p>先看在线推理服务（第 12–13 讲）和强化学习后训练的根本差别（课件 p.2）：在线服务收到 1 条请求，读完 Prompt、生成补丁、直接返回就结束了；而 RL 后训练哪怕针对<strong>同一道编程题</strong>，也常常要采样 <strong>4 次独立尝试（Group）</strong>，送进测试环境逐个打分，集齐整组奖励算出相对优劣后，才能更新一次策略参数并发布新权重。全讲反复追问的核心问题是：<strong>下一次策略权重更新，究竟什么时候才能开始？</strong></p>
+
+    <h3>1. 语言策略三要素、三类后训练反馈与贯穿全讲的修复案例</h3>
+
+    <p>在强化学习视角下，大语言模型就是一条策略 $\pi_\theta(a_t \mid s_t)$（课件 p.3）：<strong>状态 $s_t$</strong> 是当前可见的 Prompt、历史动作以及外部工具返回结果；<strong>动作 $a_t$</strong> 是当前采样出的一个 Token（它可能是普通文本，也可能是工具调用命令的一部分）；<strong>奖励 $r$</strong> 来自可执行环境校验或学出来的奖励模型。按反馈信号的来源，后训练可分为三类（课件 p.4）：</p>
+
+    <table>
+      <thead>
+        <tr><th>后训练范式</th><th>反馈形式</th><th>代码修复任务示例</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>监督微调（SFT）</strong></td><td>专家示范（Demonstration）</td><td>直接拿一份人工审核通过的补丁做交叉熵拟合</td></tr>
+        <tr><td><strong>人类反馈强化学习（RLHF）</strong></td><td>学习到的奖励模型（Learned Reward）</td><td>评审偏好补丁 B 胜过补丁 A，训练奖励模型打分</td></tr>
+        <tr><td><strong>可验证奖励强化学习（RLVR）</strong></td><td>可执行程序检验（Executable Check）</td><td>补丁在沙盒中运行，通过全部隐藏单元测试得 1 分</td></tr>
+      </tbody>
+    </table>
+
+    <p>全讲用一个极简洁的 Python 缺陷贯穿所有系统细节（课件 p.5–7）：函数 <code>largest(xs)</code> 要求返回非空列表的最大值，但原代码把初始值写死为 <code>best = 0</code>，遇到全负数列表 <code>[-5, -2, -8]</code> 会错误打印 <code>0</code>（期望 <code>-2</code>）。在一次 Agentic Rollout 轨迹里，模型可以先读题、调测试看到报错、改代码提交补丁，再由评估器跑隐藏测试打分（0 或 1）。</p>
+
+    <h3>2. GRPO 组内相对基线、零方差组与动态采样（Dynamic Sampling）</h3>
+
+    <p>针对同一输入 <code>[-5, -2, -8]</code>，策略采样了 4 份补丁：<code>A1</code>（以首元素初始化，输出 <code>-2</code>，奖励 <code>1</code>）、<code>A2</code>（用内置 <code>max</code>，输出 <code>-2</code>，奖励 <code>1</code>）、<code>A3</code>（仍以 0 初始化，输出 <code>0</code>，奖励 <code>0</code>）、<code>A4</code>（只比较首尾两元素，输出 <code>-5</code>，奖励 <code>0</code>）。<strong>GRPO（Group Relative Policy Optimization）</strong>直接用组内均值与总体标准差把原始奖励标准化为优势 $A_i$，并按策略梯度 $g_t = A_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)$ 推高好轨迹的概率、压低坏轨迹的概率（课件 p.8–10）：</p>
+
+    <div class="prop">
+      <span class="h">核心公式 · GRPO 组内优势、策略梯度与 PPO 裁剪目标（课件 14 p.8–10, 14）</span>
+      $$A_i = \frac{r_i - \mu}{\sigma}\quad (\sigma \gt 0), \qquad g_t = A_t \nabla_\theta \log \pi_\theta(a_t \mid s_t)$$
+      $$r_t = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\text{old}}(a_t \mid s_t)}, \qquad L^{\text{CLIP}}_t = \min\!\Bigl(r_t A_t,\; \operatorname{clip}(r_t,\, 1-\epsilon,\, 1+\epsilon)\,A_t\Bigr)$$
+      <p><strong>算例 1（GRPO 优势，课件 p.8–9）：</strong>组奖励 $[1, 1, 0, 0]$ 的均值 $\mu = 0.5$、总体标准差 $\sigma = \sqrt{\frac{0.5^2\times 4}{4}} = 0.5$，中心化奖励为 $[+0.5, +0.5, -0.5, -0.5]$，除以 $\sigma$ 得组内优势 <strong>$A = [+1, +1, -1, -1]$</strong>。</p>
+      <p><strong>算例 2（PPO 裁剪，课件 p.14）：</strong>设旧概率 $\pi_{\text{old}} = 0.20$，当前概率 $\pi_\theta = 0.30$，优势 $A_t = 1$，裁剪半径 $\epsilon = 0.2$。概率比率 $r_t = \frac{0.30}{0.20} = \mathbf{1.50}$ 越过上界 $1.2$，目标被安全截断在 $\min(1.50\times 1,\; 1.20\times 1) = \mathbf{1.20}$，防止单步更新迈得太猛把策略改崩。</p>
+    </div>
+
+    <p>但组内相对基线立刻引出了一个影响系统吞吐的算法现象（课件 p.11–12）：如果某道简单题（Task B）的 4 个补丁<strong>全部通过（奖励 <code>[1, 1, 1, 1]</code>）</strong>或全部失败（<code>[0, 0, 0, 0]</code>），组内方差 $\sigma = 0$，所有样本的优势都设为 <strong><code>0</code></strong>，送进训练也产出不了任何有效梯度！因此，生产系统采用<strong>动态采样（Dynamic Sampling）</strong>：若训练批需要 2 个“既有成功又有失败”的有效组，系统会保留 Task A（<code>[1,1,0,0]</code>）、<strong>直接跳过零方差的 Task B（<code>[1,1,1,1]</code>）</strong>，再额外补采 Task C（<code>[0,1,0,0]</code>）凑满训练批——这也直接解释了为什么 RL 系统里「采样出的组数」往往大于「真正用来训练的组数」。</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_ppo_vs_grpo.png" alt="DeepSeekMath Fig. 4：PPO 使用独立 Value Model 估计基线，GRPO 直接使用组内得分计算优势">
+      <figcaption><b>原版课件图（14 讲 p.13 · DeepSeekMath Fig. 4，PPO vs GRPO）：</b>上部 PPO 必须同时维护并训练一套庞大的 <code>Value Model</code>（与 Policy 同级显存），再经 GAE 算优势；下部 GRPO 彻底取消 Value Model，直接对同一题 $q$ 采样 $G$ 条输出 $o_1\dots o_G$ 做组内归一化，极大减轻训练侧显存与并行排布压力。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>进阶视角：不同 RL 算法里究竟哪些模型需要反向梯度？（HybridFlow 对比，课件 p.15–16）</summary>
+      <p>从系统调度看，一个模型是否需要反向传播决定了它要不要存梯度和 12M 的 Adam 优化器状态：在 <strong>PPO</strong> 中，<code>Actor</code> 与 <code>Critic</code> 两个模型都要反向更新，<code>Ref</code> 与 <code>RM</code> 只需纯前向；<strong>Safe-RLHF</strong> 还要多跑一个只前向的 <code>Cost Model</code> 并叠加预训练损失 $\mathcal{L}_{ptx}$；而 <strong>ReMax</strong>（及 GRPO）砍掉 Critic 后，全系统只有 <strong><code>Actor</code> 一个模型需要反向梯度</strong>！跨过「Rollout 引擎 ↔ Trainer」边界双向流动的只有两样东西（p.16）：正向从采样器发给训练器的<strong>动作 Token ID、采样 logprobs 与奖励</strong>，以及反向从训练器（产出 <code>v11</code>）发回采样器（此前在用 <code>v10</code>）的<strong>更新后权重</strong>。</p>
+      <figure class="slide-fig">
+        <img src="figs/slides/l14_hybridflow_roles.png" alt="HybridFlow 对比 PPO、Safe-RLHF 与 ReMax 三种算法中前向节点与需要梯度的训练节点">
+        <figcaption><b>原版课件图（14 讲 p.15 · HybridFlow 多模型角色图）：</b>黄色与红色底部的 <code>Training</code> 节点需要反向传播与优化器状态；中间层蓝/绿/紫色的 <code>Fwd</code> 节点只需纯推理前向。</figcaption>
+      </figure>
+    </details>
+
+    <h2>二、轨迹数据的四大隐蔽坑：Loss Mask、重编码漂移（TITO）与组池</h2>
+
+    <p>把每条多轮工具调用轨迹变成合法的训练张量，远不是把对话文本拼成字符串那么简单。课件第 17–25 页指出了四个一旦做错就会静默毁掉训练信号的工程暗礁：</p>
+
+    <ol class="steps">
+      <li><strong>Loss Mask 必须严丝合缝贴合模型动作（p.19–20）：</strong>在一条 9 个 Token 位置的简化轨迹 <code>[Prompt (1–2) | Run tests (3–5) | Test failed (6–7) | Fix code (8–9)]</code> 中，Prompt 和外部测试器吐出的 <code>Test failed</code> 都是<strong>环境观测（Observation）</strong>，绝不是策略选出来的动作！因此 <strong>Loss Mask 必须设为 <code>[0, 0, 1, 1, 1, 0, 0, 1, 1]</code></strong>——只有模型自己生成的位点（3–5 与 8–9）才记录采样 logprob 并计入策略损失。</li>
+      <li><strong>绝不能解码成文本再重新分词——Miles TITO（Token-In Token-Out，p.21–22）：</strong>假设采样引擎实际抽出的动作序列是两个 Token ID：<code>41 ("test", logp=-0.4)</code> 和 <code>72 ("ing", logp=-0.8)</code>。如果你把轨迹解码成纯字符串 <code>"testing"</code> 传给训练器，训练器的 BPE 分词器极可能把它合并成<strong>单个新 ID <code>908 ("testing")</code></strong>！动作序列直接错位，原先记录的 <code>-0.4, -0.8</code> 根本无法对齐，导致训练期算出的梯度严重失真。</li>
+      <li><strong>重试回滚会改写训练前缀（p.23）：</strong>如果智能体在 <code>Prompt → Test fails</code> 之后先尝试 <code>Patch X</code> 失败、然后执行工作区回滚（Rollback）再尝试 <code>Patch Y</code> 成功，这两条分支共享前半段前缀 <code>Prompt → Test fails</code>，但 <code>Patch Y</code> 的有效训练上下文必须从回滚点续接，不能盲目把废弃分支混入线性文本。</li>
+      <li><strong>按 Task ID 汇聚组池与策略切换边界（p.24–25）：</strong>多任务并发采样时，完成的轨迹按乱序到达（如 <code>A1, B1, A3, B2, A2, A4</code>）。<strong>Trajectory Pool</strong> 按任务 ID 归组，Task A 凑满 4 条后率先变成 <code>Ready</code> 进入训练，Task B（仅 B1, B2）继续 <code>Waiting</code>。训练器走完「组内归一化 → 算梯度 → 优化器步进」后本地升为 <code>v11</code>，但<strong>在权重完成传输与加载（Publish weights）之前，Rollout 引擎仍持续用旧版 <code>v10</code> 采样</strong>。</li>
+    </ol>
+
+    <figure>
+      <img src="figs/l14-mask-tito.svg" alt="多轮工具轨迹Loss Mask、跨策略版本标注与重编码动作错位对比原理图">
+      <figcaption><b>原理图解（整合课件 14 p.19–22, 49）：</b>上栏给出 9 位置轨迹的 Loss Mask（仅模型动作置 1）与中途切权重后的多版本标注（<code>v10 → v11</code>）；下栏对比文本重编码导致 <code>[41, 72]</code> 合并为 <code>[908]</code> 的 logprob 错位故障，以及 Miles TITO 直接透传原始 Token IDs 的根治方案。</figcaption>
+    </figure>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_miles_tito.png" alt="Miles Fig. 3：通过 TITO Session Server 在 Agent Harness、SGLang 引擎与 Trainer 之间全程保留精确 Token IDs">
+      <figcaption><b>原版课件图（14 讲 p.22 · Miles TITO Session Server）：</b>Agent Harness（如 Claude Code / Codex）照常走文本与工具接口，中间的 <code>TITO session server</code> 负责把精确的 <code>input token ids</code> 发给 SGLang 引擎，并把返回的 <code>output token ids, logprobs, routed experts</code> 原封不动组装成轨迹送给 Miles Trainer，实现「应用层无感、训练层零重编码漂移」。</figcaption>
+    </figure>
+
+    <h2>三、GPU 放置、并行重分片（3D-HybridEngine）与百 GB 权重同步</h2>
+
+    <p>把算法与轨迹格式理顺后，立刻撞上集群资源怎么摆的硬核系统问题。正如课件 p.26–27 所示，优秀的 RL 框架（如 <strong>HybridFlow / verl</strong>、<strong>siiRL</strong>）必须把「任务评估层（换代码单测为数学校验）」、「分组算法层」与「底层 GPU 并行布局与权重传输层」彻底解耦（siiRL 通过向各 Rank 下发分布式 DAG 计划来驱动各自分片）。在这个底座上，工程界要回答三个关键账本问题：</p>
+
+    <h3>1. 分离池（Disaggregated）vs 共置共享池（Colocated / Shared GPUs）</h3>
+
+    <p>看下面 HybridFlow 揭示的经典时间线（课件 p.28–29）：如果把 Actor、Critic、Ref、RM 硬拆到不同机器上（分离池），在同步依赖下会出现大段刺眼的空白空转——Rollout 池生成完只能躺着等 Trainer 训完，Trainer 池在生成期也只能干瞪眼！相反，若让<strong>同一批共享 GPU 池按时间片切换角色（<code>Rollout → Switch → Train → Publish</code>）</strong>，虽然多了一次并行布局切换与权重重排开销，却能把同步依赖下整片闲置 GPU 全部吃满。</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_hybridflow_idle.png" alt="HybridFlow 对比不同模型角色放到独立机器上时同步执行时间线中的大量空白闲置区间">
+      <figcaption><b>原版课件图（14 讲 p.28 · 分离放置的同步空转）：</b>将 Actor（机 A）、Critic（机 B）、Ref/RM（机 C）硬分到不同机器后，由于数据流图存在严格先后依赖，右侧时间线中三台机器在绝大部分时刻互相空等。</figcaption>
+    </figure>
+
+    <h3>2. 共置切布局怎么省 3× 通信？—— 3D-HybridEngine 搭档互换（Pairwise All-Gather）</h3>
+
+    <p>共享同一批 GPU 时，训练阶段和推理阶段的最佳并行切分方式往往完全不同！例如在 4 张 GPU 上，训练需要存梯度和优化器状态，采用 <strong><code>Training TP4</code></strong>（把一个 <strong>8 GB</strong> 权重张量切成 4 份 <code>a, b, c, d</code>，每卡各占 <code>2 GB</code>）；但切到 Rollout 推理时不需要存梯度，开 <strong>2 份 <code>Rollout TP2</code> 副本</strong>（每卡存 <code>4 GB</code>：Replica 0 拿 <code>ab, cd</code>，Replica 1 拿 <code>ab, cd</code>）吞吐高得多（课件 p.30–33）！</p>
+
+    <p>问题来了：怎么把每卡手里的 2 GB 碎片，拼成每卡需要的 4 GB 权重？对比两种做法，通信量直接差出 <strong>3 倍</strong>：</p>
+
+    <figure>
+      <img src="figs/l14-reshard-tp4-tp2.svg" alt="8GB张量从Training TP4切换到两套Rollout TP2：朴素全收集6GB对比Pairwise搭档互换2GB">
+      <figcaption><b>原理图解（整合课件 14 p.31–33）：</b>左：朴素 Full All-Gather 让每张卡收进其余 3 份共 6 GB 拼出完整 8 GB 的 <code>abcd</code>，随后直接丢掉一半；右：Pairwise All-Gather 让 <code>GPU 0 ↔ GPU 1</code> 互换 <code>a, b</code>、<code>GPU 2 ↔ GPU 3</code> 互换 <code>c, d</code>，每卡仅收 <strong>2 GB</strong>（流量直砍 3×）且峰值零冗余！</figcaption>
+    </figure>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_3d_hybridengine.png" alt="HybridFlow 3D-HybridEngine：同一组 GPU 在 Micro-DP 组内重聚合权重切换训练与推理并行布局">
+      <figcaption><b>原版课件图（14 讲 p.30 · 3D-HybridEngine 全景）：</b>第 ① 步在 Micro-DP 搭档组内局部 All-Gather 拼出推理权重 → 第 ②③ 步并行加载 Prompt 生成回复 → 第 ④⑤ 步瞬时切回训练切分做参数更新，全流程零多余全网通信。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>进阶拓展示例：搭档互换如何自然推广到 8 卡集群？（HybridFlow Fig. 8，课件 p.34）</summary>
+      <p>在 8 卡（两台 4 卡机）上，若采用与训练相同的朴素分组（图 a），必须在 4 卡内全收集再丢弃未用分片；优化后的 3D-HybridEngine（图 b）让每台机器内部把训练 TP 组 <code>(G1, G2, G3, G4)</code> 按 Micro-DP 配对为 <code>(G1↔G2)</code> 与 <code>(G3↔G4)</code> 互换缺失分片，随后将推理 TP 组正交重组为 <code>(G1, G3)</code> 与 <code>(G2, G4)</code>，第二台机器（<code>G5–G8</code>）完全复制相同映射，零跨机通信完成重分片。</p>
+      <figure class="slide-fig">
+        <img src="figs/slides/l14_hybridflow_8gpu.png" alt="HybridFlow Fig. 8：8 卡集群中传统重分片与 Micro-DP 正交配对交换对比" style="max-width:600px">
+        <figcaption><b>原版课件图（14 讲 p.34 · HybridFlow 8 卡正交重分片映射）：</b>交换搭档为 <code>G1↔G2</code>、<code>G3↔G4</code>，重排后的推理 TP 组变为 <code>G1–G3</code> 与 <code>G2–G4</code>。</figcaption>
+      </figure>
+    </details>
+
+    <h3>3. 分离池权重同步账本：MoE 470 GB 刷新、Sharded P2P 与 Amdahl 限制</h3>
+
+    <p>当集群做大、改用分离的训练池与推理池（以便后文做异步流水重叠）时，每次权重发布必须走完四步：<strong>规划归属（Plan ownership，如 MoE 训练端按连续 <code>E0,E1 / E2,E3</code> 存放而推理端按奇偶 <code>E0,E2 / E1,E3</code> 存放，p.35）→ 打包分片（Pack shards）→ 分桶传输（Transfer buckets）→ 原子加载切换（Load weights）</strong>。注意版本切换栅栏（p.36）：同一个推理 Replica 内的<strong>每一张卡都必须加载完 <code>v11</code></strong>，该 Replica 才能对外切到 <code>v11</code> 服务（若某张卡仍在加载，整个 Replica 必须等待）。</p>
+
+    <div class="example">
+      <span class="h">手算账本：Qwen3-235B-A22B 每次同步传多少 GB？Sharded P2P 到底把整步拉快了多少？（课件 14 p.37–39）</span>
+      <p><strong>第 1 问 · 同步哪些状态？（p.37）</strong>该 MoE 模型有 <strong>235B 总参数</strong>、单 Token 仅激活 22B 参数。但推理阶段后续 Token 可能路由到任意专家，因此必须全量刷新 <strong>235B 全部专家权重</strong>；优化器动量与梯度仅训练器使用，<strong>不传</strong>！按 BF16（2 B/参数）计，每次完整同步流量高达：</p>
+      $$235 \times 10^9 \times 2\text{ bytes} = \mathbf{470\text{ GB}}$$
+      <p><strong>第 2 问 · 传得快 3.42×，整步为何只快 1.14×？（p.38–39）</strong>verl 在 16 训 + 16 推 B300 GPU（400 Gb/s RoCE、512 MB 分桶）上的实测单次刷新耗时：<strong>NCCL <code>21.70 s</code></strong>、<strong>NIXL <code>21.10 s</code></strong>、<strong>Sharded P2P <code>6.35 s</code></strong>！</p>
+      <ul>
+        <li><strong>纯同步阶段加速比：</strong>$S_{\text{sync}} = \dfrac{21.70}{6.35} \approx \mathbf{3.42\times}$；</li>
+        <li><strong>套用 Amdahl 定律看整步加速比（设其余串行计算耗时 <code>100 s</code>）：</strong>
+          $$S = \frac{100 + 21.70}{100 + 6.35} = \frac{121.70}{106.35} \approx \mathbf{1.14\times}$$
+        </li>
+      </ul>
+      <p>光优化同步本身收益终究被 100 秒的推训串行时间锁死——想拿到更大端到端加速，必须打破同步等待，把生成与训练<strong>重叠起来</strong>！</p>
+    </div>
+
+    <h2>四、推训调度演进：同步、一步重叠、全异步与版本新鲜度治理</h2>
+
+    <p>设计任何一套 RL 后训练调度器，本质上都在做三个正交选择（课件 p.40）：<strong>Placement</strong>（共享池还是分离池？）、<strong>Overlap</strong>（能不能不等本轮训练结束就提前开启下一轮采样？）、<strong>Freshness</strong>（允许滞后几个版本的旧策略样本进入下一训练批？）。</p>
+
+    <h3>1. 同步 RL vs 一步重叠（One-Step Overlap）：为什么第 1 次发布反而更慢？</h3>
+
+    <p>假设分离池场景下，每批生成（Gen）耗时 <code>12 s</code>、训练（Train）耗时 <code>8 s</code>、权重同步发布（P）耗时 <code>2 s</code>（且双方暂停一起完成发布）。把同步与一步重叠的时间线画在一起算一遍，所有直觉瞬间透亮（课件 p.41–43）：</p>
+
+    <figure>
+      <img src="figs/l14-sync-vs-overlap.svg" alt="同步RL 22s周期与一步重叠14s稳态周期时间线精确对比图">
+      <figcaption><b>原理图解（整合课件 14 p.41–43）：</b>同步 RL 严格串行，每轮耗时 $12+8+2 = \mathbf{22\text{ s}}$；一步重叠在 $t=12\text{ s}$ 让 Rollout 立刻复用旧版 <code>v0</code> 采样 Batch 2 与 Train 1 并行，稳态发布间隔直降为 $\max(12, 8) + 2 = \mathbf{14\text{ s}}$。</figcaption>
+    </figure>
+
+    <div class="intuition">
+      <span class="h">解答课件灵魂提问（p.43）：为什么一步重叠的第 1 次更新反而更晚（26 s &gt; 22 s）？</span>
+      <p>盯紧上图中 <code>t = 20 s</code> 到 <code>t = 24 s</code> 的灰色 <code>Wait</code> 块！在一步重叠下，Trainer 在 <code>20 s</code> 其实已经训完了 Batch 1，但 Rollout 池正在跑 <code>12–24 s</code> 的 Batch 2；因为发布权重 <code>P</code> 需要<strong>两个活跃阶段都结束才能同步暂停切换</strong>，Trainer 必须空等 4 秒到 <code>24 s</code> 再花 <code>2 s</code> 发布，所以第 1 次更新落在 <strong><code>26 s</code></strong>（比同步 <code>22 s</code> 晚 4 s）。可一进稳态，每轮只需 <code>14 s</code>，第 2 次更新（<code>40 s &lt; 44 s</code>）与第 3 次更新（<code>54 s &lt; 66 s</code>）立刻大幅反超！</p>
+    </div>
+
+    <h3>2. 全异步流式流水（StreamRL）与缓冲队列的流体账本</h3>
+
+    <p>一步重叠仍然被「整批边界」绑架：哪怕这批里只有 1 条超长轨迹拖了后腿，整批都得等它。<strong>全异步流式流水（如 StreamRL，课件 p.44–45）</strong>直接拆碎批边界——哪个任务组先凑齐就先流进队列，只要队列凑够 2 个合格组立刻开训（例如 p.45 中 Task A 2 s 完、Task C 5 s 完、Task B 要 11 s → Trainer 在 <strong>5 s</strong> 直接训 A+C，不等慢尾 B！）。</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_streamrl_async.png" alt="StreamRL Fig. 5：对比一步异步流水线与全异步流式流水线依赖关系" style="max-width:620px">
+      <figcaption><b>原版课件图（14 讲 p.44 · StreamRL Fig. 5）：</b>上栏一步重叠必须等待整批生成结束才同步权重（灰块）；下栏全异步流式准入已完成的小粒任务，彻底打破粗粒度批同步等待。</figcaption>
+    </figure>
+
+    <p>但引入异步缓冲队列后，必须盯死<strong>推训速率匹配与背压（Backpressure，课件 p.46–47）</strong>：一旦队列槽位占满（如 4 槽全满 <code>A,B,C,D</code>），新组 <code>E</code> 只能阻塞等待，直到 Trainer 出队消费 <code>A,B</code> 腾出空槽才能准入。用一笔极简单的流体估算就能判断「到底该给哪边加 GPU」：</p>
+
+    <div class="example">
+      <span class="h">队列流体账本：哪边 GPU 不够用？空队列多久会顶满？（课件 14 p.47）</span>
+      <p>设 Rollout 池稳态产出率为 <strong><code>6 组 / s</code></strong>（假设每组都合格），Trainer 池每 <code>2 s</code> 消费 <code>8 组</code>（消费率 $= 8 / 2 = \mathbf{4\text{ 组 / s}}$），中间队列共 <strong><code>12</code> 个可用槽位</strong>：</p>
+      <ul>
+        <li><strong>净堆积速率：</strong>$6 - 4 = \mathbf{+2\text{ 组 / s}}$（生产快于消费，<strong>Trainer 池是瓶颈，应增加训练 GPU</strong>）；</li>
+        <li><strong>空队列填满耗时：</strong>$T_{\text{fill}} = \dfrac{12\text{ 槽}}{2\text{ 组/s}} = \mathbf{6\text{ s}}$，6 秒后即触发背压拖慢采样！</li>
+      </ul>
+    </div>
+
+    <h3>3. 可中断部分采样（AReaL Partial Rollout）、KV 失效与版本新鲜度（Staleness）</h3>
+
+    <p>异步流水一旦跑起来，长尾请求会跨越权重发布时刻——此时要么白白等它跑完，要么像 <strong>AReaL（课件 p.48–50）</strong>那样执行<strong>可中断部分采样（Partial Rollout）</strong>：当新权重 <code>v11</code> 到达时，直接中断（<code>×</code>）仍在生成中的长请求，加载新权重（黄）后从断点续跑！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_areal_partial.png" alt="AReaL Fig. 3：Interruptible Generation 展示长请求被中断、切换权重后绿色 KV 重算并继续生成">
+      <figcaption><b>原版课件图（14 讲 p.48 · AReaL 可中断部分采样）：</b>蓝块为生成、橙块为训练、黄块为权重加载、叉号为中途打断；<strong>打断后的绿色小块极易被忽略——那是切换新权重后对已生成前缀做的 KV 重算（Prefill Recompute）！</strong></figcaption>
+    </figure>
+
+    <p>请务必记死跨版本续跑时的<strong>两条硬规则（课件 p.49–53）</strong>：</p>
+
+    <ul>
+      <li><strong>推理端重算 KV，训练端保留旧 logprobs（p.50）：</strong>因为权重已从 <code>v10</code> 换成 <code>v11</code>，先前用 <code>v10</code> 算出的前缀 1–7 的 KV Cache 已经失效，推理器必须保留 Token 1–7 并用 <code>v11</code> 重跑一次 Prefill 再 Decode 第 8 词；但<strong>送进训练器的记录里，位置 3–5 必须保留当初采样时的 <code>v10 logprobs</code></strong>，再把位置 8–9 的 <code>v11 logprobs</code> 拼在后面！</li>
+      <li><strong>按最老动作算版本滞后，且必须在出队时复检（p.51–53）：</strong>如果一条轨迹既含 <code>v10</code> 动作又含 <code>v11</code> 动作，当 Trainer 升到 <code>v12</code> 时，最老滞后 $\Delta_{\text{oldest}} = 12 - 10 = \mathbf{2}$，最新滞后 $\Delta_{\text{newest}} = 12 - 11 = \mathbf{1}$；只要系统规定最老动作滞后上限 $\le 1$，它就必须被拒！而且<strong>一个入队时还新鲜的组可能在排队中过期</strong>（p.52：最老动作 <code>v10</code>、允许滞后 2 版 → Trainer 在 <code>v11</code> 入队 lag=1 ✓，<code>v12</code> 等待 lag=2 ✓，等轮到 <code>v13</code> 读取时 lag=3 ✗ 直接丢弃！）。因此工程上往往三管齐下（p.53）：<strong>Tinker</strong> 限制在途组数上限、<strong>In-flight updates</strong> 中途把长请求切到新权重、<strong>Miles Buffer</strong> 在真正出队消费那一刻再复检一次最老版本。</li>
+    </ul>
+
+    <h2>五、沙盒容量、长尾组调度与 Agentic RL 系统（VenusRL / slime）</h2>
+
+    <p>到了会调用代码沙盒与外部工具的 Agentic RL 阶段，GPU 不再是唯一的稀缺资源——<strong>外部执行环境（Sandbox）的延迟与并发容量</strong>常常反客为主，变成整个训练集群的第一瓶颈！</p>
+
+    <h3>1. 沙盒与 GPU 解耦、Little 定律容量核算与两类失败归因</h3>
+
+    <p>看课件 p.54 的时间线：Attempt A 在 <code>0–2 s</code> 占 GPU 吐出调用命令，<code>2–8 s</code> 在沙盒里跑测试，<code>8–10 s</code> 拿回结果再占 GPU 写修复。在这中间的 6 秒里，<strong>GPU 推理槽位会立刻让给其他请求去跑，绝不空等</strong>；但 <strong>Sandbox A 必须整整 10 秒全程保活</strong>，保留文件系统与进程状态！</p>
+
+    <div class="prop">
+      <span class="h">核心公式 · Little 定律核算沙盒并发容量与吞吐天花板（课件 14 p.55）</span>
+      $$N = \lambda W \qquad \Longleftrightarrow \qquad \lambda \le \frac{N_{\text{cap}}}{W}$$
+      <p>其中 $N$ 为所需在途并发沙盒数，$\lambda$ 为目标尝试吞吐（attempts/s），$W$ 为单次尝试平均持有沙盒时长（含所有工具调用等待）。</p>
+      <p><strong>算例（课件 p.55）：</strong>每尝试占 1 个沙盒、平均持有 $W = \mathbf{40\text{ s}}$：① 若目标吞吐 $\lambda = 5\text{ 尝试/s}$，至少需要 $N = 5 \times 40 = \mathbf{200}$ 个并发沙盒；② 若集群上限只有 $N_{\text{cap}} = 120$ 个沙盒，则系统总吞吐被死锁在 $\lambda \le \frac{120}{40} = \mathbf{3\text{ 尝试/s}}$（加再多 GPU 也拉不上去！）。</p>
+    </div>
+
+    <p>VenusRL 在真实 SWE 代码任务上的压测数据（Batch Size 32、async factor 1.5，课件 p.65）直接印证了 Little 定律的残酷制约：当并发沙盒配额从 <strong><code>384</code> 降到 <code>320</code> 再降到 <code>256</code></strong> 时，整套集群的相对训练吞吐直接腰斩——从 <strong><code>1.00×</code> 跌至 <code>0.81×</code>，再暴跌到 <code>0.51×</code></strong>！</p>
+
+    <div class="note warn">
+      <span class="h">切记区分「模型错判（Reward 0）」与「环境故障（Retry/Discard）」！（课件 p.56）</span>
+      同样是没拿到通过标志，两种失败必须走完全不同的分支：如果测试正常跑完了、但补丁 A3 触发 <code>Assertion failed</code>，那是模型真的写错了，记 <strong><code>Reward = 0</code></strong> 送进训练；如果沙盒根本没启动成功、压根没有测试结果，<strong>绝不能给它记 0 分惩罚无辜的模型动作</strong>，必须标记为系统异常并执行 <strong>Retry 或 Discard</strong>！
+    </div>
+
+    <h3>2. 调度顺序决定开训时机：短请求优先（SJF）vs 准满组优先 &amp; 长尾木桶</h3>
+
+    <p>传统在线推理喜欢「短请求优先（Shortest Job First）」来压低平均响应延迟；但在 RL 后训练里，<strong>凑不成完整的一组（Group），单条先跑完也开不了训！</strong>对比下面这组 2 空闲槽、需要 2 个满组（每组 4 次）的经典调度算例（课件 p.57–61）：</p>
+
+    <div class="example">
+      <span class="h">手算对比：为什么「先跑 3 s 的 A4, B4」比「先跑 1 s 的 C1–C4」提前 2 秒开训？（课件 14 p.57–61）</span>
+      <p>当前状态：Task A 已有 3 条只差 <code>A4 (3 s)</code>，Task B 已有 3 条只差 <code>B4 (3 s)</code>，Task C 尚无完成条目且 <code>C1–C4</code> 各需 <code>1 s</code>。</p>
+      <ul>
+        <li><strong>短请求优先（先跑 C1–C4）：</strong>在 <code>t = 2 s</code> 虽已跑完 10 条尝试，但只有 C 满 1 组（仍不够 2 组！）；必须等到 <code>t = 5 s</code> 跑完 A4 和 B4，训练器才能开工。</li>
+        <li><strong>准满组优先（先跑 A4, B4）：</strong>在 <strong><code>t = 3 s</code></strong>（仅完成 8 条尝试）时 A 和 B 两组就双双满员，Trainer 立刻开训，Rollout 趁着训练期把 C 跑完！</li>
+        <li><strong>两个现实暗坑（p.60–61）：</strong>① 若 A 组最终 4 个补丁全过、被动态采样滤除，那么两组有效组（B 与 C）在两种策略下都得等到 <code>5 s</code>；② 同一组内 4 条并行起跑，哪怕 3 条 <code>3 s</code> 跑完、只要第 4 条多跑 <code>21 s</code> 工具测试，整组就绪时间就被短板死死拖到 $T = \max(3, 3, 3, 24) = \mathbf{24\text{ s}}$！</li>
+      </ul>
+    </div>
+
+    <figure>
+      <img src="figs/l14-group-sched-mismatch.svg" alt="左：准满组优先调度3s开训对比短请求优先5s；右：解耦双比率与MoE路由翻转R3回放原理图">
+      <figcaption><b>原理图解（整合课件 14 p.57–60, 69–73）：</b>左栏直观对比两种调度顺序对训练启动时刻的 2 秒差异；右栏概括下一节要讲的两大概率错配根治机制（解耦双比率截断 + MoE 路由回放 R3）。</figcaption>
+    </figure>
+
+    <h3>3. VenusRL 优先级协同调度、轨迹感知 KV 淘汰与 slime / AReaL 2.0</h3>
+
+    <p>把上面「准满组优先」与「沙盒等待期间保活前缀」结合到生产引擎里，就诞生了 <strong>VenusRL（课件 p.62–64）</strong>的算力–显存联合优先级调度：调度器不仅在 GPU 槽位上优先放行高优组（接近满组）的轮次、必要时做跨引擎迁移，更把优先级贯通到了 <strong>RadixCache 前缀缓存淘汰（Eviction）</strong>——因为一条正在沙盒跑单测的高优轨迹虽然此刻没有运行中的 GPU 请求，但几秒后就会回来继续 Decode！如果误踢了它的 KV 前缀，回来就得重做昂贵的长 Prefill。因此 VenusRL 严格执行三级淘汰顺序：<strong>① 先踢无活跃轨迹的孤儿页 → ② 次踢低优先级轨迹页 → ③ 最后才动高优先级轨迹页</strong>！</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_venusrl_arch.png" alt="VenusRL Fig. 4：优先级感知动作调度器、页级沙盒与集群环境资源管理器架构图">
+      <figcaption><b>原版课件图（14 讲 p.62 · VenusRL 端到端调度架构）：</b>左侧 <code>Priority Policy</code> 与 <code>Request Migration</code> 协同 <code>Priority-aware Action Scheduler</code>，动态插入、抢占或迁移轨迹，上方 <code>Environment Resource Manager</code> 统一管辖 Page-level Sandbox 与 k8s/MicroVM。</figcaption>
+    </figure>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_venusrl_eviction.png" alt="VenusRL Fig. 7：Trajectory-aware RadixCache 按无引用、低优先级、高优先级三级顺序淘汰 KV 页面">
+      <figcaption><b>原版课件图（14 讲 p.64 · 轨迹感知 RadixCache 淘汰）：</b>工具执行空窗期，高优轨迹（HP）前缀页受保护，优先淘汰已无活跃引用的页面，随后是低优（LP）页，避免高优轨迹恢复后重复 Prefill。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>工业界落地两例：slime（GLM-5）治延迟三板斧 &amp; AReaL 2.0 无侵入接入既有 Agent（课件 p.66–67）</summary>
+      <p><strong>1. slime（GLM-5）分源治理长 Rollout 延迟（p.66）：</strong>① 遇到超长 Prefill 拖慢正在 Decode 的轨迹 → 直接上第 12 讲学的 <strong>PD 分离</strong>；② 遇到超长 Decode 尾部 → 上第 13 讲学的 <strong>FP8 Rollout + MTP 多词预测</strong>加速吐字；③ 遇到故障副本卡死长尾 → 由推理路由直接剔除不健康服务器。</p>
+      <p><strong>2. AReaL 2.0 复用既有 Agent 框架（p.67）：</strong>现实中企业早有写好的复杂 Agent（含专属工具、沙盒、记忆与规划逻辑）。AReaL 2.0 把推理网关伪装成标准 API（<code>base_url, api_key</code>），让既有 Agent Service 零改写直接接入，中间的 <code>Data Proxy</code> 悄悄拦截轨迹与 logprobs 写入 <code>Trajectory Storage</code> 喂给后台训练池，实现生产级在线 RL 闭环。</p>
+      <figure class="slide-fig">
+        <img src="figs/slides/l14_areal2_agent.png" alt="AReaL 2.0 Fig. 1：既有 Agent Service 通过标准 LLM API 与 Data Proxy 接入在线 RL 训练闭环">
+        <figcaption><b>原版课件图（14 讲 p.67 · AReaL 2.0 复用现有 Agent）：</b>应用侧保持原有沙盒、规划与记忆逻辑不动，RL 基础设施在 API 网关与 Data Proxy 透明完成轨迹采集与权重同步。</figcaption>
+      </figure>
+    </details>
+
+    <h2>六、训练–推理概率错配：解耦双比率与 MoE 路由回放（R3）</h2>
+
+    <p>前面的异步优化、FP8 推理、MTP 和分离引擎带来了飞快的吞吐，却同时引爆了 RL 后训练里最隐蔽、最容易让训练发散的稳定性杀手——<strong>训练–推理概率错配（Train–Inference Mismatch，课件 p.68）</strong>：哪怕给相同前缀和完全相同的动作 Token ID，Rollout 引擎算出的 logprob 和 Trainer 算出的 logprob 依然对不上！根因只有两条：① <strong>跨版本策略滞后</strong>（Rollout 用 <code>v10</code> 采样，Trainer 已更新到 <code>v12</code>）；② <strong>同版本不同引擎 / 数值精度差异</strong>（推理端用 FP8 SGLang <code>v10</code>，训练端用 BF16 Megatron <code>v10</code>，受第 0A 讲讲过的浮点非结合律与量化舍入影响）。</p>
+
+    <h3>1. 三套概率与解耦双比率（Decoupled Ratios）</h3>
+
+    <p>在异步或异构引擎下，同一个动作实际上牵扯<strong>三个不同策略</strong>的概率（课件 p.69–71）：真正采样出该动作的<strong>行为策略（Behavior）$\mu$</strong>、控制本轮 PPO 更新步幅的<strong>近端锚点（Proximal Anchor）$\pi_{\text{old}}$</strong>，以及正在求导更新的<strong>当前策略 $\pi_\theta$</strong>。把重要性采样纠偏与 PPO 策略更新解耦成两个独立比率，逻辑一目了然：</p>
+
+    <div class="prop">
+      <span class="h">核心公式 · 解耦采样纠偏权重 $w$、PPO 更新比率 $r$ 与截断效应（课件 14 p.69–71）</span>
+      $$w = \frac{\pi_{\text{old}}(a_t \mid s_t)}{\mu(a_t \mid s_t)} \quad(\text{采样纠偏}), \qquad r = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\text{old}}(a_t \mid s_t)} \quad(\text{PPO 更新}), \qquad w r = \frac{\pi_\theta(a_t \mid s_t)}{\mu(a_t \mid s_t)}$$
+      <p><strong>算例（课件 p.69–71）：</strong>设行为策略 $\mu = 0.20$、近端锚点 $\pi_{\text{old}} = 0.30$、当前策略 $\pi_\theta = 0.33$，且优势 $A_t = +1$：</p>
+      <ul>
+        <li><strong>采样纠偏权重：</strong>$w = \dfrac{0.30}{0.20} = \mathbf{1.50}$；<strong>PPO 比率：</strong>$r = \dfrac{0.33}{0.30} = \mathbf{1.10}$；</li>
+        <li><strong>无截断联合权重：</strong>$wr = 1.50 \times 1.10 = \mathbf{1.65}$；</li>
+        <li><strong>将采样权重截断至上限 $1.20$（抑制高方差尖刺）：</strong>$\min(w, 1.2)\,r = 1.20 \times 1.10 = \mathbf{1.32}$（以微小估计偏差换取梯度稳定）。</li>
+      </ul>
+    </div>
+
+    <h3>2. MoE 的致命放大器：0.001 微差直接换掉专家！—— Miles R3 路由回放与存储账本</h3>
+
+    <p>对于稠密模型，FP8 与 BF16 之间的浮点微差往往只让概率轻微漂移；但在 <strong>MoE 稀疏专家模型</strong>里，Top-k 离散门控路由把微小的连续误差直接放大成了<strong>阶跃断崖（课件 p.72–73）</strong>！假设某 Token 在 Top-2 路由中对三个专家的打分在 Rollout 引擎是 <code>[E0: 0.501, E1: 0.250, E2: 0.249]</code>（选中 <strong><code>E0, E1</code></strong>），而在同版权重的 Trainer 引擎里因 <code>0.001</code> 浮点舍入翻转成 <code>[E0: 0.501, E1: 0.249, E2: 0.250]</code>（改选 <strong><code>E0, E2</code></strong>）——整个 FFN 子网络直接换了人，算出的 logprob 和梯度与采样时判若两人！</p>
+
+    <p><strong>Miles Rollout Routing Replay（R3）</strong>的解法干脆利落：采样引擎在生成每个 Token 时，顺手把每一层 MoE 实际命中的<strong>专家 ID 列表</strong>记下来随轨迹一起传回；Trainer 重算前向与反向时<strong>不再重跑 Router 选专家，而是直接读取并强行回放当初的专家 ID（<code>E0, E1</code>）</strong>！但这笔额外元数据要吃掉多少内存？按课件 p.74 亲手算清：</p>
+
+    <div class="example">
+      <span class="h">手算账本：Miles R3 路由回放到底要多存多少字节？（课件 14 p.74）</span>
+      <p>设单条超长轨迹有 <strong><code>32,768</code></strong>（$2^{15}$）个路由位置、模型共 <strong><code>60</code></strong> 层 MoE、每层激活 Top-<strong><code>8</code></strong> 个专家、每个专家 ID 用未压缩 32-bit 整数（<strong><code>4 B</code></strong>）存储：</p>
+      $$\text{单条轨迹路由 ID 大小} = 32{,}768 \times 60 \times 8 \times 4\text{ bytes} = 62{,}914{,}560\text{ B} = \frac{2^{15} \times 1920}{2^{20}}\text{ MiB} = \mathbf{60\text{ MiB}}$$
+      <p>一个包含 <strong><code>64</code></strong> 条此类轨迹的训练批次，光路由专家 ID 就占 $64 \times 60\text{ MiB} = 3{,}840\text{ MiB} = \mathbf{3.75\text{ GiB}}$！（工程上可按专家总数用 <code>uint8 / uint16</code> 压缩 2–4 倍，但依然是数据缓冲池不可忽视的显存/内存项。）</p>
+    </div>
+
+    <p>把上面整套轨迹保真、Loss Mask、解耦双比率与截断逻辑写成一段清晰的 PyTorch 伪代码，就能一眼看出 RL 后训练里 Trainer 侧到底怎么用采样器送来的原始记录算损失：</p>
+
+    <pre data-title="GRPO + Loss Mask + 解耦双比率（TITO / 跨版采样）核心损失计算（课件 14 p.10, 20, 70–71）"><code class="language-python">import torch
+
+def rl_policy_loss(
+    cur_logp: torch.Tensor,      # 当前策略 log π_θ(a_t | s_t),  shape [B, T] (回放精确 token_ids 与 R3 专家)
+    old_logp: torch.Tensor,      # 近端锚点 log π_old(a_t | s_t), shape [B, T]
+    mu_logp: torch.Tensor,       # 采样器真实 log μ(a_t | s_t),   shape [B, T] (支持跨版本 v10/v11 拼接)
+    advantages: torch.Tensor,    # 组内标准化优势 A_i (零方差组已置 0 或过滤), shape [B, 1]
+    loss_mask: torch.Tensor,     # 仅模型生成动作位为 1, Prompt 与工具输出为 0, shape [B, T]
+    eps_clip: float = 0.2,
+    w_cap: float = 1.2,
+) -> torch.Tensor:
+    # 1. 解耦双比率: 采样纠偏权重 w = π_old / μ, PPO 策略更新比率 r = π_θ / π_old
+    w = torch.exp(old_logp - mu_logp).clamp(max=w_cap)
+    r = torch.exp(cur_logp - old_logp)
+
+    # 2. PPO 裁剪目标并乘以截断后的采样纠偏权重
+    surr1 = r * advantages
+    surr2 = torch.clamp(r, 1.0 - eps_clip, 1.0 + eps_clip) * advantages
+    per_tok_obj = w * torch.minimum(surr1, surr2)
+
+    # 3. 严格按 loss_mask 仅对模型动作位求平均（屏蔽 Prompt 与外部报错输出）
+    denom = loss_mask.sum().clamp(min=1.0)
+    return -(per_tok_obj * loss_mask).sum() / denom</code></pre>
+
+    <details class="extend">
+      <summary>排错指南：发现 Train–Inference 概率缺口时，怎么用四步控制变量法精准定位？（课件 p.75）</summary>
+      <p>从固定策略、固定前缀和同一批采样动作出发，按从底到顶的顺序逐项剥离干扰：</p>
+      <table>
+        <thead><tr><th>控制变量操作</th><th>核对对象（排掉哪一类 Bug）</th></tr></thead>
+        <tbody>
+          <tr><td><strong>1. 回放精确 Token IDs</strong></td><td>核对分词边界、Loss Mask 与位置编码（排查文本重编码错位）</td></tr>
+          <tr><td><strong>2. 对齐采样超参</strong></td><td>核对 Temperature、Top-k / Top-p 截断规则是否两端一致</td></tr>
+          <tr><td><strong>3. 对齐数值精度与 MoE 路由</strong></td><td>在同版权重下比对 logprobs（排查 FP8/BF16 精度差与专家路由翻转）</td></tr>
+          <tr><td><strong>4. 放开异步更新</strong></td><td>按版本滞后 $\Delta$ 分组统计比率分布（量化真实 off-policy 滞后漂移）</td></tr>
+        </tbody>
+      </table>
+    </details>
+
+    <h2>七、生产级闭环与压轴反直觉实验：为什么「空转更低」反而「更慢」？</h2>
+
+    <p>把全讲六大模块拼回一台真实的百卡生产集群，就得到了 <strong>Miles v0.1 × GLM-5.2（744B 总参数 / 40B 激活参数）</strong>在 <strong>64 张 GB300 GPU</strong> 上的完整部署形态（课件 p.76–79）：</p>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_miles_loop.png" alt="Miles v0.1 Fig. 1：SGLang、TITO、沙盒环境与 Megatron/FSDP 训练闭环全景图">
+      <figcaption><b>原版课件图（14 讲 p.76 · Miles v0.1 全闭环架构）：</b>左侧 Rollout 经 SGLang 路由 + TITO 会话 + 隔离沙盒产出带路由回放信息的轨迹，经中间管新鲜度的 <code>data buffer</code> 流入右侧 <code>Megatron / FSDP + RL Loss + 可卸载 Optimizer</code>，再由 NCCL / P2P RDMA / CUDA IPC 将新权重同步回推。</figcaption>
+    </figure>
+
+    <ul>
+      <li><strong>64 卡对半切分（p.77）：</strong><strong>32 卡 Rollout</strong>（8 台 4 卡引擎，开启 FP8 权重与 KV Cache + MTP 多词预测）+ <strong>32 卡 Training</strong>（8 节点，BF16 权重，<code>TP=2, PP=4</code>）。</li>
+      <li><strong>并发水位控制（Terminal-bench-2，p.78）：</strong>调度器将全网在途并发轨迹封顶在 <strong><code>128 条</code></strong>（每条独立沙盒），其中约 <code>90–100</code> 条同时在 GPU 上生成 Token（其余在沙盒跑工具），每凑满 <strong><code>64 条</code></strong>（8 道题 × 每题 8 次尝试）触发一次策略更新。</li>
+      <li><strong>真实 100 步监控三指标（p.79）：</strong>前 30 步中位单步耗时 <strong><code>263 s</code></strong>（第 0 步含 <code>1042 s</code> 预热）、Train–Inference KL 均值稳定控制在 <strong><code>0.0369</code></strong>、原始奖励 9 步滑动均值从 <strong><code>0.44</code> 稳步爬升至 <code>0.56</code></strong>。</li>
+    </ul>
+
+    <figure class="slide-fig">
+      <img src="figs/slides/l14_miles_run.png" alt="Miles Fig. 5：64 张 GB300 运行 GLM-5.2 100 步的步时、Train-Inference KL 与奖励曲线">
+      <figcaption><b>原版课件图（14 讲 p.79 · GLM-5.2 百步生产监控）：</b>左：中位步时 263 s；中：Train–Inference KL 稳在 0.0369（证明 TITO + R3 有效稳住了概率一致性）；右：原始奖励从 0.44 升至 0.56。</figcaption>
+    </figure>
+
+    <details class="extend">
+      <summary>在线评测归因难题：究竟是哪一版策略拿到了这个评测分？（Miles Fig. 2，课件 p.80）</summary>
+      <p>如果复用 Rollout 引擎做评测（图 a），必须暂停生成并让训练池整段 <code>idle</code>；更高效的做法是用独立评测机群或外部服务（图 b），在某次 <code>weight update</code> 时截取一份<strong>权重快照（Snapshot）</strong>异步评测——但千万记住：异步评测跑完时主训练可能已经往前多走了好几步，最终汇报的评测分<strong>必须归因到「快照派发那一刻的策略步数」</strong>，而不是评测结束时的步数！</p>
+      <figure class="slide-fig">
+        <img src="figs/slides/l14_miles_eval.png" alt="Miles Fig. 2：共享引擎暂停训练评测与独立机群按快照异步评测及步数归因对比">
+        <figcaption><b>原版课件图（14 讲 p.80 · 评测归因）：</b>异步独立评测避免阻塞主训练，但分数必须挂回派发快照时的步数。</figcaption>
+      </figure>
+    </details>
+
+    <h3>压轴警钟：更低的「请求空转率」，为什么反而让单步慢了 20.5%？（课件 p.81–83）</h3>
+
+    <p>很多工程师调优 RL 系统时最爱盯着一个漂亮的局部指标——「请求空转率（Request Idle Fraction）」。看课件末尾这组在单卡 A100 上用 <strong>Qwen3-0.6B-Base</strong> 跑 MATH（128 题 × 8 次尝试、限长 2048 词）的真实对照实验（p.81–82），它会彻底重塑你的系统观：</p>
+
+    <div class="example">
+      <span class="h">反直觉实测：为什么 Sorted 空转率猛降 20%，每步耗时却暴涨 20.5%？（课件 14 p.81–82）</span>
+      <table>
+        <thead>
+          <tr><th>GRPO 调度策略</th><th class="num">请求空转率</th><th class="num">丢弃 Token 占比</th><th class="num">单步更新耗时</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Sync（同步）</strong></td><td class="num">51.2%</td><td class="num"><strong>0.0%</strong></td><td class="num"><strong>168.1 s（最快 ✓）</strong></td></tr>
+          <tr><td><strong>Tail</strong></td><td class="num">44.1%</td><td class="num">33.7%</td><td class="num">195.8 s</td></tr>
+          <tr><td><strong>Sorted</strong></td><td class="num"><strong>30.7%（最低）</strong></td><td class="num">27.7%</td><td class="num"><strong>202.6 s（最慢 ✗）</strong></td></tr>
+        </tbody>
+      </table>
+      $$\text{Sorted 相对 Sync 的单步耗时增幅} = \frac{202.6 - 168.1}{168.1} \approx \mathbf{+20.5\%}$$
+      <p><strong>核心根因：</strong>那些因提前截断、版本过期或凑批丢弃而作废的 Token（高达 <code>27.7%–33.7%</code>），<strong>同样实打实地消耗了 GPU 生成时间</strong>！靠多产无效样本把空转率压低，只是在“忙碌地做无用功”，反而拖慢了真正有用的策略更新！</p>
+    </div>
+
+    <p>因此，评价任何 RL 后训练系统改动是否真的有效，绝不能只看利用率或空转率，而必须在<strong>相同验证题集与相同目标成功率</strong>下同时拷问三件事（课件 p.83）：</p>
+    <ol>
+      <li><strong>采样真的帮上忙了吗？</strong>看<strong>每秒合格组数（Eligible Groups/s）</strong>与<strong>丢弃 Token 占比</strong>；</li>
+      <li><strong>训练器是不是在干等？</strong>看<strong>队列年龄（Queue Age）、工具延迟与权重同步时间</strong>；</li>
+      <li><strong>策略真的更快学好了吗？</strong>看达到固定目标正确率所需的<strong>端到端墙钟时间与 GPU-hours</strong>！</li>
+    </ol>
+
+    <div class="note warn">
+      <span class="h">初学者最容易踩的四个坑</span>
+      <ul>
+        <li><strong>以为把多轮工具轨迹拼成文本再重新 tokenize 没关系：</strong>错！BPE 合并边界可能变化（<code>[41:"test", 72:"ing"] → [908:"testing"]</code>），导致原采样 logprob 彻底错位；生产系统必须用 TITO 全程透传原始 Token IDs，并对 Prompt 与工具返回严格设 <code>Loss Mask = 0</code>。</li>
+        <li><strong>以为 MoE 权重同步只传激活参数（如 22B）就够了：</strong>错！单步只激活 22B，但不同 Token 会路由到不同专家，推理端必须同步全部 <strong>235B 专家权重（470 GB）</strong>，不传的只有优化器状态与梯度。</li>
+        <li><strong>以为跨版本部分采样（Partial Rollout）只需把旧 logprob 全用新权重重算覆盖：</strong>错！推理端必须用新权重 <code>v11</code> 重算前缀 KV 以继续正确生成，但训练记录必须忠实保留前段动作当初采样时的 <code>v10 logprobs</code> 供重要性采样纠偏使用。</li>
+        <li><strong>以为「GPU/请求空转率越低 = 训练越快」：</strong>错！如果低空转是靠大量丢弃 Token（27%–34%）换来的，每步有效更新反而变慢 20%+；最终尺子永远是「达到固定目标正确率的墙钟时间与 GPU-hours」。</li>
+      </ul>
+    </div>
+
+    <h2>八、本讲小结</h2>
+
+    <div class="recall">
+      <h4>第 14 讲复习清单</h4>
+      <p>• <strong>GRPO、动态采样与 PPO 裁剪：</strong>GRPO 取消 Value Model，按组内均值与标准差算 $A_i=(r_i-\mu)/\sigma$（<code>[1,1,0,0]</code> → <code>[+1,+1,-1,-1]</code>）；全对/全错零方差组优势为 0，靠动态采样跳过并补采；PPO 裁剪 $\min(r_t A_t, \mathrm{clip}(r_t, 1-\epsilon, 1+\epsilon)A_t)$ 限幅（$r_t=1.5 \to 1.2$）。</p>
+      <p>• <strong>轨迹保真四要点：</strong>仅模型动作位 <code>Loss Mask = 1</code>；Miles TITO 透传精确 Token IDs 与 logprobs 杜绝重编码错位；回滚分支不污染成功前缀；Trajectory Pool 按 Task ID 凑满组。</p>
+      <p>• <strong>放置、重分片与同步：</strong>同步依赖下分离池空转严重，共享池用 3D-HybridEngine 做 Pairwise All-Gather（TP4→TP2 每卡仅收 2 GB 而非 6 GB，省 3× 流量）；MoE 同步全量专家权重（235B BF16 = 470 GB），Sharded P2P 比 NCCL 快 3.42×（6.35 s vs 21.70 s），但受 100 s 串行项 Amdahl 限制整步仅快 1.14×。</p>
+      <p>• <strong>调度与新鲜度：</strong>同步 22 s（22/44/66 s）vs 一步重叠 14 s（26/40/54 s，首次因等 B2 晚 4 s，次轮反超）；全异步流式按速率差算队列满载（6−4=2 组/s，12 槽 6 s 满）；AReaL 部分采样切版后须重算前缀 KV 但保留旧 logprobs，按 $\Delta_{\text{oldest}}$ 在出队消费时复检过期。</p>
+      <p>• <strong>沙盒与组调度：</strong>工具执行期释放 GPU、保活沙盒；Little 定律 $N=\lambda W$（40 s 持有、120 沙盒锁死 3 尝试/s）；严格区分模型错判（Reward 0）与沙盒故障（Retry/Discard）；准满组优先可比短请求优先提前开训（3 s vs 5 s）；VenusRL 实行「无活跃 → 低优 → 高优」三级 RadixCache 淘汰。</p>
+      <p>• <strong>概率错配与评估铁律：</strong>解耦 $w=\pi_{\text{old}}/\mu$ 与 $r=\pi_\theta/\pi_{\text{old}}$ 并截断 $w$ 控方差；MoE 0.001 微差翻转 Top-2 专家靠 Miles R3 回放根治（32k×60×8×4 B = 60 MiB/轨迹，64 条占 3.75 GiB）；切忌唯空转率论，必须用有效组吞吐、丢弃 Token 占比与达标时间/GPU-hours 验收。</p>
+    </div>
+
+    <h2>九、自测</h2>
+
+    <ol class="steps">
+      <li>
+        <strong>（重分片流量与 Amdahl 同步账本，课件 p.31–33, 37–39）</strong>（1）设一块 <strong>12 GB</strong> 权重张量在 <code>Training TP4</code> 下均匀切在 4 张 GPU 上（每卡 3 GB），切到 2 份 <code>Rollout TP2</code> 副本（每卡留 6 GB）时，朴素 Full All-Gather 与 Pairwise 搭档互换每张卡各需接收多少 GB？（2）某步 RL 其余串行耗时为 <code>80 s</code>，将权重同步从 <code>20 s</code> 优化到 <code>5 s</code>，问同步阶段加速比与整步端到端加速比各是多少？
+        <details class="answer">
+          <summary>展开参考解答</summary>
+          <p>（1）<strong>Full All-Gather：</strong>每卡需收其余 3 张卡的分片，共 $3 \times 3 = \mathbf{9\text{ GB}}$（拼满 12 GB 再丢弃 6 GB）；<strong>Pairwise 搭档互换：</strong>每卡只从 1 个搭档收 1 份缺失分片，仅需 <strong><code>3 GB</code></strong>，通信量直降 <strong>3×</strong>。</p>
+          <p>（2）纯同步加速比 $S_{\text{sync}} = 20 / 5 = \mathbf{4.0\times}$；整步端到端加速比 $S = \dfrac{80 + 20}{80 + 5} = \dfrac{100}{85} \approx \mathbf{1.18\times}$。</p>
+        </details>
+      </li>
+      <li>
+        <strong>（一步重叠、队列流体与 Little 定律，课件 p.41–43, 47, 55）</strong>（1）若每批生成耗时 <code>10 s</code>、训练耗时 <code>6 s</code>、同步发布 <code>2 s</code>，请分别写出「同步 RL」与「一步重叠」前三次权重发布的时刻（秒），并说明为什么第 1 次发布一步重叠反而更慢。（2）若集群共有 <code>180</code> 个隔离沙盒，单次尝试平均持有沙盒 <code>30 s</code>，而 Trainer 池满载可消费 <code>8 尝试/s</code>，问系统瓶颈在沙盒还是训练池？最大尝试吞吐是多少？
+        <details class="answer">
+          <summary>展开参考解答</summary>
+          <p>（1）<strong>同步 RL：</strong>单轮 $10+6+2 = 18\text{ s}$，前三次发布在 <strong><code>18 s / 36 s / 54 s</code></strong>。<br>
+          <strong>一步重叠：</strong>第 1 批在 <code>0–10 s</code> 生成，第 2 批在 <code>10–20 s</code> 用旧策略生成，同时 Train 1 在 <code>10–16 s</code> 跑完但必须等 Batch 2 到 <code>20 s</code> 才一起暂停发布 <code>2 s</code> → 第 1 次发布在 <strong><code>22 s</code></strong>；此后稳态间隔 $\max(10,6)+2 = 12\text{ s}$，故前三次发布在 <strong><code>22 s / 34 s / 46 s</code></strong>（第 2 次起全面反超）。</p>
+          <p>（2）由 Little 定律，180 个沙盒的最大吞吐上限 $\lambda \le \dfrac{180}{30} = \mathbf{6\text{ 尝试/s}} \lt 8\text{ 尝试/s}$。因此<strong>瓶颈在沙盒并发容量</strong>，全系统最高只能跑出 <strong><code>6 尝试/s</code></strong>。</p>
+        </details>
+      </li>
+      <li>
+        <strong>（解耦双比率与 R3 路由回放账本，课件 p.69–71, 74）</strong>（1）某采样动作在行为策略 $\mu = 0.25$、近端锚点 $\pi_{\text{old}} = 0.40$、当前策略 $\pi_\theta = 0.44$，正单位优势 $A_t = 1$。分别计算采样纠偏权重 $w$、PPO 更新比率 $r$、无截断乘积 $wr$，以及将 $w$ 截断至上限 <code>1.25</code> 后的有效权重。（2）若一条轨迹含 <code>16,384</code> 个路由位置、<code>48</code> 层 MoE、每层 Top-<code>4</code> 专家、每 ID 存 <code>2 字节</code>（uint16），算单条轨迹与 <code>64</code> 条轨迹批次的路由 ID 总存储量（以 MiB 表示）。
+        <details class="answer">
+          <summary>展开参考解答</summary>
+          <p>（1）$w = 0.40 / 0.25 = \mathbf{1.60}$，$r = 0.44 / 0.40 = \mathbf{1.10}$；无截断 $wr = 1.60 \times 1.10 = \mathbf{1.76}$；将 $w$ 截断至 <code>1.25</code> 后，$\min(w, 1.25)\,r = 1.25 \times 1.10 = \mathbf{1.375}$。</p>
+          <p>（2）单条轨迹 $= 16{,}384 \times 48 \times 4 \times 2\text{ B} = 2^{14} \times 384\text{ B} = \dfrac{384}{64}\text{ MiB} = \mathbf{6\text{ MiB}}$；64 条轨迹批次共占 $64 \times 6 = \mathbf{384\text{ MiB}}$。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

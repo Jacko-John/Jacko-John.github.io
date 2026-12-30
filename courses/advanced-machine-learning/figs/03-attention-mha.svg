@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 310" width="740" height="310" role="img">
+<title>缩放点积注意力维度流与多头注意力拼接合并</title>
+<rect width="740" height="310" fill="#fffdf8" rx="10"/>
+<defs>
+  <marker id="ar-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f1d18"/></marker>
+  <marker id="ar-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b6355"/></marker>
+  <marker id="ar-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4278"/></marker>
+  <marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#23645c"/></marker>
+  <marker id="ar-plum" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a3b4f"/></marker>
+  <marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a87a32"/></marker>
+  <marker id="ar-brick" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a34736"/></marker>
+</defs>
+
+<text x="24.0" y="28.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.8" fill="#3b4278" text-anchor="start" font-weight="600" font-style="normal">A. 缩放点积注意力矩阵维度流（示例：n=2 查询，m=3 键值，d_k=4，d_v=2）</text>
+<rect x="24.0" y="48.0" width="84.0" height="58.0" rx="8" fill="#e8eaf6" stroke="#3b4278" stroke-width="1.5"/>
+<text x="66.0" y="74.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">Q</text>
+<text x="66.0" y="94.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">n × d_k</text>
+<rect x="120.0" y="48.0" width="84.0" height="58.0" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.5"/>
+<text x="162.0" y="74.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">Kᵀ</text>
+<text x="162.0" y="94.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">d_k × m</text>
+<rect x="232.0" y="48.0" width="128.0" height="58.0" rx="8" fill="#fbf2e1" stroke="#a87a32" stroke-width="1.5"/>
+<text x="296.0" y="74.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#a87a32" text-anchor="middle" font-weight="600" font-style="normal">QKᵀ / √d_k</text>
+<text x="296.0" y="94.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">n × m（打分）</text>
+<rect x="388.0" y="48.0" width="114.0" height="58.0" rx="8" fill="#f3e5ea" stroke="#7a3b4f" stroke-width="1.5"/>
+<text x="445.0" y="74.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#7a3b4f" text-anchor="middle" font-weight="600" font-style="normal">softmax(·)</text>
+<text x="445.0" y="94.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">n × m（逐行和=1）</text>
+<rect x="530.0" y="48.0" width="72.0" height="58.0" rx="8" fill="#dcebe6" stroke="#23645c" stroke-width="1.5"/>
+<text x="566.0" y="74.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">V</text>
+<text x="566.0" y="94.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">m × d_v</text>
+<rect x="630.0" y="48.0" width="88.0" height="58.0" rx="8" fill="#e8eaf6" stroke="#3b4278" stroke-width="1.5"/>
+<text x="674.0" y="74.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">Output</text>
+<text x="674.0" y="94.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">n × d_v</text>
+<text x="114.0" y="81.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="16" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">×</text>
+<line x1="204" y1="77" x2="229" y2="77" stroke="#1f1d18" stroke-width="1.7" marker-end="url(#ar-ink)"/>
+<line x1="360" y1="77" x2="385" y2="77" stroke="#1f1d18" stroke-width="1.7" marker-end="url(#ar-ink)"/>
+<text x="516.0" y="81.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="16" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">×</text>
+<line x1="602" y1="77" x2="627" y2="77" stroke="#1f1d18" stroke-width="1.7" marker-end="url(#ar-ink)"/>
+<line x1="24" y1="126" x2="716" y2="126" stroke="#dfd5c5" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="24.0" y="152.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.8" fill="#23645c" text-anchor="start" font-weight="600" font-style="normal">B. 多头注意力（h 个并行子空间 → 拼接 Concat → 线性融合 Wᴼ）</text>
+<rect x="24.0" y="200.0" width="92.0" height="62.0" rx="8" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="70.0" y="226.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">输入 Q, K, V</text>
+<text x="70.0" y="246.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">维度 d_model</text>
+<line x1="116" y1="231" x2="162" y2="184" stroke="#3b4278" stroke-width="1.5" marker-end="url(#ar-muted)"/>
+<rect x="166.0" y="166.0" width="226.0" height="36.0" rx="7" fill="#fffdf8" stroke="#3b4278" stroke-width="1.4"/>
+<text x="279.0" y="188.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.4" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">头 1：Attn(QW₁Q, KW₁K, VW₁V)</text>
+<line x1="392" y1="184" x2="432" y2="231" stroke="#3b4278" stroke-width="1.5" marker-end="url(#ar-muted)"/>
+<line x1="116" y1="231" x2="162" y2="230" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-muted)"/>
+<rect x="166.0" y="212.0" width="226.0" height="36.0" rx="7" fill="#fffdf8" stroke="#23645c" stroke-width="1.4"/>
+<text x="279.0" y="234.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.4" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">头 2：Attn(QW₂Q, KW₂K, VW₂V)</text>
+<line x1="392" y1="230" x2="432" y2="231" stroke="#23645c" stroke-width="1.5" marker-end="url(#ar-muted)"/>
+<line x1="116" y1="231" x2="162" y2="276" stroke="#7a3b4f" stroke-width="1.5" marker-end="url(#ar-muted)"/>
+<rect x="166.0" y="258.0" width="226.0" height="36.0" rx="7" fill="#fffdf8" stroke="#7a3b4f" stroke-width="1.4"/>
+<text x="279.0" y="280.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.4" fill="#7a3b4f" text-anchor="middle" font-weight="600" font-style="normal">头 h：Attn(QW_hQ, KW_hK, VW_hV)</text>
+<line x1="392" y1="276" x2="432" y2="231" stroke="#7a3b4f" stroke-width="1.5" marker-end="url(#ar-muted)"/>
+<rect x="436.0" y="198.0" width="108.0" height="66.0" rx="8" fill="#fbf2e1" stroke="#a87a32" stroke-width="1.5"/>
+<text x="490.0" y="225.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="13.5" fill="#a87a32" text-anchor="middle" font-weight="600" font-style="normal">Concat</text>
+<text x="490.0" y="246.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">n × (h · d_v)</text>
+<line x1="544" y1="231" x2="574" y2="231" stroke="#1f1d18" stroke-width="1.7" marker-end="url(#ar-ink)"/>
+<rect x="578.0" y="198.0" width="138.0" height="66.0" rx="8" fill="#e8eaf6" stroke="#3b4278" stroke-width="1.6"/>
+<text x="647.0" y="224.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">乘 Wᴼ 融合</text>
+<text x="647.0" y="245.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">恢复 n × d_model</text>
+</svg>

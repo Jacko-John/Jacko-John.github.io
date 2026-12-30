@@ -1,12 +1,50 @@
 {
   "section": "courses",
-  "updated_at": "2026-12-22",
+  "updated_at": "2026-12-30",
   "stats": {
-    "courses": 5,
-    "lectures": 73,
-    "figures": 169
+    "courses": 6,
+    "lectures": 85,
+    "figures": 204
   },
   "recent": [
+    {
+      "kind": "course",
+      "id": "ai-sys",
+      "title": "人工智能系统（System for AI）",
+      "summary": "面向写过一点 PyTorch、但未接触过系统底层的同学：循序渐进讲透自动微分、GPU/昇腾 NPU 编程、机器学习编译、FlashAttention/PagedAttention、多卡并行训练、在线推理服务与强化学习后训练系统。",
+      "href": "ai-sys/index.html",
+      "updated_at": "2026-12-30",
+      "lectures": 17,
+      "tags": [
+        "mlsys",
+        "cuda",
+        "ascend",
+        "compiler",
+        "distributed-training",
+        "llm-serving",
+        "rl-post-training"
+      ]
+    },
+    {
+      "kind": "course",
+      "id": "advanced-machine-learning",
+      "title": "高级机器学习",
+      "summary": "围绕高级机器学习考试大纲分 8 模块精编：覆盖监督/无监督学习与梯度下降、概率统计与后门因果干预、Transformer 注意力与束搜索、VAE/GAN/WGAN、DDPM 与得分 SDE/ODE、离散最优传输与 Sinkhorn、大模型智能体/后训练/FunSearch，以及量子线路、QNN/VQE 与 CSS 量子纠错。",
+      "href": "advanced-machine-learning/index.html",
+      "updated_at": "2026-12-27",
+      "lectures": 11,
+      "tags": [
+        "machine-learning",
+        "causal-inference",
+        "transformer",
+        "vae",
+        "gan",
+        "diffusion",
+        "optimal-transport",
+        "llm-agents",
+        "quantum-ml"
+      ]
+    },
     {
       "kind": "course",
       "id": "numerical-pde",
@@ -40,23 +78,6 @@
         "sgd",
         "muon",
         "polar-express"
-      ]
-    },
-    {
-      "kind": "course",
-      "id": "ai-sys",
-      "title": "人工智能系统（System for AI）",
-      "summary": "面向写过一点 PyTorch、但未接触过系统底层的同学：循序渐进讲透自动微分、GPU/昇腾 NPU 编程、机器学习编译、FlashAttention/PagedAttention、多卡并行训练与在线推理服务。",
-      "href": "ai-sys/index.html",
-      "updated_at": "2026-12-17",
-      "lectures": 16,
-      "tags": [
-        "mlsys",
-        "cuda",
-        "ascend",
-        "compiler",
-        "distributed-training",
-        "llm-serving"
       ]
     },
     {

@@ -24,12 +24,12 @@
   <main class="content">
     <span class="lecture-tag">第 00 讲</span>
     <h1>总纲：这门课在讲什么</h1>
-    <p class="subtitle">先别急着背术语。花五分钟看懂这门课的版图、课件边界和四条主线，后面十三讲你就不会迷路。</p>
+    <p class="subtitle">先别急着背术语。花五分钟看懂这门课的版图、课件边界和五条主线，后面十四讲你就不会迷路。</p>
 
     <div class="lead">
       <b>课程信息：</b>System for Artificial Intelligence（人工智能系统），2026 年秋，上海创智学院（Shanghai Innovation Institute），冯思远（助教：殷子珺、于康；课程致谢 CMU 15-442/642 陈天奇与贾志豪、NUS CS6216 Yao Lu）。<br>
       <b>考核方式：</b>考勤 10%（首次无故缺勤警告，第二次扣半，第三次清零）+ 两次大作业 40%（各 20%）+ <strong>期末闭卷笔试 50%（严禁使用 AI 工具或电子设备）</strong>。<br>
-      <b>本讲义范围：</b>完整覆盖当前已发布的 <strong>14 份 PDF 课件</strong>（<code>00-course-introduction.pdf</code> 至 <code>13-llm-serving-2.pdf</code>，共 899 页），按「会写一点 PyTorch、没碰过系统底层」的起点从零讲起。
+      <b>本讲义范围：</b>完整覆盖全学期已发布的 <strong>15 份 PDF 课件</strong>（<code>00-course-introduction.pdf</code> 至 <code>14-post-training.pdf</code>，共 984 页），按「会写一点 PyTorch、没碰过系统底层」的起点从零讲起。
     </div>
 
     <h2>一、为什么这门课看起来内容很杂，其实只围绕一个矛盾？</h2>
@@ -40,7 +40,7 @@
 
     <p>所以，不管哪一讲，你都可以带着同一个问题去读：<strong>这一讲的方法，到底在帮我们省哪一笔搬运、省哪一块显存，或者藏住哪一段等待？</strong></p>
 
-    <h2>二、用人话串起全课四条主线</h2>
+    <h2>二、用人话串起全课五条主线</h2>
 
     <h3>主线 1：把模型数学变成高效计算图（第 01、02、06 讲）</h3>
     <p>你在 PyTorch 里写完几行前向计算，框架怎么自动且高效地算出十亿个参数的梯度？为什么训练比推理费那么多显存？以及编译器（如 <code>torch.compile</code>、TVM、Triton）怎么把零散的小算子融合成一个内核、砍掉多余的显存读写？这三讲把「代码到算子」的桥梁彻底打通。</p>
@@ -54,9 +54,12 @@
     <h3>主线 4：大模型上线后，怎么又快又省地服务海量用户（第 07、08、12、13 讲）</h3>
     <p>训练只追求「日夜不停把语料吃完」，但在线聊天服务面对的是屏幕前实时等待的用户：既不能让用户点完回车半天不出第一个字，也不能吐字一卡一卡的。第 07 讲从模型架构层面大幅压缩历史记忆（KV Cache）；第 12 讲从调度层面连做连续批处理、PD/AF 分离与前缀缓存复用四场手术；第 13 讲则直击单步前向内部，用权重量化、分块预填充流水、投机解码与 SpecInfer、MTP/DSpark 自适应预算和 CUDA Graph 把延迟压到物理极限。</p>
 
+    <h3>主线 5：当训练与推理咬合为在线闭环——RL 后训练系统（第 14 讲）</h3>
+    <p>强化学习后训练（GRPO / RLVR / Agentic RL）把「推理生成轨迹 + 外部沙盒评估 + 训练更新权重 + 同步回推」拧成了闭环。第 14 讲集大成地打通了前面全部系统知识：用 TITO 与 Loss Mask 保住动作保真，用 3D-HybridEngine 与 Sharded P2P 压低权重切分与百 GB 同步开销，用异步流水、AReaL 部分采样与 VenusRL 优先级调度对抗长尾和沙盒瓶颈，最后用解耦双比率与 MoE 路由回放 R3 根治训练–推理概率错配。</p>
+
     <h2>三、课件给了什么、没给什么（精确边界）</h2>
 
-    <p>全学期共 16 周（10 月 1 日国庆停课一次，共 15 次课）。当前目录已收齐前 14 周全部 14 份 PDF 课件，仅最后两次课尚未发布课件：</p>
+    <p>全学期所有核心课件已全部收齐，共 15 份 PDF（984 页），涵盖模块一至模块六完整教学脉络：</p>
 
     <table>
       <thead><tr><th>模块</th><th>教学周与大纲主题</th><th>本地 PDF 课件（页数）</th><th>对应讲义</th></tr></thead>
@@ -127,26 +130,21 @@
           <td><a href="11-tp-cp-ep.html">11</a></td>
         </tr>
         <tr>
-          <td rowspan="3">模块五<br>大模型推理服务</td>
+          <td rowspan="2">模块五<br>大模型推理服务</td>
           <td>Dec 10 · LLMs: Serving Techniques I（连续批处理、PD/AF 分离与前缀缓存）</td>
           <td><code>12-llm-serving-1</code>（44 页）</td>
           <td><a href="12-serving-1.html">12</a></td>
         </tr>
         <tr>
-          <td><strong>Dec 17 · LLMs: Serving Techniques II（量化、分块预填充、投机解码、MTP/DSpark 与 CUDA Graph）</strong></td>
-          <td><strong><code>13-llm-serving-2</code>（81 页，新增）</strong></td>
-          <td><strong><a href="13-serving-2.html">13</a></strong></td>
+          <td>Dec 17 · LLMs: Serving Techniques II（量化、分块预填充、投机解码、MTP/DSpark 与 CUDA Graph）</td>
+          <td><code>13-llm-serving-2</code>（81 页）</td>
+          <td><a href="13-serving-2.html">13</a></td>
         </tr>
         <tr>
-          <td>Dec 24 · LLMs: Serving Techniques III</td>
-          <td class="num">无课件</td>
-          <td>待课件发布后补充</td>
-        </tr>
-        <tr>
-          <td>模块六（未发课件）</td>
-          <td>Dec 31 · LLMs: Post-Training Techniques</td>
-          <td class="num">无课件</td>
-          <td>暂不涉及</td>
+          <td>模块六<br>强化学习后训练系统</td>
+          <td><strong>Dec 30 · RL Post-Training for LLMs（GRPO、TITO、3D-HybridEngine、异步调度、沙盒、R3 与评估）</strong></td>
+          <td><strong><code>14-post-training</code>（85 页，新增）</strong></td>
+          <td><strong><a href="14-post-training.html">14</a></strong></td>
         </tr>
       </tbody>
     </table>
@@ -156,7 +154,7 @@
     <ol class="steps">
       <li>
         <strong>第一次通读（保持顶栏「基础主线」模式）：</strong>
-        花 15 分钟先过一遍 <a href="0A-hardware-math.html">0A 前置补丁</a>，然后按 <code>01 → 13</code> 顺着读。每一讲都把最核心的直觉、小例子、基础代码和精选架构图放在主线上，遇到默认收起的「进阶拓展」框可以先跳过，等主线读顺了再点开看。
+        花 15 分钟先过一遍 <a href="0A-hardware-math.html">0A 前置补丁</a>，然后按 <code>01 → 14</code> 顺着读。每一讲都把最核心的直觉、小例子、基础代码和精选架构图放在主线上，遇到默认收起的「进阶拓展」框可以先跳过，等主线读顺了再点开看。
       </li>
       <li>
         <strong>边读边动手算每讲末尾的自测题：</strong>

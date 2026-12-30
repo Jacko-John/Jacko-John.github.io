@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 315" width="760" height="315" role="img">
+<title>8 GB 张量从 Training TP4 切换到 2 份 Rollout TP2：全收集 6 GB vs 搭档互换 2 GB</title>
+<rect width="760" height="315" fill="#fffdf8" rx="10"/>
+<defs>
+  <marker id="ar-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f1d18"/></marker>
+  <marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#23645c"/></marker>
+  <marker id="ar-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f5064"/></marker>
+  <marker id="ar-brick" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a8523c"/></marker>
+  <marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a8823c"/></marker>
+</defs>
+<text x="380.0" y="24.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13.2" fill="#2f5064" text-anchor="middle" font-weight="600">8 GB 权重从训练 TP4（每卡 2 GB）重分片为两套推理 TP2 副本（每卡 4 GB）</text>
+<rect x="18.0" y="42.0" width="350.0" height="258.0" rx="10" fill="#fffdf8" stroke="#a8523c" stroke-width="1.3"/>
+<text x="193.0" y="64.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a8523c" text-anchor="middle" font-weight="600">方案一：朴素 Full All-Gather（每卡收 6 GB）</text>
+<text x="72.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 0</text>
+<rect x="42.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="72.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">a</text>
+<line x1="72" y1="124" x2="72" y2="152" stroke="#a8523c" stroke-width="1.6" marker-end="url(#ar-brick)"/>
+<rect x="42.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf0ec" stroke="#a8523c" stroke-width="1.2"/>
+<text x="72.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8523c" text-anchor="middle" font-weight="600">abcd</text>
+<line x1="72" y1="188" x2="72" y2="216" stroke="#6b6355" stroke-width="1.5" marker-end="url(#ar-ink)"/>
+<rect x="42.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="72.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">ab</text>
+<text x="152.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 1</text>
+<rect x="122.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="152.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">b</text>
+<line x1="152" y1="124" x2="152" y2="152" stroke="#a8523c" stroke-width="1.6" marker-end="url(#ar-brick)"/>
+<rect x="122.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf0ec" stroke="#a8523c" stroke-width="1.2"/>
+<text x="152.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8523c" text-anchor="middle" font-weight="600">abcd</text>
+<line x1="152" y1="188" x2="152" y2="216" stroke="#6b6355" stroke-width="1.5" marker-end="url(#ar-ink)"/>
+<rect x="122.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="152.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">ab</text>
+<text x="232.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 2</text>
+<rect x="202.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="232.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">c</text>
+<line x1="232" y1="124" x2="232" y2="152" stroke="#a8523c" stroke-width="1.6" marker-end="url(#ar-brick)"/>
+<rect x="202.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf0ec" stroke="#a8523c" stroke-width="1.2"/>
+<text x="232.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8523c" text-anchor="middle" font-weight="600">abcd</text>
+<line x1="232" y1="188" x2="232" y2="216" stroke="#6b6355" stroke-width="1.5" marker-end="url(#ar-ink)"/>
+<rect x="202.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="232.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">cd</text>
+<text x="312.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 3</text>
+<rect x="282.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="312.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">d</text>
+<line x1="312" y1="124" x2="312" y2="152" stroke="#a8523c" stroke-width="1.6" marker-end="url(#ar-brick)"/>
+<rect x="282.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf0ec" stroke="#a8523c" stroke-width="1.2"/>
+<text x="312.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8523c" text-anchor="middle" font-weight="600">abcd</text>
+<line x1="312" y1="188" x2="312" y2="216" stroke="#6b6355" stroke-width="1.5" marker-end="url(#ar-ink)"/>
+<rect x="282.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="312.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">cd</text>
+<text x="193.0" y="272.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#a8523c" text-anchor="middle" font-weight="600">每卡收进 3 份共 6 GB，拼出 8 GB 再扔掉一半！</text>
+<text x="193.0" y="290.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400">白白浪费 4 GB 通信流量与峰值显存</text>
+<rect x="392.0" y="42.0" width="350.0" height="258.0" rx="10" fill="#fffdf8" stroke="#23645c" stroke-width="1.5"/>
+<text x="567.0" y="64.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">方案二：Pairwise 搭档互换（每卡仅收 2 GB）</text>
+<text x="446.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 0</text>
+<rect x="416.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="446.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">a</text>
+<rect x="416.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.2"/>
+<text x="446.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8823c" text-anchor="middle" font-weight="600">+ b</text>
+<line x1="446" y1="188" x2="446" y2="216" stroke="#23645c" stroke-width="1.6" marker-end="url(#ar-teal)"/>
+<rect x="416.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+<text x="446.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">ab</text>
+<text x="526.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 1</text>
+<rect x="496.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="526.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">b</text>
+<rect x="496.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.2"/>
+<text x="526.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8823c" text-anchor="middle" font-weight="600">+ a</text>
+<line x1="526" y1="188" x2="526" y2="216" stroke="#23645c" stroke-width="1.6" marker-end="url(#ar-teal)"/>
+<rect x="496.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+<text x="526.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">ab</text>
+<text x="606.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 2</text>
+<rect x="576.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="606.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">c</text>
+<rect x="576.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.2"/>
+<text x="606.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8823c" text-anchor="middle" font-weight="600">+ d</text>
+<line x1="606" y1="188" x2="606" y2="216" stroke="#23645c" stroke-width="1.6" marker-end="url(#ar-teal)"/>
+<rect x="576.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+<text x="606.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">cd</text>
+<text x="686.0" y="86.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11" fill="#6b6355" text-anchor="middle" font-weight="600">GPU 3</text>
+<rect x="656.0" y="94.0" width="60.0" height="30.0" rx="5" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="686.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#2f5064" text-anchor="middle" font-weight="600">d</text>
+<rect x="656.0" y="156.0" width="60.0" height="32.0" rx="5" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.2"/>
+<text x="686.0" y="176.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12" fill="#a8823c" text-anchor="middle" font-weight="600">+ c</text>
+<line x1="686" y1="188" x2="686" y2="216" stroke="#23645c" stroke-width="1.6" marker-end="url(#ar-teal)"/>
+<rect x="656.0" y="220.0" width="60.0" height="30.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.3"/>
+<text x="686.0" y="239.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600">cd</text>
+<line x1="446" y1="124" x2="526" y2="153" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+<line x1="526" y1="124" x2="446" y2="153" stroke="#a8823c" stroke-width="1.8" marker-end="url(#ar-amber)"/>
+<line x1="606" y1="124" x2="686" y2="153" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+<line x1="686" y1="124" x2="606" y2="153" stroke="#a8823c" stroke-width="1.8" marker-end="url(#ar-amber)"/>
+<text x="567.0" y="272.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#23645c" text-anchor="middle" font-weight="600">仅在 Micro-DP 搭档对间互换 1 份（2 GB）</text>
+<text x="567.0" y="290.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#23645c" text-anchor="middle" font-weight="400">重分片通信量直砍 3×，零多余分片丢弃 ✓</text>
+</svg>

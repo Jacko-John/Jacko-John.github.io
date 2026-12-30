@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 模块二：概率统计与因果推断</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">模块二 · 02</span>
+    <h1>概率统计与因果推断</h1>
+    <p class="subtitle">先用联合分布表算透边缘、条件与数字特征，再证明平方损失下的理论最优预测，最后把视角从“看见”提升到“干预”。</p>
+
+    <div class="lead">
+      <b>大纲要求（2.1–2.3）：</b>① 从联合分布表求边缘概率和条件概率，并计算随机变量的期望与方差；② 在平方损失下，解释为什么最优常数预测是均值，而给定特征时的最优预测是条件期望，写出线性回归的最小二乘目标；③ 区分观测、干预和反事实问题；给定因果图，能用 d-分离判断路径是否阻断，并按后门准则选择调整变量，计算干预后的概率。
+    </div>
+
+    <h2>2.1 概率分布与数字特征</h2>
+
+    <h3>一、为什么先从联合分布表起步？</h3>
+
+    <p>统计学习面对的数据对 $(X,Y)$ 不是确定函数，而是联合概率分布 $p(x,y)=P(X=x,Y=y)$ 的样本。几乎所有核心概率操作——边缘化（消去变量）、条件化（锁定已知特征）、求平均（期望）与量波动（方差）——在离散联合分布表上都能一步一步算清楚，且与连续积分版本完全同构。</p>
+
+    <div class="prop">
+      <span class="h">公式卡 · 边缘分布、条件分布与数字特征</span>
+      <p><strong>边缘概率（按行求和 / 按列求和）：</strong></p>
+      $$p_X(x)=\sum_y p(x,y),\qquad p_Y(y)=\sum_x p(x,y)$$
+      <p><strong>条件概率（锁定一行后除以该行和）：</strong>当 $p_X(x)\gt 0$ 时，</p>
+      $$p_{Y|X}(y\mid x)=\frac{p(x,y)}{p_X(x)}$$
+      <p><strong>期望、方差与条件期望：</strong></p>
+      $$\E[X]=\sum_x x\,p_X(x),\qquad \Var(X)=\E\bigl[(X-\E[X])^2\bigr]=\E[X^2]-\bigl(\E[X]\bigr)^2$$
+      $$\E[Y\mid X=x]=\sum_y y\,p_{Y|X}(y\mid x)$$
+    </div>
+
+    <h3>二、手算例题：从一张联合分布表算全套特征</h3>
+
+    <div class="deriv">
+      <span class="h">例 1 · 离散联合分布表完整手算</span>
+      <p>设二元离散随机变量 $(X,Y)$ 的联合分布如下（$X\in\{0,1\}$，$Y\in\{0,1,2\}$）：</p>
+      <table class="tbl-tight">
+        <thead><tr><th>$p(x,y)$</th><th>$Y=0$</th><th>$Y=1$</th><th>$Y=2$</th><th>行和 $p_X(x)$</th></tr></thead>
+        <tbody>
+          <tr><td>$X=0$</td><td class="num">0.20</td><td class="num">0.15</td><td class="num">0.05</td><td class="num"><strong>0.40</strong></td></tr>
+          <tr><td>$X=1$</td><td class="num">0.10</td><td class="num">0.20</td><td class="num">0.30</td><td class="num"><strong>0.60</strong></td></tr>
+          <tr><td>列和 $p_Y(y)$</td><td class="num"><strong>0.30</strong></td><td class="num"><strong>0.35</strong></td><td class="num"><strong>0.35</strong></td><td class="num">1.00</td></tr>
+        </tbody>
+      </table>
+      <p><strong>第一步：验证全表和与边缘分布。</strong>行和 $0.40+0.60=1$，列和 $0.30+0.35+0.35=1$ ✓。边缘分布即最后一列 $p_X=(0.40,0.60)$ 与最后一行 $p_Y=(0.30,0.35,0.35)$。</p>
+      <p><strong>第二步：条件分布 $p(y\mid x)$。</strong>每行各自除以该行边缘概率：</p>
+      <ul>
+        <li>当 $X=0$：$p(y\mid X=0)=\Bigl(\dfrac{0.20}{0.40},\;\dfrac{0.15}{0.40},\;\dfrac{0.05}{0.40}\Bigr)=(0.500,\;0.375,\;0.125)$，和为 $1$ ✓。</li>
+        <li>当 $X=1$：$p(y\mid X=1)=\Bigl(\dfrac{0.10}{0.60},\;\dfrac{0.20}{0.60},\;\dfrac{0.30}{0.60}\Bigr)=\Bigl(\dfrac{1}{6},\;\dfrac{1}{3},\;\dfrac{1}{2}\Bigr)$，和为 $1$ ✓。</li>
+      </ul>
+      <p><strong>第三步：无条件期望与方差。</strong></p>
+      $$\E[X]=0\times 0.40+1\times 0.60=0.60,\qquad \Var(X)=\E[X^2]-(\E[X])^2=0.60-0.36=0.24$$
+      $$\E[Y]=0\times 0.30+1\times 0.35+2\times 0.35=1.05$$
+      $$\E[Y^2]=0^2\times 0.30+1^2\times 0.35+2^2\times 0.35=0.35+1.40=1.75$$
+      $$\Var(Y)=1.75-1.05^2=1.75-1.1025=0.6475$$
+      <p><strong>第四步：条件期望 $\E[Y\mid X=x]$（并交叉验算全期望定律）。</strong></p>
+      $$\E[Y\mid X=0]=0\times 0.500+1\times 0.375+2\times 0.125=0.625$$
+      $$\E[Y\mid X=1]=0\times\frac{1}{6}+1\times\frac{1}{3}+2\times\frac{1}{2}=\frac{4}{3}\approx 1.3333$$
+      <p>交叉核验全期望定律：$\E[\E[Y\mid X]]=0.40\times 0.625+0.60\times\dfrac{4}{3}=0.25+0.80=1.05=\E[Y]$ ✓。另外可见 $p(Y=0\mid X=0)=0.50\ne p(Y=0)=0.30$，故 $X$ 与 $Y$ 不独立。</p>
+    </div>
+
+    <h2>2.2 最优预测与线性回归</h2>
+
+    <h3>一、为什么平方损失下的最优常数预测是均值？</h3>
+
+    <p>先看最简情形：假设没有任何特征 $X$ 可用，只能给出一个<strong>固定常数 $c\in\R$</strong> 来预测随机变量 $Y$，评价标准是期望平方损失（均方误差）$R(c)=\E[(Y-c)^2]$。$c$ 取什么值能让风险最小？</p>
+
+    <div class="deriv">
+      <span class="h">推导一 · 最优常数预测 $c^*=\E[Y]$（配方法与求导法双证）</span>
+      <p><strong>方法 A（配方法——无需微积分，直接看出全局唯一性）：</strong>记 $\mu=\E[Y]$，在括号内加减 $\mu$ 后展开：</p>
+      $$\begin{aligned}
+      \E\bigl[(Y-c)^2\bigr]
+      &=\E\bigl[((Y-\mu)+(\mu-c))^2\bigr]\\
+      &=\E\bigl[(Y-\mu)^2\bigr]+2(\mu-c)\underbrace{\E[Y-\mu]}_{=\,\mu-\mu\,=\,0}+(\mu-c)^2\\
+      &=\Var(Y)+(\mu-c)^2
+      \end{aligned}$$
+      <p>因为 $\Var(Y)$ 与 $c$ 无关，而 $(\mu-c)^2\ge 0$，所以当且仅当 $c=\mu=\E[Y]$ 时达到全局最小值，最小风险恰好等于 $\Var(Y)$。</p>
+      <p><strong>方法 B（求导法）：</strong>展开 $R(c)=\E[Y^2]-2c\E[Y]+c^2$，求导得 $R'(c)=-2\E[Y]+2c=0\implies c^*=\E[Y]$，且 $R''(c)=2\gt 0$ 确认为严格极小值。</p>
+    </div>
+
+    <h3>二、为什么给定特征 $X$ 时，最优预测函数是条件期望？</h3>
+
+    <p>现在输入特征 $X$ 可见，我们可以根据不同的 $x$ 输出不同的预测值 $f(x)$，目标是最小化整体期望平方损失 $R(f)=\E_{X,Y}\bigl[(Y-f(X))^2\bigr]$。核心步骤是用<strong>全期望定律</strong>把“全局函数优化”拆成“每个 $x$ 处各自独立的常数优化”：</p>
+
+    <div class="deriv">
+      <span class="h">推导二 · 最优预测函数 $f^*(x)=\E[Y\mid X=x]$（完整无跳步）</span>
+      <p><strong>第一步：按 $X$ 的取值分解期望。</strong>由全期望定律：</p>
+      $$\E_{X,Y}\bigl[(Y-f(X))^2\bigr]=\E_X\Bigl[\,\E_{Y\mid X}\bigl[(Y-f(X))^2\mid X\bigr]\,\Bigr]$$
+      <p><strong>第二步：固定具体的 $X=x$，逐点最小化内层条件期望。</strong>在 $X=x$ 给定后，$f(x)$ 只是一个待选实常数 $c$，随机性仅来自条件分布 $p(y\mid x)$。直接套用上面的配方法，记 $m(x)=\E[Y\mid X=x]$：</p>
+      $$\begin{aligned}
+      \E_{Y\mid X}\bigl[(Y-f(x))^2\mid X=x\bigr]
+      &=\E_{Y\mid X}\Bigl[\bigl((Y-m(x))+(m(x)-f(x))\bigr)^2\,\Big|\,X=x\Bigr]\\
+      &=\underbrace{\E_{Y\mid X}\bigl[(Y-m(x))^2\mid X=x\bigr]}_{\Var(Y\mid X=x)\text{（与 }f\text{ 无关）}}
+      +2\bigl(m(x)-f(x)\bigr)\underbrace{\E_{Y\mid X}[Y-m(x)\mid X=x]}_{=\,m(x)-m(x)\,=\,0}
+      +\bigl(m(x)-f(x)\bigr)^2\\
+      &=\Var(Y\mid X=x)+\bigl(m(x)-f(x)\bigr)^2
+      \end{aligned}$$
+      <p><strong>第三步：对外层 $X$ 取期望得到全局正交分解：</strong></p>
+      $$\E\bigl[(Y-f(X))^2\bigr]=\underbrace{\E\bigl[\Var(Y\mid X)\bigr]}_{\text{不可约噪声（贝叶斯最优风险）}}+\underbrace{\E\Bigl[\bigl(\E[Y\mid X]-f(X)\bigr)^2\Bigr]}_{\ge 0}$$
+      <p>因为外层概率权重 $p(x)\ge 0$，要使总期望最小，只需对每一个 $p(x)\gt 0$ 的点令平方项为零，即：</p>
+      $$f^*(x)=\E[Y\mid X=x]$$
+    </div>
+
+    <p><strong>回看例 1 的数值印证：</strong>如果不用 $X$，用常数 $\E[Y]=1.05$ 预测 $Y$，均方误差是 $\Var(Y)=0.6475$；一旦利用特征 $X$ 并输出条件期望 $f^*(0)=0.625, f^*(1)=4/3$，均方误差立刻降到 $\E[(Y-f^*(X))^2]=0.5271\lt 0.6475$——减少的 $0.1204$ 恰好等于 $\Var(\E[Y\mid X])$（全方差公式 $\Var(Y)=\E[\Var(Y|X)]+\Var(\E[Y|X])$）。</p>
+
+    <h3>三、线性回归的最小二乘目标</h3>
+
+    <p>现实中我们不知道真实的联合分布 $p(x,y)$，手头只有 $n$ 个有限样本 $\{(x_i,y_i)\}_{i=1}^n$（其中 $x_i\in\R^d$），且无法对连续高维空间的每个 $x$ 单独估计 $\E[Y\mid X=x]$。因此，<strong>线性回归</strong>把假设空间限定为线性函数 $f(x)=w^\top x+b$，并用有限样本上的经验平均替代真实期望，得到<strong>最小二乘（Ordinary Least Squares, OLS）目标</strong>：</p>
+
+    <div class="prop">
+      <span class="h">公式卡 · 线性回归的最小二乘目标与正规方程</span>
+      <p><strong>标量求和写法：</strong></p>
+      $$\min_{w\in\R^d,\;b\in\R}\; L(w,b)=\sum_{i=1}^n \bigl(y_i-w^\top x_i-b\bigr)^2\qquad\Bigl(\text{或带平均因子 }\frac{1}{n}\text{ 或 }\frac{1}{2n}\text{，极小点完全相同}\Bigr)$$
+      <p><strong>矩阵紧凑写法：</strong>将截距 $b$ 吸收进参数向量 $\beta=(w^\top,b)^\top$，设计矩阵 $\mathbf{X}\in\R^{n\times(d+1)}$ 每行为 $(x_i^\top,1)$，标签列向量 $\mathbf{y}=(y_1,\dots,y_n)^\top$：</p>
+      $$\min_{\beta}\; \|\mathbf{y}-\mathbf{X}\beta\|_2^2$$
+      <p>对 $\beta$ 求梯度并令其为零：$\nabla_\beta\|\mathbf{y}-\mathbf{X}\beta\|_2^2=-2\mathbf{X}^\top(\mathbf{y}-\mathbf{X}\beta)=0$，得到<strong>正规方程</strong>：</p>
+      $$\mathbf{X}^\top\mathbf{X}\hat\beta=\mathbf{X}^\top\mathbf{y}\quad\xRightarrow{\mathbf{X}^\top\mathbf{X}\text{ 可逆}}\quad \hat\beta=(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top\mathbf{y}$$
+    </div>
+
+    <h2>2.3 因果图与干预</h2>
+
+    <h3>一、为什么统计相关不等于因果？区分观测、干预与反事实</h3>
+
+    <p>条件期望 $\E[Y\mid X=x]$ 和条件概率 $P(Y\mid X=x)$ 回答的是“当我<strong>被动观察到</strong> $X=x$ 时，$Y$ 的分布是什么”。但在决策问题里（比如给病人换新药、给用户改推荐策略），我们需要的是“当我<strong>主动强行把 $X$ 设为 $x$</strong> 时，$Y$ 会怎样”。Judea Pearl 把因果推断清晰划分为三层阶梯（Ladder of Causation）：</p>
+
+    <table>
+      <thead><tr><th>层级</th><th>数学记号</th><th>核心问题</th><th>本质区别与示例</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>1. 观测（Association）</strong></td>
+          <td>$P(Y=y\mid X=x)$</td>
+          <td>“看见 $X=x$，预测 $Y$ 是什么？”</td>
+          <td>纯统计关联，由观测联合分布直接算得，容易受混杂变量干扰。例：在医院病历里，吃新药 $X=1$ 的患者康复率是多少？</td>
+        </tr>
+        <tr>
+          <td><strong>2. 干预（Intervention）</strong></td>
+          <td>$P(Y=y\mid \operatorname{do}(X=x))$</td>
+          <td>“如果我主动把 $X$ 设为 $x$，$Y$ 会怎样？”</td>
+          <td>打破原本决定 $X$ 的自然机制（在因果图中剪断指向 $X$ 的全部入边），消除来自 $X$ 上游混杂因素的影响。例：随机给患者普遍使用新药，康复率会是多少？</td>
+        </tr>
+        <tr>
+          <td><strong>3. 反事实（Counterfactual）</strong></td>
+          <td>$P(Y_x=y\mid X=x',Y=y')$</td>
+          <td>“已知某人实际没吃药且未康复，如果当初他吃了药，会康复吗？”</td>
+          <td>针对<strong>已发生事实的个体回溯</strong>，需借助结构因果模型（SCM）的外生噪声变量 $U$ 完成“溯因（由观测反推 $U$）→ 干预（改写 $X$ 方程）→ 预测”三步。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>二、因果图的三种基本结构与 d-分离（d-separation）</h3>
+
+    <p>因果图是一个有向无环图（DAG），节点是随机变量，有向边 $A\to B$ 表示 $A$ 是 $B$ 的直接原因。要判断两个节点之间是否通过某条无向路径（忽略箭头方向形成的通路）传递统计依赖，只需掌握路径上任意三连节点的<strong>三种基本结构</strong>：</p>
+
+    <figure>
+      <img src="figs/02-causal-dsep.svg" alt="因果图三种基本结构链式、分叉、对撞与 d-分离规则">
+      <figcaption>判断一条路径是否阻断（blocked），关键在于辨别中间节点是不是对撞节点（两个箭头同时指向它）：链与分叉“控制即阻断”，对撞恰好相反——“默认阻断，控制它或其后代反而打开”。</figcaption>
+    </figure>
+
+    <div class="prop teal">
+      <span class="h">判定法则 · d-分离（d-separation）</span>
+      <p>给定条件集（调整变量集）$Z$，一条连接 $X$ 与 $Y$ 的路径 $p$ 被 $Z$ <strong>阻断（blocked）</strong>，当且仅当路径上至少存在一个节点 $W$ 满足以下两条之一：</p>
+      <ol>
+        <li>$W$ 是<strong>链式节点</strong>（$\to W\to$）或<strong>分叉节点</strong>（$\leftarrow W\to$），且 <strong>$W\in Z$</strong>（被控制了）；</li>
+        <li>$W$ 是<strong>对撞节点</strong>（$\to W\leftarrow$），且 <strong>$W\notin Z$ 且 $W$ 的任何后代节点都不在 $Z$ 中</strong>（既没控制 $W$ 也没控制它的下游后果）。</li>
+      </ol>
+      <p>若 $X$ 与 $Y$ 之间的<strong>所有路径</strong>都被 $Z$ 阻断，则称 $Z$ 将 $X$ 与 $Y$ <strong>d-分离</strong>，记作 $(X\perp\!\!\!\perp Y\mid Z)_G$，它保证在任何兼容该因果图的分布中均有条件独立 $X\perp\!\!\!\perp Y\mid Z$。</p>
+    </div>
+
+    <div class="note warn">
+      <span class="h">为什么控制对撞节点反而会“打开”路径？（机制解释）</span>
+      设两个独立原因 $A$（天赋）和 $C$（努力）共同决定结果 $B$（被录取），即 $A\to B\leftarrow C$。在全部人群中，$A$ 与 $C$ 毫无关联（路径天然阻断）。但一旦把条件限定在 $B=1$（只看“已被录取的人”），如果你得知某名被录取者并不怎么努力（$C$ 低），就能立刻推断他的天赋一定很高（$A$ 高）——原本独立的 $A$ 和 $C$ 在给定共同结果 $B$ 后产生了负相关（即选择偏倚 / Berkson 悖论）。如果控制 $B$ 的后代（如“拿到奖学金”），同样间接暴露了 $B$ 的信息，也会打开该对撞路径。
+    </div>
+
+    <h3>三、后门准则（Backdoor Criterion）与后门调整公式</h3>
+
+    <p>我们想从纯观测数据里算出干预概率 $P(Y=y\mid \operatorname{do}(X=x))$。在因果图中，实施 $\operatorname{do}(X=x)$ 的数学含义是<strong>图手术</strong>：删去所有指向 $X$ 的箭头（让 $X$ 不再受其父节点影响），其余因果机制 $P(Z)$ 和 $P(Y\mid X,Z)$ 保持不变。</p>
+
+    <figure>
+      <img src="figs/02-backdoor-do.svg" alt="观测图与干预图 do(X=x) 后门截断示意图">
+      <figcaption>左图（观测）：混杂变量 $Z$ 经由后门路径 $X\leftarrow Z\to Y$ 把非因果关联混进 $P(Y\mid X)$；右图（干预）：$\operatorname{do}(X=x)$ 剪断 $Z\to X$，此时在每个固定 $Z=z$ 层内 $X$ 与 $Y$ 之间仅剩因果效应，按 $P(Z=z)$ 加权求和即得干预分布。</figcaption>
+    </figure>
+
+    <p>什么样的变量集合 $Z$ 才能用来做调整、精确消掉全部混杂干扰？这就是<strong>后门准则</strong>：</p>
+
+    <div class="prop">
+      <span class="h">定理 · 后门准则与后门调整公式</span>
+      <p>称从 $X$ 出发、<strong>第一条边以箭头指向 $X$</strong>（形如 $X\leftarrow \cdots Y$）的任意路径为从 $X$ 到 $Y$ 的<strong>后门路径</strong>。变量集合 $Z$ 满足关于有序对 $(X,Y)$ 的<strong>后门准则</strong>，当且仅当同时满足：</p>
+      <ol>
+        <li><strong>$Z$ 中不含 $X$ 的任何后代节点</strong>（避免阻断 $X\to\cdots\to Y$ 的正向因果传导，也避免误控下游对撞变量）；</li>
+        <li><strong>$Z$ 阻断了 $X$ 与 $Y$ 之间的所有后门路径</strong>（按 d-分离规则逐条检查）。</li>
+      </ol>
+      <p>只要 $Z$ 满足后门准则，干预概率就可由观测分布唯一识别，计算公式为<strong>后门调整公式</strong>：</p>
+      $$P\bigl(Y=y\mid \operatorname{do}(X=x)\bigr)=\sum_z P(Y=y\mid X=x,Z=z)\,P(Z=z)$$
+    </div>
+
+    <div class="deriv">
+      <span class="h">推导：为什么后门调整公式里乘的是边缘概率 $P(Z=z)$ 而不是 $P(Z=z\mid X=x)$？</span>
+      <p>看对比最清楚：</p>
+      <ul>
+        <li><strong>观测条件概率</strong>由全概率公式展开为：$P(Y=y\mid X=x)=\sum_z P(Y=y\mid X=x,Z=z)\,{\color{#a34736}P(Z=z\mid X=x)}$。这里权重是 $P(Z=z\mid X=x)$，因为观测到 $X=x$ 改变了我们对 $Z$ 的猜测（比如选新药的人大多是重症）。</li>
+        <li><strong>干预分布</strong>在剪断 $Z\to X$ 的干预图 $G_{\bar X}$ 中，$Z$ 与 $X$ 已经断开，$Z$ 的分布不受 $\operatorname{do}(X=x)$ 影响，仍等于自然总体的边缘分布 $P(Z=z)$；而局部因果机制 $P(Y=y\mid X=x,Z=z)$ 在干预前后保持不变。因此：
+          $$P(Y=y\mid\operatorname{do}(X=x))=\sum_z P_{G_{\bar X}}(Y=y\mid X=x,Z=z)P_{G_{\bar X}}(Z=z)=\sum_z P(Y=y\mid X=x,Z=z)\,{\color{#23645c}P(Z=z)}$$
+        </li>
+      </ul>
+    </div>
+
+    <h3>四、手算例题：辛普森悖论中的观测概率 vs 后门干预概率</h3>
+
+    <div class="deriv">
+      <span class="h">例 2 · 医疗方案因果图（观测结论为何完全反转？）</span>
+      <p><strong>背景与因果图：</strong>$Z\in\{0\text{（轻症）},1\text{（重症）}\}$ 同时影响医生开药 $X\in\{0\text{（旧方案）},1\text{（新方案）}\}$ 和康复结果 $Y\in\{0,1\}$，因果图为 $Z\to X$，$Z\to Y$，$X\to Y$。</p>
+      <p><strong>给定观测统计数据：</strong></p>
+      <ul>
+        <li>总体病情分布：$P(Z=0)=0.60$，$P(Z=1)=0.40$。</li>
+        <li>医生分配倾向（重症更倾向用新方案）：$P(X=1\mid Z=0)=0.25$，$P(X=1\mid Z=1)=0.75$。</li>
+        <li>分层康复率（无论轻重，新方案均比旧方案高 10%）：
+          $P(Y=1\mid X=1,Z=0)=0.90$，$P(Y=1\mid X=0,Z=0)=0.80$；
+          $P(Y=1\mid X=1,Z=1)=0.50$，$P(Y=1\mid X=0,Z=1)=0.40$。</li>
+      </ul>
+      <p><strong>第一步：检验后门准则。</strong>$X$ 到 $Y$ 的唯一后门路径是分叉路径 $X\leftarrow Z\to Y$。$Z$ 不是 $X$ 的后代，且控制 $Z$ 恰好阻断该后门路径，故选择调整集 $\{Z\}$。</p>
+      <p><strong>第二步：算观测条件概率 $P(Y=1\mid X=1)$ 与 $P(Y=1\mid X=0)$（不调整时的错觉）。</strong></p>
+      $$P(X=1)=0.60\times 0.25+0.40\times 0.75=0.15+0.30=0.45,\qquad P(X=0)=1-0.45=0.55$$
+      $$P(Y=1\mid X=1)=\frac{0.60\times 0.25\times 0.90+0.40\times 0.75\times 0.50}{0.45}=\frac{0.135+0.150}{0.45}=\frac{0.285}{0.45}=\frac{19}{30}\approx 0.6333$$
+      $$P(Y=1\mid X=0)=\frac{0.60\times 0.75\times 0.80+0.40\times 0.25\times 0.40}{0.55}=\frac{0.360+0.040}{0.55}=\frac{0.400}{0.55}=\frac{8}{11}\approx 0.7273$$
+      <p>直接看观测表会错以为“新方案康复率 63.3% 远不如旧方案 72.7%”！根源在于新方案组里三分之二都是重症患者。</p>
+      <p><strong>第三步：按后门调整公式算干预概率 $P(Y=1\mid\operatorname{do}(X=1))$ 与 $P(Y=1\mid\operatorname{do}(X=0))$。</strong></p>
+      $$\begin{aligned}
+      P\bigl(Y=1\mid \operatorname{do}(X=1)\bigr)
+      &=P(Y=1\mid X=1,Z=0)P(Z=0)+P(Y=1\mid X=1,Z=1)P(Z=1)\\
+      &=0.90\times 0.60+0.50\times 0.40=0.54+0.20=\mathbf{0.74}
+      \end{aligned}$$
+      $$\begin{aligned}
+      P\bigl(Y=1\mid \operatorname{do}(X=0)\bigr)
+      &=P(Y=1\mid X=0,Z=0)P(Z=0)+P(Y=1\mid X=0,Z=1)P(Z=1)\\
+      &=0.80\times 0.60+0.40\times 0.40=0.48+0.16=\mathbf{0.64}
+      \end{aligned}$$
+      <p>平均因果效应（ACE）为 $0.74-0.64=\mathbf{+0.10}$，准确还原了新方案使总体康复率提升 10 个百分点的真实因果效果。</p>
+    </div>
+
+    <h2>常见坑</h2>
+
+    <ul>
+      <li><strong>把条件分布忘了归一化：</strong>算 $p(y\mid x)$ 时必须拿联合概率 $p(x,y)$ 除以该行边缘概率 $p(x)$，做完立刻验算“同一行条件概率相加是否等于 1”。</li>
+      <li><strong>误把“所有能观测到的变量全控制掉”当成好习惯：</strong>如果把 <strong>$X$ 的后代（如中介变量 $X\to M\to Y$）</strong>放进调整集，会截断我们要估计的因果效应；如果把<strong>对撞节点（如 $X\leftarrow U_1\to W\leftarrow U_2\to Y$ 中的 $W$）</strong>放进调整集，反而会新打开一条原本阻断的后门路径，引入严重偏差。</li>
+      <li><strong>后门公式错用 $P(Z\mid X)$：</strong>再强调一遍，后门调整乘的是边缘分布 $P(Z=z)$，不是条件分布 $P(Z=z\mid X=x)$。</li>
+      <li><strong>混淆“干预”与“反事实”：</strong>干预问的是“群体层面如果强行操作会怎样”（可由随机实验或后门调整从观测分布推出）；反事实问的是“在已知某具体结果已经发生的条件下，假设当初改了行动会怎样”（涉及同一对象在两个世界中的比较）。</li>
+    </ul>
+
+    <h2>自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>设因果图包含节点 $X,Y,A,B,M$，有向边为：$A\to X$，$A\to B$，$Y\leftarrow B$，$X\to M\to Y$，另有一条边 $X\to C\leftarrow Y$。请列出从 $X$ 到 $Y$ 的所有无向路径，指明哪些是后门路径，并判断以下调整集是否满足后门准则：① $\{A\}$；② $\{B\}$；③ $\{A,M\}$；④ $\{A,C\}$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p><strong>全部无向路径：</strong><br>
+          1) $X\to M\to Y$（正向因果路径，非后门）；<br>
+          2) $X\leftarrow A\to B\to Y$（第一条边指向 $X$，是<strong>后门路径</strong>，其中 $A$ 为分叉、$B$ 为链式）；<br>
+          3) $X\to C\leftarrow Y$（非后门路径，且 $C$ 是对撞节点，默认阻断）。<br>
+          <strong>逐一检验调整集：</strong><br>
+          ① $\{A\}$：<strong>满足</strong>。$A$ 不是 $X$ 的后代，且阻断唯一后门路径 $X\leftarrow A\to B\to Y$，也不打开 $C$。<br>
+          ② $\{B\}$：<strong>满足</strong>。$B$ 不是 $X$ 的后代，且作为链式节点阻断该后门路径。<br>
+          ③ $\{A,M\}$：<strong>不满足</strong>。$M$ 是 $X$ 的后代（中介变量），违反后门准则第 1 条。<br>
+          ④ $\{A,C\}$：<strong>不满足</strong>。$C$ 是 $X$ 的后代且是对撞节点，控制 $C$ 既违反第 1 条又打开了原本阻断的虚假路径 $X\to C\leftarrow Y$。</p>
+        </details>
+      </li>
+      <li>
+        <p>为什么在绝对值损失 $|Y-c|$ 下最优常数预测是中位数，而在平方损失 $(Y-c)^2$ 下最优常数预测是均值？只需严格写出平方损失下为什么交叉项 $2(\mu-c)\E[Y-\mu]$ 为零。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>因为期望具有线性性：$\E[Y-\mu]=\E[Y]-\mu=\mu-\mu=0$，而 $(\mu-c)$ 是常数可以直接提到期望之外，故 $2(\mu-c)\E[Y-\mu]=0$。因此在平方损失下，$\E[(Y-c)^2]=\Var(Y)+(\mu-c)^2$，唯一极小点是 $c=\mu=\E[Y]$。（作为对照，绝对值损失导数由符号函数决定，令左右概率各半即得中位数。）</p>
+        </details>
+      </li>
+      <li>
+        <p>某因果图中 $Z\to X$、$Z\to Y$、$X\to Y$，$Z\in\{0,1\}$ 满足 $P(Z=0)=0.3, P(Z=1)=0.7$，且 $P(Y=1\mid X=1,Z=0)=0.2, P(Y=1\mid X=1,Z=1)=0.8$。求 $P(Y=1\mid \operatorname{do}(X=1))$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>调整集取 $\{Z\}$，代入后门调整公式：
+          $$P(Y=1\mid\operatorname{do}(X=1))=0.2\times 0.3+0.8\times 0.7=0.06+0.56=0.62$$
+          注意此计算根本不需要知道 $P(X=1\mid Z)$。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

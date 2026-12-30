@@ -14,7 +14,8 @@ const CHAPTERS = [
   { href: "10-dp-zero-pp.html",    num: "10", title: "数据并行、ZeRO/FSDP 与流水线并行",      tag: "核心" },
   { href: "11-tp-cp-ep.html",      num: "11", title: "张量并行、序列/上下文并行与专家并行",     tag: "核心" },
   { href: "12-serving-1.html",     num: "12", title: "推理服务（一）：连续批处理、PD/AF 分离与前缀缓存", tag: "核心" },
-  { href: "13-serving-2.html",     num: "13", title: "推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph", tag: "新课件" },
+  { href: "13-serving-2.html",     num: "13", title: "推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph", tag: "核心" },
+  { href: "14-post-training.html", num: "14", title: "大模型强化学习后训练系统（RL Post-Training）", tag: "新课件" },
   { href: "99-cheatsheet.html",    num: "99", title: "考前速查卡",                           tag: "最后" }
 ];
 
@@ -659,6 +660,15 @@ const CHAPTERS = [
       { k: "<i>α</i>", name: "单步词接受率", desc: "每步被大模型接受的概率；决定期望每轮接受词数与加速比", tex: ["\\alpha"] },
       { k: "MTP", mono: true, name: "多词预测头", desc: "大模型自带额外预测头，无需独立小模型即可自产草稿" },
       { k: "CUDA Graph", mono: true, name: "静态内核录制回放", desc: "把整条 Decode 内核链录成一张图一次提交，消除 CPU 发射开销" }
+    ],
+    "14-post-training.html": [
+      { k: "<i>A<sub>i</sub></i>", name: "组内标准化优势", desc: "GRPO 按同组均值 μ 与标准差 σ 计算 (r_i − μ)/σ；零方差组优势为 0", tex: ["A_i", "A_t"] },
+      { k: "<i>μ, π<sub>old</sub>, π<sub>θ</sub></i>", name: "行为 / 锚点 / 当前策略", desc: "μ 为实际采样器概率，π_old 控制 PPO 步幅，π_θ 提供梯度", tex: ["\\mu", "\\pi_{\\text{old}}", "\\pi_\\theta"] },
+      { k: "<i>w, r</i>", name: "采样纠偏权重与 PPO 比率", desc: "解耦双比率：w = π_old / μ（可截断控方差），r = π_θ / π_old", tex: ["w", "r", "r_t"] },
+      { k: "<i>Δ<sub>oldest</sub></i>", name: "最老动作版本滞后", desc: "当前训练器版本减去轨迹中最老动作的采样版本；消费出队时复检过期", tex: ["\\Delta_{\\text{oldest}}"] },
+      { k: "<i>N = λW</i>", name: "Little 定律沙盒并发", desc: "在途沙盒数 N = 吞吐率 λ × 平均持有时长 W；沙盒上限直接锁死吞吐", tex: ["\\lambda", "W"] },
+      { k: "TITO", mono: true, name: "Token-In Token-Out", desc: "Miles 全程透传原始采样 Token ID 与 logprob，杜绝文本重编码错位" },
+      { k: "R3", mono: true, name: "Rollout Routing Replay", desc: "保存采样时每层 MoE 命中的专家 ID 并在训练端回放，消除路由翻转" }
     ],
     "99-cheatsheet.html": [
       { k: "<i>B, S, H</i>", name: "批大小 / 词数 / 隐藏维", desc: "三维激活形状 [B, S, H] 或 [S, B, H]，贯穿全课显存与通信账本" },

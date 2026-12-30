@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 290" width="740" height="290" role="img">
+<title>因果图三种基本结构与 d-分离阻断规则</title>
+<rect width="740" height="290" fill="#fffdf8" rx="10"/>
+<defs>
+  <marker id="ar-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f1d18"/></marker>
+  <marker id="ar-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b6355"/></marker>
+  <marker id="ar-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4278"/></marker>
+  <marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#23645c"/></marker>
+  <marker id="ar-plum" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a3b4f"/></marker>
+  <marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a87a32"/></marker>
+  <marker id="ar-brick" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a34736"/></marker>
+</defs>
+
+<rect x="20.0" y="16.0" width="224.0" height="258.0" rx="10" fill="#fffdf8" stroke="#dfd5c5" stroke-width="1.4"/>
+<text x="132.0" y="40.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">① 链式结构（中介）</text>
+<text x="132.0" y="58.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">A → B → C</text>
+<line x1="75" y1="114" x2="113.0" y2="114" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="149.0" y1="114" x2="187" y2="114" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<circle cx="58.0" cy="114.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="58.0" y="118.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<circle cx="132.0" cy="114.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="132.0" y="118.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<circle cx="206.0" cy="114.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="206.0" y="118.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<rect x="32.0" y="142.0" width="200.0" height="24.0" rx="6" fill="#e8eaf6" stroke="#3b4278" stroke-width="0.9"/>
+<text x="132.0" y="158.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">未控制 B：路径打开（依赖传导）</text>
+<line x1="36" y1="168" x2="228" y2="168" stroke="#ece4d6" stroke-width="1"/>
+<line x1="75" y1="208" x2="113.0" y2="208" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="149.0" y1="208" x2="187" y2="208" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<circle cx="58.0" cy="208.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="58.0" y="212.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<rect x="117.0" y="193.0" width="30" height="30" rx="5" fill="#3b4278" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="132.0" y="212.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#fff" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<circle cx="206.0" cy="208.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="206.0" y="212.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<rect x="32.0" y="236.0" width="200.0" height="24.0" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="0.9"/>
+<text x="132.0" y="252.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">控制 B：路径阻断（条件独立）</text>
+<rect x="258.0" y="16.0" width="224.0" height="258.0" rx="10" fill="#fffdf8" stroke="#dfd5c5" stroke-width="1.4"/>
+<text x="370.0" y="40.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">② 分叉结构（混杂）</text>
+<text x="370.0" y="58.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">A ← B → C</text>
+<line x1="356.0" y1="110" x2="311" y2="116" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="384.0" y1="110" x2="429" y2="116" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<circle cx="296.0" cy="124.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="296.0" y="128.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<circle cx="370.0" cy="100.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="370.0" y="104.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<circle cx="444.0" cy="124.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="444.0" y="128.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<rect x="270.0" y="142.0" width="200.0" height="24.0" rx="6" fill="#e8eaf6" stroke="#3b4278" stroke-width="0.9"/>
+<text x="370.0" y="158.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">未控制 B：路径打开（虚假相关）</text>
+<line x1="274" y1="168" x2="466" y2="168" stroke="#ece4d6" stroke-width="1"/>
+<line x1="356.0" y1="204" x2="311" y2="210" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="384.0" y1="204" x2="429" y2="210" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<circle cx="296.0" cy="218.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="296.0" y="222.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<rect x="355.0" y="179.0" width="30" height="30" rx="5" fill="#23645c" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="370.0" y="198.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#fff" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<circle cx="444.0" cy="218.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="444.0" y="222.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<rect x="270.0" y="236.0" width="200.0" height="24.0" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="0.9"/>
+<text x="370.0" y="252.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">控制 B：路径阻断（消除混杂）</text>
+<rect x="496.0" y="16.0" width="224.0" height="258.0" rx="10" fill="#fffdf8" stroke="#dfd5c5" stroke-width="1.4"/>
+<text x="608.0" y="40.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">③ 对撞结构（选择偏倚）</text>
+<text x="608.0" y="58.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">A → B ← C</text>
+<line x1="549" y1="112" x2="593.0" y2="118" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="667" y1="112" x2="623.0" y2="118" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<circle cx="534.0" cy="104.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="534.0" y="108.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<circle cx="608.0" cy="128.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="608.0" y="132.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<circle cx="682.0" cy="104.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="682.0" y="108.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<rect x="508.0" y="142.0" width="200.0" height="24.0" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="0.9"/>
+<text x="608.0" y="158.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">未控制 B：天然阻断（彼此独立）</text>
+<line x1="512" y1="168" x2="704" y2="168" stroke="#ece4d6" stroke-width="1"/>
+<line x1="549" y1="206" x2="593.0" y2="212" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="667" y1="206" x2="623.0" y2="212" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<circle cx="534.0" cy="198.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="534.0" y="202.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<rect x="593.0" y="207.0" width="30" height="30" rx="5" fill="#a34736" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="608.0" y="226.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#fff" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<circle cx="682.0" cy="198.0" r="15" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.5"/>
+<text x="682.0" y="202.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<rect x="508.0" y="236.0" width="200.0" height="24.0" rx="6" fill="#faeae6" stroke="#a34736" stroke-width="0.9"/>
+<text x="608.0" y="252.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">控制 B 或其后代：路径反而打开！</text>
+</svg>

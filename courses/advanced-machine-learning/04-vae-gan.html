@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 模块四：变分自编码器（VAE）与生成对抗网络（GAN）</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p2">模块四 · 04</span>
+    <h1>变分自编码器（VAE）与生成对抗网络（GAN）</h1>
+    <p class="subtitle">两条截然不同的高维生成路线：一条把难算的边缘似然变成变分下界，另一条用极小极大博弈直接对齐分布——并由后者的梯度消失自然引出 Wasserstein 距离。</p>
+
+    <div class="lead">
+      <b>大纲要求（4.1–4.3）：</b>① 推导证据下界（ELBO），将负 ELBO 分解为重构损失和 KL 散度；给定均值、标准差和标准正态噪声，会用重参数化方法采样；② 写出生成器与判别器的极小极大目标；固定生成器，推导最优判别器，解释生成分布与真实分布相同时判别器为何输出 $1/2$；③ 说明模式崩溃如何影响样本多样性；当两个分布的支撑集不相交时，解释 WGAN 采用 Wasserstein 距离相比 JS 散度有何优势。
+    </div>
+
+    <h2>4.1 VAE 的训练目标与采样</h2>
+
+    <h3>一、解决什么问题？为什么直接最大化似然行不通？</h3>
+
+    <p>生成模型的目标是学习观测数据 $x$ 的概率分布 $p_\theta(x)$。为了刻画复杂高维结构（例如图像背后的姿态、光照、类别等隐含因素），我们引入低维连续潜变量 $z\sim p(z)=\mathcal{N}(0,I)$，通过解码器网络定义条件生成分布 $p_\theta(x\mid z)$。按照全概率公式，单个样本的对数边缘似然（也称“证据”，Evidence）为：</p>
+
+    $$\ln p_\theta(x)=\ln \int p_\theta(x,z)\,\dd z=\ln \int p_\theta(x\mid z)p(z)\,\dd z$$
+
+    <p><strong>瓶颈所在：</strong>这个积分遍历整个高维潜空间，无法闭式求积；相应地，真实后验 $p_\theta(z\mid x)=\dfrac{p_\theta(x,z)}{p_\theta(x)}$ 也无法直接计算。<strong>变分推断的破局思路</strong>是：引入一个由编码器神经网络参数化的易采样分布 $q_\phi(z\mid x)$ 来近似真实后验 $p_\theta(z\mid x)$，并导出 $\ln p_\theta(x)$ 的一个可计算、可微分的下界——<strong>证据下界（Evidence Lower Bound, ELBO）</strong>。</p>
+
+    <h3>二、完整推导 ELBO 及负 ELBO 的两项分解</h3>
+
+    <p>下面给出两种等价推导：第一种用精确恒等式，能一眼看清“下界缺口到底是什么”；第二种用 Jensen 不等式，写起来最精炼。考试时任选其一（或合起来写）都非常扎实。</p>
+
+    <div class="deriv">
+      <span class="h">推导一 · 精确恒等式法（推荐：直接看出下界缺口就是后验 KL 散度）</span>
+      <p>注意到 $\ln p_\theta(x)$ 与积分变量 $z$ 无关，对 $q_\phi(z\mid x)$ 求期望不变；再用条件概率恒等式 $p_\theta(x)=\dfrac{p_\theta(x,z)}{p_\theta(z\mid x)}$ 并在分子分母同乘 $q_\phi(z\mid x)$：</p>
+      $$\begin{aligned}
+      \ln p_\theta(x)
+      &=\E_{z\sim q_\phi(z\mid x)}\bigl[\ln p_\theta(x)\bigr]\\
+      &=\E_{z\sim q_\phi(z\mid x)}\!\left[\ln\frac{p_\theta(x,z)}{p_\theta(z\mid x)}\right]\\
+      &=\E_{z\sim q_\phi(z\mid x)}\!\left[\ln\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\cdot\frac{q_\phi(z\mid x)}{p_\theta(z\mid x)}\right]\\
+      &=\underbrace{\E_{z\sim q_\phi(z\mid x)}\!\left[\ln\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\right]}_{\mathrm{ELBO}(\theta,\phi)}
+       +\underbrace{D_{\mathrm{KL}}\bigl(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)\bigr)}_{\ge\,0}
+      \end{aligned}$$
+      <p>因为 KL 散度恒非负，所以 $\ln p_\theta(x)\ge \mathrm{ELBO}(\theta,\phi)$（当且仅当 $q_\phi(z\mid x)=p_\theta(z\mid x)$ 时等号成立）。</p>
+      <p><strong>继续展开为重构项与 KL 项：</strong>代入联合分布 $p_\theta(x,z)=p_\theta(x\mid z)p(z)$：</p>
+      $$\begin{aligned}
+      \mathrm{ELBO}(\theta,\phi)
+      &=\E_{z\sim q_\phi(z\mid x)}\!\left[\ln p_\theta(x\mid z)+\ln\frac{p(z)}{q_\phi(z\mid x)}\right]\\
+      &=\E_{z\sim q_\phi(z\mid x)}\bigl[\ln p_\theta(x\mid z)\bigr]-\E_{z\sim q_\phi(z\mid x)}\!\left[\ln\frac{q_\phi(z\mid x)}{p(z)}\right]\\
+      &=\E_{z\sim q_\phi(z\mid x)}\bigl[\ln p_\theta(x\mid z)\bigr]-D_{\mathrm{KL}}\bigl(q_\phi(z\mid x)\,\|\,p(z)\bigr)
+      \end{aligned}$$
+    </div>
+
+    <details class="deriv">
+      <summary>推导二 · Jensen 不等式法（三行速推）</summary>
+      <p>在积分号内分子分母同乘 $q_\phi(z\mid x)$，再对凹函数 $\ln$ 用 Jensen 不等式 $\ln(\E[\cdot])\ge \E[\ln(\cdot)]$：</p>
+      $$\ln p_\theta(x)=\ln \int q_\phi(z\mid x)\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\,\dd z=\ln \E_{q_\phi}\!\left[\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\right]\ge \E_{q_\phi}\!\left[\ln\frac{p_\theta(x,z)}{q_\phi(z\mid x)}\right]=\mathrm{ELBO}(\theta,\phi)$$
+      <p>随后同样展开 $p_\theta(x,z)=p_\theta(x\mid z)p(z)$ 即可。</p>
+    </details>
+
+    <div class="prop">
+      <span class="h">公式卡 · VAE 最小化损失（负 ELBO 的两项分解）</span>
+      $$\mathcal{L}_{\mathrm{VAE}}(\theta,\phi;x)=-\mathrm{ELBO}(\theta,\phi)=\underbrace{-\E_{z\sim q_\phi(z\mid x)}\bigl[\ln p_\theta(x\mid z)\bigr]}_{\text{重构损失（Reconstruction Loss）}}+\underbrace{D_{\mathrm{KL}}\bigl(q_\phi(z\mid x)\,\|\,p(z)\bigr)}_{\text{KL 散度正则项}}$$
+      <p><strong>两项的对抗平衡机制：</strong></p>
+      <ul>
+        <li><strong>重构损失：</strong>迫使解码器能从编码出的 $z$ 准确还原输入 $x$（当解码器为高斯分布时对应 MSE，伯努利分布时对应交叉熵）。</li>
+        <li><strong>KL 散度项：</strong>把编码器输出的各样本后验 $q_\phi(z\mid x)$ 拉向统一的先验 $p(z)=\mathcal{N}(0,I)$，使潜空间连续规整——这样训练完成后，只需直接从 $\mathcal{N}(0,I)$ 采样 $z$ 送入解码器，就能生成合理的新样本。</li>
+      </ul>
+      <p><strong>高斯先验下的闭式 KL（$q_\phi(z\mid x)=\mathcal{N}(\mu,\diag(\sigma^2))$，$p(z)=\mathcal{N}(0,I)$）：</strong></p>
+      $$D_{\mathrm{KL}}\bigl(q_\phi(z\mid x)\,\|\,p(z)\bigr)=\frac{1}{2}\sum_{j=1}^{d_z}\bigl(\mu_j^2+\sigma_j^2-\ln \sigma_j^2-1\bigr)$$
+    </div>
+
+    <h3>三、重参数化技巧（Reparameterization Trick）与手算采样</h3>
+
+    <p>训练时需要计算重构损失关于编码器参数 $\phi$（即 $\mu,\sigma$）的梯度。如果直接按 $z\sim\mathcal{N}(\mu,\diag(\sigma^2))$ 从分布里随机抽样，采样算子本身是随机黑盒，反向传播梯度在 $z$ 节点处会直接断掉，无法流回 $\mu$ 和 $\sigma$。</p>
+
+    <p><strong>解决机制：</strong>把随机性剥离到一个与参数完全无关的外部标准正态噪声 $\epsilon\sim\mathcal{N}(0,I)$ 中，将 $z$ 改写为关于 $(\mu,\sigma)$ 的<strong>确定性可微变换</strong>：</p>
+
+    $$z=\mu+\sigma\odot\epsilon,\qquad \epsilon\sim\mathcal{N}(0,I)$$
+
+    <p>容易验证：该 $z$ 的均值仍是 $\mu$、协方差仍是 $\diag(\sigma^2)$，与原分布完全同分布；但梯度现在可以直接穿过 $z$ 回传：$\dfrac{\partial z_j}{\partial \mu_j}=1$，$\dfrac{\partial z_j}{\partial \sigma_j}=\epsilon_j$。</p>
+
+    <figure>
+      <img src="figs/04-vae-reparam.svg" alt="VAE 重参数化采样与反向传播梯度通路图">
+      <figcaption>重参数化把随机噪声 $\epsilon\sim\mathcal{N}(0,I)$ 移到计算图侧枝，主干 $z=\mu+\sigma\odot\epsilon$ 对 $\mu,\sigma$ 完全可微，红色虚线箭头标示了畅通的梯度回传路径。</figcaption>
+    </figure>
+
+    <div class="deriv">
+      <span class="h">例 1 · VAE 重参数化采样与高斯 KL 散度手算</span>
+      <p>设二维潜变量编码器输出均值 $\mu=(1.0,\;-0.5)^\top$、标准差 $\sigma=(0.5,\;2.0)^\top$，抽得标准正态噪声 $\epsilon=(0.8,\;-1.2)^\top$。</p>
+      <p><strong>（1）重参数化采样 $z=\mu+\sigma\odot\epsilon$：</strong></p>
+      $$z_1=1.0+0.5\times 0.8=1.4,\qquad z_2=-0.5+2.0\times(-1.2)=-2.9\quad\Longrightarrow\quad z=\begin{pmatrix}1.4\\ -2.9\end{pmatrix}$$
+      <p><strong>（2）顺手核对 KL 正则项 $D_{\mathrm{KL}}(\mathcal{N}(\mu,\diag(\sigma^2))\|\mathcal{N}(0,I))$：</strong></p>
+      <p>第 1 维：$\sigma_1^2=0.25$，$\ln\sigma_1^2=-\ln 4\approx -1.3863$；第 2 维：$\sigma_2^2=4.0$，$\ln\sigma_2^2=+\ln 4\approx +1.3863$，两项对数正好抵消！</p>
+      $$D_{\mathrm{KL}}=\frac{1}{2}\Bigl[(1.0^2+0.25-\ln\tfrac{1}{4}-1)+((-0.5)^2+4.0-\ln 4-1)\Bigr]=\frac{1}{2}(0.25+3.25)=\mathbf{1.75}$$
+    </div>
+
+    <h2>4.2 GAN 的对抗训练</h2>
+
+    <h3>一、极小极大目标：用分类器替代显式密度</h3>
+
+    <p>VAE 依赖显式解码似然和变分下界，生成图像常偏平滑模糊。<strong>生成对抗网络（GAN）</strong>彻底放弃显式写出 $p_g(x)$，转而同时训练两个博弈网络：</p>
+
+    <ul>
+      <li><strong>生成器 $G$</strong>：把先验噪声 $z\sim p_z(z)$ 映射为生成样本 $G(z)$（诱导生成分布记为 $p_g$），目标是骗过判别器；</li>
+      <li><strong>判别器 $D$</strong>：输入样本 $x$，输出“$x$ 来自真实数据分布 $p_{\text{data}}$ 的概率”$D(x)\in[0,1]$，目标是准确区分真假样本。</li>
+    </ul>
+
+    <div class="prop">
+      <span class="h">公式卡 · GAN 极小极大目标函数</span>
+      $$\min_G\;\max_D\; V(D,G)=\E_{x\sim p_{\text{data}}}[\ln D(x)]+\E_{z\sim p_z}\bigl[\ln\bigl(1-D(G(z))\bigr)\bigr]$$
+      <p>注意两项的对称含义：对真实样本，$D$ 希望 $D(x)\to 1$ 使 $\ln D(x)$ 趋近最大值 $0$；对生成样本，$D$ 希望 $D(G(z))\to 0$ 使 $\ln(1-D(G(z)))$ 趋近 $0$；而 $G$ 反过来试图压低整个 $V(D,G)$，迫使 $D(G(z))\to 1$。</p>
+    </div>
+
+    <h3>二、固定生成器 $G$，推导最优判别器 $D_G^*(x)$ 与 $1/2$ 结论</h3>
+
+    <div class="deriv">
+      <span class="h">必考推导 · 最优判别器 $D_G^*(x)$ 与全局最优解</span>
+      <p><strong>第一步：将期望改写为样本空间 $x$ 上的同一积分。</strong>利用 $G(z)\sim p_g$ 的变量替换：</p>
+      $$V(D,G)=\int p_{\text{data}}(x)\ln D(x)\,\dd x+\int p_g(x)\ln\bigl(1-D(x)\bigr)\,\dd x=\int\Bigl[p_{\text{data}}(x)\ln D(x)+p_g(x)\ln\bigl(1-D(x)\bigr)\Bigr]\dd x$$
+      <p><strong>第二步：对每个固定点 $x$ 逐点最大化被积函数。</strong>令 $a=p_{\text{data}}(x)\ge 0$，$b=p_g(x)\ge 0$（假设 $a+b\gt 0$），考察单变量函数 $f(y)=a\ln y+b\ln(1-y)$ 在 $y\in(0,1)$ 上的最大值。求一阶导并令其为零：</p>
+      $$f'(y)=\frac{a}{y}-\frac{b}{1-y}=0\quad\Longrightarrow\quad a(1-y)=by\quad\Longrightarrow\quad y^*=\frac{a}{a+b}$$
+      <p>检查二阶导：$f''(y)=-\dfrac{a}{y^2}-\dfrac{b}{(1-y)^2}\lt 0$，确认 $y^*$ 是唯一全局极大值点。代回 $a,b$ 即得<strong>最优判别器</strong>：</p>
+      $$D_G^*(x)=\frac{p_{\text{data}}(x)}{p_{\text{data}}(x)+p_g(x)}$$
+      <p><strong>第三步：解释为何 $p_g=p_{\text{data}}$ 时 $D_G^*(x)=\frac{1}{2}$。</strong></p>
+      <p>当生成分布与真实分布完全相同时，对支撑集内任意 $x$ 均有 $p_g(x)=p_{\text{data}}(x)$，代入上式立刻得：</p>
+      $$D_G^*(x)=\frac{p_{\text{data}}(x)}{p_{\text{data}}(x)+p_{\text{data}}(x)}=\frac{1}{2}$$
+      <p><strong>机制含义：</strong>从概率角度看，判别器面对等先验概率混合的真样本与假样本，最优后验概率就是 $P(\text{真}\mid x)=\frac{p_{\text{data}}(x)}{p_{\text{data}}(x)+p_g(x)}$；当两个分布毫无差异时，任何样本都无法携带“真假线索”，最优分类器只能做完全无偏的随机猜测，输出恒为 $1/2$。</p>
+      <p><strong>第四步（衔接下一节）：将 $D_G^*$ 代回 $V(D,G)$，导出 JS 散度。</strong>记平均混合分布 $M(x)=\dfrac{p_{\text{data}}(x)+p_g(x)}{2}$，则 $D_G^*=\dfrac{p_{\text{data}}}{2M}$，$1-D_G^*=\dfrac{p_g}{2M}$：</p>
+      $$\begin{aligned}
+      C(G)=V(D_G^*,G)
+      &=\E_{x\sim p_{\text{data}}}\!\left[\ln\frac{p_{\text{data}}(x)}{2M(x)}\right]+\E_{x\sim p_g}\!\left[\ln\frac{p_g(x)}{2M(x)}\right]\\
+      &=\E_{x\sim p_{\text{data}}}\!\left[\ln\frac{p_{\text{data}}(x)}{M(x)}\right]+\E_{x\sim p_g}\!\left[\ln\frac{p_g(x)}{M(x)}\right]-2\ln 2\\
+      &=D_{\mathrm{KL}}(p_{\text{data}}\|M)+D_{\mathrm{KL}}(p_g\|M)-\ln 4\\
+      &=2\,D_{\mathrm{JS}}(p_{\text{data}}\|p_g)-\ln 4
+      \end{aligned}$$
+      <p>其中 Jensen–Shannon 散度定义为 $D_{\mathrm{JS}}(p\|q)=\frac{1}{2}D_{\mathrm{KL}}(p\|M)+\frac{1}{2}D_{\mathrm{KL}}(q\|M)\ge 0$。故当且仅当 $p_g=p_{\text{data}}$ 时，$C(G)$ 达到全局最小值 $-\ln 4\approx -1.3863$。</p>
+    </div>
+
+    <h2>4.3 GAN 的训练难点与 WGAN</h2>
+
+    <h3>一、模式崩溃（Mode Collapse）及其对多样性的影响</h3>
+
+    <p>理想情况下，若真实数据包含 10 个类别（分布有 10 个概率峰/模式），生成器应当覆盖全部 10 个模式。但在实际交替优化 $\min_G \max_D V(D,G)$ 时，经常发生<strong>模式崩溃</strong>：生成器发现只要把所有随机噪声 $z$ 都映射到少数几个甚至单个“最容易骗过当前判别器”的高概率模式上，就能迅速拉低生成器损失，于是放弃生成其他所有模式。</p>
+
+    <p><strong>对样本多样性的直接后果：</strong>生成样本单张看起来可能清晰逼真，但整批样本高度雷同、严重缺失真实分布的多个子模式（分布支撑集坍缩），多样性急剧下降。如果判别器随后识别出这个单一模式，生成器又可能整体跳到另一个单一模式上反复震荡，导致训练难以收敛。</p>
+
+    <h3>二、支撑集不相交时，为什么 JS 散度失效而 Wasserstein 距离有效？</h3>
+
+    <p>自然图像等高维数据通常集中在高维环境空间里的<strong>低维流形</strong>上；同样，由低维潜变量 $z$ 经生成器映射得到的 $p_g$ 也落在低维流形上。在极高维空间中，两个低维流形几乎必然<strong>支撑集不相交</strong>（或者交集测度为零）。下面直接算出此时 JS 散度的表现：</p>
+
+    <div class="deriv">
+      <span class="h">定量推导 · 支撑集不相交时 $D_{\mathrm{JS}}$ 饱和为常数 $\ln 2$</span>
+      <p>设 $p_{\text{data}}$ 与 $p_g$ 的支撑集互不相交。那么在任意点 $x$ 处，至多只有一个密度非零：</p>
+      <ul>
+        <li>若 $p_{\text{data}}(x)\gt 0$，必有 $p_g(x)=0$，此时 $M(x)=\frac{1}{2}p_{\text{data}}(x)$，故 $\ln\dfrac{p_{\text{data}}(x)}{M(x)}=\ln 2$；</li>
+        <li>若 $p_g(x)\gt 0$，必有 $p_{\text{data}}(x)=0$，此时 $M(x)=\frac{1}{2}p_g(x)$，故 $\ln\dfrac{p_g(x)}{M(x)}=\ln 2$。</li>
+      </ul>
+      <p>代入 JS 散度定义：</p>
+      $$D_{\mathrm{JS}}(p_{\text{data}}\|p_g)=\frac{1}{2}\int p_{\text{data}}(x)\ln 2\,\dd x+\frac{1}{2}\int p_g(x)\ln 2\,\dd x=\frac{1}{2}\ln 2+\frac{1}{2}\ln 2=\mathbf{\ln 2}$$
+      <p><strong>致命后果：</strong>只要两个分布还没重叠，无论它们在空间里相距 100 还是相距 0.001，JS 散度<strong>恒等于常数 $\ln 2$</strong>，其关于生成器参数的梯度<strong>处处为零</strong>！判别器训练得越好（越接近 $D_G^*$），越把真假样本以 1 和 0 彻底分开，生成器得到的梯度就越彻底消失。</p>
+    </div>
+
+    <p><strong>WGAN 的破局：采用 Wasserstein-1 距离（推土机距离 / Earth-Mover Distance）。</strong>它衡量把分布 $p_g$ 的全部概率质量搬运成 $p_{\text{data}}$ 所需的最小平均运输代价（完整数学理论见 <a href="06-optimal-transport.html">模块六：计算最优传输</a>）：</p>
+
+    $$W_1(p_{\text{data}},p_g)=\inf_{\gamma\in\Pi(p_{\text{data}},p_g)}\E_{(x,y)\sim\gamma}\bigl[\|x-y\|\bigr]=\sup_{\|f\|_L\le 1}\Bigl(\E_{x\sim p_{\text{data}}}[f(x)]-\E_{x\sim p_g}[f(x)]\Bigr)$$
+
+    <p>其中第二个等号是 Kantorovich–Rubinstein 对偶形式，$f$ 被称为<strong>评论家（Critic）</strong>，需满足 1-Lipschitz 连续约束（$|f(x_1)-f(x_2)|\le \|x_1-x_2\|$，不再需要末尾 sigmoid）。</p>
+
+    <figure>
+      <img src="figs/04-js-vs-w1.svg" alt="支撑集不相交时 JS 散度与 Wasserstein-1 距离对比图">
+      <figcaption>经典平行线段反例：$P_0$ 均匀分布在 $(0,y)$，$P_\theta$ 均匀分布在 $(\theta,y)$（$y\in[0,1]$）。只要 $\theta\ne 0$，两分布零重叠，$D_{\mathrm{JS}}(P_0\|P_\theta)=\ln 2$ 呈阶跃不可导、梯度为零；而 $W_1(P_0,P_\theta)=|\theta|$ 处处连续，且对 $\theta\ne 0$ 给出恒定非零梯度 $\pm 1$。</figcaption>
+    </figure>
+
+    <div class="prop teal">
+      <span class="h">对比总结 · 支撑集不相交时 WGAN（$W_1$）相比原始 GAN（JS 散度）的三项优势</span>
+      <ol>
+        <li><strong>处处连续并提供有效非零梯度：</strong>即使 $p_{\text{data}}$ 与 $p_g$ 支撑集完全不重叠，$W_1$ 仍严格反映两者的几何空间距离（如 $W_1(P_0,P_\theta)=|\theta|$），持续把生成器拉向真实分布，从根源缓解梯度消失。</li>
+        <li><strong>评论家训练越充分越好：</strong>原始 GAN 不能把判别器训太好否则梯度消失；WGAN 中 Critic 逼近真实 $W_1$ 越准，给生成器的梯度信号越精准，无需小心翼翼平衡 $D$ 与 $G$ 的更新次数。</li>
+        <li><strong>损失曲线具备质量指示意义且减轻模式崩溃：</strong>WGAN 的目标值直接近似两分布之间的几何距离，其下降趋势与生成样本质量高度相关；且距离对漏掉的模式有持续几何惩罚，显著缓解模式崩溃。</li>
+      </ol>
+    </div>
+
+    <h2>常见坑</h2>
+
+    <ul>
+      <li><strong>把 ELBO 和负 ELBO 的正负号写反：</strong>记住口诀——$\ln p_\theta(x)\ge \mathrm{ELBO}=\E[\ln p(x|z)] - D_{\mathrm{KL}}$（我们要<strong>最大化</strong> ELBO）；训练写损失函数时取负号，即 $\mathcal{L}=-\mathrm{ELBO} = -\E[\ln p(x|z)] + D_{\mathrm{KL}}$（<strong>最小化</strong>重构损失<strong>加</strong> KL 散度）。</li>
+      <li><strong>重参数化把方差 $\sigma^2$ 直接当成标准差 $\sigma$ 乘以 $\epsilon$：</strong>必须是 $z=\mu+\sigma\odot\epsilon$（乘标准差！），如果编码器网络输出的是对数方差 $\ln\sigma^2$，则先算 $\sigma=\exp(\frac{1}{2}\ln\sigma^2)$ 再乘 $\epsilon$。</li>
+      <li><strong>推导 $D_G^*$ 时漏掉“先固定 $G$”的前提，或忘写 $V(D_G^*,G)=2D_{\mathrm{JS}}-\ln 4$ 中的系数 $2$ 和 $-\ln 4$：</strong>$D_{\mathrm{JS}}$ 本身带 $\frac{1}{2}$ 因子，而 $V(D_G^*,G)$ 拆出来是两个完整 KL 之和，因此正好是 $2D_{\mathrm{JS}}-\ln 4$。</li>
+      <li><strong>只背“WGAN 更好”而不写清“支撑集不相交”这个关键机制：</strong>答题必须点明“低维流形导致支撑集几乎不交 → JS 散度饱和为常数 $\ln 2$、梯度为 0 → $W_1$ 考虑底层空间度量，不交时仍连续且有非零梯度”。</li>
+    </ul>
+
+    <h2>自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>已知某样本在 VAE 编码器处得到 $\mu=(-1,\;2)^\top$，方差 $\sigma^2=(4,\;0.25)^\top$，抽得标准正态噪声 $\epsilon=(0.5,\;-1.0)^\top$。求重参数化采样结果 $z$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>先由方差开方求标准差：$\sigma=(\sqrt{4},\;\sqrt{0.25})^\top=(2,\;0.5)^\top$（切勿直接用方差相乘！）。<br>
+          再算 $z=\mu+\sigma\odot\epsilon$：$z_1=-1+2\times 0.5=0$，$z_2=2+0.5\times(-1.0)=1.5$，故 $z=(0,\;1.5)^\top$。</p>
+        </details>
+      </li>
+      <li>
+        <p>在 GAN 训练某一时刻，在某样本点 $x$ 处测得 $p_{\text{data}}(x)=0.6$，$p_g(x)=0.2$。求该点处最优判别器输出 $D_G^*(x)$；若随后生成器改进使 $p_g(x)$ 也变为 $0.6$，$D_G^*(x)$ 变为多少？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>由 $D_G^*(x)=\dfrac{p_{\text{data}}(x)}{p_{\text{data}}(x)+p_g(x)}$：初始时 $D_G^*(x)=\dfrac{0.6}{0.6+0.2}=0.75$（倾向判为真）；当 $p_g(x)=0.6$ 时 $D_G^*(x)=\dfrac{0.6}{0.6+0.6}=0.5=\dfrac{1}{2}$。</p>
+        </details>
+      </li>
+      <li>
+        <p>设一维退化分布 $P_0=\delta_0$（质量全部集中在 $0$）与 $P_\theta=\delta_\theta$（质量全部集中在 $\theta\ne 0$）。分别求它们的 $D_{\mathrm{JS}}(P_0\|P_\theta)$ 和 $W_1(P_0,P_\theta)$，并说明对梯度优化意味着什么。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>当 $\theta\ne 0$ 时两者支撑集 $\{0\}$ 与 $\{\theta\}$ 不相交，因此 $D_{\mathrm{JS}}(P_0\|P_\theta)=\ln 2$（与 $\theta$ 无关，导数 $\frac{\dd}{\dd\theta}D_{\mathrm{JS}}=0$，无法提供朝 $\theta=0$ 移动的梯度）；而把质量 $1$ 从 $\theta$ 搬到 $0$ 的最小运输距离为 $W_1(P_0,P_\theta)=|\theta|$，导数为 $\operatorname{sign}(\theta)=\pm 1$，无论相距多远都能稳定引导 $\theta\to 0$。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

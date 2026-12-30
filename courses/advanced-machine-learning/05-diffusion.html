@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 模块五：扩散模型</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p2">模块五 · 05</span>
+    <h1>扩散模型</h1>
+    <p class="subtitle">不指望神经网络一步凭空造出复杂样本，而是先按固定规律把样本逐步淹没在标准高斯噪声中，再学着把每一步微小的去噪动作倒放回去。</p>
+
+    <div class="lead">
+      <b>大纲要求（5.1–5.3）：</b>① 在 DDPM 中，给定原始样本，推导任意时间步加噪后的均值和方差；解释多步加噪后样本分布为何接近标准正态分布；② 写出噪声预测的均方误差损失；说明训练时如何随机选取时间步并加噪，生成时如何从高斯噪声逐步还原样本；③ 解释高斯加噪下预测噪声与得分函数的关系；比较反向随机微分方程（SDE）与概率流常微分方程（ODE）在采样时的随机性。
+    </div>
+
+    <h2>5.1 前向加噪（Forward Diffusion Process）</h2>
+
+    <h3>一、解决什么问题？为什么把加噪拆成 $T$ 步？</h3>
+
+    <p>回顾模块四：VAE 试图一步解码但受限于粗糙变分近似，GAN 试图一步映射但极小极大博弈易震荡与模式崩溃。去噪扩散概率模型（DDPM）采取“化难为易”的策略：先定义一个<strong>不含任何可学习参数</strong>的前向马尔可夫加噪过程，在 $t=1,\dots,T$ 的每一步里只给样本按方差调度 $\beta_t\in(0,1)$ 混入一点点高斯噪声，直到第 $T$ 步样本彻底变成容易采样的标准正态分布 $\mathcal{N}(\mathbf{0},I)$。因为每一步的改动足够小，反向去噪分布 $p_\theta(x_{t-1}\mid x_t)$ 也可以用简单的高斯分布精准近似。</p>
+
+    <p><strong>单步前向加噪转移核定义为：</strong></p>
+
+    $$q(x_t\mid x_{t-1})=\mathcal{N}\bigl(x_t;\;\sqrt{1-\beta_t}\,x_{t-1},\;\beta_t I\bigr),\qquad \text{记 }\alpha_t=1-\beta_t,\quad \bar\alpha_t=\prod_{s=1}^t \alpha_s$$
+
+    <p>写成重参数化形式（每步噪声 $\epsilon_t\sim\mathcal{N}(\mathbf{0},I)$ 相互独立）：</p>
+
+    $$x_t=\sqrt{\alpha_t}\,x_{t-1}+\sqrt{1-\alpha_t}\,\epsilon_t$$
+
+    <h3>二、完整推导：任意时间步 $t$ 加噪后的均值与方差</h3>
+
+    <p>训练时如果每次都要从 $x_0$ 循环算 $t$ 步才能拿到 $x_t$，效率太低。利用 0A 补丁里“独立高斯线性组合方差相加”的性质，我们可以把 $t$ 步递归直接坍缩成<strong>一步闭式跳跃公式</strong>：</p>
+
+    <div class="deriv">
+      <span class="h">必考推导 · 递推导出 $q(x_t\mid x_0)=\mathcal{N}\bigl(\sqrt{\bar\alpha_t}\,x_0,\;(1-\bar\alpha_t)I\bigr)$</span>
+      <p>将 $x_{t-1}=\sqrt{\alpha_{t-1}}\,x_{t-2}+\sqrt{1-\alpha_{t-1}}\,\epsilon_{t-1}$ 代入 $x_t$ 的表达式（其中 $\epsilon_t,\epsilon_{t-1}\sim\mathcal{N}(\mathbf{0},I)$ 相互独立）：</p>
+      $$\begin{aligned}
+      x_t
+      &=\sqrt{\alpha_t}\Bigl(\sqrt{\alpha_{t-1}}\,x_{t-2}+\sqrt{1-\alpha_{t-1}}\,\epsilon_{t-1}\Bigr)+\sqrt{1-\alpha_t}\,\epsilon_t\\
+      &=\sqrt{\alpha_t\alpha_{t-1}}\,x_{t-2}+\underbrace{\sqrt{\alpha_t(1-\alpha_{t-1})}\,\epsilon_{t-1}+\sqrt{1-\alpha_t}\,\epsilon_t}_{\text{两个独立零均值高斯之和}}
+      \end{aligned}$$
+      <p>合并最后两项独立高斯变量——均值之和为 $\mathbf{0}$，方差之和为系数平方和：</p>
+      $$\alpha_t(1-\alpha_{t-1})+(1-\alpha_t)=\alpha_t-\alpha_t\alpha_{t-1}+1-\alpha_t=1-\alpha_t\alpha_{t-1}$$
+      <p>因此这两个独立噪声之和在分布上完全等价于单个标准高斯缩放 $\sqrt{1-\alpha_t\alpha_{t-1}}\,\bar\epsilon_{t-2}$（其中 $\bar\epsilon_{t-2}\sim\mathcal{N}(\mathbf{0},I)$），即：</p>
+      $$x_t=\sqrt{\alpha_t\alpha_{t-1}}\,x_{t-2}+\sqrt{1-\alpha_t\alpha_{t-1}}\,\bar\epsilon_{t-2}$$
+      <p>按同样步骤一直向后展开至 $x_0$（数学归纳法），记 $\bar\alpha_t=\prod_{s=1}^t\alpha_s$，即得任意时间步 $t$ 的闭式采样公式与分布：</p>
+      $$x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\epsilon,\qquad \epsilon\sim\mathcal{N}(\mathbf{0},I)$$
+      $$q(x_t\mid x_0)=\mathcal{N}\!\left(x_t;\;\underbrace{\sqrt{\bar\alpha_t}\,x_0}_{\text{均值 }\mu_t},\;\underbrace{(1-\bar\alpha_t)I}_{\text{协方差/方差 }\Sigma_t}\right)$$
+    </div>
+
+    <div class="prop">
+      <span class="h">公式卡 · DDPM 前向加噪均值与方差</span>
+      <p>给定原始样本 $x_0$ 与噪声调度 $\{\beta_s\}_{s=1}^t$（$\alpha_s=1-\beta_s$，$\bar\alpha_t=\prod_{s=1}^t\alpha_s$）：</p>
+      $$\E[x_t\mid x_0]=\sqrt{\bar\alpha_t}\,x_0,\qquad \Var(x_t\mid x_0)=(1-\bar\alpha_t)I$$
+    </div>
+
+    <h3>三、为什么多步加噪后样本分布接近标准正态分布？</h3>
+
+    <p>从上面推出的均值与方差一眼就能看清机制：每一步的保留系数满足 $0\lt\alpha_s=1-\beta_s\lt 1$。经过足够多步 $T$ 连乘后，只要 $\sum_{s=1}^T \beta_s$ 足够大（例如 $\beta_s\equiv 0.02$ 时，$(0.98)^{300}\approx 0.0023$，$(0.98)^{1000}\approx 1.68\times 10^{-9}$），必然有：</p>
+
+    $$\bar\alpha_T=\prod_{s=1}^T (1-\beta_s)\;\longrightarrow\; 0$$
+
+    <p>将 $\bar\alpha_T\to 0$ 代入条件分布 $q(x_T\mid x_0)=\mathcal{N}(\sqrt{\bar\alpha_T}\,x_0,\;(1-\bar\alpha_T)I)$：</p>
+
+    <ul>
+      <li><strong>信号均值收缩为零：</strong>$\sqrt{\bar\alpha_T}\,x_0\to \mathbf{0}$，原始样本 $x_0$ 的信息被几乎彻底抹除；</li>
+      <li><strong>噪声方差收敛为一：</strong>$(1-\bar\alpha_T)I\to I$（这也是前向过程特意给 $x_{t-1}$ 乘上 $\sqrt{1-\beta_t}$ 而非直接 $x_{t-1}+\sqrt{\beta_t}\epsilon_t$ 的原因——前者称为<strong>保方差 VP 过程</strong>，保证每步信号系数平方与噪声方差之和恒等于 $1$，不会让总方差无限爆炸）。</li>
+    </ul>
+
+    <p>既然对<strong>每一个</strong> $x_0$ 都有 $q(x_T\mid x_0)\approx \mathcal{N}(\mathbf{0},I)$，对数据分布 $q(x_0)$ 积分求边缘分布 $q(x_T)=\int q(x_T\mid x_0)q(x_0)\,\dd x_0$ 后，结果依然近似等于标准正态分布 $\mathcal{N}(\mathbf{0},I)$。</p>
+
+    <figure>
+      <img src="figs/05-ddpm-forward-reverse.svg" alt="DDPM 前向加噪信号衰减、方差收敛与反向去噪流程">
+      <figcaption>上：前向加噪允许训练时一步跳至任意 $t$，反向生成则须从 $x_T$ 逐步采样回 $x_0$；下：在线性 $\beta$ 调度下，随着 $t$ 增大，信号权重 $\sqrt{\bar\alpha_t}$ 单调归零、噪声方差 $1-\bar\alpha_t$ 单调趋近 $1$。</figcaption>
+    </figure>
+
+    <div class="deriv">
+      <span class="h">例 1 · 给定 $x_0$ 与 $\beta_t$ 手算任意时间步均值与方差</span>
+      <p>设标量原始样本 $x_0=2.0$，前三步噪声方差调度为 $\beta_1=0.10,\;\beta_2=0.20,\;\beta_3=0.25$。求 $t=3$ 时 $q(x_3\mid x_0)$ 的均值、方差与标准差。</p>
+      <p><strong>第一步：算 $\alpha_s=1-\beta_s$ 与累乘 $\bar\alpha_t$。</strong></p>
+      $$\alpha_1=0.90,\quad \alpha_2=0.80,\quad \alpha_3=0.75\quad\Longrightarrow\quad \bar\alpha_3=0.90\times 0.80\times 0.75=\mathbf{0.54}$$
+      <p><strong>第二步：代入均值与方差公式。</strong></p>
+      $$\E[x_3\mid x_0]=\sqrt{0.54}\times 2.0\approx 0.73485\times 2.0\approx \mathbf{1.4697}$$
+      $$\Var(x_3\mid x_0)=1-\bar\alpha_3=1-0.54=\mathbf{0.46},\qquad \mathrm{Std}(x_3\mid x_0)=\sqrt{0.46}\approx 0.6782$$
+      <p>核验：随着 $t$ 从 $0\to 1\to 2\to 3$，均值从 $2.0\to 1.8974\to 1.6971\to 1.4697$ 稳步向 $0$ 收缩，方差从 $0\to 0.10\to 0.28\to 0.46$ 稳步向 $1$ 靠拢。</p>
+    </div>
+
+    <h2>5.2 DDPM 的训练与采样</h2>
+
+    <h3>一、噪声预测均方误差损失</h3>
+
+    <p>严格从变分下界（类似 VAE 的 ELBO）出发，DDPM 可以把每一步的反向 KL 散度化简为让网络预测后验均值 $\tilde\mu_t(x_t,x_0)$；因为 $x_t=\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\epsilon$ 在已知 $x_t$ 时建立起了 $x_0$ 与噪声 $\epsilon$ 之间的一一线性关系，预测 $x_0$ 或预测后验均值完全等价于<strong>直接让神经网络 $\epsilon_\theta(x_t,t)$ 预测当初混进去的标准高斯噪声 $\epsilon$</strong>。Ho 等人（2020）去掉复杂的步长加权系数后，得到了简洁且生成质量更优的<strong>简化噪声预测均方误差损失</strong>：</p>
+
+    <div class="prop">
+      <span class="h">公式卡 · DDPM 噪声预测均方误差损失</span>
+      $$L_{\mathrm{simple}}(\theta)=\E_{t\sim\mathrm{Unif}\{1,\dots,T\},\;x_0\sim q(x_0),\;\epsilon\sim\mathcal{N}(\mathbf{0},I)}\!\left[\;\Bigl\|\,\epsilon-\epsilon_\theta\bigl(\sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\epsilon,\;t\bigr)\,\Bigr\|_2^2\;\right]$$
+    </div>
+
+    <h3>二、训练过程 vs 生成采样过程</h3>
+
+    <p>把训练和采样放在一起对照，最容易抓住两者“<strong>训练可随机一步跳、生成必须顺序走</strong>”的不对称机制：</p>
+
+    <pre class="algo"><span class="kw">【训练算法 Training】</span>（每次迭代只抽一个随机时间步 t，一步闭式加噪，无需循环 T 步）
+1. 从训练集采样真实样本 x_0 ~ q(x_0)
+2. 均匀随机选取一个时间步 t ~ Uniform({1, 2, ..., T})
+3. 采样标准高斯噪声 ε ~ N(0, I)，一步构造含噪样本：x_t = √(ᾱ_t) x_0 + √(1 - ᾱ_t) ε
+4. 将 (x_t, t) 输入去噪网络得到噪声预测 ε_θ(x_t, t)，沿 ∇_θ ‖ε - ε_θ(x_t, t)‖² 做梯度下降更新 θ
+
+<span class="kw">【采样算法 Sampling】</span>（从纯噪声出发，t = T, T-1, ..., 1 逐步还原样本）
+1. 从标准正态先验采样初始纯噪声：x_T ~ N(0, I)
+2. 对 t = T, T-1, ..., 1 依次循环：
+     若 t &gt; 1，采样 z ~ N(0, I)；若 t = 1，令 z = 0（最后一步不再加噪）
+     x_{t-1} = (1 / √α_t) * [ x_t - (β_t / √(1 - ᾱ_t)) * ε_θ(x_t, t) ] + σ_t * z
+3. 循环结束返回 x_0 作为最终生成样本</pre>
+
+    <details class="deriv">
+      <summary>补充推导：采样公式里的系数 $\frac{1}{\sqrt{\alpha_t}}\bigl(x_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\epsilon_\theta\bigr)$ 是怎么来的？</summary>
+      <p>利用贝叶斯公式 $q(x_{t-1}\mid x_t,x_0)\propto q(x_t\mid x_{t-1})q(x_{t-1}\mid x_0)$，把两个高斯指数里的二次型配方，可得真实后验均值：</p>
+      $$\tilde\mu_t(x_t,x_0)=\frac{\sqrt{\bar\alpha_{t-1}}\beta_t}{1-\bar\alpha_t}x_0+\frac{\sqrt{\alpha_t}(1-\bar\alpha_{t-1})}{1-\bar\alpha_t}x_t$$
+      <p>采样时不知道 $x_0$，于是从 $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon$ 反解出估计 $\hat x_0=\dfrac{1}{\sqrt{\bar\alpha_t}}\bigl(x_t-\sqrt{1-\bar\alpha_t}\,\epsilon_\theta(x_t,t)\bigr)$ 并代入 $\tilde\mu_t$，化简分子（利用 $\bar\alpha_t=\alpha_t\bar\alpha_{t-1}$ 与 $\beta_t=1-\alpha_t$）：</p>
+      $$\mu_\theta(x_t,t)=\frac{1}{\sqrt{\alpha_t}}\left(x_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\epsilon_\theta(x_t,t)\right)$$
+      <p>后验方差 $\sigma_t^2$ 通常取 $\tilde\beta_t=\frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\beta_t$ 或直接取 $\beta_t$。</p>
+    </details>
+
+    <h2>5.3 得分函数与连续时间扩散</h2>
+
+    <h3>一、高斯加噪下，预测噪声与得分函数是什么关系？</h3>
+
+    <p>对任意连续概率密度 $p(x)$，其<strong>得分函数（Score Function / Stein Score）</strong>定义为对数密度关于数据 $x$ 的梯度（注意是对<strong>数据 $x$</strong> 求导，不是对参数 $\theta$ 求导）：</p>
+
+    $$s(x)=\nabla_x \ln p(x)$$
+
+    <p>得分函数指向概率密度增长最快的方向（即把样本推向高密度真实数据区域），而且完全消掉了能量模型中难算的归一化常数 $Z$（因为 $\nabla_x \ln Z=0$）。那么 DDPM 的噪声预测网络 $\epsilon_\theta(x_t,t)$ 和含噪分布的得分函数 $\nabla_{x_t}\ln q(x_t)$ 之间到底有什么精确关系？三行求导即可证明：</p>
+
+    <div class="deriv">
+      <span class="h">必考推导 · 高斯加噪下噪声与条件得分函数的精确等价关系</span>
+      <p>由 5.1 节已知 $q(x_t\mid x_0)=\mathcal{N}\bigl(x_t;\;\sqrt{\bar\alpha_t}\,x_0,\;(1-\bar\alpha_t)I\bigr)$，写出其对数密度：</p>
+      $$\ln q(x_t\mid x_0)=-\frac{\|x_t-\sqrt{\bar\alpha_t}\,x_0\|_2^2}{2(1-\bar\alpha_t)}+\text{与 }x_t\text{ 无关的常数}$$
+      <p>两边关于 $x_t$ 求梯度：</p>
+      $$\nabla_{x_t}\ln q(x_t\mid x_0)=-\frac{x_t-\sqrt{\bar\alpha_t}\,x_0}{1-\bar\alpha_t}$$
+      <p>把前向加噪公式 $x_t-\sqrt{\bar\alpha_t}\,x_0=\sqrt{1-\bar\alpha_t}\,\epsilon$ 代入分子，约去一个 $\sqrt{1-\bar\alpha_t}$：</p>
+      $$\nabla_{x_t}\ln q(x_t\mid x_0)=-\frac{\sqrt{1-\bar\alpha_t}\,\epsilon}{1-\bar\alpha_t}=-\frac{\epsilon}{\sqrt{1-\bar\alpha_t}}$$
+      <p>根据去噪得分匹配（Denoising Score Matching）定理与模块二“平方损失下最优预测是条件期望”，最小化 $\E[\|\epsilon-\epsilon_\theta(x_t,t)\|^2]$ 得到的最优网络满足：</p>
+      $$\epsilon_\theta^*(x_t,t)=\E[\epsilon\mid x_t]=-\sqrt{1-\bar\alpha_t}\,\nabla_{x_t}\ln q(x_t)\quad\Longleftrightarrow\quad s_\theta(x_t,t)\triangleq\nabla_{x_t}\ln q(x_t)\approx -\frac{\epsilon_\theta(x_t,t)}{\sqrt{1-\bar\alpha_t}}$$
+    </div>
+
+    <div class="note key">
+      <span class="h">几何直觉与数值核验（为什么前面有个负号？）</span>
+      $\epsilon$ 是“把样本从清晰数据推向噪声的方向”，因此“回到高密度数据区的得分方向”必然与 $\epsilon$ <strong>正好相反</strong>（带负号），且按噪声标准差 $\sqrt{1-\bar\alpha_t}$ 做尺度归一化。举个直观数字：设 $x_0=2.0$，$\bar\alpha_t=0.64$（$\sqrt{\bar\alpha_t}=0.8,\;\sqrt{1-\bar\alpha_t}=0.6$），观测到含噪点 $x_t=1.2$（落在均值 $0.8\times 2.0=1.6$ 的左侧）。此时 $\epsilon=\frac{1.2-1.6}{0.6}=-\frac{2}{3}\lt 0$（噪声把它往左推了），而得分 $\nabla_{x_t}\ln q(x_t\mid x_0)=-\frac{-2/3}{0.6}=+\frac{10}{9}\approx +1.1111\gt 0$，恰好指向右侧的均值 $1.6$！
+    </div>
+
+    <h3>二、连续时间扩散：反向 SDE 与概率流 ODE</h3>
+
+    <p>当离散时间步数 $T\to\infty$、步长 $\Delta t\to 0$ 时，Song 等人（2021）将 DDPM 和得分匹配统一到了连续时间 $t\in[0,T]$ 的<strong>随机微分方程（SDE）</strong>框架下：</p>
+
+    <div class="prop teal">
+      <span class="h">公式卡 · 前向 SDE、反向 SDE 与概率流 ODE</span>
+      <p><strong>前向加噪 SDE：</strong>$\dd x = f(x,t)\,\dd t + g(t)\,\dd w$（$w$ 为标准维纳过程 / 布朗运动，$f$ 为漂移项，$g$ 为扩散系数）。</p>
+      <p><strong>反向去噪 SDE（时间由 $T$ 倒流至 $0$，Anderson 定理）：</strong></p>
+      $$\dd x = \Bigl[f(x,t)-g(t)^2\,\nabla_x\ln p_t(x)\Bigr]\dd t + g(t)\,\dd\bar w$$
+      <p><strong>概率流常微分方程（Probability Flow ODE）：</strong>与上述反向 SDE 在每一个时刻 $t$ 具有<strong>完全相同的边缘概率分布 $p_t(x)$</strong>，但去掉了随机布朗项并将得分项系数折半为 $\frac{1}{2}$：</p>
+      $$\dd x = \Bigl[f(x,t)-\frac{1}{2}\,g(t)^2\,\nabla_x\ln p_t(x)\Bigr]\dd t$$
+    </div>
+
+    <figure>
+      <img src="figs/05-sde-vs-ode.svg" alt="反向 SDE 随机轨迹与概率流 ODE 确定性轨迹对比">
+      <figcaption>从同一个先验噪声起点 $x_T$ 出发：反向 SDE（红虚线）每一步注入随机扰动 $\dd\bar w$，每次采样走出不同路径、可落入不同数据模式；概率流 ODE（绿实线）不含随机项，给定起点就唯一确定轨迹与终点，但两者在所有中间时刻 $t$ 的总体边缘分布 $p_t(x)$ 严格一致。</figcaption>
+    </figure>
+
+    <h3>三、比较反向 SDE 与概率流 ODE 在采样时的随机性及特性</h3>
+
+    <table>
+      <thead><tr><th>比较维度</th><th>反向随机微分方程（Reverse SDE）</th><th>概率流常微分方程（Probability Flow ODE）</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>采样随机性来源</strong></td>
+          <td><strong>双重随机：</strong>既有初始噪声 $x_T\sim\mathcal{N}(0,I)$ 的随机性，又在去噪的<strong>每一步</strong>持续注入新的布朗噪声 $g(t)\,\dd\bar w$。</td>
+          <td><strong>仅起点随机、过程完全确定：</strong>一旦抽定初始噪声 $x_T$，演化方程无任何随机项，轨迹与最终输出 $x_0$ <strong>完全确定唯一</strong>。</td>
+        </tr>
+        <tr>
+          <td><strong>同一起点的多样性</strong></td>
+          <td>从同一个 $x_T$ 重复跑两次，会得到两张不同的样本（随机扩散提供路径纠偏与多样性）。</td>
+          <td>从同一个 $x_T$ 重复跑两次，在相同求解器下严格得到同一个 $x_0$（建立 $x_T\leftrightarrow x_0$ 确定双射）。</td>
+        </tr>
+        <tr>
+          <td><strong>步数效率与求解器</strong></td>
+          <td>随机项使轨迹粗糙不可微，通常需要较多离散步数（如数百至上千步）才能保证精度，但每步加噪能修补得分估计的局部误差。</td>
+          <td>轨迹光滑，可直接套用高阶 ODE 求解器（如 DDIM、DPM-Solver、Runge–Kutta），常只需 10–50 步快速高质量采样。</td>
+        </tr>
+        <tr>
+          <td><strong>衍生能力</strong></td>
+          <td>难以直接反演回唯一潜编码，也无法直接算精确似然。</td>
+          <td>因可逆双射支持<strong>确定性编码/反演、潜空间语义插值</strong>，并可借助瞬时变量替换公式计算<strong>精确对数似然 $\ln p_0(x_0)$</strong>。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>常见坑</h2>
+
+    <ul>
+      <li><strong>把 $\alpha_t$ 与 $\bar\alpha_t$ 混用：</strong>单步保留系数是 $\alpha_t=1-\beta_t$，从 $x_0$ 一步跳到 $x_t$ 用的是<strong>累乘 $\bar\alpha_t=\prod_{s=1}^t\alpha_s$</strong>，且均值前面带<strong>根号</strong> $\sqrt{\bar\alpha_t}\,x_0$，方差是 $1-\bar\alpha_t$（不带根号，标准差才带根号 $\sqrt{1-\bar\alpha_t}$）。</li>
+      <li><strong>漏写得分函数与噪声预测之间的负号和系数：</strong>正确关系是 $\nabla_{x_t}\ln q(x_t\mid x_0)=-\dfrac{\epsilon}{\sqrt{1-\bar\alpha_t}}$，千万别漏掉负号或错写成 $-\sqrt{1-\bar\alpha_t}\,\epsilon$。</li>
+      <li><strong>误以为反向 SDE 和概率流 ODE 生成的分布不同：</strong>两者的核心数学联系是——尽管单条轨迹一个随机、一个确定，它们满足同一个 Fokker–Planck 方程，在所有时刻 $t\in[0,T]$ 的<strong>边缘概率分布 $p_t(x)$ 严格相同</strong>。</li>
+      <li><strong>误以为 DDPM 训练时要把 $t=1\dots T$ 全跑一遍：</strong>训练时每个样本只需随机抽一个 $t$，用闭式公式一步算出 $x_t$ 即可，绝不需要逐步迭代。</li>
+    </ul>
+
+    <h2>自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>在 DDPM 中，已知 $\beta_1=0.2,\;\beta_2=0.5$，原始样本 $x_0=5$。求 $x_2\mid x_0$ 的均值与方差，并检验信号系数平方与噪声方差之和是否为 $1$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\alpha_1=0.8,\;\alpha_2=0.5\implies \bar\alpha_2=0.8\times 0.5=0.4$。<br>
+          均值 $\E[x_2\mid x_0]=\sqrt{0.4}\times 5=\sqrt{10}\approx 3.1623$；方差 $\Var(x_2\mid x_0)=1-0.4=0.6$。<br>
+          检验：$(\sqrt{\bar\alpha_2})^2+(1-\bar\alpha_2)=0.4+0.6=1$ ✓。</p>
+        </details>
+      </li>
+      <li>
+        <p>某时刻 $t$ 满足 $\bar\alpha_t=0.36$，模型在 $x_t$ 处预测出的噪声向量为 $\epsilon_\theta(x_t,t)=(0.4,\;-0.8)^\top$。请据此写出该点处对应的得分函数估计 $s_\theta(x_t,t)$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>噪声标准差 $\sqrt{1-\bar\alpha_t}=\sqrt{1-0.36}=\sqrt{0.64}=0.8$。<br>
+          由 $s_\theta(x_t,t)=-\dfrac{\epsilon_\theta(x_t,t)}{\sqrt{1-\bar\alpha_t}}$ 得：
+          $$s_\theta(x_t,t)=-\frac{1}{0.8}\begin{pmatrix}0.4\\ -0.8\end{pmatrix}=\begin{pmatrix}-0.5\\ 1.0\end{pmatrix}$$</p>
+        </details>
+      </li>
+      <li>
+        <p>为什么概率流 ODE 中的得分项系数是 $-\frac{1}{2}g(t)^2$，恰好是反向 SDE 中 $-g(t)^2$ 的一半？从“随机性”的角度总结两者采样时的核心区别。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>在 Fokker–Planck 密度演化方程中，反向 SDE 的随机扩散项 $+g(t)\,\dd\bar w$ 贡献了一个拉普拉斯扩散项 $+\frac{1}{2}g(t)^2\Delta p_t = \frac{1}{2}g(t)^2\nabla\cdot(p_t\nabla\ln p_t)$；把随机项移除改成 ODE 时，为了保持边缘密度 $p_t(x)$ 的演化方程完全不变，必须把那一半的 $\frac{1}{2}g(t)^2\nabla\ln p_t$ 抵消掉，因此漂移项中的得分系数从 $-g(t)^2$ 变为 $-\frac{1}{2}g(t)^2$。<br>
+          <strong>随机性区别：</strong>反向 SDE 每一步都注入随机布朗噪声，同一起点每次采样走出不同随机路径；概率流 ODE 全程确定无噪声，起点一旦选定，采样轨迹与最终样本即唯一确定。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

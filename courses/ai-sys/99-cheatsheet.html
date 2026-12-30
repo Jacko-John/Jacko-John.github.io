@@ -23,7 +23,7 @@
   <main class="content wide">
     <span class="lecture-tag">考前 · 99</span>
     <h1>考前速查卡</h1>
-    <p class="subtitle">14 份已发课件（00–13，共 899 页）的全部闭卷公式、显存账本、通信阈值与推理服务要点压成一页。</p>
+    <p class="subtitle">15 份已发课件（00–14，共 984 页）的全部闭卷公式、显存账本、通信阈值、推理服务与 RL 后训练要点压成一页。</p>
 
     <div class="note key">
       <span class="h">闭卷考场三条铁律</span>
@@ -179,6 +179,27 @@
           <li><strong>SpecInfer：</strong>多草稿合并共享前缀树；树注意力掩码<strong>只看 Prompt、祖先与自身</strong>（屏蔽兄弟）；高并发（<code>BS=16</code>）下过宽树反而变慢。</li>
           <li><strong>MTP &amp; DSpark：</strong>DeepSeek MTP 共享 Embedding/Head 挂接 1 层块（接受率 85–90%，10 ms 基准下盈亏线 19 ms）；DSpark 并行主干 + 轻量串行马尔可夫头防串味，硬件感知调度按存活率 $a_k$ 选词并随负载自适应控预算。</li>
           <li><strong>CUDA Graph：</strong>1 次 Launch 消短核 CPU 发射气泡；须满足<strong>静态形状、固定地址（原地 <code>copy_</code>）、固定 DAG</strong>；靠分桶 <code>G4/G8/G16</code> 压填充（38→10 槽），分段图兼容动态 Attention。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>14 · GRPO、TITO、重分片与推训调度</h3>
+        $$A_i=\frac{r_i-\mu}{\sigma},\quad L^{\text{CLIP}}_t=\min\!\bigl(r_t A_t,\;\operatorname{clip}(r_t,1-\epsilon,1+\epsilon)A_t\bigr)$$
+        $$T_{\text{sync}}=t_g+t_t+t_p\ (22\text{s}),\qquad T_{\text{overlap}}=\max(t_g,t_t)+t_p\ (14\text{s})$$
+        <ul>
+          <li><strong>零方差与轨迹保真：</strong>全对/全错组优势为 0，动态采样跳过补采；仅模型动作位 <code>Loss Mask = 1</code>；Miles <strong>TITO</strong> 透传精确 Token IDs 杜绝 BPE 重编码错位。</li>
+          <li><strong>重分片与同步：</strong>3D-HybridEngine Pairwise 互换（TP4→TP2 每卡 <code>2 GB</code> vs 全收集 <code>6 GB</code>）；MoE 同步全量专家权重（235B BF16 = <code>470 GB</code>，不传优化器/梯度），Sharded P2P 快 3.42× 但受 100 s 串行项限制整步快 1.14×。</li>
+          <li><strong>部分采样与新鲜度：</strong>AReaL 切版须重算前缀 KV 但<strong>保留旧 logprobs</strong>；按最老动作滞后 $\Delta_{\text{oldest}}$ 在出队消费时复检过期。</li>
+        </ul>
+      </div>
+
+      <div class="cheat">
+        <h3>14 · 沙盒 Little 定律、概率错配、R3 与评估</h3>
+        $$N=\lambda W\ \Bigl(\lambda\le\frac{N_{\text{cap}}}{W}\Bigr),\qquad w=\frac{\pi_{\text{old}}}{\mu},\quad r=\frac{\pi_\theta}{\pi_{\text{old}}},\quad \min(w, c)\,r$$
+        <ul>
+          <li><strong>沙盒与组调度：</strong>工具期释 GPU 保活沙盒（40 s 持有、120 沙盒锁死 3 尝试/s）；区分模型错判（Reward 0）与沙盒故障（Retry/Discard）；准满组优先提前开训（3 s vs 5 s）；VenusRL RadixCache 淘汰序：无活跃 → 低优 → 高优。</li>
+          <li><strong>MoE 路由回放 R3：</strong>0.001 浮点微差可翻转 Top-k 专家；保存采样 ID 训练端回放（32k×60×8×4 B = <code>60 MiB/条</code>，64 条 <code>3.75 GiB</code>）。</li>
+          <li><strong>评估铁律：</strong>低请求空转（Sorted 30.7% vs Sync 51.2%）若伴随高丢弃 Token（27.7%），单步反慢 <code>+20.5%</code>！核心指标是合格组/s、丢弃率与达标墙钟时间 / GPU-hours。</li>
         </ul>
       </div>
 

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高级机器学习 · 讲义</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+  </aside>
+
+  <main class="content">
+    <div class="cover">
+      <h1>高级机器学习<br>分模块精编讲义</h1>
+      <p class="sub">从统计学习与因果干预，到 Transformer、深度生成、最优传输、大模型智能体与量子机器学习</p>
+    </div>
+
+    <div class="meta">
+      <span class="badge">依据 <code>高级机器学习考试大纲.pdf</code>（精简版）</span>
+      <span class="badge must">8 大模块 · 24 项考点全覆盖</span>
+      <span class="badge mid">17 幅矢量原理图</span>
+      <span class="badge read">含手算验算与速查卡</span>
+    </div>
+
+    <p>这门课的八个模块跨度很大，从梯度下降和条件期望，一路走到扩散模型、最优传输、大模型智能体与量子纠错。但如果跳出零散术语往大处看，它其实由<strong>三条清晰主线</strong>托住：第一，从经验风险最小化与最优条件预测出发，看清“观测相关”与“干预因果”的分界（模块一、二）；第二，用四种互补的数学机制对复杂数据分布建模——自回归序列、隐变量变分与对抗、连续时间扩散去噪、以及度量分布距离的最优传输（模块三至六）；第三，把学习范式延伸到会规划和写算法的大模型智能体，以及在希尔伯特空间运行的量子线路与纠错译码（模块七、八）。</p>
+
+    <p>本套讲义严格对标 <code>高级机器学习考试大纲.pdf</code> 的 8 个模块与 24 个细项，不堆砌大纲之外的旁枝。每一节都按<strong>「解决什么问题 → 核心机制 → 完整推导 → 公式卡 → 闭卷手算例题 → 常见坑与自测」</strong>展开，所有手算数值均已验算到四位小数或精确分数，方便直接照着练笔。</p>
+
+    <h2>课程地图</h2>
+
+    <h3>导引与数学前置</h3>
+    <div class="cards">
+      <a class="card" href="00-overview.html">
+        <div class="n"><span>00</span><span class="src">必读</span></div>
+        <div class="t">总纲：八大模块地图</div>
+        <div class="d">大纲 24 项考点全景对照、三条知识暗线、手算与辨析优先级及复习路线</div>
+      </a>
+      <a class="card" href="0A-math.html">
+        <div class="n"><span>0A</span><span class="src">前置</span></div>
+        <div class="t">数学补丁：五件核心工具</div>
+        <div class="d">梯度链式法则、联合/条件期望、Jensen 与 KL 非负、拉格朗日对偶、量子狄拉克记号</div>
+      </a>
+    </div>
+
+    <h3>第一部分 · 基础与统计因果</h3>
+    <div class="cards">
+      <a class="card" href="01-ml-foundations.html">
+        <div class="n"><span>01</span><span class="src">模块一</span></div>
+        <div class="t">机器学习基础</div>
+        <div class="d">监督/半监督/无监督、三集划分与数据泄漏、平方与对数损失、过拟合与梯度下降手算</div>
+      </a>
+      <a class="card" href="02-prob-causal.html">
+        <div class="n"><span>02</span><span class="src">模块二</span></div>
+        <div class="t">概率统计与因果推断</div>
+        <div class="d">联合分布表、平方损失最优预测与最小二乘、观测/干预/反事实、d-分离与后门调整</div>
+      </a>
+    </div>
+
+    <h3>第二部分 · 序列、生成与传输</h3>
+    <div class="cards">
+      <a class="card p2" href="03-transformer.html">
+        <div class="n"><span>03</span><span class="src">模块三</span></div>
+        <div class="t">Transformer</div>
+        <div class="d">缩放点积注意力维度与手算、多头合并、位置编码、自/交叉注意力、因果掩码、教师强制与束搜索</div>
+      </a>
+      <a class="card p2" href="04-vae-gan.html">
+        <div class="n"><span>04</span><span class="src">模块四</span></div>
+        <div class="t">VAE 与 GAN</div>
+        <div class="d">ELBO 推导与重构/KL 分解、重参数化采样、GAN 最优判别器 1/2、模式崩溃与 WGAN 优势</div>
+      </a>
+      <a class="card p2" href="05-diffusion.html">
+        <div class="n"><span>05</span><span class="src">模块五</span></div>
+        <div class="t">扩散模型</div>
+        <div class="d">DDPM 前向加噪均值与方差推导、噪声预测 MSE 与采样流程、得分函数关系、反向 SDE 与概率流 ODE</div>
+      </a>
+      <a class="card p2" href="06-optimal-transport.html">
+        <div class="n"><span>06</span><span class="src">模块六</span></div>
+        <div class="t">计算最优传输（OT）</div>
+        <div class="d">Monge vs Kantorovich、LP 约束与对偶、互补松弛检验、1D 排序 Wasserstein 与 Sinkhorn 迭代手算</div>
+      </a>
+    </div>
+
+    <h3>第三部分 · 智能体、量子前沿与速查</h3>
+    <div class="cards">
+      <a class="card p3" href="07-llm-agents.html">
+        <div class="n"><span>07</span><span class="src">模块七</span></div>
+        <div class="t">大模型智能体与算法发现</div>
+        <div class="d">感知/规划/执行/记忆与 ReAct、SFT/RL/在策略蒸馏、pass@1 与 pass@k、调度 MDP 与 FunSearch</div>
+      </a>
+      <a class="card p3" href="08-quantum-ml.html">
+        <div class="n"><span>08</span><span class="src">模块八</span></div>
+        <div class="t">量子机器学习</div>
+        <div class="d">叠加与纠缠、单比特门与 CNOT 输出态与期望值、QNN 与 VQE 对比、CSS 码条件与神经网络译码</div>
+      </a>
+      <a class="card p3" href="99-cheatsheet.html">
+        <div class="n"><span>99</span><span class="src">速查</span></div>
+        <div class="t">考前速查卡</div>
+        <div class="d">八大模块核心公式、推导骨架、手算模板与易错纪律浓缩为双栏总表</div>
+      </a>
+    </div>
+
+    <h2>三句话说明怎么用</h2>
+
+    <p><strong>第一，先看 <a href="00-overview.html">00 总纲</a> 认清题型边界。</strong>大纲 24 个考点天然分两类：约一半考「完整推导与手算数值」（梯度更新、后门概率、注意力权重、束搜索、ELBO、最优判别器、DDPM 均值方差、OT 对偶与 Sinkhorn、pass@k、量子线路期望），另一半考「机制辨析与对比」（数据泄漏、因果三层级、掩码与位置编码、WGAN 优势、SDE vs ODE、后训练三范式、QNN vs VQE、译码器权衡）。先抓手算主干，再记对比要点。</p>
+
+    <p><strong>第二，每一讲的推导与例题盖住答案亲手推一遍。</strong>比如 ELBO 的拆解、GAN 最优判别器、DDPM 的 $1-\bar\alpha_t$ 递推、Sinkhorn 的 $u,v$ 交替缩放——看懂只需两分钟，但自己默推一遍才能在考场上不卡符号、不算错行和列和。</p>
+
+    <p><strong>第三，配图均可点击放大，自测答案默认折叠。</strong>每讲末尾的 3–4 道自测题均紧扣大纲要求设计，先动笔算或列出要点再点开核对。</p>
+
+    <div class="note key">
+      <span class="h">考前紧张时的最小抓手</span>
+      先用 20 分钟扫一遍 <a href="0A-math.html">0A 数学补丁</a>（尤其是条件期望、KL/Jensen 与狄拉克符号），随后按 <strong>01 → 02 → 03 → 04 → 05 → 06 → 07 → 08</strong> 逐模块拿下每一讲的核心推导卡和例题，最后用 <a href="99-cheatsheet.html">99 考前速查卡</a> 整体串线。
+    </div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

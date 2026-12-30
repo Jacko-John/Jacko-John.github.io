@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 300" width="740" height="300" role="img">
+<title>大模型智能体四要素与 ReAct 执行反馈闭环</title>
+<rect width="740" height="300" fill="#fffdf8" rx="10"/>
+<defs>
+  <marker id="ar-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f1d18"/></marker>
+  <marker id="ar-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b6355"/></marker>
+  <marker id="ar-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4278"/></marker>
+  <marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#23645c"/></marker>
+  <marker id="ar-plum" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a3b4f"/></marker>
+  <marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a87a32"/></marker>
+  <marker id="ar-brick" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a34736"/></marker>
+</defs>
+
+<text x="370.0" y="26.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13.2" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">大模型智能体（Agent）闭环架构与 ReAct（Thought → Action → Observation）</text>
+<rect x="24.0" y="62.0" width="116.0" height="62.0" rx="9" fill="#f6f3ec" stroke="#1f1d18" stroke-width="1.6"/>
+<text x="82.0" y="88.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">环境 / 用户任务</text>
+<text x="82.0" y="108.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">初始目标与约束</text>
+<rect x="174.0" y="62.0" width="128.0" height="62.0" rx="9" fill="#e8eaf6" stroke="#3b4278" stroke-width="1.6"/>
+<text x="238.0" y="88.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">① 感知 Perception</text>
+<text x="238.0" y="108.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">解析目标与状态观测</text>
+<rect x="336.0" y="62.0" width="152.0" height="62.0" rx="9" fill="#dcebe6" stroke="#23645c" stroke-width="1.6"/>
+<text x="412.0" y="88.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">② 规划 Planning</text>
+<text x="412.0" y="108.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">Thought：分解与决策</text>
+<rect x="522.0" y="62.0" width="188.0" height="62.0" rx="9" fill="#f3e5ea" stroke="#7a3b4f" stroke-width="1.6"/>
+<text x="616.0" y="88.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#7a3b4f" text-anchor="middle" font-weight="600" font-style="normal">③ 执行 Execution</text>
+<text x="616.0" y="108.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">Action：调用工具 / 代码</text>
+<line x1="140" y1="93" x2="171" y2="93" stroke="#1f1d18" stroke-width="1.8" marker-end="url(#ar-ink)"/>
+<line x1="302" y1="93" x2="333" y2="93" stroke="#3b4278" stroke-width="1.8" marker-end="url(#ar-accent)"/>
+<line x1="488" y1="93" x2="519" y2="93" stroke="#23645c" stroke-width="1.8" marker-end="url(#ar-teal)"/>
+<rect x="522.0" y="178.0" width="188.0" height="62.0" rx="9" fill="#fbf2e1" stroke="#a87a32" stroke-width="1.5"/>
+<text x="616.0" y="204.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#a87a32" text-anchor="middle" font-weight="600" font-style="normal">外部工具返回反馈</text>
+<text x="616.0" y="224.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">Observation：结果 / 报错</text>
+<line x1="616" y1="124" x2="616" y2="175" stroke="#7a3b4f" stroke-width="1.8" marker-end="url(#ar-plum)"/>
+<rect x="174.0" y="178.0" width="314.0" height="62.0" rx="9" fill="#fffdf8" stroke="#3b4278" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="331.0" y="203.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.2" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">④ 记忆 Memory（短期上下文 + 长期检索库）</text>
+<text x="331.0" y="224.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.8" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">记录历史 Thought / Action / Observation 轨迹</text>
+<line x1="522" y1="209" x2="491" y2="209" stroke="#a87a32" stroke-width="1.8" marker-end="url(#ar-amber)"/>
+<line x1="412" y1="178" x2="412" y2="127" stroke="#3b4278" stroke-width="1.8" marker-end="url(#ar-accent)"/>
+<line x1="238" y1="178" x2="238" y2="127" stroke="#3b4278" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#ar-accent)"/>
+<text x="370.0" y="276.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.4" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">关键机制：执行结果（含报错与新事实）经 Observation 写入记忆，驱动下一轮重新规划而非盲目单次生成</text>
+</svg>

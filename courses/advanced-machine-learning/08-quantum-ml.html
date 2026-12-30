@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 模块八：量子机器学习</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p3">模块八 · 08</span>
+    <h1>量子机器学习</h1>
+    <p class="subtitle">从单比特叠加与双比特纠缠的矩阵计算出发，过渡到量子-经典混合变分训练（QNN 与 VQE），再落脚到保护逻辑比特的 CSS 量子纠错码与神经网络译码。</p>
+
+    <div class="lead">
+      <b>大纲要求（8.1–8.3）：</b>① 区分叠加与纠缠；给定含单比特门和受控非门（CNOT）的简单线路，写出输出态，计算测量概率和期望值；② 说明量子神经网络（QNN）如何用测量结果计算损失并更新参数；比较 QNN 的分类损失与变分量子本征求解器（VQE）的能量目标；③ 区分物理比特与逻辑比特、码长与码距，写出 CSS 码的构造条件；比较神经网络译码器与传统译码器的逻辑错误率和译码时延。
+    </div>
+
+    <h2>8.1 量子门与测量</h2>
+
+    <h3>一、区分叠加（Superposition）与纠缠（Entanglement）</h3>
+
+    <p>经典比特在任意时刻只能处于 $0$ 或 $1$ 之一；一个量子比特（Qubit）的状态则是二维复希尔伯特空间中的单位向量 $|\psi\rangle=\alpha|0\rangle+\beta|1\rangle$（满足归一化 $|\alpha|^2+|\beta|^2=1$）。$n$ 个量子比特的联合态落在 $2^n$ 维张量积空间中。许多初学者容易把“叠加”和“纠缠”混为一谈，其实两者有极其清晰的数学边界：</p>
+
+    <table>
+      <thead><tr><th>概念</th><th>所需比特数</th><th>精确数学定义</th><th>物理与测量表现</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>叠加</strong><br>Superposition</td>
+          <td><strong>单比特即可</strong>（多比特也可）</td>
+          <td>状态是多个计算基态的非平凡线性组合（如 $|+\rangle=\frac{1}{\sqrt{2}}(|0\rangle+|1\rangle)$，至少两个基态振幅非零）。</td>
+          <td>单比特处于确定量子态，但在计算基下测量会按概率 $|\alpha|^2,|\beta|^2$ 坍缩到 $0$ 或 $1$；不同路径的复振幅可发生相长或相消干涉。</td>
+        </tr>
+        <tr>
+          <td><strong>纠缠</strong><br>Entanglement</td>
+          <td><strong>至少 2 个比特</strong></td>
+          <td>多比特纯态<strong>无法</strong>写成各子系统局部态的张量积：$|\psi_{AB}\rangle\ne |\phi_A\rangle\otimes|\chi_B\rangle$（对双比特态 $\sum_{i,j}c_{ij}|ij\rangle$，等价判据是行列式 <strong>$c_{00}c_{11}-c_{01}c_{10}\ne 0$</strong>）。</td>
+          <td>两个比特没有各自独立的纯态，测量结果强关联：例如在贝尔态 $|\Phi^+\rangle=\frac{1}{\sqrt{2}}(|00\rangle+|11\rangle)$ 中，单看任意一个比特都是 50%/50% 随机，但一旦测得第 1 个比特是 $0$，第 2 个比特必瞬间确定为 $0$。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <span class="h">关键反例：叠加态未必是纠缠态！</span>
+      看双比特态 $|\psi\rangle=|+\rangle\otimes|0\rangle=\frac{1}{\sqrt{2}}(|00\rangle+|10\rangle)$。它有两个非零计算基分量，因此处于<strong>叠加态</strong>；但检验判据 $c_{00}c_{11}-c_{01}c_{10}=\frac{1}{\sqrt{2}}\cdot 0 - 0\cdot\frac{1}{\sqrt{2}}=0$，它能显式分解为 $|+\rangle\otimes|0\rangle$，是<strong>可分离态（无纠缠）</strong>——测第 1 个比特是 $0$ 还是 $1$，第 2 个比特永远是 $0$，彼此完全独立。
+    </div>
+
+    <h3>二、常用单比特门、CNOT 门与测量期望值公式</h3>
+
+    <div class="prop">
+      <span class="h">公式卡 · 常用量子门矩阵与测量规则</span>
+      <p><strong>常用单比特酉门：</strong></p>
+      $$X=\begin{pmatrix}0 &amp; 1\\ 1 &amp; 0\end{pmatrix},\quad Z=\begin{pmatrix}1 &amp; 0\\ 0 &amp; -1\end{pmatrix},\quad H=\frac{1}{\sqrt{2}}\begin{pmatrix}1 &amp; 1\\ 1 &amp; -1\end{pmatrix},\quad R_y(\theta)=\begin{pmatrix}\cos\frac{\theta}{2} &amp; -\sin\frac{\theta}{2}\\ \sin\frac{\theta}{2} &amp; \cos\frac{\theta}{2}\end{pmatrix}$$
+      <p>核心作用速记：$X|0\rangle=|1\rangle,\;X|1\rangle=|0\rangle$（比特翻转）；$Z|0\rangle=|0\rangle,\;Z|1\rangle=-|1\rangle$（相位翻转）；$H|0\rangle=\frac{|0\rangle+|1\rangle}{\sqrt{2}},\;H|1\rangle=\frac{|0\rangle-|1\rangle}{\sqrt{2}}$（制造等权叠加）。</p>
+      <p><strong>双比特受控非门（CNOT，第 0 比特为控制位、第 1 比特为目标位）：</strong>控制位是 $|0\rangle$ 时目标位不变，控制位是 $|1\rangle$ 时对目标位施加 $X$（翻转）：</p>
+      $$\mathrm{CNOT}\,|a,b\rangle = |a,\; b\oplus a\rangle,\qquad \mathrm{CNOT}=\begin{pmatrix}1 &amp; 0 &amp; 0 &amp; 0\\ 0 &amp; 1 &amp; 0 &amp; 0\\ 0 &amp; 0 &amp; 0 &amp; 1\\ 0 &amp; 0 &amp; 1 &amp; 0\end{pmatrix}$$
+      <p><strong>玻恩定则（测量概率）与厄米可观测量期望值：</strong>对归一化态 $|\psi\rangle=\sum_x c_x|x\rangle$：</p>
+      $$P(x)=\bigl|\langle x|\psi\rangle\bigr|^2=|c_x|^2,\qquad \langle O\rangle=\langle\psi|O|\psi\rangle$$
+      <p><strong>泡利 $Z$ 期望值速算公式（因为 $Z|0\rangle=+1|0\rangle,\;Z|1\rangle=-1|1\rangle$）：</strong></p>
+      $$\langle Z_0\rangle = P(00)+P(01)-P(10)-P(11),\qquad \langle Z_1\rangle = P(00)-P(01)+P(10)-P(11)$$
+      $$\langle Z_0\otimes Z_1\rangle = P(00)-P(01)-P(10)+P(11)$$
+    </div>
+
+    <figure>
+      <img src="figs/08-quantum-circuit-qnn.svg" alt="贝尔态量子线路与变分量子线路混合训练闭环">
+      <figcaption>左：最经典的单比特 $H$ 门接双比特 $\mathrm{CNOT}$ 线路，先制造叠加再建立纠缠，生成贝尔态 $|\Phi^+\rangle$；右：变分量子线路（QNN / VQE）在量子处理器执行前向采样、在经典计算机计算损失与更新参数的混合闭环。</figcaption>
+    </figure>
+
+    <h3>三、手算例题：由量子线路写出输出态、测量概率与期望值</h3>
+
+    <div class="deriv">
+      <span class="h">例 1 · 贝尔态线路 $|00\rangle \xrightarrow{H\otimes I} \xrightarrow{\mathrm{CNOT}} |\psi_{\text{out}}\rangle$</span>
+      <p><strong>第一步：过第 0 比特的 Hadamard 门（第 1 比特不变，即算子 $H\otimes I$）。</strong></p>
+      $$|\psi_1\rangle=(H\otimes I)|00\rangle=(H|0\rangle)\otimes|0\rangle=\frac{1}{\sqrt{2}}(|0\rangle+|1\rangle)\otimes|0\rangle=\frac{1}{\sqrt{2}}\bigl(|00\rangle+|10\rangle\bigr)$$
+      <p>（此时处于叠加态，但仍可分离，无纠缠。）</p>
+      <p><strong>第二步：过 $\mathrm{CNOT}$ 门（0 控 1）。</strong>对基态逐项作用：$|00\rangle\mapsto|00\rangle$，$|10\rangle\mapsto|11\rangle$：</p>
+      $$|\psi_{\text{out}}\rangle=\mathrm{CNOT}\,|\psi_1\rangle=\frac{1}{\sqrt{2}}\bigl(|00\rangle+|11\rangle\bigr)=\begin{pmatrix}1/\sqrt{2}\\ 0\\ 0\\ 1/\sqrt{2}\end{pmatrix}$$
+      <p><strong>第三步：验证纠缠与算测量概率。</strong>$c_{00}c_{11}-c_{01}c_{10}=\frac{1}{2}-0=\frac{1}{2}\ne 0$，确认为<strong>最大纠缠态（贝尔态 $|\Phi^+\rangle$）</strong>。计算基测量概率为：</p>
+      $$P(00)=\left|\frac{1}{\sqrt{2}}\right|^2=\frac{1}{2},\quad P(01)=0,\quad P(10)=0,\quad P(11)=\left|\frac{1}{\sqrt{2}}\right|^2=\frac{1}{2}$$
+      <p><strong>第四步：算单比特期望 $\langle Z_0\rangle,\langle Z_1\rangle$ 与关联期望 $\langle Z_0\otimes Z_1\rangle$。</strong></p>
+      $$\langle Z_0\rangle=\frac{1}{2}+0-0-\frac{1}{2}=0,\qquad \langle Z_1\rangle=\frac{1}{2}-0+0-\frac{1}{2}=0$$
+      $$\langle Z_0\otimes Z_1\rangle=\frac{1}{2}-0-0+\frac{1}{2}=\mathbf{+1}$$
+      <p>直觉印证：单个比特完全随机（期望 0），但两比特测量结果必然完全同号（同 $0$ 或同 $1$，乘积恒为 $+1$）。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">例 2 · 含参旋转门线路 $|00\rangle \xrightarrow{R_y(\pi/3)\otimes I} \xrightarrow{\mathrm{CNOT}} |\psi(\theta)\rangle$</span>
+      <p>设参数 $\theta=\pi/3$，则 $\cos(\theta/2)=\cos(\pi/6)=\frac{\sqrt{3}}{2}$，$\sin(\theta/2)=\sin(\pi/6)=\frac{1}{2}$。</p>
+      <p><strong>第一步：过 $R_y(\pi/3)\otimes I$：</strong>$R_y(\pi/3)|0\rangle=\frac{\sqrt{3}}{2}|0\rangle+\frac{1}{2}|1\rangle$，故 $|\psi_1\rangle=\frac{\sqrt{3}}{2}|00\rangle+\frac{1}{2}|10\rangle$。</p>
+      <p><strong>第二步：过 $\mathrm{CNOT}$：</strong>$|\psi_{\text{out}}\rangle=\dfrac{\sqrt{3}}{2}|00\rangle+\dfrac{1}{2}|11\rangle$。</p>
+      <p><strong>第三步：测量概率与期望值：</strong></p>
+      $$P(00)=\frac{3}{4},\quad P(11)=\frac{1}{4},\quad P(01)=P(10)=0$$
+      $$\langle Z_0\rangle=\frac{3}{4}-\frac{1}{4}=\mathbf{\frac{1}{2}},\qquad \langle Z_1\rangle=\mathbf{\frac{1}{2}},\qquad \langle Z_0\otimes Z_1\rangle=\frac{3}{4}+\frac{1}{4}=\mathbf{1}$$
+      <p>一般地，对任意参数 $\theta$，该线路给出 $\langle Z_0\rangle=\cos^2(\theta/2)-\sin^2(\theta/2)=\cos\theta$——这正是下一节参数化量子线路把可调参数 $\theta$ 映射为连续可微输出的最小模型。</p>
+    </div>
+
+    <h2>8.2 变分量子线路与混合训练</h2>
+
+    <h3>一、量子神经网络（QNN）如何用测量结果计算损失并更新参数？</h3>
+
+    <p>在含噪声中等规模量子（NISQ）设备上，相干时间有限、无法运行超深量子算法。<strong>变分量子算法（VQA）</strong>采用“量子做前向状态制备与测量 + 经典做损失计算与梯度优化”的<strong>混合架构</strong>。以量子神经网络（QNN）完成监督分类为例，完整训练闭环包含四步：</p>
+
+    <ol class="steps">
+      <li><strong>经典数据编码（Feature Encoding）：</strong>从初态 $|0\rangle^{\otimes n}$ 出发，通过编码线路 $U_{\text{enc}}(x)$（如角度编码，把特征分量作为 $R_y(x_j)$ 的旋转角）将经典样本 $x$ 嵌入量子态。</li>
+      <li><strong>参数化量子线路演化（Ansatz）：</strong>施加由可训练旋转角 $\boldsymbol\theta$ 控制的单比特旋转门与纠缠门（如 CNOT）多层交替结构 $U(\boldsymbol\theta)$，得到输出态 $|\psi(x;\boldsymbol\theta)\rangle=U(\boldsymbol\theta)U_{\text{enc}}(x)|0\rangle^{\otimes n}$。</li>
+      <li><strong>重复测量估计期望值与预测输出：</strong>单次量子测量只给离散的 0/1 比特串，因此必须重复运行线路 $M$ 次（$M$ shots），用频率统计估计选定可观测量 $O$（如某比特泡利 $Z$）的期望值：
+        $$f_{\boldsymbol\theta}(x)=\langle\psi(x;\boldsymbol\theta)|O|\psi(x;\boldsymbol\theta)\rangle\in[-1,1]$$
+        在经典计算机上将其映射为类别概率（例如 $\hat p(x)=\frac{1+f_{\boldsymbol\theta}(x)}{2}\in[0,1]$ 或经 sigmoid/softmax 变换），再对照真实标签 $y$ 计算经典损失函数 $\mathcal{L}(\boldsymbol\theta)$（如交叉熵或均方误差）。</li>
+      <li><strong>计算梯度并经典更新参数：</strong>由于量子线路内部不能像经典神经网络一样保存中间态做反向传播，对于标准泡利旋转门 $e^{-i\frac{\theta_k}{2}P}$，可通过<strong>参数偏移规则（Parameter-Shift Rule）</strong>直接用两次量子前向运行精确求解析梯度：
+        $$\frac{\partial f_{\boldsymbol\theta}(x)}{\partial \theta_k}=\frac{1}{2}\Bigl[f\bigl(x;\,\boldsymbol\theta+\tfrac{\pi}{2}\mathbf{e}_k\bigr)-f\bigl(x;\,\boldsymbol\theta-\tfrac{\pi}{2}\mathbf{e}_k\bigr)\Bigr]$$
+        （例如例 2 中 $f(\theta)=\cos\theta$，$\frac{1}{2}[\cos(\theta+\frac{\pi}{2})-\cos(\theta-\frac{\pi}{2})]=\frac{1}{2}[-\sin\theta-\sin\theta]=-\sin\theta=f'(\theta)$ 精确吻合！）再结合经典链式法则得到 $\nabla_{\boldsymbol\theta}\mathcal{L}$，交给经典优化器（梯度下降 / Adam）执行 $\boldsymbol\theta\leftarrow\boldsymbol\theta-\eta\nabla_{\boldsymbol\theta}\mathcal{L}$，送回量子设备进入下一轮迭代。</li>
+    </ol>
+
+    <h3>二、比较 QNN 的分类损失与 VQE 的能量目标</h3>
+
+    <p>QNN 和<strong>变分量子本征求解器（Variational Quantum Eigensolver, VQE）</strong>共享完全相同的“参数化线路 $U(\boldsymbol\theta)$ + 测量期望值 + 经典优化器”底层骨架，但两者解决的问题、线路结构与目标函数有本质区别：</p>
+
+    <table>
+      <thead><tr><th>对比维度</th><th>量子神经网络（QNN）—— 分类损失</th><th>变分量子本征求解器（VQE）—— 能量目标</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>核心任务</strong></td>
+          <td>监督机器学习：从标注数据集 $\{(x_i,y_i)\}_{i=1}^N$ 学习判别规律，泛化到未见样本。</td>
+          <td>量子化学 / 物理基态求解：寻找给定物理哈密顿量 $H$ 的最低能量（最小本征值 $E_0$）及对应基态。</td>
+        </tr>
+        <tr>
+          <td><strong>是否依赖外部数据编码</strong></td>
+          <td><strong>是：</strong>每个样本 $x_i$ 须先经编码线路 $U_{\text{enc}}(x_i)$ 注入量子态，再过 $U(\boldsymbol\theta)$。</td>
+          <td><strong>否：</strong>没有训练数据集，固定从简单参考初态（如 $|0\rangle^{\otimes n}$ 或 Hartree–Fock 态）直接过 $U(\boldsymbol\theta)$ 制备试探态 $|\psi(\boldsymbol\theta)\rangle$。</td>
+        </tr>
+        <tr>
+          <td><strong>测量的可观测量</strong></td>
+          <td>人工指定的读出算符（常为少量比特的 $Z_k$ 期望值），作为模型预测打分或 logits。</td>
+          <td>问题固有的物理<strong>哈密顿量 $H=\sum_l c_l P_l$</strong>（分解为若干泡利张量积项的加权和，逐项测期望再经典加权相加）。</td>
+        </tr>
+        <tr>
+          <td><strong>优化目标函数</strong></td>
+          <td>样本平均经验损失（交叉熵 / 平方损失等）：<br>$\min_{\boldsymbol\theta}\;\dfrac{1}{N}\sum_{i=1}^N \ell\bigl(y_i,\;\hat y(f_{\boldsymbol\theta}(x_i))\bigr)$</td>
+          <td>单态物理能量期望值：<br>$\min_{\boldsymbol\theta}\;E(\boldsymbol\theta)=\langle\psi(\boldsymbol\theta)|H|\psi(\boldsymbol\theta)\rangle=\sum_l c_l\langle\psi(\boldsymbol\theta)|P_l|\psi(\boldsymbol\theta)\rangle$</td>
+        </tr>
+        <tr>
+          <td><strong>理论保证与评估指标</strong></td>
+          <td>无物理下界保证，需关注测试集泛化准确率、防过拟合与贫瘠高原（梯度随比特数指数消失）。</td>
+          <td>严格遵循<strong>瑞利–里兹变分原理</strong>：$E(\boldsymbol\theta)\ge E_0$（任意试探态能量都不低于真实基态能量 $E_0$），故能量压得越低越逼近真解，不存在传统监督意义下的“过拟合”。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>8.3 量子纠错与神经网络译码</h2>
+
+    <h3>一、区分物理比特与逻辑比特、码长与码距</h3>
+
+    <p>经典通信可以通过把 $0\to 000$ 简单复制来纠错，但量子力学有两大限制：① <strong>不可克隆定理</strong>禁止复制未知量子态 $|\psi\rangle$；② <strong>直接测量量子态会令叠加态坍缩</strong>、彻底摧毁存储的信息；③ 量子错误既是连续的，又同时包含<strong>比特翻转（$X$ 错）</strong>和<strong>相位翻转（$Z$ 错）</strong>两类。量子纠错（QEC）的精妙方案是：用多比特纠缠把信息编码进高维子空间，只测量多比特的联合奇偶校验（<strong>稳定子伴随式 Syndrome</strong>），在不暴露逻辑态本身的前提下把连续错误投影为离散的泡利 $X/Z$ 错误并定位纠正。</p>
+
+    <p>一个量子纠错码通常记为 <strong>$[[n,\;k,\;d]]$</strong>（双括号区别于经典线性码 $[n,k,d]$），必须清晰区分两对核心概念：</p>
+
+    <table>
+      <thead><tr><th>概念对</th><th>严格定义与区别</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>物理比特（Physical Qubit）<br>vs<br>逻辑比特（Logical Qubit）</strong></td>
+          <td><strong>物理比特</strong>是芯片上真实存在、受噪声与退相干影响的硬件量子比特（数量为 $n$）；<br><strong>逻辑比特</strong>是将 $n$ 个易错物理比特通过纠错码冗余编码后构造出的、受保护的高可靠“虚拟”有效信息比特（数量为 $k$，通常 $k\ll n$）。只要物理错误率低于阈值，增大冗余就能把逻辑错误率压低多个数量级。</td>
+        </tr>
+        <tr>
+          <td><strong>码长 $n$（Code Length）<br>vs<br>码距 $d$（Code Distance）</strong></td>
+          <td><strong>码长 $n$</strong> 就是构成编码块所消耗的<strong>物理比特总数</strong>（衡量硬件资源开销）；<br><strong>码距 $d$</strong> 是任意两个不同逻辑码字之间（或等价地，任意非平凡逻辑算符的）<strong>最小泡利权重</strong>（即最少需要同时改变多少个物理比特才会让一个逻辑态误变成另一个逻辑态或逃过检测）。码距直接决定纠错能力：可检测最多 <strong>$d-1$</strong> 个错误，可保证纠正最多 <strong>$t=\lfloor(d-1)/2\rfloor$</strong> 个任意单比特错误。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>二、CSS 码的构造条件及物理含义</h3>
+
+    <p><strong>CSS 码（Calderbank–Shor–Steane Code）</strong>架起了经典线性纠错码与量子纠错码之间的桥梁：它把量子纠错拆成两组互相独立的校验——一组用 $X$ 型稳定子检测相位翻转（$Z$ 错），另一组用 $Z$ 型稳定子检测比特翻转（$X$ 错）。</p>
+
+    <div class="prop plum">
+      <span class="h">公式卡 · CSS 码构造条件（两种等价写法必背）</span>
+      <p>选取两个长度均为 $n$ 的经典二元线性码 $C_1=[n,k_1]$ 与 $C_2=[n,k_2]$（校验矩阵分别为 $H_1\in\mathbb{F}_2^{(n-k_1)\times n}$ 与 $H_2\in\mathbb{F}_2^{(n-k_2)\times n}$），分别用作 $Z$-稳定子校验矩阵 $H_Z=H_1$ 与 $X$-稳定子校验矩阵 $H_X=H_2$。它们能合法构造出量子 CSS 码的<strong>充要构造条件</strong>为：</p>
+      <p><strong>（1）码空间包含形式：</strong>$C_2^\perp \subseteq C_1$（等价地 $C_1^\perp \subseteq C_2$）；</p>
+      <p><strong>（2）校验矩阵正交形式（最常考写法）：</strong></p>
+      $$H_X H_Z^\top \equiv \mathbf{0} \pmod{2}$$
+      <p><strong>所得量子码参数：</strong>物理比特数为 $n$，逻辑比特数为 <strong>$k = k_1 + k_2 - n$</strong>（等价于 $n - \operatorname{rank}(H_X) - \operatorname{rank}(H_Z)$），码距 $d \ge \min(d(C_1),\,d(C_2))$。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">为什么必须满足 $H_X H_Z^\top = 0 \pmod 2$？（对易机制与 Steane $[[7,1,3]]$ 验证）</span>
+      <p><strong>物理原因：</strong>两个泡利算符 $X$ 和 $Z$ 在同一个物理比特上<strong>反对易</strong>（$XZ=-ZX$）。因此，一个多比特 $X$-型稳定子（由 $H_X$ 的第 $a$ 行指定作用位置）与一个 $Z$-型稳定子（由 $H_Z$ 的第 $b$ 行指定作用位置）要<strong>可交换（对易）</strong>——从而允许同时测量全部 $X$ 和 $Z$ 伴随式而不互相干扰——它们在 $n$ 个比特上同时为 $1$ 的重叠位置个数必须是<strong>偶数</strong>，即模 2 内积为零：$(H_X H_Z^\top)_{ab} \equiv 0 \pmod 2$。</p>
+      <p><strong>经典实例 · Steane $[[7,1,3]]$ 码验算：</strong>取 $C_1=C_2=$ 经典 $[7,4,3]$ 汉明码，令 $H_X=H_Z=H_{\text{Hamming}}$：</p>
+      $$H_X=H_Z=\begin{pmatrix}1 &amp; 0 &amp; 1 &amp; 0 &amp; 1 &amp; 0 &amp; 1\\ 0 &amp; 1 &amp; 1 &amp; 0 &amp; 0 &amp; 1 &amp; 1\\ 0 &amp; 0 &amp; 0 &amp; 1 &amp; 1 &amp; 1 &amp; 1\end{pmatrix}$$
+      <p>核对任意两行内积：每行含 4 个 $1$（自身内积 $4\equiv 0\pmod 2$）；任意不同两行恰在 2 列同时为 $1$（内积 $2\equiv 0\pmod 2$）。故 $H_X H_Z^\top \equiv \mathbf{0}_{3\times 3}\pmod 2$ ✓！逻辑比特数 $k=4+4-7=1$，码距 $d=3$，可纠正任意 1 个物理比特错误（$t=\lfloor(3-1)/2\rfloor=1$）。</p>
+    </div>
+
+    <h3>三、比较神经网络译码器与传统译码器的逻辑错误率与译码时延</h3>
+
+    <p>测量出经典伴随式 $s$ 后，译码器（Decoder）必须在量子比特退相干之前迅速推断最可能发生的错误并给出恢复操作。在实时容错量子计算中，评价译码器主要看两大核心指标：<strong>逻辑错误率（Logical Error Rate, LER，越低越准）</strong>与<strong>译码时延（Decoding Latency，必须低于硬件微秒级相干周期，否则错误堆积导致系统崩溃）</strong>。</p>
+
+    <figure>
+      <img src="figs/08-qec-css-decoder.svg" alt="CSS 量子纠错伴随式测量与传统译码器、神经网络译码器对比">
+      <figcaption>CSS 码提取经典伴随式后交由译码器推断恢复操作：传统图论译码器依赖独立噪声简化假设但扩展性强；神经网络译码器能从数据中学习复杂关联噪声以降低逻辑错误率，但须权衡模型体量带来的时延与大码距训练成本。</figcaption>
+    </figure>
+
+    <table>
+      <thead><tr><th>比较维度</th><th>传统译码器（如 MWPM 最小权完美匹配 / UF 联合查找 / BP-OSD）</th><th>神经网络译码器（如 MLP / CNN / GNN / Transformer，代表作 AlphaQubit）</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>逻辑错误率（LER）</strong></td>
+          <td>通常基于<strong>独立同分布噪声模型</strong>（甚至将 $X$ 错与 $Z$ 错拆开各自独立译码，忽略退极化信道中 $Y=iXZ$ 导致的 $X/Z$ 相关性，也难以建模硬件串扰、泄漏错误与读出软信息），因此在真实复杂/关联噪声下 <strong>LER 偏高</strong>（近似最优但非最大似然）。</td>
+          <td>直接从真实硬件或高保真噪声模拟数据中端到端学习错误分布，能自然捕捉<strong>$X/Z$ 相关性、空间/时间关联串扰与模拟测量软信息</strong>，在中小至中等码距下普遍达到接近最大似然译码的<strong>显著更低 LER</strong>。</td>
+        </tr>
+        <tr>
+          <td><strong>译码时延（Latency）</strong></td>
+          <td>算法复杂度确定且可控：UF（Union-Find）可达近线性 $O(n\alpha(n))$、<strong>时延极低</strong>且易上 FPGA/ASIC 实时部署；MWPM 最坏呈多项式增长，在极高噪声下匹配图变稠密、长尾时延会抖动升高。</td>
+          <td>单次推理为固定深度的前向矩阵运算，<strong>时延稳定可预测</strong>、极适合 GPU/TPU/定制加速器并行；但参数量较大时（如重型 Transformer）绝对推理时延可能超过超导比特微秒级实时预算，需通过轻量化、蒸馏或专用硬件压缩才能满足实时要求。</td>
+        </tr>
+        <tr>
+          <td><strong>可扩展性与泛化</strong></td>
+          <td><strong>无需训练</strong>，解析规则直接外推到任意大码距 $d$，工程部署成熟可靠。</td>
+          <td>随码距 $d$ 增大，伴随式状态空间指数膨胀、训练数据采样与模型容量需求陡增，泛化到更大码距或漂移噪声分布仍是核心挑战。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>常见坑</h2>
+
+    <ul>
+      <li><strong>把 $\mathrm{CNOT}$ 的控制位和目标位看反：</strong>做题前先看清线路图里实心圆点 <code>●</code>（控制位）和 <code>⊕</code>（目标位）分别画在上面还是下面！记清“控制位为 1 时才翻转目标位，控制位本身永远不变”。</li>
+      <li><strong>算单比特期望 $\langle Z_0\rangle$ 时搞混二进制位序：</strong>若采用高位在前记法 $|q_0 q_1\rangle$，则 $q_0=0$ 对应基态 $|00\rangle,|01\rangle$（取 $+1$），$q_0=1$ 对应 $|10\rangle,|11\rangle$（取 $-1$）；算完后立刻检查期望值一定落在 $[-1,+1]$ 之间！</li>
+      <li><strong>写 CSS 码正交条件忘了“模 2”：</strong>必须是 $H_X H_Z^\top \equiv \mathbf{0}\pmod 2$（即每对行的点积为偶数），不是实数域上的 $0$——实数域上两个 0/1 矩阵相乘只要有公共 $1$ 就大于 $0$。</li>
+      <li><strong>把物理比特数 $n$ 和码距 $d$ 混为一谈：</strong>比如 Steane $[[7,1,3]]$ 码中，码长 $n=7$（用了 7 个物理比特），逻辑比特 $k=1$，码距 $d=3$（只能保证纠正 $\lfloor(3-1)/2\rfloor=1$ 个错，不是 3 个错！）。</li>
+    </ul>
+
+    <h2>自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>双比特初态为 $|01\rangle$，依次经过 $H\otimes I$（对第 0 比特施 $H$ 门）和 $\mathrm{CNOT}$（0 控 1）。写出最终输出态，判断它是否为纠缠态，并计算测量概率与 $\langle Z_0\rangle$、$\langle Z_0\otimes Z_1\rangle$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>第 1 步：$|\psi_1\rangle=(H\otimes I)|01\rangle=\frac{1}{\sqrt{2}}(|0\rangle+|1\rangle)\otimes|1\rangle=\frac{1}{\sqrt{2}}(|01\rangle+|11\rangle)$。<br>
+          第 2 步：$\mathrm{CNOT}$ 使 $|01\rangle\mapsto|01\rangle$、$|11\rangle\mapsto|10\rangle$，得输出态 $|\psi_{\text{out}}\rangle=\dfrac{1}{\sqrt{2}}(|01\rangle+|10\rangle)=|\Psi^+\rangle$。<br>
+          <strong>纠缠判断：</strong>$c_{00}c_{11}-c_{01}c_{10}=0-\frac{1}{2}=-\frac{1}{2}\ne 0$，是<strong>最大纠缠态</strong>。<br>
+          <strong>概率与期望：</strong>$P(01)=P(10)=\frac{1}{2}$，$P(00)=P(11)=0$；$\langle Z_0\rangle=\frac{1}{2}-\frac{1}{2}=0$；$\langle Z_0\otimes Z_1\rangle=0-\frac{1}{2}-\frac{1}{2}+0=\mathbf{-1}$（两比特严格反相关）。</p>
+        </details>
+      </li>
+      <li>
+        <p>某 CSS 码由两个经典码 $C_1=[15,11]$ 和 $C_2=[15,7]$ 构造，已知满足 $H_X H_Z^\top=0\pmod 2$，且所得量子码距 $d=5$。求该量子码的物理比特数 $n$、逻辑比特数 $k$，以及最多能保证纠正多少个单比特物理错误。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>物理比特数（码长）$n=15$；逻辑比特数 $k=k_1+k_2-n=11+7-15=3$（即 $[[15,3,5]]$ 码）；最多可保证纠正的单比特错误数为 $t=\lfloor(d-1)/2\rfloor=\lfloor 4/2\rfloor=2$ 个。</p>
+        </details>
+      </li>
+      <li>
+        <p>简要回答：为什么 VQE 最小化 $\langle\psi(\boldsymbol\theta)|H|\psi(\boldsymbol\theta)\rangle$ 不需要训练集、也不存在传统意义上的过拟合，而 QNN 需要？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>VQE 的优化目标直接就是已知物理哈密顿量 $H$ 的精确能量泛函，由瑞利–里兹变分原理保证对任何参数态都有 $E(\boldsymbol\theta)\ge E_0$，不存在有限样本经验风险与总体分布风险之间的泛化差距，能量压得越低就必然越接近真实基态；而 QNN 是在有限带标签训练集上最小化经验分类损失，目标是推广到未见测试样本，因此存在泛化差距与过拟合风险。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

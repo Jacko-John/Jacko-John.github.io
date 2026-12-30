@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 模块三：Transformer</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag p2">模块三 · 03</span>
+    <h1>Transformer</h1>
+    <p class="subtitle">抛弃顺序递推，用缩放点积直接建立任意两个词元之间的信息通道，再用位置编码、掩码和束搜索完成训练与生成。</p>
+
+    <div class="lead">
+      <b>大纲要求（3.1–3.3）：</b>① 给定查询、键、值矩阵 $Q,K,V$，判断矩阵维度，手算注意力权重与输出；说明多头注意力如何合并各头结果；② 说明位置编码的作用，区分自注意力与交叉注意力中 $Q,K,V$ 的来源；能画出因果掩码，判断每个位置可见的词元；③ 用右移的目标序列说明教师强制的训练方式；给定词元概率，会用累积对数概率比较贪心解码与束搜索的结果。
+    </div>
+
+    <h2>3.1 缩放点积注意力与多头机制</h2>
+
+    <h3>一、解决什么问题？为什么要用 $Q,K,V$ 和除以 $\sqrt{d_k}$？</h3>
+
+    <p>在传统循环神经网络（RNN）中，第 $t$ 个词元必须等待前 $t-1$ 步全部算完才能更新隐状态：既无法并行训练，又会在长距离依赖中因梯度连乘而遗忘早期信息。注意力机制的思路极其直接：<strong>让当前需要更新表示的每个位置（Query，查询），直接与序列中所有候选位置（Key，键）计算相关性打分，归一化成权重后，对对应位置的内容（Value，值）做加权求和</strong>。这样，任意两个词元之间的路径长度恒为 $1$，且全部位置可一次矩阵乘并行算完。</p>
+
+    <div class="prop">
+      <span class="h">公式卡 · 缩放点积注意力与矩阵维度追踪</span>
+      $$\mathrm{Attention}(Q,K,V)=\softmax\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V$$
+      <p><strong>必须一眼判准的四个维度：</strong>设查询序列长度为 $n$，键值序列长度为 $m$，键/查询维度为 $d_k$，值维度为 $d_v$：</p>
+      <ul>
+        <li>$Q\in\R^{n\times d_k}$，$K\in\R^{m\times d_k}$（注意 $Q$ 与 $K$ 的列数<strong>必须同为 $d_k$</strong>，否则 $QK^\top$ 无法相乘）；</li>
+        <li>$V\in\R^{m\times d_v}$（注意 $K$ 与 $V$ 的行数<strong>必须同为 $m$</strong>，代表同一组 $m$ 个源位置）；</li>
+        <li>打分矩阵与权重矩阵 $A=\softmax(QK^\top/\sqrt{d_k})\in\R^{n\times m}$：<strong>逐行做 softmax</strong>，使每一行 $m$ 个权重非负且和为 $1$；</li>
+        <li>最终输出矩阵 $\mathrm{Attention}(Q,K,V)=AV\in\R^{n\times d_v}$：行数跟 $Q$（$n$），列数跟 $V$（$d_v$）。</li>
+      </ul>
+    </div>
+
+    <div class="deriv">
+      <span class="h">为什么必须除以缩放因子 $\sqrt{d_k}$？（定量方差推导）</span>
+      <p>假设查询向量 $q\in\R^{d_k}$ 与键向量 $k\in\R^{d_k}$ 的各分量彼此独立，均值为 $0$、方差为 $1$。它们的点积 $q^\top k=\sum_{r=1}^{d_k} q_r k_r$ 满足：</p>
+      $$\E[q^\top k]=\sum_{r=1}^{d_k}\E[q_r]\E[k_r]=0,\qquad \Var(q^\top k)=\sum_{r=1}^{d_k}\Var(q_r k_r)=\sum_{r=1}^{d_k}\E[q_r^2]\E[k_r^2]=d_k$$
+      <p>当 $d_k$ 较大（例如 $d_k=64$ 或 $512$）时，点积的标准差放大为 $\sqrt{d_k}$，打分值容易出现极端正负数。把极端大的数送入 $\softmax$ 后，最大项权重迅速饱和到接近 $1$，其余项趋近 $0$，导致 $\softmax$ 的雅可比梯度几乎消失，反向传播停滞。除以 $\sqrt{d_k}$ 后：</p>
+      $$\Var\!\left(\frac{q^\top k}{\sqrt{d_k}}\right)=\frac{1}{d_k}\cdot d_k = 1$$
+      <p>方差重新稳定在 $1$ 量级，保证 softmax 始终落在梯度灵敏的有效区间。</p>
+    </div>
+
+    <figure>
+      <img src="figs/03-attention-mha.svg" alt="缩放点积注意力维度流与多头注意力结构图">
+      <figcaption>上：缩放点积注意力的完整矩阵维度流；下：多头注意力并行在 $h$ 个低维投影子空间内执行注意力，再沿特征维拼接（Concat）并通过 $W^O$ 线性融合回 $d_{\text{model}}$。</figcaption>
+    </figure>
+
+    <h3>二、手算例题：维度判定、注意力权重与输出</h3>
+
+    <div class="deriv">
+      <span class="h">例 1 · 给定 $Q,K,V$ 手算缩放点积注意力</span>
+      <p>给定矩阵（其中查询数 $n=2$，键值数 $m=3$，$d_k=4$，$d_v=2$）：</p>
+      $$Q=\begin{pmatrix}1 &amp; 0 &amp; 1 &amp; 0\\ 0 &amp; 1 &amp; 0 &amp; 1\end{pmatrix},\qquad K=\begin{pmatrix}2 &amp; 0 &amp; 0 &amp; 0\\ 0 &amp; 2 &amp; 0 &amp; 0\\ 1 &amp; 1 &amp; 1 &amp; 1\end{pmatrix},\qquad V=\begin{pmatrix}1 &amp; 0\\ 0 &amp; 2\\ 2 &amp; 1\end{pmatrix}$$
+      <p><strong>第一步：检查维度。</strong>$Q\in\R^{2\times 4}$，$K\in\R^{3\times 4}$，$V\in\R^{3\times 2}$。于是 $QK^\top\in\R^{2\times 3}$，缩放因子 $\sqrt{d_k}=\sqrt{4}=2$，输出维度必为 $2\times 2$。</p>
+      <p><strong>第二步：算点积与缩放打分矩阵 $S=QK^\top/\sqrt{d_k}$。</strong></p>
+      $$QK^\top=\begin{pmatrix}1\cdot 2+0+0+0 &amp; 0 &amp; 1+0+1+0\\ 0 &amp; 0+1\cdot 2+0+0 &amp; 0+1+0+1\end{pmatrix}=\begin{pmatrix}2 &amp; 0 &amp; 2\\ 0 &amp; 2 &amp; 2\end{pmatrix}$$
+      $$S=\frac{QK^\top}{2}=\begin{pmatrix}1 &amp; 0 &amp; 1\\ 0 &amp; 1 &amp; 1\end{pmatrix}$$
+      <p><strong>第三步：逐行计算 softmax 注意力权重 $A=\softmax(S)$。</strong>记 $e\approx 2.7183$，两行分母均为 $e^1+e^0+e^1=2e+1\approx 6.4366$：</p>
+      $$\frac{e}{2e+1}\approx 0.4223,\qquad \frac{1}{2e+1}\approx 0.1554$$
+      <p>因此权重矩阵为（核对每行之和：$0.4223+0.1554+0.4223=1.0000$ ✓）：</p>
+      $$A=\begin{pmatrix}0.4223 &amp; 0.1554 &amp; 0.4223\\ 0.1554 &amp; 0.4223 &amp; 0.4223\end{pmatrix}$$
+      <p><strong>第四步：乘以 $V$ 得到输出矩阵 $O=AV$。</strong></p>
+      <ul>
+        <li>第 1 行输出：$\dfrac{e}{2e+1}(1,0)+\dfrac{1}{2e+1}(0,2)+\dfrac{e}{2e+1}(2,1)=\Bigl(\dfrac{3e}{2e+1},\;\dfrac{2+e}{2e+1}\Bigr)\approx (1.2670,\;0.7330)$。</li>
+        <li>第 2 行输出：$\dfrac{1}{2e+1}(1,0)+\dfrac{e}{2e+1}(0,2)+\dfrac{e}{2e+1}(2,1)=\Bigl(\dfrac{1+2e}{2e+1},\;\dfrac{3e}{2e+1}\Bigr)\approx (1.0000,\;1.2670)$。</li>
+      </ul>
+      $$O=AV=\begin{pmatrix}1.2670 &amp; 0.7330\\ 1.0000 &amp; 1.2670\end{pmatrix}\in\R^{2\times 2}$$
+    </div>
+
+    <h3>三、多头注意力如何合并各头结果？</h3>
+
+    <p>单头注意力每次只能产生一张权重矩阵，如果把所有语义关系（例如句法主谓关系、代词指代关系、局部修饰关系）全塞进同一套加权平均，不同维度的信息会互相稀释。<strong>多头注意力（Multi-Head Attention, MHA）</strong>设立 $h$ 组独立的线性投影矩阵 $(W_i^Q,W_i^K,W_i^V)$（通常令每个头维度 $d_k=d_v=d_{\text{model}}/h$，使总计算量与单头全维相当）：</p>
+
+    <div class="prop teal">
+      <span class="h">公式卡 · 多头注意力与合并步骤</span>
+      $$\mathrm{head}_i=\mathrm{Attention}\bigl(QW_i^Q,\;KW_i^K,\;VW_i^V\bigr)\in\R^{n\times d_v},\qquad i=1,\dots,h$$
+      $$\mathrm{MultiHead}(Q,K,V)=\mathrm{Concat}\bigl(\mathrm{head}_1,\dots,\mathrm{head}_h\bigr)\,W^O$$
+      <p><strong>合并两步机制：</strong>① <strong>沿最后一个特征维度拼接（Concat）</strong>：把 $h$ 个 $n\times d_v$ 的输出横向拼成一个 $n\times(h\cdot d_v)$ 的大矩阵；② <strong>右乘输出投影矩阵 $W^O\in\R^{(h\cdot d_v)\times d_{\text{model}}}$</strong>：完成跨头信息线性融合，并将维度还原为 $n\times d_{\text{model}}$，以便与残差连接相加。</p>
+    </div>
+
+    <h2>3.2 编码器、解码器与掩码</h2>
+
+    <h3>一、为什么必须加位置编码（Positional Encoding）？</h3>
+
+    <p>把输入序列 $X$ 的行顺序打乱（左乘一个置换矩阵 $\Pi$），你会发现自注意力满足 $\mathrm{Attention}(\Pi Q,\Pi K,\Pi V)=\Pi\,\mathrm{Attention}(Q,K,V)$——它对词元顺序是<strong>置换等变（Permutation Equivariant）</strong>的，本身根本分辨不出“猫追狗”和“狗追猫”的区别！</p>
+
+    <p>为了向无序的注意力机制注入序列先后顺序，Transformer 在输入词嵌入上<strong>相加</strong>位置编码矩阵 $PE\in\R^{n\times d_{\text{model}}}$。经典正弦/余弦位置编码为：</p>
+
+    $$PE_{(pos,\,2i)}=\sin\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right),\qquad PE_{(pos,\,2i+1)}=\cos\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)$$
+
+    <p>它的三个核心作用：① 为每个位置赋予唯一向量标识；② 不同维度对应不同频率的周期波，既能表达绝对位置，又因为三角和差公式使 $PE_{pos+\Delta}$ 可以表示为 $PE_{pos}$ 的线性变换，从而支持学习<strong>相对位置关系</strong>；③ 无需学习额外参数即可外推到比训练更长的序列（现代大模型常进一步采用旋转位置编码 RoPE 等相对位置方案）。</p>
+
+    <h3>二、自注意力 vs 交叉注意力：$Q,K,V$ 的精确来源</h3>
+
+    <p>标准编码器–解码器（Encoder–Decoder）架构一共包含三种注意力子层，区分它们只需记住一句：<strong>$Q$ 决定“谁在提问、输出属于哪一侧序列”，$K,V$ 决定“去哪一侧查信息”</strong>。</p>
+
+    <table>
+      <thead><tr><th>注意力类型</th><th>所在模块</th><th>$Q$ 来源</th><th>$K, V$ 来源</th><th>是否加因果掩码</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>编码器自注意力</strong><br>Encoder Self-Attention</td>
+          <td>编码器</td>
+          <td>编码器当前层输入</td>
+          <td>编码器当前层输入（同一序列）</td>
+          <td>否（双向可见，仅屏蔽 padding）</td>
+          <td>让源序列每个词元融合全文上下文信息</td>
+        </tr>
+        <tr>
+          <td><strong>解码器掩码自注意力</strong><br>Masked Self-Attention</td>
+          <td>解码器第 1 子层</td>
+          <td>解码器目标序列输入</td>
+          <td>解码器目标序列输入（同一序列）</td>
+          <td><strong>是（因果掩码）</strong></td>
+          <td>聚合已生成的历史目标词元，禁止偷看未来词元</td>
+        </tr>
+        <tr>
+          <td><strong>编码器-解码器交叉注意力</strong><br>Cross-Attention</td>
+          <td>解码器第 2 子层</td>
+          <td><strong>解码器</strong>上一子层输出</td>
+          <td><strong>编码器</strong>最终输出记忆 $H_{\text{enc}}$</td>
+          <td>否（可看全部源序列）</td>
+          <td>让目标端每一步按需检索并对齐源序列语义</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>三、因果掩码（Causal Mask）与可见词元判定</h3>
+
+    <p>在训练解码器时，为了像编码器一样一次并行算出所有位置的预测损失，我们把整条目标序列同时送入解码器。但预测第 $i$ 个词元时，严禁看到第 $i+1, i+2, \dots$ 个未来词元——否则模型只需直接抄答案，推理时没有未来词元就会彻底失效。</p>
+
+    <p><strong>实现机制：</strong>在执行 $\softmax$ <strong>之前</strong>，给打分矩阵 $S=\frac{QK^\top}{\sqrt{d_k}}\in\R^{T\times T}$ 加上一个上三角掩码矩阵 $M$：</p>
+
+    $$M_{ij}=\begin{cases}0, &amp; j\le i\text{（当前位置及之前，允许关注）}\\ -\infty, &amp; j\gt i\text{（未来位置，屏蔽）}\end{cases}\qquad\Longrightarrow\qquad \softmax(S+M)_{ij}=0\quad(\forall\, j\gt i)$$
+
+    <p>因为 $e^{-\infty}=0$，所有严格上三角位置在 softmax 后权重精确归零，同时每行可见位置（下三角含对角线）的权重自动重新归一化为 $1$。对长度为 $T$ 的序列，<strong>位置 $i$（从 $1$ 计）可见的词元集合恰为 $\{1,2,\dots,i\}$，共 $i$ 个词元</strong>。</p>
+
+    <figure>
+      <img src="figs/03-causal-mask-beam.svg" alt="4x4 因果掩码矩阵与贪心解码对比束搜索解码树">
+      <figcaption>左：4 词元序列（<code>&lt;BOS&gt;, y₁, y₂, y₃</code>）的因果掩码矩阵，第 $r$ 行仅对第 $1\dots r$ 列填 $0$（可见），上三角填 $-\infty$（屏蔽）；右：例 2 中贪心解码锁定局部最大 $A$ 而错失全局最优 $B\to Y$，束宽 $B=2$ 的束搜索成功找回。</figcaption>
+    </figure>
+
+    <h2>3.3 训练与序列生成</h2>
+
+    <h3>一、右移目标序列与教师强制（Teacher Forcing）</h3>
+
+    <p>设一条目标序列为 $(y_1,y_2,y_3,\texttt{&lt;EOS&gt;})$。在训练阶段，我们构造一对“<strong>右移一位（Shifted Right）</strong>”的输入与监督目标：</p>
+
+    <table class="tbl-tight">
+      <thead><tr><th>时间位置</th><th>位置 1</th><th>位置 2</th><th>位置 3</th><th>位置 4</th></tr></thead>
+      <tbody>
+        <tr><td><strong>解码器输入（右移）</strong></td><td><code>&lt;BOS&gt;</code></td><td>$y_1$</td><td>$y_2$</td><td>$y_3$</td></tr>
+        <tr><td><strong>可见历史词元（掩码后）</strong></td><td><code>&lt;BOS&gt;</code></td><td><code>&lt;BOS&gt;</code>, $y_1$</td><td><code>&lt;BOS&gt;</code>, $y_1,y_2$</td><td><code>&lt;BOS&gt;</code>, $y_1,y_2,y_3$</td></tr>
+        <tr><td><strong>监督预测目标</strong></td><td>$y_1$</td><td>$y_2$</td><td>$y_3$</td><td><code>&lt;EOS&gt;</code></td></tr>
+      </tbody>
+    </table>
+
+    <p>这种在每一步都把<strong>真实标准答案（Ground Truth）的上一词元 $y_{t-1}$</strong>（而不是模型自己上一步可能猜错的 $\hat y_{t-1}$）喂给解码器的训练方式，称为<strong>教师强制（Teacher Forcing）</strong>。</p>
+
+    <ul>
+      <li><strong>核心优势：</strong>① 配合因果掩码，整条序列所有 $T$ 个位置的损失可以<strong>一次前向并行计算</strong>，训练极快；② 避免早期训练时一步错、步步错导致的梯度噪声爆炸，收敛稳定。</li>
+      <li><strong>固有代价（暴露偏差 Exposure Bias）：</strong>训练时每步看到的都是完美真实前缀，而测试推理时只能把模型自己生成的 $\hat y_{t-1}$ 喂回下一步；一旦某一步出错，后续输入分布偏离训练分布，错误可能累积。</li>
+    </ul>
+
+    <h3>二、贪心解码 vs 束搜索：为什么用累积对数概率？</h3>
+
+    <p>推理生成阶段，我们要找使整条序列联合概率最大的输出 $y_{1:T}^*=\argmax_{y_{1:T}} P(y_{1:T}\mid x)=\argmax_{y_{1:T}}\prod_{t=1}^T P(y_t\mid y_{\lt t},x)$。由于词表大小 $|V|$ 通常达数万，穷举 $|V|^T$ 条路径不可行；同时，大量小于 $1$ 的概率连乘极易触发浮点下溢。两边取单调递增的对数，把连乘变为<strong>累积对数概率求和</strong>：</p>
+
+    $$\ln P(y_{1:T}\mid x)=\sum_{t=1}^T \ln P(y_t\mid y_{\lt t},x)$$
+
+    <ul>
+      <li><strong>贪心解码（Greedy Decoding）：</strong>每一步只取当前条件概率最大的唯一词元 $\hat y_t=\argmax_w P(w\mid \hat y_{\lt t},x)$。计算最省，但<strong>目光短浅</strong>——一旦第 1 步选了一个看似稍高但后续无好续接的词元，就再也无法回头。</li>
+      <li><strong>束搜索（Beam Search，束宽 $B$）：</strong>每一步在所有候选扩展中保留<strong>累积对数概率最高的 $B$ 条前缀路径</strong>（束宽 $B=1$ 即退化为贪心解码）。它在计算开销（约 $B$ 倍）和搜索全局性之间折中，往往能发现比贪心解码整句概率更高的序列。</li>
+    </ul>
+
+    <div class="deriv">
+      <span class="h">例 2 · 累积对数概率比较贪心解码与束搜索（$B=2$）</span>
+      <p><strong>给定词表 $\{A,B,C,X,Y,Z\}$ 与两步条件概率：</strong></p>
+      <ul>
+        <li>第 1 步：$P(A)=0.50$，$P(B)=0.40$，$P(C)=0.10$（对应自然对数：$\ln 0.50=-0.6931$，$\ln 0.40=-0.9163$，$\ln 0.10=-2.3026$）。</li>
+        <li>第 2 步给定 $A$：$P(X\mid A)=0.50$，$P(Y\mid A)=0.40$，$P(Z\mid A)=0.10$。</li>
+        <li>第 2 步给定 $B$：$P(Y\mid B)=0.80$，$P(X\mid B)=0.15$，$P(Z\mid B)=0.05$。</li>
+      </ul>
+      <p><strong>1. 贪心解码（$B=1$）：</strong></p>
+      <p>第 1 步选最大概率 $A$（$\ln P=-0.6931$）；第 2 步在 $A$ 下选最大概率 $X$（$\ln P=-0.6931$）。最终输出 <strong>$(A, X)$</strong>，总累积对数概率为：
+      $$\ln P(A,X)=-0.6931+(-0.6931)=\mathbf{-1.3863}\qquad(P=0.25)$$</p>
+      <p><strong>2. 束搜索（$B=2$）：</strong></p>
+      <p>第 1 步保留前 2 条前缀：$A$（$-0.6931$）与 $B$（$-0.9163$），剪掉 $C$。<br>
+      第 2 步从 $A,B$ 各展开 3 个候选，计算 6 条完整路径的累积对数概率：</p>
+      <table class="tbl-tight">
+        <thead><tr><th>候选路径</th><th>第 1 步 $\ln P$</th><th>第 2 步 $\ln P$</th><th>累积对数概率</th><th>联合概率</th></tr></thead>
+        <tbody>
+          <tr><td><strong>$B\to Y$</strong></td><td class="num">$-0.9163$</td><td class="num">$-0.2231$</td><td class="num"><strong>$-1.1394$</strong></td><td class="num"><strong>$0.320$</strong></td></tr>
+          <tr><td>$A\to X$</td><td class="num">$-0.6931$</td><td class="num">$-0.6931$</td><td class="num">$-1.3863$</td><td class="num">$0.250$</td></tr>
+          <tr><td>$A\to Y$</td><td class="num">$-0.6931$</td><td class="num">$-0.9163$</td><td class="num">$-1.6094$</td><td class="num">$0.200$</td></tr>
+          <tr><td>$B\to X$</td><td class="num">$-0.9163$</td><td class="num">$-1.8971$</td><td class="num">$-2.8134$</td><td class="num">$0.060$</td></tr>
+          <tr><td>$A\to Z$</td><td class="num">$-0.6931$</td><td class="num">$-2.3026$</td><td class="num">$-2.9957$</td><td class="num">$0.050$</td></tr>
+          <tr><td>$B\to Z$</td><td class="num">$-0.9163$</td><td class="num">$-2.9957$</td><td class="num">$-3.9120$</td><td class="num">$0.020$</td></tr>
+        </tbody>
+      </table>
+      <p>束搜索（$B=2$）最终保留最优的两条为 $(B,Y)$ 与 $(A,X)$，输出全局最优 <strong>$(B, Y)$</strong>（$-1.1394\gt -1.3863$），优于贪心解码。</p>
+    </div>
+
+    <h2>常见坑</h2>
+
+    <ul>
+      <li><strong>softmax 按列算错了方向：</strong>$QK^\top/\sqrt{d_k}\in\R^{n\times m}$ 的每一行代表“某一个查询对所有 $m$ 个键的打分”，必须<strong>按行做 softmax</strong>，让每行和为 $1$，绝不能按列做！</li>
+      <li><strong>把因果掩码里的屏蔽位填成 $0$：</strong>在 softmax <strong>之前</strong>填 $0$ 得到 $e^0=1$，根本不会归零！正确做法是在 softmax 之前填 $-\infty$（让 $e^{-\infty}=0$），或者在 softmax 之后置零并重新按行归一化。</li>
+      <li><strong>混淆交叉注意力中谁是 $Q$、谁是 $K,V$：</strong>记住“目标端去查源端”——解码器出 $Q$，编码器出 $K$ 和 $V$。反过来输出长度就变成源序列长度了。</li>
+      <li><strong>误以为对数概率越负越大：</strong>所有概率 $p\in(0,1]$，故 $\ln p\le 0$，比较时越接近 $0$（如 $-1.14\gt -1.39$）概率越大；另注意比较不等长序列时，原始累积对数概率偏爱短句，工程上常除以长度惩罚 $T^\alpha$。</li>
+    </ul>
+
+    <h2>自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>某交叉注意力层中，源序列编码输出长度为 $10$、目标序列长度为 $6$，设 $d_k=16$、$d_v=32$。请写出 $Q,K,V$、注意力权重矩阵以及输出矩阵的维度，并说明单头缩放因子是多少。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>交叉注意力中 $Q$ 来自目标端（长度 $6$），$K,V$ 来自源端（长度 $10$）：$Q\in\R^{6\times 16}$，$K\in\R^{10\times 16}$，$V\in\R^{10\times 32}$；注意力权重矩阵 $A\in\R^{6\times 10}$；输出矩阵 $AV\in\R^{6\times 32}$；缩放因子为 $\sqrt{d_k}=\sqrt{16}=4$。</p>
+        </details>
+      </li>
+      <li>
+        <p>把例 1 的 $S=\begin{pmatrix}1 &amp; 0 &amp; 1\\ 0 &amp; 1 &amp; 1\end{pmatrix}$ 改为 $2\times 2$ 自注意力打分 $S'=\begin{pmatrix}0 &amp; 2\\ 1 &amp; 1\end{pmatrix}$，若施加因果掩码，求掩码后的注意力权重矩阵 $A'$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>因果掩码把上三角元素 $(1,2)$ 置为 $-\infty$：$S'+M=\begin{pmatrix}0 &amp; -\infty\\ 1 &amp; 1\end{pmatrix}$。<br>
+          第 1 行：$\softmax(0,-\infty)=(1,\;0)$（位置 1 只能看见自己）；<br>
+          第 2 行：$\softmax(1,1)=(0.5,\;0.5)$（位置 2 可见位置 1 和 2）。<br>
+          故 $A'=\begin{pmatrix}1 &amp; 0\\ 0.5 &amp; 0.5\end{pmatrix}$。</p>
+        </details>
+      </li>
+      <li>
+        <p>为什么多头注意力拼接 $\mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)$ 之后还要乘一个线性矩阵 $W^O$？如果去掉 $W^O$ 会损失什么？</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>拼接只是把不同子空间的特征按通道硬排在一起，各头通道之间彼此隔离、没有交互；乘以 $W^O$ 能在所有头的输出之间做线性混合，把不同注意力头提取到的句法、指代、语义等异构特征融合成统一表示，同时把维度对齐回 $d_{\text{model}}$ 以便与残差连接相加。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

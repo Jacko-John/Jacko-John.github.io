@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 模块一：机器学习基础</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">模块一 · 01</span>
+    <h1>机器学习基础</h1>
+    <p class="subtitle">先明确数据怎么用才不作弊，再用损失函数量化“错得多严重”，最后沿负梯度一步步把损失压下去。</p>
+
+    <div class="lead">
+      <b>大纲要求（1.1–1.3）：</b>① 按标签的使用方式区分监督、半监督和无监督学习；说明训练集、验证集和测试集各自的用途，判断是否存在数据泄漏；② 给定真实值和预测值，会计算平方损失或对数损失；比较训练误差与测试误差，判断模型是否过拟合；③ 在初始点求损失函数的梯度，按给定学习率沿负梯度方向手算一步参数更新 $\omega_{t+1}=\omega_t-\eta_t\nabla L(\omega_t)$。
+    </div>
+
+    <h2>1.1 学习方式与数据划分</h2>
+
+    <h3>一、按标签使用方式区分三类学习范式</h3>
+
+    <p>机器学习的目标是从样本中提取规律，但现实中“正确答案（标签 $y$）”的获取成本很高——人工标注医疗影像或代码测试集耗时昂贵，而无标签原始数据几乎取之不尽。按训练数据中<strong>标签的使用方式</strong>，可分为三类基本范式：</p>
+
+    <table>
+      <thead><tr><th>学习范式</th><th>训练数据形态</th><th>标签使用方式与核心目标</th><th>典型任务</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>监督学习</strong><br>Supervised</td>
+          <td>$\{(x_i,y_i)\}_{i=1}^n$</td>
+          <td><strong>全部样本均带标签</strong>；直接学习输入到标签的映射 $f:x\mapsto y$，最小化预测值与真实标签之间的损失。</td>
+          <td>回归（房价预测）、分类（图像识别、情感分析）</td>
+        </tr>
+        <tr>
+          <td><strong>半监督学习</strong><br>Semi-supervised</td>
+          <td>少量 $\{(x_i,y_i)\}_{i=1}^{n_l}$ + 大量 $\{x_j\}_{j=1}^{n_u}$</td>
+          <td><strong>仅少量样本有标签，大量样本无标签</strong>；用有标签数据锚定决策边界，同时借助无标签数据的边缘分布结构（如聚类假设、平滑性假设、伪标签、一致性正则）提升泛化。</td>
+          <td>医疗影像标注稀缺分类、网页文本分类</td>
+        </tr>
+        <tr>
+          <td><strong>无监督学习</strong><br>Unsupervised</td>
+          <td>$\{x_i\}_{i=1}^n$</td>
+          <td><strong>完全不使用标签</strong>；挖掘数据内部结构、低维表示或底层概率分布 $p(x)$。</td>
+          <td>聚类（$k$-means）、降维（PCA）、密度估计与生成建模</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <span class="h">辨析提示：自监督学习归属何处？</span>
+      如果考题提及预训练大模型的“掩码词预测 / 下一词预测”，其训练语料本身没有人工标注，而是从输入 $x$ 内部自动构造监督目标（如用前文预测后一词），通常归为无监督学习的分支（自监督学习）；在大纲三分类下，关键判据始终是<strong>是否依赖外部真实标签 $y$ 以及占比情况</strong>。
+    </div>
+
+    <h3>二、训练集、验证集与测试集的职责边界</h3>
+
+    <p>我们真正关心的从来不是模型把见过的考题背得多熟，而是它在<strong>未来未见过的新样本</strong>上的表现（泛化能力）。为了把“拟合参数”、“挑选模型/超参数”与“最终无偏评估”三个环节严格隔离，数据必须划分为三份互不相交的集合：</p>
+
+    <ul>
+      <li><strong>训练集（Training Set）</strong>：用于拟合模型内部参数 $\omega$（例如线性回归权重、神经网络各层权重），通过梯度下降等优化算法直接降低训练损失。</li>
+      <li><strong>验证集（Validation / Dev Set）</strong>：不参与参数梯度更新，专门用于<strong>模型选择与超参数调优</strong>（例如选择学习率 $\eta$、正则化系数 $\lambda$、网络层数、早停轮数 Early Stopping、选择用树模型还是神经网络）。</li>
+      <li><strong>测试集（Test Set）</strong>：在整个训练与调参阶段<strong>严格封存不可见</strong>，只在最终模型锁定后评估一次，用来给出泛化误差的<strong>无偏估计</strong>。</li>
+    </ul>
+
+    <div class="note warn">
+      <span class="h">为什么不能直接用测试集调超参数？</span>
+      一旦你根据测试集分数反复修改模型结构或超参数，挑选出来的模型本质上已经在对测试集的随机涨落做“间接拟合”。此时测试集退化成了验证集，测试误差会系统性地<strong>乐观偏低</strong>，无法反映真实上线后的泛化表现。
+    </div>
+
+    <h3>三、数据泄漏（Data Leakage）的判定</h3>
+
+    <p><strong>定义：</strong>训练阶段或特征构造阶段，意外混入了本应在预测（测试）时不可知的信息，导致评估指标虚高，而在真实部署时性能骤降，即为<strong>数据泄漏</strong>。</p>
+
+    <p>判断一道情景题是否存在数据泄漏，只需要逐条核对以下四类高频陷阱：</p>
+
+    <ol class="steps">
+      <li><strong>预处理跨越划分边界（最常见考法）：</strong>在划分训练/测试集<strong>之前</strong>，对全量数据做标准化（计算全量均值 $\mu$ 和方差 $\sigma^2$）、归一化、缺失值填充、PCA 降维或特征选择。正确做法是：先划分，只在训练集上拟合统计量 $(\mu_{\text{train}},\sigma_{\text{train}})$，再用这套参数去变换验证集和测试集。</li>
+      <li><strong>时间穿越（Temporal Leakage）：</strong>对股票、流量、医疗随访等时间序列数据做随机打乱划分，导致用“未来时刻的样本”去训练模型预测“过去时刻”。正确做法是严格按时间顺序切分（过去训、未来测）。</li>
+      <li><strong>目标泄漏（Target Leakage）：</strong>输入特征中混入了由真实标签 $y$ 事后派生出来的字段（例如用“是否已开具化疗处方”去预测“是否确诊癌症”，或先在全量数据上做目标编码再切分）。</li>
+      <li><strong>样本重复或分组未隔离：</strong>同一病人的多张 CT 切片、或经过数据增强/过采样（如 SMOTE）后的派生样本同时出现在训练集和测试集，模型靠“记住同一对象”拿高分而非学到泛化规律。正确做法是按实体分组（Group Split）后再做增强或过采样（且只对训练集增强）。</li>
+    </ol>
+
+    <h2>1.2 损失函数与泛化</h2>
+
+    <h3>一、为什么需要损失函数？平方损失与对数损失从哪来</h3>
+
+    <p>要让算法自动改参数，必须先把“预测得准不准”压缩成一个可微的非负实数——这就是<strong>单样本损失函数 $\ell(y,\hat y)$</strong>。不同任务的输出结构不同，对应两类最核心的损失：</p>
+
+    <ul>
+      <li><strong>回归任务 → 平方损失（Squared Loss）：</strong>预测连续实数 $\hat y\in\R$ 时，残差 $y-\hat y$ 有正有负，取平方消除正负抵消且处处光滑可导（在统计上等价于假设噪声服从高斯分布时的负对数似然）。</li>
+      <li><strong>二分类概率预测 → 对数损失（Log Loss / 二元交叉熵）：</strong>标签 $y\in\{0,1\}$，模型输出属于正类的概率 $\hat p\in(0,1)$。真实标签对应的预测概率可统一写成 $\hat p^y(1-\hat p)^{1-y}$；取负对数即得对数损失。它的关键机制在于<strong>对“高置信度错判”施加指数级重罚</strong>：若真实 $y=1$ 而模型预测 $\hat p\to 0$，平方误差最多为 $1$，而 $-\ln\hat p\to +\infty$。</li>
+    </ul>
+
+    <div class="prop">
+      <span class="h">公式卡 · 平方损失与对数损失</span>
+      <p><strong>单样本平方损失与均方误差（MSE）：</strong></p>
+      $$\ell_{\mathrm{sq}}(y,\hat y)=(y-\hat y)^2,\qquad \mathrm{MSE}=\frac{1}{n}\sum_{i=1}^n (y_i-\hat y_i)^2$$
+      <p>（部分教材在单样本前加系数 $\frac{1}{2}$，仅为了求导消去因子 $2$；做题时先看题目是否写明 $\frac{1}{2}$。）</p>
+      <p><strong>单样本二元对数损失（交叉熵）与平均对数损失：</strong></p>
+      $$\ell_{\mathrm{log}}(y,\hat p)=-\bigl[y\ln \hat p+(1-y)\ln(1-\hat p)\bigr],\qquad L_{\mathrm{log}}=-\frac{1}{n}\sum_{i=1}^n\bigl[y_i\ln \hat p_i+(1-y_i)\ln(1-\hat p_i)\bigr]$$
+      <p><strong>推广到 $K$ 类多分类（独热标签 $y_k\in\{0,1\}$，预测概率 $\hat p_k$）：</strong>$\ell_{\mathrm{CE}}(y,\hat p)=-\sum_{k=1}^K y_k\ln \hat p_k = -\ln \hat p_{c}$（$c$ 为真实类别）。</p>
+    </div>
+
+    <h3>二、手算例题：平方损失与对数损失</h3>
+
+    <div class="deriv">
+      <span class="h">例 1 · 给定真实值与预测值计算两类损失</span>
+      <p><strong>（1）回归平方损失：</strong>设三个样本的真实值为 $y=(2,\;4,\;5)$，预测值为 $\hat y=(2.5,\;3.0,\;6.0)$。</p>
+      <p>逐样本计算平方损失：</p>
+      $$\ell_1=(2-2.5)^2=0.25,\qquad \ell_2=(4-3.0)^2=1.00,\qquad \ell_3=(5-6.0)^2=1.00$$
+      <p>平均均方误差：$\mathrm{MSE}=\dfrac{0.25+1.00+1.00}{3}=\dfrac{2.25}{3}=0.75$。</p>
+      <p><strong>（2）二分类对数损失（取自然对数 $\ln$）：</strong></p>
+      <ul>
+        <li>样本 A：$y=1,\;\hat p=0.8$ $\implies$ $\ell_{\mathrm{log}}=-\ln 0.8\approx 0.2231$（预测方向正确且置信度较高，损失小）。</li>
+        <li>样本 B：$y=1,\;\hat p=0.2$ $\implies$ $\ell_{\mathrm{log}}=-\ln 0.2=\ln 5\approx 1.6094$（高置信度判错，损失剧增约 7.2 倍）。</li>
+        <li>样本 C：$y=0,\;\hat p=0.2$ $\implies$ $\ell_{\mathrm{log}}=-\ln(1-0.2)=-\ln 0.8\approx 0.2231$（与样本 A 对称）。</li>
+      </ul>
+      <p>三样本平均对数损失：$L_{\mathrm{log}}=\dfrac{0.2231+1.6094+0.2231}{3}\approx 0.6852$。</p>
+    </div>
+
+    <h3>三、训练误差、测试误差与过拟合诊断</h3>
+
+    <p>训练集上的平均损失称为<strong>训练误差（经验风险）</strong>，测试集上的平均损失称为<strong>测试误差（泛化风险估计）</strong>，两者之差 $E_{\text{test}}-E_{\text{train}}$ 称为<strong>泛化差距（Generalization Gap）</strong>。随着模型容量增大或训练轮数增加，两者的典型走势如下：</p>
+
+    <figure>
+      <img src="figs/01-bias-variance-overfit.svg" alt="模型复杂度与训练误差、测试误差变化曲线">
+      <figcaption>随着模型复杂度提高，训练误差单调下降，而测试误差先降后升，呈 U 形曲线。最佳泛化点位于测试误差谷底；越过谷底继续提高复杂度，模型开始拟合训练集特有噪声，泛化差距拉大。</figcaption>
+    </figure>
+
+    <table>
+      <thead><tr><th>拟合状态</th><th>训练误差</th><th>测试误差</th><th>泛化差距</th><th>核心成因与典型对策</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>欠拟合</strong>（Underfitting）</td>
+          <td>高</td>
+          <td>高</td>
+          <td>小</td>
+          <td>模型容量不足或欠训练（高偏差）；应增加特征、提高模型复杂度、延长训练或减小正则化。</td>
+        </tr>
+        <tr>
+          <td><strong>适度拟合</strong>（Good Fit）</td>
+          <td>低</td>
+          <td>低</td>
+          <td>小</td>
+          <td>模型捕捉到真实规律，偏差与方差平衡，泛化最佳。</td>
+        </tr>
+        <tr>
+          <td><strong>过拟合</strong>（Overfitting）</td>
+          <td>极低（近 0）</td>
+          <td>显著偏高</td>
+          <td><strong>大</strong></td>
+          <td>模型记住了训练集噪声与偶然细节（高方差）；应增加训练样本、加入 $L_2/L_1$ 正则化、Dropout、早停（Early Stopping）或降低模型复杂度。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>1.3 梯度下降</h2>
+
+    <h3>一、为什么沿负梯度方向更新？</h3>
+
+    <p>设参数当前位于 $\omega_t$，我们要迈出一小步 $\Delta\omega$，使损失 $L(\omega_t+\Delta\omega)$ 下降得最快。利用 0A 补丁里的一阶泰勒展开：</p>
+
+    $$L(\omega_t+\Delta\omega)\approx L(\omega_t)+\nabla L(\omega_t)^\top \Delta\omega = L(\omega_t)+\|\nabla L(\omega_t)\|\,\|\Delta\omega\|\cos\theta$$
+
+    <p>其中 $\theta$ 是步进向量 $\Delta\omega$ 与梯度 $\nabla L(\omega_t)$ 的夹角。固定步长大小 $\|\Delta\omega\|$，要让增量尽可能负，必须令 $\cos\theta=-1$，也就是让 $\Delta\omega$ 精确指向<strong>负梯度方向 $-\nabla L(\omega_t)$</strong>。引入学习率（步长）$\eta_t\gt 0$ 控制步伐大小，就得到梯度下降的核心更新公式：</p>
+
+    <div class="prop">
+      <span class="h">公式卡 · 梯度下降参数更新</span>
+      $$\omega_{t+1}=\omega_t-\eta_t\,\nabla L(\omega_t)$$
+      <p>其中 $\omega_t$ 为第 $t$ 步参数，$\eta_t\gt 0$ 为学习率，$\nabla L(\omega_t)$ 为损失函数在当前点 $\omega_t$ 处的梯度。</p>
+    </div>
+
+    <p>学习率 $\eta_t$ 决定了步幅与稳定性：<strong>$\eta_t$ 过小</strong>时单步下降极慢、耗时过多；<strong>$\eta_t$ 过大</strong>时会跨过极小值谷底，导致损失剧烈震荡甚至发散（例如对二次函数 $L(\omega)=\frac{1}{2}a\omega^2$，一步更新为 $\omega_{t+1}=(1-\eta a)\omega_t$，一旦 $\eta\gt 2/a$ 就有 $|1-\eta a|\gt 1$，必然发散）。</p>
+
+    <figure>
+      <img src="figs/01-gd-step.svg" alt="梯度下降二元等高线更新与一维学习率对比">
+      <figcaption>左：例 2 在 $L(\omega_1,\omega_2)=(\omega_1-3)^2+2(\omega_2+1)^2$ 上的精确两步梯度下降轨迹，每步垂直于等高线向谷底推进；右：学习率适中与过大的典型行为对比。</figcaption>
+    </figure>
+
+    <h3>二、手算例题：初始点求梯度与参数更新</h3>
+
+    <div class="deriv">
+      <span class="h">例 2 · 二元二次损失手算梯度下降（含第 1 步与第 2 步核验）</span>
+      <p><strong>题目：</strong>设损失函数 $L(\omega_1,\omega_2)=(\omega_1-3)^2+2(\omega_2+1)^2$，初始点 $\omega_0=(1,\;1)^\top$，学习率 $\eta=0.25$。求一步更新后的 $\omega_1$ 及损失变化，并再算一步 $\omega_2$。</p>
+      <p><strong>第一步：写出梯度表达式。</strong>对两个分量分别求偏导：</p>
+      $$\nabla L(\omega)=\begin{pmatrix}\dfrac{\partial L}{\partial \omega_1}\\[6pt]\dfrac{\partial L}{\partial \omega_2}\end{pmatrix}=\begin{pmatrix}2(\omega_1-3)\\ 4(\omega_2+1)\end{pmatrix}$$
+      <p><strong>第二步：代入初始点 $\omega_0=(1,1)^\top$。</strong></p>
+      $$L(\omega_0)=(1-3)^2+2(1+1)^2=4+8=12,\qquad \nabla L(\omega_0)=\begin{pmatrix}2(1-3)\\ 4(1+1)\end{pmatrix}=\begin{pmatrix}-4\\ 8\end{pmatrix}$$
+      <p><strong>第三步：按更新式算 $\omega_1$。</strong></p>
+      $$\omega_1=\omega_0-\eta\nabla L(\omega_0)=\begin{pmatrix}1\\ 1\end{pmatrix}-0.25\begin{pmatrix}-4\\ 8\end{pmatrix}=\begin{pmatrix}1\\ 1\end{pmatrix}-\begin{pmatrix}-1\\ 2\end{pmatrix}=\begin{pmatrix}2\\ -1\end{pmatrix}$$
+      <p>核验损失下降：$L(\omega_1)=(2-3)^2+2(-1+1)^2=1\lt 12$ ✓。</p>
+      <p><strong>第四步（延伸验算一步）：求 $\omega_2$。</strong>在 $\omega_1=(2,-1)^\top$ 处 $\nabla L(\omega_1)=\begin{pmatrix}-2\\ 0\end{pmatrix}$，于是</p>
+      $$\omega_2=\begin{pmatrix}2\\ -1\end{pmatrix}-0.25\begin{pmatrix}-2\\ 0\end{pmatrix}=\begin{pmatrix}2.5\\ -1\end{pmatrix},\qquad L(\omega_2)=0.25$$
+      <p>可见 $\omega_2$ 方向一步已精确落在极小点 $-1$ 上，$\omega_1$ 方向稳步逼近 $3$。</p>
+    </div>
+
+    <h2>常见坑</h2>
+
+    <ul>
+      <li><strong>数据泄漏漏看预处理步骤：</strong>题目常写“先用全数据集做 Min-Max 归一化，再按 8:2 划分训练/测试集”——这属于典型数据泄漏（测试集的最大最小值进入了训练特征缩放），必须一眼认出。</li>
+      <li><strong>混淆对数损失的真标签分支：</strong>当 $y=0$ 时，对数损失是 $-\ln(1-\hat p)$ 而不是 $-\ln\hat p$。记住口诀：<strong>永远对“模型赋予真实类别的概率”取负对数</strong>。</li>
+      <li><strong>梯度下降漏掉负号或忘乘学习率：</strong>更新公式是<strong>减去</strong> $\eta_t\nabla L(\omega_t)$；加上梯度会朝损失增大的方向走（梯度上升）。算完一步后顺手把 $\omega_1$ 代回 $L(\omega)$ 检查损失是否真的变小，能当场抓出符号错误。</li>
+      <li><strong>单看训练误差判过拟合：</strong>“训练误差 0.05”本身不能说明过拟合，必须与测试误差对比；若测试误差也是 0.06，那是拟合良好；若测试误差高达 0.35，才是过拟合。</li>
+    </ul>
+
+    <h2>自测</h2>
+
+    <ol class="steps">
+      <li>
+        <p>某团队做客户流失预测，先把 10 万条历史记录用全量均值填充缺失值，再做 5 折交叉验证挑选最佳正则化参数，最后汇报交叉验证上的最高准确率作为“无偏泛化准确率”。请指出其中的两处问题。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p><strong>问题一（数据泄漏）：</strong>缺失值均值填充在划分折之前对全量数据执行，验证折的统计信息泄漏进了训练折；应在每一折内部只用训练折计算均值再去填充验证折。<br>
+          <strong>问题二（评估集被用于调参导致乐观偏倚）：</strong>用交叉验证反复挑选超参数后，该交叉验证的最高分已经经过了选择偏倚，不能作为最终无偏泛化估计；应预留独立未参与调参的测试集（或采用嵌套交叉验证）做最终评估。</p>
+        </details>
+      </li>
+      <li>
+        <p>在二分类任务中，两个样本的真实标签和预测正类概率分别为 $(y_1=1,\hat p_1=0.5)$ 与 $(y_2=0,\hat p_2=0.9)$。分别求它们的平方损失与对数损失（自然对数），并说明两者对严重误判的惩罚差异。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p><strong>平方损失：</strong>$\ell_{\mathrm{sq},1}=(1-0.5)^2=0.25$，$\ell_{\mathrm{sq},2}=(0-0.9)^2=0.81$。<br>
+          <strong>对数损失：</strong>$\ell_{\mathrm{log},1}=-\ln 0.5=\ln 2\approx 0.6931$；$\ell_{\mathrm{log},2}=-\ln(1-0.9)=-\ln 0.1=\ln 10\approx 2.3026$。<br>
+          <strong>差异：</strong>对样本 2 的高置信度误判，平方损失最大被封顶在 $1$ 以内，而对数损失在错误概率趋近 $1$ 时趋于 $+\infty$，梯度更强，能更有效地迫使分类模型纠正极端错误。</p>
+        </details>
+      </li>
+      <li>
+        <p>对单样本线性模型 $\hat y = \omega x$，给定样本 $(x=2,\;y=5)$，取平方损失 $L(\omega)=\frac{1}{2}(\omega x-y)^2$。从 $\omega_0=1$ 出发，学习率 $\eta=0.2$，手算一步更新 $\omega_1$ 并检验损失是否下降。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>求导：$L'(\omega)=(\omega x-y)\cdot x = 2(2\omega-5)$。<br>
+          在 $\omega_0=1$ 处：$L(1)=\frac{1}{2}(2-5)^2=4.5$，$L'(1)=2(2-5)=-6$。<br>
+          一步更新：$\omega_1=\omega_0-\eta L'(\omega_0)=1-0.2\times(-6)=2.2$。<br>
+          检验：$L(2.2)=\frac{1}{2}(4.4-5)^2=0.18\lt 4.5$，一步大幅逼近精确解 $\omega^*=2.5$ ✓。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

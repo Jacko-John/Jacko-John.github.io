@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 325" width="760" height="325" role="img">
+<title>准满组优先调度提前 2s 启动训练，以及解耦双比率与 MoE 路由翻转对比</title>
+<rect width="760" height="325" fill="#fffdf8" rx="10"/>
+<defs>
+  <marker id="ar-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f1d18"/></marker>
+  <marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#23645c"/></marker>
+  <marker id="ar-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f5064"/></marker>
+  <marker id="ar-brick" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a8523c"/></marker>
+  <marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a8823c"/></marker>
+</defs>
+<rect x="18.0" y="18.0" width="356.0" height="290.0" rx="10" fill="#fffdf8" stroke="#e2d8c9" stroke-width="1.4"/>
+<text x="196.0" y="40.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.6" fill="#23645c" text-anchor="middle" font-weight="600">A. 调度顺序决定何时开训（需 2 个满组）</text>
+<text x="196.0" y="58.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.6" fill="#6b6355" text-anchor="middle" font-weight="400">现状：A 差 A4(3s)、B 差 B4(3s)、C 差 4 条(各 1s)</text>
+<text x="32.0" y="82.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#a8523c" text-anchor="start" font-weight="600">① 短请求优先（5 s 才够 2 组 ✗）</text>
+<text x="60.0" y="108.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#6b6355" text-anchor="end" font-weight="400">槽1</text>
+<rect x="66.0" y="92.0" width="54.0" height="22.0" rx="4" fill="#e5eef4" stroke="#2f5064" stroke-width="1.1"/>
+<text x="94.0" y="107.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#2f5064" text-anchor="middle" font-weight="600">C1</text>
+<rect x="122.0" y="92.0" width="54.0" height="22.0" rx="4" fill="#e5eef4" stroke="#2f5064" stroke-width="1.1"/>
+<text x="150.0" y="107.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#2f5064" text-anchor="middle" font-weight="600">C3</text>
+<rect x="178.0" y="92.0" width="166.0" height="22.0" rx="4" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.1"/>
+<text x="262.0" y="107.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#a8823c" text-anchor="middle" font-weight="600">A4 (3s)</text>
+<text x="60.0" y="134.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#6b6355" text-anchor="end" font-weight="400">槽2</text>
+<rect x="66.0" y="118.0" width="54.0" height="22.0" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1.1"/>
+<text x="94.0" y="133.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#23645c" text-anchor="middle" font-weight="600">C2</text>
+<rect x="122.0" y="118.0" width="54.0" height="22.0" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1.1"/>
+<text x="150.0" y="133.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#23645c" text-anchor="middle" font-weight="600">C4</text>
+<rect x="178.0" y="118.0" width="166.0" height="22.0" rx="4" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.1"/>
+<text x="262.0" y="133.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#a8823c" text-anchor="middle" font-weight="600">B4 (3s)</text>
+<text x="178.0" y="155.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="9.8" fill="#6b6355" text-anchor="middle" font-weight="400">2s：仅 C 满</text>
+<text x="346.0" y="155.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10" fill="#a8523c" text-anchor="end" font-weight="600">5s：才开训</text>
+<text x="32.0" y="184.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#23645c" text-anchor="start" font-weight="600">② 准满组优先（3 s 立即开训 A+B ✓）</text>
+<text x="60.0" y="210.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#6b6355" text-anchor="end" font-weight="400">槽1</text>
+<rect x="66.0" y="194.0" width="166.0" height="22.0" rx="4" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.1"/>
+<text x="150.0" y="209.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#a8823c" text-anchor="middle" font-weight="600">A4 (3s)</text>
+<rect x="234.0" y="194.0" width="54.0" height="22.0" rx="4" fill="#e5eef4" stroke="#2f5064" stroke-width="1.1"/>
+<text x="262.0" y="209.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#2f5064" text-anchor="middle" font-weight="600">C1</text>
+<rect x="290.0" y="194.0" width="54.0" height="22.0" rx="4" fill="#e5eef4" stroke="#2f5064" stroke-width="1.1"/>
+<text x="318.0" y="209.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#2f5064" text-anchor="middle" font-weight="600">C3</text>
+<text x="60.0" y="236.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#6b6355" text-anchor="end" font-weight="400">槽2</text>
+<rect x="66.0" y="220.0" width="166.0" height="22.0" rx="4" fill="#fbf2e1" stroke="#a8823c" stroke-width="1.1"/>
+<text x="150.0" y="235.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#a8823c" text-anchor="middle" font-weight="600">B4 (3s)</text>
+<rect x="234.0" y="220.0" width="54.0" height="22.0" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1.1"/>
+<text x="262.0" y="235.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#23645c" text-anchor="middle" font-weight="600">C2</text>
+<rect x="290.0" y="220.0" width="54.0" height="22.0" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1.1"/>
+<text x="318.0" y="235.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#23645c" text-anchor="middle" font-weight="600">C4</text>
+<line x1="234.0" y1="190" x2="234.0" y2="250" stroke="#23645c" stroke-width="1.6" stroke-dasharray="3 2"/>
+<text x="234.0" y="263.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.5" fill="#23645c" text-anchor="middle" font-weight="600">3s：A/B 就绪即开训！</text>
+<text x="196.0" y="294.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.3" fill="#6b6355" text-anchor="middle" font-weight="400">注意：若 A 全对被动态采样过滤，两者同为 5s</text>
+<rect x="388.0" y="18.0" width="354.0" height="290.0" rx="10" fill="#fffdf8" stroke="#e2d8c9" stroke-width="1.4"/>
+<text x="565.0" y="40.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.6" fill="#2f5064" text-anchor="middle" font-weight="600">B. 训练–推理概率错配与双核心解法</text>
+<rect x="404.0" y="54.0" width="322.0" height="110.0" rx="8" fill="#e5eef4" stroke="#2f5064" stroke-width="1.2"/>
+<text x="565.0" y="74.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#2f5064" text-anchor="middle" font-weight="600">① 解耦双比率（μ=0.20，π_old=0.30，π_θ=0.33）</text>
+<rect x="416.0" y="86.0" width="142.0" height="42.0" rx="5" fill="#fffdf8" stroke="#a8823c" stroke-width="1.1"/>
+<text x="487.0" y="103.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.3" fill="#a8823c" text-anchor="middle" font-weight="600">采样纠偏 w = π_old / μ</text>
+<text x="487.0" y="120.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#1f1d18" text-anchor="middle" font-weight="600">= 0.30 / 0.20 = 1.50</text>
+<rect x="572.0" y="86.0" width="142.0" height="42.0" rx="5" fill="#fffdf8" stroke="#23645c" stroke-width="1.1"/>
+<text x="643.0" y="103.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.3" fill="#23645c" text-anchor="middle" font-weight="600">PPO 更新 r = π_θ / π_old</text>
+<text x="643.0" y="120.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#1f1d18" text-anchor="middle" font-weight="600">= 0.33 / 0.30 = 1.10</text>
+<text x="565.0" y="151.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.5" fill="#2f5064" text-anchor="middle" font-weight="600">无截断 wr = 1.65  ｜  w 截断至 1.2 → min(w,1.2)r = 1.32</text>
+<rect x="404.0" y="178.0" width="322.0" height="116.0" rx="8" fill="#fbf0ec" stroke="#a8523c" stroke-width="1.2"/>
+<text x="565.0" y="198.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#a8523c" text-anchor="middle" font-weight="600">② MoE 0.001 微差翻转 Top-2 专家（R3 回放根治）</text>
+<text x="514.0" y="217.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#6b6355" text-anchor="middle" font-weight="600">E0</text>
+<text x="592.0" y="217.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#6b6355" text-anchor="middle" font-weight="600">E1</text>
+<text x="670.0" y="217.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#6b6355" text-anchor="middle" font-weight="600">E2</text>
+<text x="474.0" y="238.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.3" fill="#23645c" text-anchor="end" font-weight="600">Rollout</text>
+<rect x="482.0" y="223.0" width="64.0" height="21.0" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1.1"/>
+<text x="514.0" y="238.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#23645c" text-anchor="middle" font-weight="600">0.501</text>
+<rect x="560.0" y="223.0" width="64.0" height="21.0" rx="4" fill="#dcebe6" stroke="#23645c" stroke-width="1.1"/>
+<text x="592.0" y="238.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#23645c" text-anchor="middle" font-weight="600">0.250</text>
+<rect x="638.0" y="223.0" width="64.0" height="21.0" rx="4" fill="#fffdf8" stroke="#e2d8c9" stroke-width="1.1"/>
+<text x="670.0" y="238.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#6b6355" text-anchor="middle" font-weight="400">0.249</text>
+<text x="474.0" y="265.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.3" fill="#a8523c" text-anchor="end" font-weight="600">Trainer</text>
+<rect x="482.0" y="250.0" width="64.0" height="21.0" rx="4" fill="#fbf2e1" stroke="#a8523c" stroke-width="1.1"/>
+<text x="514.0" y="265.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#a8523c" text-anchor="middle" font-weight="600">0.501</text>
+<rect x="560.0" y="250.0" width="64.0" height="21.0" rx="4" fill="#fffdf8" stroke="#e2d8c9" stroke-width="1.1"/>
+<text x="592.0" y="265.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#6b6355" text-anchor="middle" font-weight="400">0.249</text>
+<rect x="638.0" y="250.0" width="64.0" height="21.0" rx="4" fill="#fbf2e1" stroke="#a8523c" stroke-width="1.1"/>
+<text x="670.0" y="265.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#a8523c" text-anchor="middle" font-weight="600">0.250</text>
+<text x="565.0" y="286.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.4" fill="#23645c" text-anchor="middle" font-weight="600">Miles R3：保存采样专家 ID [E0, E1]，训练端强制回放</text>
+</svg>

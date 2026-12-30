@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 315" width="740" height="315" role="img">
+<title>解码器因果掩码矩阵与贪心解码对比束搜索</title>
+<rect width="740" height="315" fill="#fffdf8" rx="10"/>
+<defs>
+  <marker id="ar-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f1d18"/></marker>
+  <marker id="ar-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b6355"/></marker>
+  <marker id="ar-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4278"/></marker>
+  <marker id="ar-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#23645c"/></marker>
+  <marker id="ar-plum" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a3b4f"/></marker>
+  <marker id="ar-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a87a32"/></marker>
+  <marker id="ar-brick" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a34736"/></marker>
+</defs>
+
+<text x="166.0" y="26.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13.2" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">因果掩码（4×4 下三角可见）</text>
+<text x="96.0" y="56.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">&lt;BOS&gt;</text>
+<text x="62.0" y="94.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="end" font-weight="400" font-style="normal">&lt;BOS&gt;</text>
+<text x="144.0" y="56.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">y₁</text>
+<text x="62.0" y="142.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="end" font-weight="400" font-style="normal">y₁</text>
+<text x="192.0" y="56.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">y₂</text>
+<text x="62.0" y="190.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="end" font-weight="400" font-style="normal">y₂</text>
+<text x="240.0" y="56.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">y₃</text>
+<text x="62.0" y="238.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.5" fill="#6b6355" text-anchor="end" font-weight="400" font-style="normal">y₃</text>
+<rect x="74.0" y="68.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="96.0" y="94.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="122.0" y="68.0" width="44.0" height="44.0" rx="5" fill="#faeae6" stroke="#a34736" stroke-width="1.0" stroke-dasharray="3 2"/>
+<text x="144.0" y="94.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">−∞</text>
+<rect x="170.0" y="68.0" width="44.0" height="44.0" rx="5" fill="#faeae6" stroke="#a34736" stroke-width="1.0" stroke-dasharray="3 2"/>
+<text x="192.0" y="94.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">−∞</text>
+<rect x="218.0" y="68.0" width="44.0" height="44.0" rx="5" fill="#faeae6" stroke="#a34736" stroke-width="1.0" stroke-dasharray="3 2"/>
+<text x="240.0" y="94.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">−∞</text>
+<rect x="74.0" y="116.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="96.0" y="142.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="122.0" y="116.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="144.0" y="142.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="170.0" y="116.0" width="44.0" height="44.0" rx="5" fill="#faeae6" stroke="#a34736" stroke-width="1.0" stroke-dasharray="3 2"/>
+<text x="192.0" y="142.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">−∞</text>
+<rect x="218.0" y="116.0" width="44.0" height="44.0" rx="5" fill="#faeae6" stroke="#a34736" stroke-width="1.0" stroke-dasharray="3 2"/>
+<text x="240.0" y="142.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">−∞</text>
+<rect x="74.0" y="164.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="96.0" y="190.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="122.0" y="164.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="144.0" y="190.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="170.0" y="164.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="192.0" y="190.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="218.0" y="164.0" width="44.0" height="44.0" rx="5" fill="#faeae6" stroke="#a34736" stroke-width="1.0" stroke-dasharray="3 2"/>
+<text x="240.0" y="190.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="12.5" fill="#a34736" text-anchor="middle" font-weight="600" font-style="normal">−∞</text>
+<rect x="74.0" y="212.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="96.0" y="238.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="122.0" y="212.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="144.0" y="238.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="170.0" y="212.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="192.0" y="238.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<rect x="218.0" y="212.0" width="44.0" height="44.0" rx="5" fill="#dcebe6" stroke="#23645c" stroke-width="1.2"/>
+<text x="240.0" y="238.5" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">0</text>
+<text x="166.0" y="278.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">加到打分矩阵：0 保留，−∞ 经 softmax 变为 0</text>
+<text x="166.0" y="297.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">位置 i 只能看见位置 1 … i（杜绝偷看未来词元）</text>
+<line x1="336" y1="18" x2="336" y2="300" stroke="#dfd5c5" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="538.0" y="26.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13.2" fill="#7a3b4f" text-anchor="middle" font-weight="600" font-style="normal">贪心解码 vs 束搜索（B = 2）</text>
+<circle cx="376" cy="154" r="18" fill="#fffdf8" stroke="#1f1d18" stroke-width="1.6"/>
+<text x="376.0" y="158.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#1f1d18" text-anchor="middle" font-weight="600" font-style="normal">BOS</text>
+<line x1="394" y1="154" x2="451" y2="88" stroke="#3b4278" stroke-width="2" stroke-dasharray="" marker-end="url(#ar-muted)"/>
+<circle cx="470" cy="88" r="16" fill="#fffdf8" stroke="#3b4278" stroke-width="1.8"/>
+<text x="470.0" y="92.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">A</text>
+<text x="421.0" y="115.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#3b4278" text-anchor="middle" font-weight="400" font-style="normal">0.50</text>
+<line x1="394" y1="154" x2="451" y2="178" stroke="#23645c" stroke-width="2" stroke-dasharray="" marker-end="url(#ar-muted)"/>
+<circle cx="470" cy="178" r="16" fill="#fffdf8" stroke="#23645c" stroke-width="1.8"/>
+<text x="470.0" y="182.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">B</text>
+<text x="421.0" y="160.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#23645c" text-anchor="middle" font-weight="400" font-style="normal">0.40</text>
+<line x1="394" y1="154" x2="451" y2="250" stroke="#6b6355" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ar-muted)"/>
+<circle cx="470" cy="250" r="16" fill="#f6f3ec" stroke="#6b6355" stroke-width="1.1"/>
+<text x="470.0" y="254.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="13" fill="#6b6355" text-anchor="middle" font-weight="600" font-style="normal">C</text>
+<text x="421.0" y="196.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">0.10</text>
+<text x="470.0" y="279.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="10.2" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">剪枝（不在前 2）</text>
+<line x1="486" y1="88" x2="576" y2="62" stroke="#3b4278" stroke-width="2.2" marker-end="url(#ar-muted)"/>
+<text x="528.0" y="69.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.3" fill="#3b4278" text-anchor="middle" font-weight="400" font-style="normal">0.50</text>
+<rect x="580.0" y="47.0" width="146.0" height="30.0" rx="6" fill="#e8eaf6" stroke="#3b4278" stroke-width="1.4"/>
+<text x="653.0" y="61.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.3" fill="#3b4278" text-anchor="middle" font-weight="600" font-style="normal">A→X</text>
+<text x="653.0" y="73.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="9.5" fill="#3b4278" text-anchor="middle" font-weight="400" font-style="normal">ln P = −1.386（贪心选）</text>
+<line x1="486" y1="88" x2="576" y2="114" stroke="#6b6355" stroke-width="1.2" marker-end="url(#ar-muted)"/>
+<text x="528.0" y="95.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.3" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">0.40</text>
+<rect x="580.0" y="99.0" width="146.0" height="30.0" rx="6" fill="#fffdf8" stroke="#6b6355" stroke-width="1.0"/>
+<text x="653.0" y="113.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.3" fill="#6b6355" text-anchor="middle" font-weight="600" font-style="normal">A→Y</text>
+<text x="653.0" y="125.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="9.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">ln P = −1.609</text>
+<line x1="486" y1="178" x2="576" y2="176" stroke="#23645c" stroke-width="2.2" marker-end="url(#ar-muted)"/>
+<text x="528.0" y="171.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.3" fill="#23645c" text-anchor="middle" font-weight="400" font-style="normal">0.80</text>
+<rect x="580.0" y="161.0" width="146.0" height="30.0" rx="6" fill="#dcebe6" stroke="#23645c" stroke-width="1.4"/>
+<text x="653.0" y="175.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.3" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">B→Y</text>
+<text x="653.0" y="187.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="9.5" fill="#23645c" text-anchor="middle" font-weight="400" font-style="normal">ln P = −1.139（束搜索胜！）</text>
+<line x1="486" y1="178" x2="576" y2="228" stroke="#6b6355" stroke-width="1.2" marker-end="url(#ar-muted)"/>
+<text x="528.0" y="197.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="10.3" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">0.15</text>
+<rect x="580.0" y="213.0" width="146.0" height="30.0" rx="6" fill="#fffdf8" stroke="#6b6355" stroke-width="1.0"/>
+<text x="653.0" y="227.0" font-family="ui-monospace,'SF Mono',Menlo,Consolas,monospace" font-size="11.3" fill="#6b6355" text-anchor="middle" font-weight="600" font-style="normal">B→X</text>
+<text x="653.0" y="239.5" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="9.5" fill="#6b6355" text-anchor="middle" font-weight="400" font-style="normal">ln P = −2.813</text>
+<text x="538.0" y="298.0" font-family="'PingFang SC','Noto Sans SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="11.2" fill="#23645c" text-anchor="middle" font-weight="600" font-style="normal">贪心第 1 步锁定 A 后错失全局更优路径 B→Y</text>
+</svg>

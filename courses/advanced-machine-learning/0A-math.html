@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0A 数学补丁：微积分、概率与量子记号</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back-courses" href="../index.html">← 全部课程</a>
+  <a class="home" href="index.html">高级机器学习 · 讲义</a>
+  <span class="crumb"></span>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <h4>讲义</h4>
+    <ul class="chapters" id="chapters"></ul>
+    <div class="toc"><h4>本页目录</h4><ul id="toc"></ul></div>
+  </aside>
+
+  <main class="content">
+    <span class="lecture-tag">第 0A 讲 · 前置补丁</span>
+    <h1>数学补丁：五件核心工具</h1>
+    <p class="subtitle">不铺开厚重教材，只把八大模块真正反复用到的五组数学工具逐一擦亮，保证后面推导零卡顿。</p>
+
+    <div class="lead">
+      <b>本页定位：</b>如果你对其中某件工具已经非常熟练，直接跳过即可；如果看到条件期望、KL 散度、互补松弛或狄拉克符号 $|\psi\rangle$ 时心里发虚，花 15 分钟把这一页走实，后面全部推导都会顺畅得多。
+    </div>
+
+    <h2>一、梯度、偏导与多变量链式法则</h2>
+
+    <p>机器学习的训练本质上是调整参数向量 $\omega=(\omega_1,\dots,\omega_d)^\top$，使标量损失函数 $L(\omega)$ 变小。为此，我们需要知道「每个分量微小增加时，损失如何变化」，把这 $d$ 个偏导排成列向量，就是梯度。</p>
+
+    <div class="prop">
+      <span class="h">公式卡 · 梯度与一阶泰勒展开</span>
+      $$\nabla L(\omega)=\begin{pmatrix}\dfrac{\partial L}{\partial \omega_1}\\ \vdots \\ \dfrac{\partial L}{\partial \omega_d}\end{pmatrix}\in\R^d,\qquad L(\omega+\Delta\omega)\approx L(\omega)+\nabla L(\omega)^\top \Delta\omega$$
+      <p><strong>常用矩阵/向量求导（模块一、二、五高频）：</strong></p>
+      $$\nabla_\omega(a^\top \omega)=a,\qquad \nabla_\omega(\|\omega\|^2)=2\omega,\qquad \nabla_\omega\bigl(\|A\omega-y\|^2\bigr)=2A^\top(A\omega-y)$$
+    </div>
+
+    <p>当损失通过中间变量依赖参数（例如 VAE 重参数化 $z=\mu+\sigma\odot\epsilon$，或神经网络多层复合）时，依赖链式法则：</p>
+
+    $$\frac{\partial L}{\partial \theta}=\sum_j \frac{\partial L}{\partial z_j}\frac{\partial z_j}{\partial \theta}$$
+
+    <p>特别注意模块三与模块四高频出现的 <strong>softmax</strong> 与 <strong>log-sum</strong>：对向量 $s=(s_1,\dots,s_m)$，定义 $\softmax(s)_j=\dfrac{e^{s_j}}{\sum_{l=1}^m e^{s_l}}$。它具备<strong>平移不变性</strong>：对所有分量同时加上常数 $c$，结果完全不变（$\frac{e^{s_j+c}}{\sum_l e^{s_l+c}}=\frac{e^{s_j}}{\sum_l e^{s_l}}$），手算时常用来先把每行最大值减掉，避免算大指数。</p>
+
+    <h2>二、联合分布、条件分布与条件期望</h2>
+
+    <p>模块二、四、五都在反复操作“已知一个变量后，另一个变量的分布和平均值”。先把三个核心量从最朴素的离散概率表说起，避免被抽象符号吓住。</p>
+
+    <p>假设有两个离散随机变量 $X$ 和 $Y$，它们的联合概率 $p(x,y)=P(X=x,Y=y)$ 写在一张二维表格里，全表所有格子相加等于 $1$：</p>
+
+    <ul>
+      <li><strong>边缘分布</strong>：把不关心的那个变量全部求和消掉——行和是 $p(x)=\sum_y p(x,y)$，列和是 $p(y)=\sum_x p(x,y)$。</li>
+      <li><strong>条件分布</strong>：锁定 $X=x$ 这一行，把这一行所有概率除以该行的总和 $p(x)$，使之重新归一化为 $1$：
+        $$p(y\mid x)=\frac{p(x,y)}{p(x)}\quad\bigl(p(x)\gt 0\bigr)$$
+      </li>
+      <li><strong>期望与方差</strong>：期望是按概率加权的平均值，方差是围绕期望的平方离散度：
+        $$\E[X]=\sum_x x\,p(x),\qquad \Var(X)=\E\bigl[(X-\E[X])^2\bigr]=\E[X^2]-\bigl(\E[X]\bigr)^2$$
+      </li>
+    </ul>
+
+    <div class="prop teal">
+      <span class="h">关键概念 · 条件期望 $\E[Y\mid X=x]$ 与全期望定律</span>
+      <p>固定输入 $X=x$ 后，用条件分布 $p(y\mid x)$ 计算 $Y$ 的加权平均，得到一个依赖 $x$ 的数：</p>
+      $$\E[Y\mid X=x]=\sum_y y\,p(y\mid x)$$
+      <p>当 $x$ 随随机变量 $X$ 变动时，$\E[Y\mid X]$ 本身也是一个随机变量（它是 $X$ 的函数）。对它再按 $p(x)$ 取平均，必然还原出无条件总均值——这就是<strong>全期望定律（Tower Property）</strong>：</p>
+      $$\E_X\bigl[\E[Y\mid X]\bigr]=\sum_x p(x)\sum_y y\,p(y\mid x)=\sum_{x,y} y\,p(x,y)=\E[Y]$$
+    </div>
+
+    <div class="note key">
+      <span class="h">与模块二的直接衔接</span>
+      记住全期望定律最直观的写法：计算任意联合期望 $\E_{X,Y}[g(X,Y)]$ 时，都可以拆成两层——先固定 $X=x$ 对 $Y$ 求条件期望，再对外层的 $X$ 求期望，即 $\E_{X,Y}[g(X,Y)]=\E_X\bigl[\E_{Y\mid X}[g(X,Y)\mid X]\bigr]$。模块二证明“平方损失下最优预测是条件期望”完全依赖这一步。
+    </div>
+
+    <h2>三、高斯分布的可加性、Jensen 不等式与 KL 散度</h2>
+
+    <h3>1. 独立高斯变量的线性组合</h3>
+
+    <p>模块四（VAE）和模块五（DDPM）的推导反复用到高斯分布的两条封闭性质：</p>
+
+    <div class="recall">
+      <p><strong>平移与缩放：</strong>若 $\epsilon\sim\mathcal{N}(0,1)$，则 $a+b\epsilon\sim\mathcal{N}(a,b^2)$（注意系数进方差要<strong>平方</strong>）。</p>
+      <p><strong>独立相加：</strong>若 $Z_1\sim\mathcal{N}(\mu_1,\sigma_1^2)$ 与 $Z_2\sim\mathcal{N}(\mu_2,\sigma_2^2)$ <strong>相互独立</strong>，则
+      $$Z_1+Z_2\sim\mathcal{N}(\mu_1+\mu_2,\;\sigma_1^2+\sigma_2^2)$$
+      高维各向同性高斯同理：若 $\epsilon_1,\epsilon_2\sim\mathcal{N}(\mathbf{0},I)$ 独立，则 $c_1\epsilon_1+c_2\epsilon_2\sim\mathcal{N}\bigl(\mathbf{0},(c_1^2+c_2^2)I\bigr)$。</p>
+    </div>
+
+    <h3>2. 凹函数 $\ln$、Jensen 不等式与 KL 散度非负</h3>
+
+    <p>对数函数 $f(t)=\ln t$ 的二阶导数 $f''(t)=-1/t^2\lt 0$，因此它是严格凹函数。几何上，凹函数图像上任意两点的连线（割线）都在曲线下方，且曲线处处位于其切线下方。由此直接得到全课最常用的两条不等式：</p>
+
+    <figure>
+      <img src="figs/0a-kl-jensen.svg" alt="凹函数 ln(x) 的 Jensen 不等式与切线不等式">
+      <figcaption>左：凹函数 $\ln x$ 的割线位于曲线下方，给出 Jensen 不等式 $\ln(\E[X])\ge \E[\ln X]$；右：在 $t=1$ 处的切线 $y=t-1$ 始终压在 $\ln t$ 上方，直接推出 KL 散度非负。</figcaption>
+    </figure>
+
+    <div class="prop">
+      <span class="h">公式卡 · KL 散度与 Gibbs 不等式</span>
+      <p>衡量分布 $q$ 对参考分布 $p$ 的偏离（离散求和、连续积分）：</p>
+      $$D_{\mathrm{KL}}(p\|q)=\E_{x\sim p}\!\left[\ln\frac{p(x)}{q(x)}\right]=\int p(x)\ln\frac{p(x)}{q(x)}\,\dd x\;\ge\;0$$
+      <p>等号当且仅当 $p=q$ 几乎处处成立。注意 KL 散度<strong>不对称</strong>：$D_{\mathrm{KL}}(p\|q)\ne D_{\mathrm{KL}}(q\|p)$。</p>
+    </div>
+
+    <div class="deriv">
+      <span class="h">两行证明：$D_{\mathrm{KL}}(p\|q)\ge 0$</span>
+      <p>把负号提出来并用切线不等式 $\ln t\le t-1$（令 $t=q(x)/p(x)$）：</p>
+      $$-D_{\mathrm{KL}}(p\|q)=\int p(x)\ln\frac{q(x)}{p(x)}\,\dd x\;\le\;\int p(x)\left(\frac{q(x)}{p(x)}-1\right)\dd x=\int q(x)\,\dd x-\int p(x)\,\dd x=1-1=0$$
+      <p>两边乘 $-1$ 即得 $D_{\mathrm{KL}}(p\|q)\ge 0$。等号要求对所有 $p(x)\gt 0$ 有 $q(x)/p(x)=1$，即 $p=q$。</p>
+    </div>
+
+    <h2>四、拉格朗日对偶与互补松弛条件</h2>
+
+    <p>模块六（计算最优传输）要求从线性规划推导对偶问题，并用互补松弛条件检验一个传输计划是否最优。这里把通用机制压缩成三步，到模块六直接套用。</p>
+
+    <p>考虑带等式与非负约束的最小化问题（以线性规划为例）：</p>
+
+    $$\min_{x\ge 0}\; c^\top x\qquad \text{s.t.}\quad Ax=b$$
+
+    <ol class="steps">
+      <li><strong>构造拉格朗日函数：</strong>为等式约束 $Ax=b$ 引入无符号限制的对偶变量（乘子）$\lambda$，把约束吸收进目标：
+        $$\mathcal{L}(x,\lambda)=c^\top x+\lambda^\top(b-Ax)=(c-A^\top\lambda)^\top x+\lambda^\top b$$
+      </li>
+      <li><strong>对原变量 $x\ge 0$ 取下确界得对偶问题：</strong>若某个分量满足 $(c-A^\top\lambda)_k\lt 0$，只要把 $x_k\to+\infty$ 就能把 $\mathcal{L}$ 压到 $-\infty$；为使下确界有限，必须满足 $c-A^\top\lambda\ge 0$（即 $A^\top\lambda\le c$），此时下确界在第一项取 $0$ 时达到，得到对偶目标：
+        $$\max_{\lambda:\;A^\top\lambda\le c}\; b^\top \lambda$$
+      </li>
+      <li><strong>弱对偶、强对偶与互补松弛：</strong>对任意原可行解 $x\ge 0, Ax=b$ 和任意对偶可行解 $A^\top\lambda\le c$，有原对偶差：
+        $$c^\top x - b^\top\lambda = c^\top x - (Ax)^\top\lambda = (c - A^\top\lambda)^\top x = \sum_k \underbrace{(c-A^\top\lambda)_k}_{\ge 0}\underbrace{x_k}_{\ge 0}\;\ge\;0$$
+        当且仅当每一项乘积都为零——即 <strong>互补松弛条件 $(c-A^\top\lambda)_k\,x_k=0$</strong>——原目标与对偶目标精确相等，这就直接证明了 $(x,\lambda)$ <strong>同时达到全局最优</strong>！</li>
+    </ol>
+
+    <h2>五、量子计算最小线性代数与狄拉克记号</h2>
+
+    <p>模块八（量子机器学习）的数学基础其实只是<strong>复数域上的 $2^n$ 维线性代数</strong>。只要认清下面四个符号，量子门、测量概率和期望值就全是普通的矩阵乘法。</p>
+
+    <div class="prop plum">
+      <span class="h">记号卡 · 狄拉克符号（Bra-Ket）与基本运算</span>
+      <p><strong>右矢（Ket）$|\psi\rangle$：</strong>就是一个单位复列向量。单比特计算基为
+      $$|0\rangle=\begin{pmatrix}1\\ 0\end{pmatrix},\qquad |1\rangle=\begin{pmatrix}0\\ 1\end{pmatrix},\qquad |\psi\rangle=\alpha|0\rangle+\beta|1\rangle=\begin{pmatrix}\alpha\\ \beta\end{pmatrix},\quad |\alpha|^2+|\beta|^2=1$$
+      </p>
+      <p><strong>左矢（Bra）$\langle\psi|$：</strong>是 $|\psi\rangle$ 的<strong>共轭转置</strong>行向量，记作 $|\psi\rangle^\dagger = (\alpha^*,\;\beta^*)$。</p>
+      <p><strong>内积 $\langle\phi|\psi\rangle$：</strong>行向量乘列向量，给出复数 $\sum_i \phi_i^*\psi_i$。若 $|\psi\rangle$ 归一化，则 $\langle\psi|\psi\rangle=1$；计算基正交：$\langle 0|0\rangle=\langle 1|1\rangle=1$，$\langle 0|1\rangle=\langle 1|0\rangle=0$。</p>
+      <p><strong>张量积（Kronecker 积）$\otimes$：</strong>把两个单比特拼成双比特（4 维列向量），按字典序排列为 $|00\rangle,|01\rangle,|10\rangle,|11\rangle$：
+      $$\begin{pmatrix}a\\ b\end{pmatrix}\otimes\begin{pmatrix}c\\ d\end{pmatrix}=\begin{pmatrix}ac\\ ad\\ bc\\ bd\end{pmatrix},\qquad A\otimes B=\begin{pmatrix}a_{11}B &amp; a_{12}B\\ a_{21}B &amp; a_{22}B\end{pmatrix}$$
+      </p>
+    </div>
+
+    <p>最后是两类矩阵：<strong>量子门是酉矩阵 $U$</strong>（满足 $U^\dagger U=I$，作用在态上保持向量长度为 $1$，即总概率守恒）；<strong>物理可观测量是厄米矩阵 $O$</strong>（满足 $O^\dagger=O$，保证其特征值与测量期望值 $\langle\psi|O|\psi\rangle$ 全是实数）。</p>
+
+    <h2>六、自测（检验前置是否通畅）</h2>
+
+    <ol class="steps">
+      <li>
+        <p>设 $L(\omega)=\frac{1}{2}(\omega_1-2)^2 + 3\omega_2^2$，求 $\nabla L(\omega)$ 在 $(0,1)^\top$ 处的值。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$\dfrac{\partial L}{\partial \omega_1}=\omega_1-2$，$\dfrac{\partial L}{\partial \omega_2}=6\omega_2$，故在 $(0,1)^\top$ 处 $\nabla L(0,1)=(-2,\;6)^\top$。</p>
+        </details>
+      </li>
+      <li>
+        <p>设 $\epsilon_1,\epsilon_2\sim\mathcal{N}(0,1)$ 独立，求 $0.8\epsilon_1 + 0.6\epsilon_2$ 的分布。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>均值为 $0$，方差为 $0.8^2+0.6^2=0.64+0.36=1$，故仍服从标准正态分布 $\mathcal{N}(0,1)$。这正是 DDPM 前向加噪多步合并方差的核心技巧。</p>
+        </details>
+      </li>
+      <li>
+        <p>计算双比特张量积 $|+\rangle\otimes|0\rangle$ 的四维列向量，其中 $|+\rangle=\frac{1}{\sqrt{2}}(|0\rangle+|1\rangle)$。</p>
+        <details class="answer"><summary>查看答案</summary>
+          <p>$$|+\rangle\otimes|0\rangle=\frac{1}{\sqrt{2}}\begin{pmatrix}1\\ 1\end{pmatrix}\otimes\begin{pmatrix}1\\ 0\end{pmatrix}=\frac{1}{\sqrt{2}}\begin{pmatrix}1\\ 0\\ 1\\ 0\end{pmatrix}=\frac{1}{\sqrt{2}}\bigl(|00\rangle+|10\rangle\bigr)$$
+          检验长度平方：$(\frac{1}{\sqrt{2}})^2+0+(\frac{1}{\sqrt{2}})^2+0=1$ ✓。</p>
+        </details>
+      </li>
+    </ol>
+
+    <div class="pager"></div>
+  </main>
+</div>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
