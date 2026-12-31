@@ -1,20 +1,42 @@
-.laboratory { width: min(1040px, 94vw); font: 15px/1.7 var(--sans) }
+.print { position: relative; overflow: hidden; background: var(--wash) }
+.print canvas { display: block; width: 100%; height: 100% }
+.print .tracer { position: absolute; inset: 0; pointer-events: none }
+.print .art-play { right: 12px; bottom: 12px; z-index: 1 }
+#prints-motion { width: 34px; height: 32px; vertical-align: middle; margin-left: 5px; border-radius: 6px }
+#prints-motion:hover { background: var(--wash) }
+#prints-motion .symbol { width: 15px; height: 15px; stroke-width: 2.1 }
+.print::after { content: ""; position: absolute; inset: 0; background: url(grain.svg); opacity: .23; mix-blend-mode: multiply; pointer-events: none }
+[data-theme=dark] .print::after { mix-blend-mode: screen; opacity: .12 }
+.laboratory { width: min(1080px, 94vw); max-width: 96vw; font: 15px/1.7 var(--sans) }
 .lab-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 18px; padding: 14px 22px; background: var(--card); border-bottom: 1px solid var(--line) }
-.lab-head span { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--accent) }
+.lab-head span { display: flex; align-items: center; gap: 9px; font: bold 20px/1.4 var(--serif); color: var(--ink) }
 .lab-head button { margin-left: auto }
-.lab-head select { border: 1px solid var(--line); border-radius: 7px; background: var(--paper); padding: 6px; font-size: 14px }
-.lab-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px }
+.lab-head select { border: 1px solid var(--line); border-radius: 7px; background: var(--paper); padding: 8px 10px; font-size: 14px }
+.lab-body { display: grid; grid-template-columns: minmax(0, 1fr) 338px }
 .lab-figure { display: flex; flex-direction: column; justify-content: center; background: var(--paper); min-width: 0 }
 .lab-figure canvas { width: 100%; height: clamp(330px, 49vh, 450px); display: block; flex: none }
-.lab-body aside { padding: 28px; border-left: 1px solid var(--line) }
+.lab-body aside { padding: 30px; border-left: 1px solid var(--line) }
 .lab-body h2 { margin: 0 0 10px; padding: 0; color: var(--ink); font: bold 28px/1.4 var(--serif); border: 0 }
 .lab-body h2::before { display: none }
-.lab-body p { margin: 22px 0; font-size: 14px; color: var(--muted); line-height: 1.85 }
+.lab-body p { margin: 16px 0; font-size: 14px; color: var(--muted); line-height: 1.85 }
 .lab-body a { font-size: 14px; color: var(--accent); font-weight: 600 }
 .formula { font: italic 18px/1.5 Georgia, serif; color: var(--accent); overflow-wrap: anywhere }
-.parameters label { display: block; margin: 22px 0 0 }
+.parameters label { display: block; margin: 16px 0 0 }
 .parameters span { display: flex; justify-content: space-between; gap: 12px }
-.laboratory input { width: 100%; height: 25px; margin: 0; cursor: pointer; accent-color: var(--accent); display: block }
+.parameters b { font: 600 14px var(--sans); color: var(--accent) }
+.laboratory input {
+  display: block; appearance: none; width: 100%; height: 28px; margin: 0; padding: 0; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--level), var(--line) var(--level)) no-repeat center / 100% 4px;
+  accent-color: var(--accent);
+}
+.laboratory input::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--accent);
+}
+.laboratory input::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--accent);
+}
 .laboratory b, .transport span, .result { font-variant-numeric: tabular-nums }
 .result { color: var(--accent); background: var(--accent-soft); font-size: 14px; padding: 10px 12px; text-align: center }
 .transport { display: flex; gap: 18px; align-items: center; padding: 15px 22px; font-size: 13px }
@@ -24,8 +46,9 @@
   .lab-body { grid-template-columns: minmax(0,1fr) }
   .lab-body aside { border: 0; padding: 20px }
   .lab-head { padding: 8px 12px; gap: 10px; font-size: 14px }
-  .lab-head select { font-size: 16px }
-  .lab-figure canvas { height: clamp(270px, 38vh, 350px) }
+  .lab-head select { font-size: 16px; max-width: 48%; padding: 6px 4px }
+  .lab-head span { font-size: 17px; gap: 6px }
+  .lab-figure canvas { height: clamp(236px, 33dvh, 330px) }
   .lab-body h2 { font-size: 22px }
   .transport { gap: 12px; padding: 12px }
   .transport label { display: block; text-align: center }
@@ -35,7 +58,16 @@
 }
 @media (max-width: 380px) {
   .lab-head span .symbol { display: none }
-  .lab-head { gap: 4px }
+  .lab-head { gap: 4px; padding-inline: 10px }
 }
 .lab-figure canvas.rotatable { cursor: grab; touch-action: pan-y }
 .lab-figure canvas.rotatable:active { cursor: grabbing }
+@media (max-width: 620px) {
+  .laboratory { width: 100%; max-width: none; max-height: 96dvh; margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-radius: 18px 18px 0 0 }
+  .lab-body aside { padding: 16px 20px; border-top: 1px solid var(--line) }
+  .laboratory:has(select:not([hidden])) h2 { display: none }
+  .parameters label { margin-top: 10px }
+  .lab-body p { margin-top: 12px }
+  .transport { padding: 8px 16px }
+  .lab-head button { margin-right: -4px }
+}

@@ -12,6 +12,7 @@
       "id": "ai-sys",
       "title": "人工智能系统（System for AI）",
       "summary": "面向写过一点 PyTorch、但未接触过系统底层的同学：循序渐进讲透自动微分、GPU/昇腾 NPU 编程、机器学习编译、FlashAttention/PagedAttention、多卡并行训练、在线推理服务与强化学习后训练系统。",
+      "subtitle": "从自动微分、GPU 编程到大模型的分布式训练、推理与强化学习后训练。",
       "href": "ai-sys/index.html",
       "updated_at": "2026-12-30",
       "lectures": 17,
@@ -30,6 +31,7 @@
       "id": "advanced-machine-learning",
       "title": "高级机器学习",
       "summary": "围绕高级机器学习考试大纲分 8 模块精编：覆盖监督/无监督学习与梯度下降、概率统计与后门因果干预、Transformer 注意力与束搜索、VAE/GAN/WGAN、DDPM 与得分 SDE/ODE、离散最优传输与 Sinkhorn、大模型智能体/后训练/FunSearch，以及量子线路、QNN/VQE 与 CSS 量子纠错。",
+      "subtitle": "从统计学习与因果推断到 Transformer、扩散模型、最优传输与量子学习。",
       "href": "advanced-machine-learning/index.html",
       "updated_at": "2026-12-27",
       "lectures": 11,
@@ -50,6 +52,7 @@
       "id": "numerical-pde",
       "title": "偏微分方程的数值解",
       "summary": "课程围绕神经微分方程与最优控制、简谐振动、双曲守恒律和椭圆型方程展开。另收录最速降线、随机梯度下降、扩散模型和不确定性量化专题。",
+      "subtitle": "用微分方程描述振动与激波，再用神经网络求解守恒律和椭圆方程。",
       "href": "numerical-pde/index.html",
       "updated_at": "2026-12-22",
       "lectures": 18,
@@ -69,6 +72,7 @@
       "id": "convex-optimization",
       "title": "凸优化与非线性优化",
       "summary": "从图灵机复杂度与 P vs NP 出发，串联凸分析、单纯形与内点法、拉格朗日对偶与 KKT、GD/近端/ADMM/动量、SGD 精确矩与临界批量，直至统一范数最速下降框架、AdamW、KFAC、Shampoo、Muon 与 Polar Express。",
+      "subtitle": "从凸集、对偶与 KKT 条件出发，推导梯度法、随机优化与矩阵优化器。",
       "href": "convex-optimization/index.html",
       "updated_at": "2026-12-21",
       "lectures": 14,
@@ -87,6 +91,7 @@
       "id": "information-theory",
       "title": "信息科学经典理论",
       "summary": "围绕香农熵、互信息与散度不等式工具箱，串联信道容量与编码定理、无损与率失真压缩、最小描述长度（MDL）、Fisher 信息及数字信号处理。",
+      "subtitle": "从熵和互信息推导信道容量与压缩极限，再看采样、滤波与信号重建。",
       "href": "information-theory/index.html",
       "updated_at": "2026-12-10",
       "lectures": 12,
@@ -105,6 +110,7 @@
       "id": "numerical-analysis",
       "title": "数值计算 · 七天速成讲义",
       "summary": "覆盖误差分析、插值与最小二乘逼近、数值积分与微分、线性方程组分解与迭代法、非线性求根、常/偏微分方程数值解、最优化方法与深度学习求解 PDE。",
+      "subtitle": "从插值、拟合和积分到矩阵分解、方程求根与微分方程的数值解。",
       "href": "numerical-analysis/index.html",
       "updated_at": "2026-12-09",
       "lectures": 13,
@@ -117,6 +123,590 @@
         "optimization",
         "pinn"
       ]
+    }
+  ],
+  "search": [
+    {
+      "title": "二维波场",
+      "context": "交互实验室",
+      "href": "#experiment",
+      "keywords": "波速 干涉"
+    },
+    {
+      "title": "人工智能系统",
+      "href": "ai-sys/index.html",
+      "context": "课程讲义",
+      "keywords": "人工智能系统（System for AI） 面向写过一点 PyTorch、但未接触过系统底层的同学：循序渐进讲透自动微分、GPU/昇腾 NPU 编程、机器学习编译、FlashAttention/PagedAttention、多卡并行训练、在线推理服务与强化学习后训练系统。 mlsys cuda ascend compiler distributed-training llm-serving rl-post-training"
+    },
+    {
+      "title": "脉动阵列",
+      "href": "#experiment/ai-sys",
+      "context": "交互实验室 · 人工智能系统"
+    },
+    {
+      "title": "总纲：这门课在讲什么",
+      "href": "ai-sys/00-overview.html",
+      "context": "人工智能系统 · 00",
+      "keywords": "必读"
+    },
+    {
+      "title": "前置补丁：数值格式、算力与步长",
+      "href": "ai-sys/0A-hardware-math.html",
+      "context": "人工智能系统 · 0A",
+      "keywords": "前置"
+    },
+    {
+      "title": "深度学习与机器学习系统全景",
+      "href": "ai-sys/01-mlsys-intro.html",
+      "context": "人工智能系统 · 01",
+      "keywords": "绪论"
+    },
+    {
+      "title": "计算图与自动微分",
+      "href": "ai-sys/02-autodiff.html",
+      "context": "人工智能系统 · 02",
+      "keywords": "核心"
+    },
+    {
+      "title": "硬件加速、Roofline 与矩阵分块",
+      "href": "ai-sys/03-hardware-accel.html",
+      "context": "人工智能系统 · 03",
+      "keywords": "核心"
+    },
+    {
+      "title": "GPU 架构与 CUDA 编程",
+      "href": "ai-sys/04-cuda.html",
+      "context": "人工智能系统 · 04",
+      "keywords": "核心"
+    },
+    {
+      "title": "昇腾 NPU 架构与 Ascend C 流水线",
+      "href": "ai-sys/05-ascend.html",
+      "context": "人工智能系统 · 05",
+      "keywords": "核心"
+    },
+    {
+      "title": "机器学习编译与算子生成",
+      "href": "ai-sys/06-compilation.html",
+      "context": "人工智能系统 · 06",
+      "keywords": "核心"
+    },
+    {
+      "title": "大模型架构演进与 KV 缓存账本",
+      "href": "ai-sys/07-llm-arch.html",
+      "context": "人工智能系统 · 07",
+      "keywords": "核心"
+    },
+    {
+      "title": "FlashAttention 与 PagedAttention",
+      "href": "ai-sys/08-attention-opt.html",
+      "context": "人工智能系统 · 08",
+      "keywords": "核心"
+    },
+    {
+      "title": "分布式互联与集合通信算法",
+      "href": "ai-sys/09-collectives.html",
+      "context": "人工智能系统 · 09",
+      "keywords": "核心"
+    },
+    {
+      "title": "数据并行、ZeRO/FSDP 与流水线并行",
+      "href": "ai-sys/10-dp-zero-pp.html",
+      "context": "人工智能系统 · 10",
+      "keywords": "核心"
+    },
+    {
+      "title": "张量并行、序列/上下文并行与专家并行",
+      "href": "ai-sys/11-tp-cp-ep.html",
+      "context": "人工智能系统 · 11",
+      "keywords": "核心"
+    },
+    {
+      "title": "推理服务（一）：连续批处理、PD/AF 分离与前缀缓存",
+      "href": "ai-sys/12-serving-1.html",
+      "context": "人工智能系统 · 12",
+      "keywords": "核心"
+    },
+    {
+      "title": "推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph",
+      "href": "ai-sys/13-serving-2.html",
+      "context": "人工智能系统 · 13",
+      "keywords": "核心"
+    },
+    {
+      "title": "大模型强化学习后训练系统（RL Post-Training）",
+      "href": "ai-sys/14-post-training.html",
+      "context": "人工智能系统 · 14",
+      "keywords": "新课件"
+    },
+    {
+      "title": "考前速查卡",
+      "href": "ai-sys/99-cheatsheet.html",
+      "context": "人工智能系统 · 99",
+      "keywords": "最后"
+    },
+    {
+      "title": "高级机器学习",
+      "href": "advanced-machine-learning/index.html",
+      "context": "课程讲义",
+      "keywords": "高级机器学习 围绕高级机器学习考试大纲分 8 模块精编：覆盖监督/无监督学习与梯度下降、概率统计与后门因果干预、Transformer 注意力与束搜索、VAE/GAN/WGAN、DDPM 与得分 SDE/ODE、离散最优传输与 Sinkhorn、大模型智能体/后训练/FunSearch，以及量子线路、QNN/VQE 与 CSS 量子纠错。 machine-learning causal-inference transformer vae gan diffusion optimal-transport llm-agents quantum-ml"
+    },
+    {
+      "title": "扩散加噪",
+      "href": "#experiment/advanced-machine-learning",
+      "context": "交互实验室 · 高级机器学习"
+    },
+    {
+      "title": "总纲：八大模块地图与复习路线",
+      "href": "advanced-machine-learning/00-overview.html",
+      "context": "高级机器学习 · 00",
+      "keywords": "必读"
+    },
+    {
+      "title": "数学补丁：微积分、概率与量子记号",
+      "href": "advanced-machine-learning/0A-math.html",
+      "context": "高级机器学习 · 0A",
+      "keywords": "前置"
+    },
+    {
+      "title": "机器学习基础",
+      "href": "advanced-machine-learning/01-ml-foundations.html",
+      "context": "高级机器学习 · 01",
+      "keywords": "模块一"
+    },
+    {
+      "title": "概率统计与因果推断",
+      "href": "advanced-machine-learning/02-prob-causal.html",
+      "context": "高级机器学习 · 02",
+      "keywords": "模块二"
+    },
+    {
+      "title": "Transformer",
+      "href": "advanced-machine-learning/03-transformer.html",
+      "context": "高级机器学习 · 03",
+      "keywords": "模块三"
+    },
+    {
+      "title": "变分自编码器（VAE）与 GAN",
+      "href": "advanced-machine-learning/04-vae-gan.html",
+      "context": "高级机器学习 · 04",
+      "keywords": "模块四"
+    },
+    {
+      "title": "扩散模型",
+      "href": "advanced-machine-learning/05-diffusion.html",
+      "context": "高级机器学习 · 05",
+      "keywords": "模块五"
+    },
+    {
+      "title": "计算最优传输（OT）",
+      "href": "advanced-machine-learning/06-optimal-transport.html",
+      "context": "高级机器学习 · 06",
+      "keywords": "模块六"
+    },
+    {
+      "title": "大模型智能体、后训练与算法发现",
+      "href": "advanced-machine-learning/07-llm-agents.html",
+      "context": "高级机器学习 · 07",
+      "keywords": "模块七"
+    },
+    {
+      "title": "量子机器学习",
+      "href": "advanced-machine-learning/08-quantum-ml.html",
+      "context": "高级机器学习 · 08",
+      "keywords": "模块八"
+    },
+    {
+      "title": "考前速查卡：公式与手算总表",
+      "href": "advanced-machine-learning/99-cheatsheet.html",
+      "context": "高级机器学习 · 99",
+      "keywords": "速查"
+    },
+    {
+      "title": "偏微分方程的数值解",
+      "href": "numerical-pde/index.html",
+      "context": "课程讲义",
+      "keywords": "偏微分方程的数值解 课程围绕神经微分方程与最优控制、简谐振动、双曲守恒律和椭圆型方程展开。另收录最速降线、随机梯度下降、扩散模型和不确定性量化专题。 pde ai4sc sc4ai scientific-computing operator-learning neural-ode diffusion uq"
+    },
+    {
+      "title": "阻尼振动",
+      "href": "#experiment/numerical-pde",
+      "context": "交互实验室 · 偏微分方程的数值解"
+    },
+    {
+      "title": "总纲：课程脉络与阅读顺序",
+      "href": "numerical-pde/00-overview.html",
+      "context": "偏微分方程的数值解 · 00",
+      "keywords": "必读"
+    },
+    {
+      "title": "前置补丁：微积分、变分与随机工具",
+      "href": "numerical-pde/0A-math.html",
+      "context": "偏微分方程的数值解 · 0A",
+      "keywords": "前置"
+    },
+    {
+      "title": "常微分方程初值问题数值解",
+      "href": "numerical-pde/01-ode-numerics.html",
+      "context": "偏微分方程的数值解 · 01",
+      "keywords": "Lect.04a"
+    },
+    {
+      "title": "残差网络、神经微分方程与最优控制",
+      "href": "numerical-pde/02-resnet-neural-ode.html",
+      "context": "偏微分方程的数值解 · 02",
+      "keywords": "Lect.04b–c"
+    },
+    {
+      "title": "阻尼简谐振动与三态解析解",
+      "href": "numerical-pde/03-damped-oscillator.html",
+      "context": "偏微分方程的数值解 · 03",
+      "keywords": "Lect.08"
+    },
+    {
+      "title": "双曲守恒律与升维嵌入学习",
+      "href": "numerical-pde/04-hyperbolic-lelm.html",
+      "context": "偏微分方程的数值解 · 04",
+      "keywords": "Lect.01a–b"
+    },
+    {
+      "title": "椭圆型方程、奇性编码格林函数与混合迭代",
+      "href": "numerical-pde/05-elliptic-greens.html",
+      "context": "偏微分方程的数值解 · 05",
+      "keywords": "Lect.02a–b"
+    },
+    {
+      "title": "变分法与最速降线",
+      "href": "numerical-pde/06-brachistochrone.html",
+      "context": "偏微分方程的数值解 · 06",
+      "keywords": "Lect.03"
+    },
+    {
+      "title": "随机梯度下降及其修正方程",
+      "href": "numerical-pde/07-sgd-modified-eq.html",
+      "context": "偏微分方程的数值解 · 07",
+      "keywords": "Lect.05"
+    },
+    {
+      "title": "反向随机微分方程与扩散模型",
+      "href": "numerical-pde/08-diffusion-reverse-sde.html",
+      "context": "偏微分方程的数值解 · 08",
+      "keywords": "Lect.06"
+    },
+    {
+      "title": "不确定性量化与鲁棒路径控制",
+      "href": "numerical-pde/09-uq-robust-control.html",
+      "context": "偏微分方程的数值解 · 09",
+      "keywords": "Lect.07"
+    },
+    {
+      "title": "零基础速通总览与 5 分钟数学补丁",
+      "href": "numerical-pde/98-exam-rescue.html",
+      "context": "偏微分方程的数值解 · 98",
+      "keywords": "零基础入口"
+    },
+    {
+      "title": "ODE 单步法、截断误差与 RK2 推导",
+      "href": "numerical-pde/98a-ode-step.html",
+      "context": "偏微分方程的数值解 · 98A",
+      "keywords": "第 1 天上"
+    },
+    {
+      "title": "稳定性、刚性与多步法判收敛",
+      "href": "numerical-pde/98b-ode-stability.html",
+      "context": "偏微分方程的数值解 · 98B",
+      "keywords": "第 1 天下"
+    },
+    {
+      "title": "阻尼振动三态与堵车激波 LELM",
+      "href": "numerical-pde/98c-oscillator-shock.html",
+      "context": "偏微分方程的数值解 · 98C",
+      "keywords": "第 2 天"
+    },
+    {
+      "title": "伴随方程与受力绳子、格林函数",
+      "href": "numerical-pde/98d-neural-ode-elliptic.html",
+      "context": "偏微分方程的数值解 · 98D",
+      "keywords": "第 3 天"
+    },
+    {
+      "title": "最速降线、拓展保底与默写清单",
+      "href": "numerical-pde/98e-extension-defence.html",
+      "context": "偏微分方程的数值解 · 98E",
+      "keywords": "第 4 天"
+    },
+    {
+      "title": "速查卡：核心公式与算法总表",
+      "href": "numerical-pde/99-cheatsheet.html",
+      "context": "偏微分方程的数值解 · 99",
+      "keywords": "速查"
+    },
+    {
+      "title": "凸优化",
+      "href": "convex-optimization/index.html",
+      "context": "课程讲义",
+      "keywords": "凸优化与非线性优化 从图灵机复杂度与 P vs NP 出发，串联凸分析、单纯形与内点法、拉格朗日对偶与 KKT、GD/近端/ADMM/动量、SGD 精确矩与临界批量，直至统一范数最速下降框架、AdamW、KFAC、Shampoo、Muon 与 Polar Express。 convex-optimization optimization duality kkt sgd muon polar-express"
+    },
+    {
+      "title": "梯度下降",
+      "href": "#experiment/convex-optimization",
+      "context": "交互实验室 · 凸优化"
+    },
+    {
+      "title": "总纲：课程地图与三条暗线",
+      "href": "convex-optimization/00-overview.html",
+      "context": "凸优化 · 00",
+      "keywords": "必读"
+    },
+    {
+      "title": "前置补丁：记号、分解与范数",
+      "href": "convex-optimization/0A-math.html",
+      "context": "凸优化 · 0A",
+      "keywords": "前置"
+    },
+    {
+      "title": "优化为什么难：图灵机到 GPU",
+      "href": "convex-optimization/01-hard-and-easy.html",
+      "context": "凸优化 · 01",
+      "keywords": "第 1 讲"
+    },
+    {
+      "title": "凸集、凸函数与为什么凸“简单”",
+      "href": "convex-optimization/02-convex-foundations.html",
+      "context": "凸优化 · 02",
+      "keywords": "第 1 讲"
+    },
+    {
+      "title": "线性规划：单纯形、对偶与内点法",
+      "href": "convex-optimization/03-simplex-ipm-lp.html",
+      "context": "凸优化 · 03",
+      "keywords": "第 1 讲"
+    },
+    {
+      "title": "拉格朗日对偶、Slater 与 KKT",
+      "href": "convex-optimization/04-duality-kkt.html",
+      "context": "凸优化 · 04",
+      "keywords": "第 2 讲"
+    },
+    {
+      "title": "GD、近端/ADMM、谱分析与动量",
+      "href": "convex-optimization/05-gd-prox-momentum.html",
+      "context": "凸优化 · 05",
+      "keywords": "第 2 讲"
+    },
+    {
+      "title": "SGD 精确矩、临界批量与非凸预算",
+      "href": "convex-optimization/06-sgd-moments-scaling.html",
+      "context": "凸优化 · 06",
+      "keywords": "第 2 讲"
+    },
+    {
+      "title": "归一化、初始化、Warmup 与 EoS",
+      "href": "convex-optimization/07-init-warmup-eos.html",
+      "context": "凸优化 · 07",
+      "keywords": "第 3 讲"
+    },
+    {
+      "title": "Hessian、牛顿法与统一范数框架",
+      "href": "convex-optimization/08-unified-norm-geometry.html",
+      "context": "凸优化 · 08",
+      "keywords": "第 3 讲"
+    },
+    {
+      "title": "SignGD、Adam、自然梯度与 KFAC",
+      "href": "convex-optimization/09-signgd-adam-natgrad.html",
+      "context": "凸优化 · 09",
+      "keywords": "第 3 讲"
+    },
+    {
+      "title": "谱范数、Shampoo、Muon 与低秩",
+      "href": "convex-optimization/10-spectral-muon-lowrank.html",
+      "context": "凸优化 · 10",
+      "keywords": "第 3 讲"
+    },
+    {
+      "title": "Newton–Schulz 与 Polar Express",
+      "href": "convex-optimization/11-newton-schulz-polar.html",
+      "context": "凸优化 · 11",
+      "keywords": "第 3 讲"
+    },
+    {
+      "title": "速查卡：核心定理与 LMO 总表",
+      "href": "convex-optimization/99-cheatsheet.html",
+      "context": "凸优化 · 99",
+      "keywords": "速查"
+    },
+    {
+      "title": "信息科学经典理论",
+      "href": "information-theory/index.html",
+      "context": "课程讲义",
+      "keywords": "信息科学经典理论 围绕香农熵、互信息与散度不等式工具箱，串联信道容量与编码定理、无损与率失真压缩、最小描述长度（MDL）、Fisher 信息及数字信号处理。 information-theory entropy channel-capacity coding mdl fisher-information dsp"
+    },
+    {
+      "title": "采样与混叠",
+      "href": "#experiment/information-theory",
+      "context": "交互实验室 · 信息科学经典理论"
+    },
+    {
+      "title": "总纲：这门课在讲什么",
+      "href": "information-theory/00-overview.html",
+      "context": "信息科学经典理论 · 00",
+      "keywords": "必读"
+    },
+    {
+      "title": "数学补丁：五件工具",
+      "href": "information-theory/0A-math.html",
+      "context": "信息科学经典理论 · 0A",
+      "keywords": "前置"
+    },
+    {
+      "title": "信息是什么",
+      "href": "information-theory/01-what-is-info.html",
+      "context": "信息科学经典理论 · 01",
+      "keywords": "绪论"
+    },
+    {
+      "title": "熵、条件熵、互信息",
+      "href": "information-theory/02-entropy.html",
+      "context": "信息科学经典理论 · 02",
+      "keywords": "核心"
+    },
+    {
+      "title": "散度与不等式工具箱",
+      "href": "information-theory/03-inequalities.html",
+      "context": "信息科学经典理论 · 03",
+      "keywords": "核心"
+    },
+    {
+      "title": "信道容量与编码定理",
+      "href": "information-theory/04-channel.html",
+      "context": "信息科学经典理论 · 04",
+      "keywords": "核心"
+    },
+    {
+      "title": "无损压缩：Kraft 与 Huffman",
+      "href": "information-theory/05-compression.html",
+      "context": "信息科学经典理论 · 05",
+      "keywords": "核心"
+    },
+    {
+      "title": "率失真与信息瓶颈",
+      "href": "information-theory/06-rate-distortion.html",
+      "context": "信息科学经典理论 · 06",
+      "keywords": "拓展"
+    },
+    {
+      "title": "最小描述长度",
+      "href": "information-theory/07-mdl.html",
+      "context": "信息科学经典理论 · 07",
+      "keywords": "拓展"
+    },
+    {
+      "title": "Fisher 信息",
+      "href": "information-theory/08-fisher.html",
+      "context": "信息科学经典理论 · 08",
+      "keywords": "拓展"
+    },
+    {
+      "title": "数字信号处理",
+      "href": "information-theory/09-dsp.html",
+      "context": "信息科学经典理论 · 09",
+      "keywords": "拓展"
+    },
+    {
+      "title": "考前速查卡",
+      "href": "information-theory/99-cheatsheet.html",
+      "context": "信息科学经典理论 · 99",
+      "keywords": "最后"
+    },
+    {
+      "title": "数值计算",
+      "href": "numerical-analysis/index.html",
+      "context": "课程讲义",
+      "keywords": "数值计算 · 七天速成讲义 覆盖误差分析、插值与最小二乘逼近、数值积分与微分、线性方程组分解与迭代法、非线性求根、常/偏微分方程数值解、最优化方法与深度学习求解 PDE。 numerical-analysis interpolation linear-systems ode pde optimization pinn"
+    },
+    {
+      "title": "龙格现象",
+      "href": "#experiment/numerical-analysis",
+      "context": "交互实验室 · 数值计算"
+    },
+    {
+      "title": "总纲：怎么用这套讲义",
+      "href": "numerical-analysis/00-overview.html",
+      "context": "数值计算 · 00",
+      "keywords": "必读"
+    },
+    {
+      "title": "数学补丁：只用这五样",
+      "href": "numerical-analysis/00a-math.html",
+      "context": "数值计算 · 0A",
+      "keywords": "前置"
+    },
+    {
+      "title": "误差与有效数字",
+      "href": "numerical-analysis/01-error.html",
+      "context": "数值计算 · 01",
+      "keywords": "必拿"
+    },
+    {
+      "title": "插值",
+      "href": "numerical-analysis/02-interpolation.html",
+      "context": "数值计算 · 02",
+      "keywords": "必拿"
+    },
+    {
+      "title": "逼近与最小二乘",
+      "href": "numerical-analysis/03-least-squares.html",
+      "context": "数值计算 · 03",
+      "keywords": "必拿"
+    },
+    {
+      "title": "数值积分与数值微分",
+      "href": "numerical-analysis/04-integration.html",
+      "context": "数值计算 · 04",
+      "keywords": "必拿"
+    },
+    {
+      "title": "矩阵分解与迭代法",
+      "href": "numerical-analysis/05-linear-systems.html",
+      "context": "数值计算 · 05",
+      "keywords": "必拿"
+    },
+    {
+      "title": "方程求根：二分、不动点、牛顿",
+      "href": "numerical-analysis/05a-root-equations.html",
+      "context": "数值计算 · 5A",
+      "keywords": "必拿"
+    },
+    {
+      "title": "椭圆型方程差分法",
+      "href": "numerical-analysis/06-elliptic.html",
+      "context": "数值计算 · 06",
+      "keywords": "争取"
+    },
+    {
+      "title": "常微分方程数值解",
+      "href": "numerical-analysis/07-ode.html",
+      "context": "数值计算 · 07",
+      "keywords": "必拿"
+    },
+    {
+      "title": "最优化方法",
+      "href": "numerical-analysis/08-optimization.html",
+      "context": "数值计算 · 08",
+      "keywords": "争取"
+    },
+    {
+      "title": "深度学习求解 PDE",
+      "href": "numerical-analysis/09-pinn.html",
+      "context": "数值计算 · 09",
+      "keywords": "背框架"
+    },
+    {
+      "title": "考前速查卡",
+      "href": "numerical-analysis/99-cheatsheet.html",
+      "context": "数值计算 · 99",
+      "keywords": "最后"
     }
   ]
 }

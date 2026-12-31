@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   Site.setup();
-  const { icon } = Site;
+  const { icon, escape } = Site;
   const data = window.COURSES_DATA;
   const byId = id => document.getElementById(id);
   const search = byId("search-input"), status = byId("status-filter"), tag = byId("tag-filter");
@@ -10,22 +10,20 @@
   const filters = byId("filters"), filterButton = byId("filter-btn");
   const fields = c => [c.slug, c.local_dir, c.title, c.short_title, c.subtitle, c.term,
     c.summary, ...c.tags, ...c.highlights, Plates.titles[c.slug], Labs.name(c.slug)].join(" ").toLowerCase();
-  const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   const chapters = list => list.map(ch => '<a class="chapter" href="' + escape(ch.href) +
     '"><span>' + escape(ch.num) + '</span><em>' + escape(ch.title) + '</em>' + icon("arrow") + '</a>').join("");
 
   const chapterText = ch => [ch.num, ch.title, ch.tag].join(" ").toLowerCase();
 
-  function item(c, hits) {
+  function item(c, hits, number) {
     const head = '<div class="print"><canvas data-plate="' + c.slug + '" aria-hidden="true"></canvas></div>' +
-      '<div class="caption"><div class="english">' + escape(Plates.titles[c.slug] || c.slug) + '</div>' +
+      '<div class="caption"><div class="english"><span>' + number + '</span>' + escape(Plates.titles[c.slug] || c.slug) + '</div>' +
       '<h3><span>' + escape(c.short_title) + '</span>' + (c.index_href ? icon("out") : "") + '</h3>' +
       '<p>' + escape(c.subtitle || c.summary) + '</p></div>';
     const link = c.index_href ? '<a class="entry" href="' + escape(c.index_href) + '">' + head + '</a>' : head;
     let bottom = '<span>' + escape(c.status_label) + '</span>';
     if (c.index_href) {
-      bottom = '<button data-directory="' + c.slug + '" aria-label="' + escape(c.short_title) + '章节目录">' +
+      bottom = '<button data-directory="' + c.slug + '" aria-label="' + escape(c.short_title) + '，' + c.lecture_count + ' 篇讲义，打开章节目录">' +
         icon("list") + c.lecture_count + ' 篇讲义' + icon("down") + '</button>';
       if (Labs.name(c.slug)) bottom += '<button data-lab="' + c.slug + '">' + icon("orbit") + Labs.name(c.slug) + '</button>';
     }
@@ -37,7 +35,7 @@
     const query = search.value.trim().toLowerCase();
     const terms = query ? query.split(/\s+/) : [];
     const html = [];
-    for (const c of data.courses) {
+    for (const [index, c] of data.courses.entries()) {
       if (status.value && c.status !== status.value) continue;
       if (tag.value && !c.tags.includes(tag.value)) continue;
       const base = fields(c);
@@ -47,7 +45,7 @@
         const text = chapterText(ch);
         return terms.some(t => text.includes(t)) && terms.every(t => base.includes(t) || text.includes(t));
       }) : [];
-      html.push(item(c, hits));
+      html.push(item(c, hits, String(index + 1).padStart(2, "0")));
     }
     const selection = [status.value && status.selectedOptions[0].text, tag.value].filter(Boolean);
     filterButton.classList.toggle("selected", selection.length > 0);
@@ -143,33 +141,13 @@
   render();
 
   const sea = byId("wave"), motion = byId("motion");
-  let playing = !Site.reduced.matches, visible = false, distance = 0, frame, previous;
+  let distance = 0;
   function draw() { Plates.sea(sea, distance); }
-  function tick(now) {
-    if (now - previous >= 40) {
-      distance = (distance + Math.min(120, now - previous) / 38000) % 1;
-      previous = now;
-      draw();
-    }
-    frame = requestAnimationFrame(tick);
-  }
-  function update() {
-    cancelAnimationFrame(frame);
-    motion.title = playing ? "暂停波场" : "播放波场";
-    motion.setAttribute("aria-label", motion.title);
-    motion.innerHTML = icon(playing ? "pause" : "play");
-    if (playing && visible && !document.hidden && !document.querySelector("dialog[open]")) {
-      previous = performance.now();
-      frame = requestAnimationFrame(tick);
-    }
-  }
-  motion.onclick = () => { playing = !playing; update(); };
-  Site.reduced.addEventListener("change", () => { playing = !Site.reduced.matches; update(); });
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(sea);
+  Site.player(motion, "波场", (canvas, time) => {
+    distance = (time / 38) % 1;
+    Plates.sea(canvas, distance);
+  }, 24).observe(sea);
   new ResizeObserver(draw).observe(sea);
-  new MutationObserver(update).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["open"] });
   window.addEventListener("themechange", draw);
-  document.addEventListener("visibilitychange", update);
   Labs.bind(() => distance);
-  update();
 })();

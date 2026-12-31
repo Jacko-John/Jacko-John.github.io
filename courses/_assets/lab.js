@@ -7,7 +7,7 @@ const Labs = (() => {
   const tau = 2 * PI;
   const degrees = value => value * PI / 180;
   const labs = {
-    wave: {
+    "wave": {
       title: "二维波场", formula: "uₜₜ = c² (uₓₓ + uᵧᵧ)",
       note: "无限平面上，三列不同方向的行波以相同波速传播。改变第二列波的方向，观察相遇处的波峰怎样相互加强或抵消。圆点标记平面原点处的波高，竖直方向放大 34 倍。",
       controls: [["波速 c", 0.05, 0.5, 0.01, 0.1, " m/s"], ["第二列波的方向", -85, 85, 1, -56, "°"], ["观察方位", -180, 180, 1, -28, "°"]],
@@ -377,12 +377,14 @@ const Labs = (() => {
     const dialog = document.createElement("dialog");
     dialog.className = "laboratory";
     dialog.setAttribute("aria-label", "交互实验室");
+    dialog.autofocus = true;
     const keys = window.COURSES_DATA ? ["wave", ...window.COURSES_DATA.courses.map(c => c.slug).filter(k => labs[k])] :
       [document.querySelector("[data-lab]").dataset.lab];
     const { icon } = Site;
     dialog.innerHTML = '<div class="lab-head"><span>' + icon("orbit") + ' 交互实验室</span>' +
-      '<select aria-label="切换实验">' + keys.map(k => '<option value="' + k + '">' + labs[k].title + '</option>').join("") +
-      '</select><button class="icon-btn" aria-label="关闭实验" autofocus>' + icon("close") + '</button></div>' +
+      '<select aria-label="切换实验">' + keys.map((k, i) => '<option value="' + k + '">' +
+        String(i + 1).padStart(2, "0") + '　' + labs[k].title + '</option>').join("") +
+      '</select><button class="icon-btn" aria-label="关闭实验">' + icon("close") + '</button></div>' +
       '<div class="lab-body"><div class="lab-figure"><canvas role="img"></canvas>' +
       '<div class="result"></div><div class="transport"><button class="icon-btn player"></button>' +
       '<label><span></span><input type="range"></label>' +
@@ -411,6 +413,10 @@ const Labs = (() => {
       draw();
     };
     canvas.onlostpointercapture = () => { drag = null; };
+    function track(input) {
+      const progress = (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
+      input.style.setProperty("--level", progress * 100 + "%");
+    }
     function draw() {
       if (!dialog.open || !canvas.clientWidth) return;
       const values = [...controls.querySelectorAll("input")].map((input, i) => {
@@ -418,6 +424,7 @@ const Labs = (() => {
         const output = input.previousElementSibling.querySelector("b");
         if (output.textContent !== value) {
           output.textContent = value;
+          track(input);
           input.setAttribute("aria-valuetext", value);
         }
         return input.valueAsNumber;
@@ -432,6 +439,7 @@ const Labs = (() => {
         red: color("red"), accent: color("accent"), green: color("accent-2")
       };
       result.textContent = lab.draw(g, values, timeline.valueAsNumber);
+      track(timeline);
       labelTime.textContent = lab.timeline[0] + "  " + timeline.value + lab.timeline[3];
       timeline.setAttribute("aria-valuetext", timeline.value + lab.timeline[3]);
     }
@@ -490,9 +498,17 @@ const Labs = (() => {
       }
       canvas.setAttribute("aria-label", lab.title + " · " + lab.note);
       dialog.scrollTop = 0;
-      reset(key === "wave" ? getDistance() / lab.controls[0][4] : undefined);
+      const initial = key === "wave" ? getDistance() / lab.controls[0][4] : undefined;
+      reset(Site.reduced.matches ? initial : (initial ?? lab.timeline[4] ?? 0));
+      if (!Site.reduced.matches && !document.hidden) setPlaying(true);
     }
-    select.onchange = () => choose(select.value);
+    select.onchange = () => {
+      choose(select.value);
+      if (location.hash.startsWith("#experiment")) {
+        const hash = select.value === "wave" ? "#experiment" : "#experiment/" + select.value;
+        history.replaceState(null, "", hash);
+      }
+    };
     function open(key) {
       dialog.showModal();
       choose(key);
@@ -504,7 +520,13 @@ const Labs = (() => {
     player.onclick = () => setPlaying(!running);
     find(".restart").onclick = () => reset();
     find(".lab-head button").onclick = () => dialog.close();
-    dialog.addEventListener("close", () => setPlaying(false));
+    dialog.addEventListener("close", () => {
+      setPlaying(false);
+      if (location.hash.startsWith("#experiment")) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    });
+    Site.reduced.addEventListener("change", () => { if (Site.reduced.matches && running) setPlaying(false); });
     document.addEventListener("visibilitychange", () => { if (document.hidden && running) setPlaying(false); });
     controls.oninput = timeline.oninput = () => {
       setPlaying(false);
@@ -512,7 +534,12 @@ const Labs = (() => {
     };
     new ResizeObserver(draw).observe(canvas);
     window.addEventListener("themechange", draw);
-    if (location.hash === "#experiment") open(keys[0]);
+    function fromLink() {
+      const [action, key] = location.hash.split("/");
+      if (action === "#experiment") open(keys.includes(key) ? key : keys[0]);
+    }
+    window.addEventListener("hashchange", fromLink);
+    fromLink();
   }
   return { name: key => labs[key]?.title || "", bind };
 })();

@@ -233,173 +233,6 @@ const GROUPS = {};
     });
   };
 
-  /* ---------- 图片点击放大全屏灯箱（滚轮缩放 + 拖拽平移 + 键盘左右翻图） ---------- */
-  const initLightbox = () => {
-    const imgs = [...document.querySelectorAll(".content figure img")];
-    if (!imgs.length) return;
-
-    imgs.forEach(img => {
-      const fig = img.closest("figure");
-      if (fig && !fig.querySelector(".zoom-hint")) {
-        const hint = document.createElement("span");
-        hint.className = "zoom-hint";
-        hint.textContent = "点击放大";
-        fig.appendChild(hint);
-      }
-    });
-
-    const lb = document.createElement("div");
-    lb.className = "img-lightbox";
-    lb.setAttribute("role", "dialog");
-    lb.setAttribute("aria-modal", "true");
-    lb.innerHTML = `
-      <div class="lb-topbar">
-        <span class="lb-counter"></span>
-        <div class="lb-controls">
-          <button type="button" data-act="out" title="缩小 (−)">−</button>
-          <span class="lb-zoom-label">100%</span>
-          <button type="button" data-act="in" title="放大 (+)">+</button>
-          <button type="button" data-act="reset" title="适应屏幕 (0)">重置</button>
-          <a class="lb-raw" href="#" target="_blank" rel="noopener" title="在新标签页打开原始高清图">原图 ↗</a>
-          <button type="button" data-act="close" title="关闭 (Esc)">关闭 ✕</button>
-        </div>
-      </div>
-      <div class="lb-stage">
-        <button type="button" class="lb-nav prev" title="上一张 (←)">‹</button>
-        <img src="" alt="">
-        <button type="button" class="lb-nav next" title="下一张 (→)">›</button>
-      </div>
-      <div class="lb-caption"></div>
-    `;
-    document.body.appendChild(lb);
-
-    const stage = lb.querySelector(".lb-stage");
-    const bigImg = lb.querySelector(".lb-stage img");
-    const counter = lb.querySelector(".lb-counter");
-    const zoomLabel = lb.querySelector(".lb-zoom-label");
-    const rawLink = lb.querySelector(".lb-raw");
-    const capBox = lb.querySelector(".lb-caption");
-    const prevBtn = lb.querySelector(".lb-nav.prev");
-    const nextBtn = lb.querySelector(".lb-nav.next");
-
-    let curIdx = 0;
-    let scale = 1;
-    let tx = 0, ty = 0;
-    let dragging = false, moved = false, startX = 0, startY = 0;
-
-    const clampScale = (s) => Math.min(4.5, Math.max(0.6, s));
-
-    const updateTransform = () => {
-      if (scale <= 1.01) { tx = 0; ty = 0; }
-      bigImg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
-      stage.classList.toggle("zoomed", scale > 1.02);
-    };
-
-    const showAt = (i) => {
-      curIdx = (i + imgs.length) % imgs.length;
-      const srcImg = imgs[curIdx];
-      scale = 1; tx = 0; ty = 0;
-      bigImg.src = srcImg.src;
-      bigImg.alt = srcImg.alt || "";
-      rawLink.href = srcImg.src;
-      counter.textContent = `图 ${curIdx + 1} / ${imgs.length}（滚轮缩放 · 拖拽平移 · ←/→ 切换 · Esc 关闭）`;
-      const fig = srcImg.closest("figure");
-      const cap = fig ? fig.querySelector("figcaption") : null;
-      capBox.innerHTML = cap ? cap.innerHTML : (srcImg.alt || "");
-      prevBtn.style.display = imgs.length > 1 ? "" : "none";
-      nextBtn.style.display = imgs.length > 1 ? "" : "none";
-      updateTransform();
-    };
-
-    const openAt = (i) => {
-      showAt(i);
-      lb.classList.add("open");
-      document.body.style.overflow = "hidden";
-    };
-
-    const closeLb = () => {
-      lb.classList.remove("open");
-      document.body.style.overflow = "";
-    };
-
-    imgs.forEach((img, i) => {
-      img.addEventListener("click", (e) => {
-        e.preventDefault();
-        openAt(i);
-      });
-    });
-
-    lb.querySelector(".lb-controls").addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-act]");
-      if (!btn) return;
-      const act = btn.dataset.act;
-      if (act === "in") { scale = clampScale(scale * 1.3); updateTransform(); }
-      else if (act === "out") { scale = clampScale(scale / 1.3); updateTransform(); }
-      else if (act === "reset") { scale = 1; tx = 0; ty = 0; updateTransform(); }
-      else if (act === "close") closeLb();
-    });
-
-    prevBtn.addEventListener("click", (e) => { e.stopPropagation(); showAt(curIdx - 1); });
-    nextBtn.addEventListener("click", (e) => { e.stopPropagation(); showAt(curIdx + 1); });
-
-    stage.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.14 : (1 / 1.14);
-      scale = clampScale(scale * factor);
-      updateTransform();
-    }, { passive: false });
-
-    bigImg.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      dragging = true;
-      moved = false;
-      startX = e.clientX - tx;
-      startY = e.clientY - ty;
-      if (scale > 1.02) stage.classList.add("dragging");
-    });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!dragging) return;
-      const nx = e.clientX - startX;
-      const ny = e.clientY - startY;
-      if (Math.hypot(nx - tx, ny - ty) > 4) moved = true;
-      if (scale > 1.02) {
-        tx = nx;
-        ty = ny;
-        updateTransform();
-      }
-    });
-
-    window.addEventListener("mouseup", () => {
-      if (!dragging) return;
-      dragging = false;
-      stage.classList.remove("dragging");
-    });
-
-    bigImg.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (moved) return;
-      scale = scale > 1.05 ? 1 : 2.0;
-      tx = 0; ty = 0;
-      updateTransform();
-    });
-
-    stage.addEventListener("click", (e) => {
-      if (e.target === stage) closeLb();
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (!lb.classList.contains("open")) return;
-      if (e.key === "Escape") closeLb();
-      else if (e.key === "ArrowLeft" && imgs.length > 1) showAt(curIdx - 1);
-      else if (e.key === "ArrowRight" && imgs.length > 1) showAt(curIdx + 1);
-      else if (e.key === "+" || e.key === "=") { scale = clampScale(scale * 1.25); updateTransform(); }
-      else if (e.key === "-") { scale = clampScale(scale / 1.25); updateTransform(); }
-      else if (e.key === "0") { scale = 1; tx = 0; ty = 0; updateTransform(); }
-    });
-  };
-
   /* ---------- 全局防遗忘「符号速查」悬浮固定卡 + 上下文安全原地悬停提示 ---------- */
   const SHAPE_TIPS = {
     "[S, B, H]": {
@@ -741,8 +574,7 @@ const GROUPS = {};
     searchEl.addEventListener("input", renderPanel);
 
     window.addEventListener("keydown", (e) => {
-      const lb = document.querySelector(".img-lightbox.open");
-      if (lb || document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]")) return;
       const tag = (e.target && e.target.tagName) || "";
       if (e.key === "Escape" && document.body.classList.contains("sym-open")) {
         setOpen(false);
@@ -764,15 +596,22 @@ const GROUPS = {};
     const tip = document.createElement("div");
     tip.className = "sym-tip";
     tip.setAttribute("role", "tooltip");
+    tip.id = "symbol-tip";
+    tip.hidden = true;
     document.body.appendChild(tip);
 
     let activeTipEl = null;
     const hideTip = () => {
       tip.classList.remove("show");
+      tip.hidden = true;
+      activeTipEl?.removeAttribute("aria-describedby");
       activeTipEl = null;
     };
     const showTip = (el, title, desc) => {
+      if (activeTipEl !== el) hideTip();
       activeTipEl = el;
+      tip.hidden = false;
+      el.setAttribute("aria-describedby", tip.id);
       tip.innerHTML = `<span class="sym-tip-h">${title}</span><span class="sym-tip-b">${desc}</span>`;
       tip.classList.add("show");
       const r = el.getBoundingClientRect();
@@ -803,6 +642,7 @@ const GROUPS = {};
     };
 
     window.addEventListener("scroll", hideTip, { passive: true });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
     document.addEventListener("click", (e) => {
       if (activeTipEl && !activeTipEl.contains(e.target)) hideTip();
     });
@@ -836,7 +676,6 @@ const GROUPS = {};
   /* ---------- 公式渲染与初始化 ---------- */
   const start = () => {
     initCodeBlocks();
-    initLightbox();
     if (typeof renderMathInElement === "function") {
       renderMathInElement(document.querySelector(".content") || document.body, {
         delimiters: [

@@ -65,7 +65,7 @@ const Plates = (() => {
     const night = document.documentElement.dataset.theme === "dark";
     const rng = random(145);
     const ink = night ? "#eac180" : "#b98844";
-    const sky = night ? "#111e2a" : "#f9f7f0";
+    const sky = night ? "#081722" : "#faf8f1";
     const sun = night ? ["#ffe7ae", "#bf8d53"] : ["#ce4224", "#ec8153"];
     const x0 = w * 0.663, y0 = h * 0.275, radius = h * 0.14;
     disc(ctx, x0, y0, radius, gradient(ctx, x0, y0 - radius, x0, y0 + radius, sun));
@@ -88,7 +88,7 @@ const Plates = (() => {
     const colors = night ? ["#183850", "#20617e", "#4994ac", "#85c7c0", "#408592"] :
       ["#e4eae0", "#86bec1", "#338fa4", "#11567e", "#0b3055"];
     const fill = gradient(ctx, 0, h * 0.22, 0, h * 0.96, colors);
-    const near = night ? "#102335" : "#f9f7f0";
+    const near = sky;
     const heights = new Float32Array(cols + 1);
     const dx = w / cols;
     for (let j = 0; j <= rows; j++) {
@@ -120,7 +120,13 @@ const Plates = (() => {
     }
   }
 
+  function beacon(ctx, [x, y], color, r = 5) {
+    disc(ctx, x, y, r * 2.4, color + "37");
+    disc(ctx, x, y, r, color);
+    disc(ctx, x, y, r * .48, "#fff6db");
+  }
   function silicon(ctx, rng, night) {
+    const traces = [];
     const [navy, blue, pale, gold] = night ? ["#69acc5", "#39829e", "#102c43", "#f3c976"] :
       ["#123a55", "#357694", "#eaf0e8", "#ce8136"];
     const pos = (x, y, h) => [320 + x - y, 198 + (x + y) * 0.41 - h];
@@ -133,7 +139,9 @@ const Plates = (() => {
           const end = 150 + rng() * 62, rise = dir * (12 + rng() * 36);
           const target = wire(end, rise);
           const color = i % 5 ? blue : gold;
-          line(ctx, [wire(24, 0), wire(end - 60, 0), wire(end - 40, rise), target], color + "95", 0.9);
+          const trace = [wire(24, 0), wire(end - 60, 0), wire(end - 40, rise), target];
+          if (!(i % 2)) traces.push(trace);
+          line(ctx, trace, color + "95", .9);
           disc(ctx, ...target, 2.1, color);
         }
       }
@@ -162,11 +170,29 @@ const Plates = (() => {
         }
       }
     }
+    const signal = night ? "#ffd079" : "#e66521";
+    return (g, phase) => {
+      traces.forEach((trace, i) => {
+        const f = (phase * 3 + i * .318) % 1;
+        const k = 1 + Math.floor(f * 2);
+        const p = trace[k], q = trace[k + 1];
+        const u = f * 2 % 1;
+        const x = p[0] + u * (q[0] - p[0]);
+        const y = p[1] + u * (q[1] - p[1]);
+        if (Math.abs(x - 320) < 180) return;
+        beacon(g, [x, y], signal, 2.6);
+      });
+      const x = Math.floor(phase * 16 % 8) * 18.75 - 75;
+      for (let y = -75; y < 75; y += 18.75) {
+        const d = 16;
+        line(g, [pos(x,y,102),pos(x+d,y,102),pos(x+d,y+d,102),pos(x,y+d,102)], pale, 1, signal + "ba");
+      }
+    };
   }
 
   function diffusion(ctx, rng, night) {
     const shade = night ? ["#ffc071", "#f68059", "#ffdc91", "#f29689", "#ec7956"] : ["#8f291c", "#c34b28", "#e48a3b", "#87332e", "#de5332"];
-    for (let i = 0; i < 18000; i++) {
+    for (let i = 0; i < 12000; i++) {
       const arm = i % shade.length;
       const u = rng(), r = 8 + 108 * u;
       const a = 4.4 * u + arm * tau / shade.length + rng() ** 3 * 0.69;
@@ -184,6 +210,21 @@ const Plates = (() => {
       line(ctx, pts, shade[j], 1);
       disc(ctx, ...pts[174], 5, shade[j]);
     }
+    const dust = Array.from({ length: 1400 }, () => [rng(), rng() - .5, rng() - .5]);
+    return (g, phase) => {
+      g.fillStyle = night ? "#ffe0a8" : "#b72d10";
+      dust.forEach(([start, dx, dy], i) => {
+        const u = (start + phase) % 1;
+        const r = 8 + 108 * u, a = 4.4 * u + (i % 5) * tau / 5;
+        const size = sin(u * PI) * (i % 7 === 0 ? 4 : 2.4);
+        const spread = 6 + u ** 2 * 54;
+        g.fillRect(320 + r * 1.59 * cos(a) + dx * spread, 145 + r * sin(a) + dy * spread, size, size);
+      });
+      for (let j = 0; j < 5; j++) {
+        const u = (phase + j / 5) % 1, a = 4.4*u + j*tau/5, r = 8 + 108*u;
+        beacon(g, [320 + r*1.59*cos(a), 145 + r*sin(a)], night ? "#fff6bd" : "#8d2616", 6);
+      }
+    };
   }
 
   function oscillations(ctx, rng, night) {
@@ -198,6 +239,14 @@ const Plates = (() => {
       }
       line(ctx, pts, j % 12 ? ink : gold, j % 12 ? 1 : 2.2);
     }
+    return (g, phase) => {
+      const x = phase * 640;
+      line(g, [[x, 19], [x, 271]], gold, 1.7);
+      for (let j = 0; j < 49; j += 6) {
+        const p = Models.oscillator(phase * 7.1, 3.06 + .006 * j, .022 + j / 590).position;
+        beacon(g, [x, 125 + j * 1.25 - 101 * p], gold);
+      }
+    };
   }
 
   function contours(ctx, rng, night) {
@@ -213,9 +262,16 @@ const Plates = (() => {
       ctx.stroke();
     }
     const path = Models.descent(0.2, 9, 18).map(p => [-160 * p.x, -160 * p.y]);
-    line(ctx, path, accent, 3);
+    line(ctx, path, accent + "86", 2);
     path.slice(0, 11).forEach(p => disc(ctx, ...p, 4.5, accent));
     ctx.restore();
+    return (g, phase) => {
+      const k = Math.floor(phase * 15);
+      g.translate(332, 145);
+      g.rotate(-.35);
+      line(g, path.slice(0, k + 1), accent, 4);
+      beacon(g, path[k], accent, 8);
+    };
   }
 
   function sampling(ctx, rng, night) {
@@ -236,6 +292,14 @@ const Plates = (() => {
         }
       }
     }
+    return (g, phase) => {
+      const x = 14 + 18 * Math.round(phase * 34), t = (x - 320) / 145;
+      const signal = cos(1.42 * t * tau) * exp(-.54 * t * t);
+      const point = [x, 186 - signal * 88];
+      line(g, [[x, 19], [x, 271]], dot + "88", 1.8);
+      line(g, [[x, 186], point], dot, 4);
+      beacon(g, point, night ? "#fff6ce" : "#d74720", 7);
+    };
   }
 
   // Cardinal Lagrange polynomials: each curve is one at its own node,
@@ -246,6 +310,7 @@ const Plates = (() => {
     const ink = night ? "#a3c4ff" : "#2e4989";
     const dot = night ? "#ffba8e" : "#cc502d";
     const x = t => 320 + 286 * t;
+    const curves = [];
     for (let j = 0; j <= n; j++) {
       const pts = [];
       for (let i = 0; i <= 860; i++) {
@@ -256,6 +321,7 @@ const Plates = (() => {
         }
         pts.push([x(t), 197 - 152 * p]);
       }
+      curves.push(pts);
       line(ctx, pts, ink, 1.6);
       ctx.setLineDash([3, 5]);
       line(ctx, [[x(nodes[j]), 45], [x(nodes[j]), 197]], ink + "8a", 1.3);
@@ -263,6 +329,12 @@ const Plates = (() => {
       disc(ctx, x(nodes[j]), 45, 4, dot);
       disc(ctx, x(nodes[j]), 197, 3, ink);
     }
+    return (g, phase) => {
+      const i = Math.floor(phase * 860);
+      const px = curves[0][i][0];
+      line(g, [[px, 19], [px, 271]], dot + "a0", 1.6);
+      for (const curve of curves) beacon(g, curve[i], dot, 4.2);
+    };
   }
   const drawings = {
     "ai-sys": ["#e1edef", "#c1d5dc", "#10293c", "#21455b", silicon],
@@ -272,6 +344,8 @@ const Plates = (() => {
     "information-theory": ["#fff1c9", "#edd39b", "#372720", "#57391e", sampling],
     "numerical-analysis": ["#e7eaf4", "#c5cee4", "#1d294d", "#253566", polynomials],
   };
+  const plates = new WeakMap();
+  let player;
   function cover(canvas) {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
@@ -289,16 +363,55 @@ const Plates = (() => {
     for (let x = 0; x <= 640; x += 16) {
       for (let y = 0; y <= 290; y += 16) disc(ctx, x, y, 0.9, night ? "#ecdab439" : "#24374339");
     }
-    draw(ctx, rng, night);
+    const plate = plates.get(canvas);
+    plate.render = draw(ctx, rng, night);
+    const pen = setup(plate.surface);
+    pen.setTransform(ctx.getTransform());
     ctx.restore();
   }
   const observer = new ResizeObserver(entries => entries.forEach(e => cover(e.target)));
   window.addEventListener("themechange", () => document.querySelectorAll("canvas[data-plate]").forEach(cover));
+  function animate(canvas, time) {
+    const plate = plates.get(canvas);
+    if (!plate?.render) return;
+    const pen = plate.surface.getContext("2d");
+    pen.save();
+    pen.clearRect(0, 0, 640, 290);
+    plate.render(pen, plate.pointer ?? (time / 9) % 1);
+    pen.restore();
+  }
   function mount(root) {
-    root.querySelectorAll("canvas[data-plate]").forEach(c => observer.observe(c));
+    if (!player) {
+      let control = document.getElementById("prints-motion");
+      if (!control) {
+        control = document.createElement("button");
+        control.className = "art-play";
+        root.querySelector(".print").append(control);
+      }
+      player = Site.player(control, "课程插图", animate, 24);
+    }
+    root.querySelectorAll("canvas[data-plate]").forEach(canvas => {
+      const surface = document.createElement("canvas");
+      surface.className = "tracer";
+      surface.setAttribute("aria-hidden", "true");
+      canvas.after(surface);
+      const plate = { surface };
+      plates.set(canvas, plate);
+      canvas.onpointermove = e => {
+        plate.pointer = Math.max(0, Math.min(.999, e.offsetX / canvas.clientWidth));
+        if (!player.playing) animate(canvas, 0);
+      };
+      canvas.onpointerleave = () => { plate.pointer = null; };
+      observer.observe(canvas);
+      player.observe(canvas);
+    });
   }
   function unmount(root) {
-    root.querySelectorAll("canvas[data-plate]").forEach(c => observer.unobserve(c));
+    root.querySelectorAll("canvas[data-plate]").forEach(canvas => {
+      observer.unobserve(canvas);
+      player.unobserve(canvas);
+      plates.delete(canvas);
+    });
   }
   return { titles, sea, setup, mount, unmount, random, disc, line, gradient };
 })();
