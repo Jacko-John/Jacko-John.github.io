@@ -1,4 +1,4 @@
-/* 人工智能系统（System for AI）· 讲义 — 公共脚本：导航、双轨切换、目录、语法高亮代码块、图片放大灯箱、KaTeX 渲染 */
+/* 人工智能系统 · 章节数据供离线阅读器与工作区构建共用 */
 const CHAPTERS = [
   { href: "00-overview.html",      num: "00", title: "总纲：这门课在讲什么",                 tag: "必读" },
   { href: "0A-hardware-math.html", num: "0A", title: "前置补丁：数值格式、算力与步长",         tag: "前置" },
@@ -19,42 +19,11 @@ const CHAPTERS = [
   { href: "99-cheatsheet.html",    num: "99", title: "考前速查卡",                           tag: "最后" }
 ];
 
+const GROUPS = {};
+
 (function () {
-  const file = (location.pathname.split("/").pop() || "index.html");
-  const idx = CHAPTERS.findIndex(c => c.href === file);
-  const cur = idx >= 0 ? CHAPTERS[idx] : null;
-
-  /* ---------- 侧边章节导航 ---------- */
-  const nav = document.getElementById("chapters");
-  if (nav) {
-    CHAPTERS.forEach((c, i) => {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = c.href;
-      a.className = i === idx ? "on" : "";
-      a.innerHTML = `<span class="num">${c.num}</span><span>${c.title}</span>`;
-      li.appendChild(a);
-      nav.appendChild(li);
-    });
-  }
-
-  /* ---------- 顶栏面包屑与双轨阅读模式切换器 ---------- */
+  const file = location.pathname.split("/").pop() || "index.html";
   const topbar = document.querySelector(".topbar");
-  if (topbar && !topbar.querySelector(".back-courses")) {
-    const back = document.createElement("a");
-    back.className = "back-courses";
-    back.href = "../index.html";
-    back.textContent = "← 全部课程";
-    topbar.insertBefore(back, topbar.firstChild);
-  }
-  const crumb = document.querySelector(".topbar .crumb");
-  if (crumb && cur) {
-    if (cur.num === "0A") crumb.textContent = `前置 · ${cur.title}`;
-    else if (cur.num === "99") crumb.textContent = cur.title;
-    else crumb.textContent = `第 ${cur.num} 讲 · ${cur.title}`;
-  }
-  if (crumb && !cur) crumb.textContent = "目录";
-
   const applyMode = (mode) => {
     document.documentElement.setAttribute("data-mode", mode);
     const panels = document.querySelectorAll("details.extend, details.deep-dive");
@@ -64,6 +33,7 @@ const CHAPTERS = [
     });
     document.querySelectorAll(".mode-switch button").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.mode === mode);
+      btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
     });
   };
 
@@ -91,37 +61,6 @@ const CHAPTERS = [
     topbar.appendChild(sw);
   }
   applyMode(savedMode);
-
-  /* ---------- 本页目录 ---------- */
-  const toc = document.getElementById("toc");
-  if (toc) {
-    const heads = [...document.querySelectorAll(".content h2")];
-    if (!heads.length) {
-      const box = toc.closest(".toc");
-      if (box) box.style.display = "none";
-    } else {
-      heads.forEach((h, i) => {
-        if (!h.id) h.id = "s" + i;
-        const li = document.createElement("li");
-        const a = document.createElement("a");
-        a.href = "#" + h.id;
-        a.textContent = h.textContent.trim();
-        li.appendChild(a);
-        toc.appendChild(li);
-      });
-    }
-  }
-
-  /* ---------- 上一讲 / 下一讲 ---------- */
-  if (idx >= 0) {
-    const pager = document.querySelector(".pager");
-    if (pager) {
-      const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];
-      pager.innerHTML =
-        (prev ? `<a class="prev" href="${prev.href}">← ${prev.num} ${prev.title}</a>` : `<a class="prev" href="index.html">← 返回目录</a>`) +
-        (next ? `<a class="next" href="${next.href}">${next.num} ${next.title} →</a>` : `<a class="next" href="index.html">返回目录 ↑</a>`);
-    }
-  }
 
   /* ---------- 离线零依赖语法高亮与代码块编辑器装饰（支持 Python/PyTorch/Triton/TileLang/CUDA/Ascend C/C++） ---------- */
   const initCodeBlocks = () => {
@@ -803,7 +742,7 @@ const CHAPTERS = [
 
     window.addEventListener("keydown", (e) => {
       const lb = document.querySelector(".img-lightbox.open");
-      if (lb) return;
+      if (lb || document.querySelector("dialog[open]")) return;
       const tag = (e.target && e.target.tagName) || "";
       if (e.key === "Escape" && document.body.classList.contains("sym-open")) {
         setOpen(false);
@@ -923,3 +862,13 @@ const CHAPTERS = [
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// The index loads the illustration and reader scripts in its markup.
+if (!document.body.classList.contains("course-home")) {
+  for (const name of ["site", "reader"]) {
+    const script = document.createElement("script");
+    script.src = "../_assets/" + name + ".js";
+    script.async = false;
+    document.head.appendChild(script);
+  }
+}

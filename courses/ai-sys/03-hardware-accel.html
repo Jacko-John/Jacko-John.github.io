@@ -207,6 +207,9 @@ for (int i = 0; i &lt; 256; i += 4) {
     </div>
 
     <h2>五、矩阵乘（GEMM）两级分块：把 2n³ 流量层层压到极致</h2>
+    <button class="trial" id="model" data-lab="ai-sys">
+      <span><i data-icon="orbit"></i> 交互实验</span>两个方阵相乘，数据如何逐拍穿过脉动阵列？<i data-icon="out"></i>
+    </button>
 
     <p>现在把存储金字塔和算术强度两把武器合体，拿深度学习里最耗时的核心算子——$n\times n$ 方阵乘法 $C = A B^\top$（总计算量 $F = 2n^3$）来动大手术，看看怎么分三级台阶把它从龟速改造成工业级高速内核。</p>
 
@@ -357,6 +360,9 @@ for (int i0 = 0; i0 &lt; n; i0 += bi) {
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="../_assets/models.js"></script>
+<script src="../_assets/plates.js"></script>
+<script src="../_assets/lab.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

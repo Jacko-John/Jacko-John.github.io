@@ -1,4 +1,4 @@
-/* 信息科学经典理论 · 讲义 — 公共脚本：导航、目录、KaTeX 渲染 */
+/* 信息科学经典理论 · 章节数据供离线阅读器与工作区构建共用 */
 const CHAPTERS = [
   { href: "00-overview.html",     num: "00", title: "总纲：这门课在讲什么",       tag: "必读" },
   { href: "0A-math.html",         num: "0A", title: "数学补丁：五件工具",           tag: "前置" },
@@ -14,74 +14,9 @@ const CHAPTERS = [
   { href: "99-cheatsheet.html",   num: "99", title: "考前速查卡",                 tag: "最后" }
 ];
 
+const GROUPS = {};
+
 (function () {
-  const file = (location.pathname.split("/").pop() || "index.html");
-  const idx = CHAPTERS.findIndex(c => c.href === file);
-  const cur = idx >= 0 ? CHAPTERS[idx] : null;
-
-  /* ---------- 侧边章节导航 ---------- */
-  const nav = document.getElementById("chapters");
-  if (nav) {
-    CHAPTERS.forEach((c, i) => {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = c.href;
-      a.className = i === idx ? "on" : "";
-      a.innerHTML = `<span class="num">${c.num}</span><span>${c.title}</span>`;
-      li.appendChild(a);
-      nav.appendChild(li);
-    });
-  }
-
-  /* ---------- 顶栏面包屑 ---------- */
-  const topbar = document.querySelector(".topbar");
-  if (topbar && !topbar.querySelector(".back-courses")) {
-    const back = document.createElement("a");
-    back.className = "back-courses";
-    back.href = "../index.html";
-    back.textContent = "← 全部课程";
-    topbar.insertBefore(back, topbar.firstChild);
-  }
-  const crumb = document.querySelector(".topbar .crumb");
-  if (crumb && cur) {
-    if (cur.num === "0A") crumb.textContent = `前置 · ${cur.title}`;
-    else if (cur.num === "99") crumb.textContent = cur.title;
-    else crumb.textContent = `第 ${cur.num} 讲 · ${cur.title}`;
-  }
-  if (crumb && !cur) crumb.textContent = "目录";
-
-  /* ---------- 本页目录 ---------- */
-  const toc = document.getElementById("toc");
-  if (toc) {
-    const heads = [...document.querySelectorAll(".content h2")];
-    if (!heads.length) {
-      const box = toc.closest(".toc");
-      if (box) box.style.display = "none";
-    } else {
-      heads.forEach((h, i) => {
-        if (!h.id) h.id = "s" + i;
-        const li = document.createElement("li");
-        const a = document.createElement("a");
-        a.href = "#" + h.id;
-        a.textContent = h.textContent.trim();
-        li.appendChild(a);
-        toc.appendChild(li);
-      });
-    }
-  }
-
-  /* ---------- 上一讲 / 下一讲 ---------- */
-  if (idx >= 0) {
-    const pager = document.querySelector(".pager");
-    if (pager) {
-      const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];
-      pager.innerHTML =
-        (prev ? `<a class="prev" href="${prev.href}">← ${prev.num} ${prev.title}</a>` : `<a class="prev" href="index.html">← 返回目录</a>`) +
-        (next ? `<a class="next" href="${next.href}">${next.num} ${next.title} →</a>` : `<a class="next" href="index.html">返回目录 ↑</a>`);
-    }
-  }
-
-  /* ---------- 公式渲染 ---------- */
   const start = () => {
     if (typeof renderMathInElement !== "function") return;
     renderMathInElement(document.querySelector(".content") || document.body, {
@@ -106,3 +41,13 @@ const CHAPTERS = [
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// The index loads the illustration and reader scripts in its markup.
+if (!document.body.classList.contains("course-home")) {
+  for (const name of ["site", "reader"]) {
+    const script = document.createElement("script");
+    script.src = "../_assets/" + name + ".js";
+    script.async = false;
+    document.head.appendChild(script);
+  }
+}

@@ -6,8 +6,10 @@
 <title>凸优化与非线性优化 · 讲义</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
-<body>
+<body class="course-home">
 <header class="topbar">
   <a class="back-courses" href="../index.html">← 全部课程</a>
   <a class="home" href="index.html">凸优化与非线性优化 · 讲义</a>
@@ -15,17 +17,23 @@
 </header>
 
 <div class="shell">
-  <aside class="sidebar">
-    <h4>讲义</h4>
-    <ul class="chapters" id="chapters"></ul>
-  </aside>
-
   <main class="content">
     <div class="cover">
-      <h1>凸优化与非线性优化<br>课堂讲义</h1>
+      <div class="print"><canvas data-plate="convex-optimization" aria-hidden="true"></canvas></div>
+      <div class="eyebrow"></div>
+      <h1>凸优化与非线性优化</h1>
       <p class="sub">从图灵机复杂度、凸性与 KKT 对偶，一路通向临界批量大小、统一范数优化器框架、Muon 与 Polar Express</p>
+      <div class="cover-actions">
+        <a href="00-overview.html">开始阅读 <i data-icon="arrow"></i></a>
+        <button data-lab="convex-optimization"><i data-icon="orbit"></i><span>交互实验</span></button>
+      </div>
     </div>
 
+    <nav class="course-tabs" aria-label="课程内容">
+      <button aria-controls="catalog" aria-pressed="true">章节目录</button>
+      <button aria-controls="about" aria-pressed="false">课程介绍</button>
+    </nav>
+    <section id="about">
     <div class="meta">
       <span class="badge">依据 3 份完整讲义 PDF（共 324 页）</span>
       <span class="badge must">10 幅 TeX 矢量公式 SVG</span>
@@ -35,7 +43,9 @@
 
     <p>这门课横跨理论计算机科学、经典凸分析与前沿大模型优化，却用同一根脊梁把 324 页串了起来：<strong>结构决定复杂度，几何决定更新方向，随机性决定批量与学习率的边界</strong>。你先明白一般优化为什么难（停机与 NP-hard），再看到凸性、线性规划与 KKT 如何给最优性颁发可检验的“证书”，然后用谱分解、Schur 稳定性与离散 Lyapunov 方程算清 GD、动量与 SGD 的精确行为，最后把视角升维到<strong>统一范数最速下降框架</strong>——于是 Adam、自然梯度、KFAC、Shampoo、Muon 和 Polar Express 全部落进了同一张几何地图里。</p>
 
-    <h2>课程地图</h2>
+    </section>
+
+    <section id="catalog" aria-label="章节目录">
 
     <h3>基础与前置</h3>
     <div class="cards">
@@ -126,6 +136,7 @@
         <div class="d">收敛率、KKT、临界批量、统一范数 LMO 对照与 Polar Express 配方一页速查</div>
       </a>
     </div>
+    </section>
 
     <div class="note key">
       <span class="h">与工作区其他课程的呼应</span>
@@ -136,6 +147,10 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="../_assets/models.js"></script>
+<script src="../_assets/plates.js"></script>
+<script src="../_assets/lab.js"></script>
 <script src="assets/app.js"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

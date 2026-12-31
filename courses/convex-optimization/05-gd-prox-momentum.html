@@ -61,6 +61,9 @@
     $$\begin{cases} x^{k+1} = \argmin_x \mathcal{L}_\rho(x, z^k, y^k), \\ z^{k+1} = \argmin_z \mathcal{L}_\rho(x^{k+1}, z, y^k), \\ y^{k+1} = y^k + \rho(Ax^{k+1} + Bz^{k+1} - c). \end{cases}$$
 
     <h2>三、正定二次型的谱分解与最优步长</h2>
+    <button class="trial" id="model" data-lab="convex-optimization">
+      <span><i data-icon="orbit"></i> 交互实验</span>步长越过稳定边界，迭代轨迹会怎样变化？<i data-icon="out"></i>
+    </button>
     <p>把二次函数 $f(x) = \frac{1}{2}x^\top Ax$ 的对称正定矩阵谱分解为 $A = Q\Lambda Q^\top$（特征值 $0 &lt; \mu = \lambda_1 \le \cdots \le \lambda_d = L$），令 $\tilde x = Q^\top x$，GD 立刻解耦成 $d$ 个独立的一维标量递推：$\tilde x_{t+1, i} = (1 - \eta\lambda_i)\tilde x_{t, i}$。</p>
     <p>最坏收缩因子 $\rho(\eta) = \max_{1\le i\le d} |1 - \eta\lambda_i| = \max(|1 - \eta\mu|,\, |1 - \eta L|)$。令两端等高 $1 - \eta\mu = \eta L - 1$，立得<strong>极小极大最优步长</strong>：</p>
     $$\eta^\star = \frac{2}{\mu + L}, \qquad \rho^\star = \frac{L - \mu}{L + \mu} = \frac{\kappa - 1}{\kappa + 1}$$
@@ -100,6 +103,9 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="../_assets/models.js"></script>
+<script src="../_assets/plates.js"></script>
+<script src="../_assets/lab.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

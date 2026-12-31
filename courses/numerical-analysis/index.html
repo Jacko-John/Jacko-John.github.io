@@ -6,8 +6,10 @@
 <title>数值计算 · 七天速成讲义</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
-<body>
+<body class="course-home">
 <header class="topbar">
   <a class="back-courses" href="../index.html">← 全部课程</a>
   <a class="home" href="index.html">数值计算 · 速成</a>
@@ -15,17 +17,23 @@
 </header>
 
 <div class="shell">
-  <aside class="sidebar">
-    <h4>讲义</h4>
-    <ul class="chapters" id="chapters"></ul>
-  </aside>
-
   <main class="content">
     <div class="cover">
-      <h1>数值计算<br>七天速成讲义</h1>
+      <div class="print"><canvas data-plate="numerical-analysis" aria-hidden="true"></canvas></div>
+      <div class="eyebrow"></div>
+      <h1>数值计算</h1>
       <p class="sub">闭卷 · 手算 · 不许用计算器 · 目标 75 分</p>
+      <div class="cover-actions">
+        <a href="00-overview.html">开始阅读 <i data-icon="arrow"></i></a>
+        <button data-lab="numerical-analysis"><i data-icon="orbit"></i><span>交互实验</span></button>
+      </div>
     </div>
 
+    <nav class="course-tabs" aria-label="课程内容">
+      <button aria-controls="catalog" aria-pressed="true">章节目录</button>
+      <button aria-controls="about" aria-pressed="false">课程介绍</button>
+    </nav>
+    <section id="about">
     <div class="meta">
       <span class="badge">教材：李庆扬《数值分析》第 5 版</span>
       <span class="badge">按本课大纲重排，不按教材章节</span>
@@ -38,7 +46,9 @@
 
     <p>所有例题的数字都用计算机核算过，包含插值系数、最小二乘的法方程组、$LU$ 分解、五点差分那组解（$u_{11}=1/18$、$u_{12}=5/72$、$u_{21}=11/72$、$u_{22}=2/9$）以及 RK4 的那一步。你手算对不上时，先回看例题的对应步骤。</p>
 
-    <h2>课程地图</h2>
+    </section>
+
+    <section id="catalog" aria-label="章节目录">
 
     <div class="cards">
       <a class="card" href="00-overview.html">
@@ -107,6 +117,7 @@
         <div class="d">全部公式压成一页。进考场前十五分钟看这个</div>
       </a>
     </div>
+    </section>
 
     <h2>三句话说明怎么用</h2>
 
@@ -127,6 +138,10 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="../_assets/models.js"></script>
+<script src="../_assets/plates.js"></script>
+<script src="../_assets/lab.js"></script>
 <script src="assets/app.js"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

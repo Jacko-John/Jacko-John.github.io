@@ -6,8 +6,10 @@
 <title>高级机器学习 · 讲义</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
-<body>
+<body class="course-home">
 <header class="topbar">
   <a class="back-courses" href="../index.html">← 全部课程</a>
   <a class="home" href="index.html">高级机器学习 · 讲义</a>
@@ -15,17 +17,23 @@
 </header>
 
 <div class="shell">
-  <aside class="sidebar">
-    <h4>讲义</h4>
-    <ul class="chapters" id="chapters"></ul>
-  </aside>
-
   <main class="content">
     <div class="cover">
-      <h1>高级机器学习<br>分模块精编讲义</h1>
+      <div class="print"><canvas data-plate="advanced-machine-learning" aria-hidden="true"></canvas></div>
+      <div class="eyebrow"></div>
+      <h1>高级机器学习</h1>
       <p class="sub">从统计学习与因果干预，到 Transformer、深度生成、最优传输、大模型智能体与量子机器学习</p>
+      <div class="cover-actions">
+        <a href="00-overview.html">开始阅读 <i data-icon="arrow"></i></a>
+        <button data-lab="advanced-machine-learning"><i data-icon="orbit"></i><span>交互实验</span></button>
+      </div>
     </div>
 
+    <nav class="course-tabs" aria-label="课程内容">
+      <button aria-controls="catalog" aria-pressed="true">章节目录</button>
+      <button aria-controls="about" aria-pressed="false">课程介绍</button>
+    </nav>
+    <section id="about">
     <div class="meta">
       <span class="badge">依据 <code>高级机器学习考试大纲.pdf</code>（精简版）</span>
       <span class="badge must">8 大模块 · 24 项考点全覆盖</span>
@@ -37,7 +45,9 @@
 
     <p>本套讲义严格对标 <code>高级机器学习考试大纲.pdf</code> 的 8 个模块与 24 个细项，不堆砌大纲之外的旁枝。每一节都按<strong>「解决什么问题 → 核心机制 → 完整推导 → 公式卡 → 闭卷手算例题 → 常见坑与自测」</strong>展开，所有手算数值均已验算到四位小数或精确分数，方便直接照着练笔。</p>
 
-    <h2>课程地图</h2>
+    </section>
+
+    <section id="catalog" aria-label="章节目录">
 
     <h3>导引与数学前置</h3>
     <div class="cards">
@@ -109,6 +119,7 @@
         <div class="d">八大模块核心公式、推导骨架、手算模板与易错纪律浓缩为双栏总表</div>
       </a>
     </div>
+    </section>
 
     <h2>三句话说明怎么用</h2>
 
@@ -127,6 +138,10 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="../_assets/models.js"></script>
+<script src="../_assets/plates.js"></script>
+<script src="../_assets/lab.js"></script>
 <script src="assets/app.js"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>
