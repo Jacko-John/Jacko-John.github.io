@@ -1,262 +1,103 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jacko John · 技术笔记与专题调研</title>
-  <link rel="stylesheet" href="assets/home.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jacko John · 计算手记</title>
+  <meta name="description" content="Jacko John 的个人技术博客，收录数学与 AI 系统的论文调研、课程讲义和交互实验。">
+  <link rel="icon" href="assets/mark.svg">
+  <script src="assets/site.js"></script>
+  <link rel="stylesheet" href="assets/base.css">
+  <link rel="stylesheet" href="assets/home.css">
 </head>
 <body>
-  <header class="topbar home-bar">
-    <a class="topbar-brand" href="./">Jacko John</a>
-    <nav class="topbar-nav" aria-label="主导航">
-      <a class="btn" href="research/">论文调研</a>
-      <a class="btn" href="courses/">课程讲义</a>
-      <a class="btn" href="https://github.com/Jacko-John" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <button id="theme-toggle" class="btn" type="button">☾ 深色</button>
-    </nav>
+  <header id="top" class="mast" data-section="home" data-home="./">
+    <a class="wrap signature" href="./">Jacko John</a>
   </header>
-
-  <main class="shell">
-    <section class="hero">
-      <p class="hero-kicker">JACKO-JOHN.GITHUB.IO</p>
-      <h1>技术笔记与专题调研</h1>
-      <p>
-        按独立栏目持续沉淀系统、AI 基础设施、论文精读与工程实践。每个栏目拥有独立目录与节奏，按主题直接进入阅读。
-      </p>
-    </section>
-
-    <section aria-labelledby="sections-heading">
-      <div class="section-head">
-        <h2 id="sections-heading">栏目导航</h2>
-        <span class="section-meta">独立子目录组织，持续扩充</span>
-      </div>
-
-      <div class="section-grid">
-        <article class="section-card section-card-interactive">
-          <div class="card-top">
-            <span class="badge">持续更新</span>
-            <span class="card-path">/research/</span>
-          </div>
-          <h3>论文调研与精读</h3>
-          <p>
-            围绕系统与 AI 领域的专题综述与单篇论文精读笔记。正文保留物理页码溯源，公开论文支持直接跳转外部原文。
-          </p>
-          <div class="card-footer">
-            <span id="research-stats" class="stat-text">专题综述 · 论文精读</span>
-            <a class="btn btn-primary" href="research/">进入栏目 →</a>
-          </div>
-        </article>
-
-        <article class="section-card section-card-interactive">
-          <div class="card-top">
-            <span class="badge badge-teal">持续更新</span>
-            <span class="card-path">/courses/</span>
-          </div>
-          <h3>课程讲义与交互实验</h3>
-          <p>
-            按章节阅读人工智能、数学与科学计算的讲义和推导。在实验室里旋转三维波场、调节弹簧阻尼，或观察梯度下降的轨迹。
-          </p>
-          <div class="card-footer">
-            <span id="courses-stats" class="stat-text">课堂讲义 · 架构精解</span>
-            <div class="course-actions">
-              <a class="experiment-link" href="courses/#experiment">
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6">
-                  <ellipse cx="12" cy="12" rx="12" ry="4.5" transform="rotate(45 12 12)"/>
-                  <ellipse cx="12" cy="12" rx="12" ry="4.5" transform="rotate(-45 12 12)"/>
-                  <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-                </svg>
-                交互实验室
-              </a>
-              <a class="btn btn-primary" href="courses/">课程目录 →</a>
-            </div>
-          </div>
-        </article>
+  <main>
+    <section class="panorama" aria-labelledby="intro">
+      <div class="scenery" data-scene="summit" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="eyebrow">Jacko’s Field Notes</div>
+        <h1 id="intro">计算手记</h1>
+        <p>从数学推导到 AI 系统，记录我读过的论文、<br>学过的课程和做过的实验。</p>
+        <div class="actions">
+          <a class="go" href="#recent">最近更新 <i data-icon="down"></i></a>
+          <button class="quiet" id="open-search" aria-haspopup="dialog" hidden><i data-icon="search"></i>搜索全站 <kbd>/</kbd></button>
+        </div>
       </div>
     </section>
 
-    <section aria-labelledby="recent-heading">
-      <div class="section-head">
-        <h2 id="recent-heading">最近更新</h2>
-        <span id="recent-updated" class="section-meta">来自各公开栏目</span>
+    <nav class="wrap sections" aria-label="浏览栏目">
+      <a href="research/">
+        <svg class="etching" viewBox="0 0 104 104" aria-hidden="true">
+          <circle class="sun" cx="64" cy="37" r="26"/>
+          <path class="orbit" d="M8 38a44 44 0 0 1 85 6M10 89h86M55 6v12M49 12h12M6 48h8m-4-4v8"/>
+          <path d="M22 94 46 53l7 1 24 40M27 94l21-34 23 34M49 55v34M36 78h27M43 55a6 6 0 1 0 12 0 6 6 0 1 0-12 0"/>
+          <g class="telescope" transform="rotate(-26 47 44)">
+            <path class="back" d="M9 40h25v10H9zM30 36h28v18H30zM53 32h34v25H53z"/>
+            <path class="solid" d="M6 38h6v14H6zM27 35h5v20h-5zM50 31h7v27h-7zM85 29h6v31h-6z"/>
+            <path d="M14 47h12m8 3h15m10 2h25M59 35h24M63 49h20m-9-3h10"/>
+          </g>
+          <path class="solid" d="M87 59q.5 6 6 7-5.5 1-6 7-1-6-6-7 5-1 6-7Z"/>
+        </svg>
+        <div><small>01 &nbsp; / &nbsp; Research</small><h2>论文调研 <i data-icon="out"></i></h2>
+          <span id="research-stats">从原始文献追踪技术演进</span></div>
+      </a>
+      <a href="courses/">
+        <svg class="etching" viewBox="0 0 104 104" aria-hidden="true">
+          <circle class="sun" cx="51" cy="39" r="26"/>
+          <path class="orbit" d="M12 57a41 41 0 0 1 82-5M12 90h80M50 4v17M44 12h12M87 12v16M79 20h16"/>
+          <g class="back">
+            <path d="M5 41c17-2 31 3 47 10 16-7 30-12 47-10v42c-20-1-34-1-47 6-13-7-27-7-47-6Z"/>
+            <path d="M9 36c17-1 31 4 43 14 12-10 26-15 43-14v43q-27-1-43 9-16-10-43-9Z"/>
+            <path d="M14 30q22 0 38 19 16-19 38-19v44q-22 0-38 14-16-14-38-14ZM52 49v39"/>
+          </g>
+          <path d="M20 39q13 1 25 12M20 46q13 1 25 11M20 53q13 1 25 11M20 60q13 1 22 8M84 39q-13 1-25 12M84 46q-13 1-25 11M84 53q-13 1-25 11M84 60q-13 1-19 6"/>
+          <path class="bookmark" d="M75 57l7-2v28l-4-3-3 5Z"/>
+        </svg>
+        <div><small>02 &nbsp; / &nbsp; Courses</small><h2>课程讲义 <i data-icon="out"></i></h2>
+          <span id="courses-stats">数学、机器学习与计算系统</span></div>
+      </a>
+      <a href="courses/#experiment">
+        <svg class="etching" aria-hidden="true" viewBox="0 0 104 104">
+          <circle class="sun" cx="62" cy="36" r="25"/>
+          <path class="orbit" d="M10 51a42 42 0 1 1 84 0M10 91h84M18 16v14m-7-7h14M82 7v10m-5-5h10"/>
+          <g class="ripple">
+            <path class="back" d="M4 57C32-27 50 125 79 47l20 22C69 146 50-7 23 79Z"/>
+            <path stroke-width="1.1" d="M4 57C32-27 50 125 79 47M14 68C42-16 60 136 89 58M23 79C50-7 69 146 99 69"/>
+          </g>
+        </svg>
+        <div><small>03 &nbsp; / &nbsp; Laboratory</small><h2>交互实验室 <i data-icon="out"></i></h2>
+          <span>调节参数，观察模型变化</span></div>
+      </a>
+    </nav>
+    <section class="wrap updates" id="recent" aria-labelledby="recent-heading">
+      <div class="updates-head">
+        <div class="section-title"><h2 id="recent-heading">最近更新</h2><small>Latest entries</small></div>
+        <div class="feed-filter" role="group" aria-label="筛选最近更新" hidden>
+          <button data-filter="" aria-pressed="true">全部</button>
+          <button data-filter="research" aria-pressed="false">论文</button>
+          <button data-filter="courses" aria-pressed="false">课程</button>
+        </div>
       </div>
-
-      <div id="recent-list" class="recent-list">
-        <article class="recent-item">
-          <div class="recent-item-head">
-            <span class="badge badge-teal">论文调研 · 专题</span>
-            <span class="card-path">research/</span>
-          </div>
-          <h3 class="recent-item-title">
-            <a href="research/">浏览论文调研与精读栏目全部内容 →</a>
-          </h3>
-          <p class="recent-item-summary">
-            点击进入专题综述与单篇精读索引页，支持按关键词、专题与标签检索。
-          </p>
-        </article>
-        <article class="recent-item">
-          <div class="recent-item-head">
-            <span class="badge">课程讲义</span>
-            <span class="card-path">courses/</span>
-          </div>
-          <h3 class="recent-item-title">
-            <a href="courses/">浏览课程讲义与核心推导栏目全部内容 →</a>
-          </h3>
-          <p class="recent-item-summary">
-            点击进入课程讲义总入口，支持章节直达、关键词检索与重点速通切换。
-          </p>
-        </article>
+      <div id="recent-list" aria-live="polite">
+        <a class="feed-link" href="research/"><span>01</span>查看论文调研 <i data-icon="arrow"></i></a>
+        <a class="feed-link" href="courses/"><span>02</span>查看课程讲义 <i data-icon="arrow"></i></a>
       </div>
     </section>
   </main>
-
-  <footer class="site-footer">
-    Jacko John · Hosted on GitHub Pages
-  </footer>
-
-  <script>
-    (function () {
-      "use strict";
-
-      /* Shared storage key with research/_assets/reading.js for seamless theme sync */
-      var STORAGE_KEY = "papers-workspace-theme";
-
-      function readTheme() {
-        try {
-          return window.localStorage.getItem(STORAGE_KEY);
-        } catch (_err) {
-          return null;
-        }
-      }
-
-      function saveTheme(theme) {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, theme);
-        } catch (_err) {
-          /* Ignore storage restriction */
-        }
-      }
-
-      function applyTheme(theme) {
-        document.documentElement.setAttribute("data-theme", theme);
-        var btn = document.getElementById("theme-toggle");
-        if (btn) {
-          btn.textContent = theme === "dark" ? "☀ 浅色" : "☾ 深色";
-          btn.setAttribute("aria-label", theme === "dark" ? "切换浅色模式" : "切换深色模式");
-        }
-      }
-
-      var saved = readTheme();
-      var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      applyTheme(saved || (prefersDark ? "dark" : "light"));
-
-      var toggleBtn = document.getElementById("theme-toggle");
-      if (toggleBtn) {
-        toggleBtn.addEventListener("click", function () {
-          var current = document.documentElement.getAttribute("data-theme") || "light";
-          var next = current === "dark" ? "light" : "dark";
-          applyTheme(next);
-          saveTheme(next);
-        });
-      }
-
-      function esc(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      /* Progressive enhancement: load live stats & recent items from section manifests */
-      if (window.location.protocol !== "file:" && typeof window.fetch === "function") {
-        var fetchJson = function (url) {
-          return window.fetch(url).then(function (resp) {
-            if (!resp.ok) throw new Error("manifest unavailable: " + url);
-            return resp.json();
-          });
-        };
-
-        Promise.allSettled([
-          fetchJson("research/manifest.json"),
-          fetchJson("courses/manifest.json")
-        ]).then(function (results) {
-          var combined = [];
-          var latestDate = "";
-
-          if (results[0].status === "fulfilled" && results[0].value) {
-            var resMan = results[0].value;
-            var resStatsEl = document.getElementById("research-stats");
-            if (resStatsEl && resMan.stats) {
-              resStatsEl.textContent = resMan.stats.topics + " 个专题 · " + resMan.stats.papers + " 篇论文";
-            }
-            if (resMan.updated_at && resMan.updated_at > latestDate) {
-              latestDate = resMan.updated_at;
-            }
-            (resMan.recent || []).forEach(function (item) {
-              combined.push({
-                badge: item.kind === "topic" ? "论文调研 · 专题" : "论文调研 · 精读",
-                badgeCls: "badge badge-teal",
-                href: "research/" + item.href,
-                title: item.title,
-                summary: item.summary,
-                updated_at: item.updated_at || "",
-                tags: item.tags || []
-              });
-            });
-          }
-
-          if (results[1].status === "fulfilled" && results[1].value) {
-            var crsMan = results[1].value;
-            var crsStatsEl = document.getElementById("courses-stats");
-            if (crsStatsEl && crsMan.stats) {
-              crsStatsEl.textContent = crsMan.stats.courses + " 门课程 · " + crsMan.stats.lectures + " 篇讲义";
-            }
-            if (crsMan.updated_at && crsMan.updated_at > latestDate) {
-              latestDate = crsMan.updated_at;
-            }
-            (crsMan.recent || []).forEach(function (item) {
-              var extra = item.lectures ? "（共 " + item.lectures + " 讲）" : "";
-              combined.push({
-                badge: "课程讲义",
-                badgeCls: "badge",
-                href: "courses/" + item.href,
-                title: item.title + extra,
-                summary: item.summary,
-                updated_at: item.updated_at || "",
-                tags: item.tags || []
-              });
-            });
-          }
-
-          var updatedEl = document.getElementById("recent-updated");
-          if (updatedEl && latestDate) {
-            updatedEl.textContent = "最近更新于 " + latestDate;
-          }
-
-          var listEl = document.getElementById("recent-list");
-          if (listEl && combined.length > 0) {
-            combined.sort(function (a, b) {
-              return b.updated_at.localeCompare(a.updated_at);
-            });
-            listEl.innerHTML = combined.slice(0, 8).map(function (item) {
-              var tagsHtml = item.tags.map(function (tag) {
-                return '<span class="tag">#' + esc(tag) + '</span>';
-              }).join("");
-              return '<article class="recent-item">' +
-                '<div class="recent-item-head">' +
-                  '<span class="' + item.badgeCls + '">' + esc(item.badge) + '</span>' +
-                  '<span class="card-path">' + esc(item.updated_at) + '</span>' +
-                '</div>' +
-                '<h3 class="recent-item-title"><a href="' + esc(item.href) + '">' + esc(item.title) + '</a></h3>' +
-                (item.summary ? '<p class="recent-item-summary">' + esc(item.summary) + '</p>' : '') +
-                (tagsHtml ? '<div class="tag-row">' + tagsHtml + '</div>' : '') +
-              '</article>';
-            }).join("");
-          }
-        });
-      }
-    })();
-  </script>
+  <footer class="wrap colophon"><span>计算手记 &nbsp; / &nbsp; Field Notes</span></footer>
+  <dialog id="lookup" aria-label="搜索全站">
+    <div class="search-bar">
+      <i data-icon="search"></i>
+      <input type="search" placeholder="搜索课程、章节、论文或实验" aria-label="搜索全站" autofocus>
+      <button class="icon-btn" aria-label="关闭搜索"><i data-icon="close"></i></button>
+    </div>
+    <div class="result-count" role="status"></div>
+    <div class="results"></div>
+  </dialog>
+  <script src="assets/home.js"></script>
+  <script src="assets/scenes.js"></script>
 </body>
 </html>
