@@ -6,6 +6,11 @@
 <title>11 张量并行、序列/上下文并行与专家并行</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -92,7 +97,7 @@
     <p>你看，<strong>「第一层按列切 + 第二层按行切」</strong>严丝合缝地咬合在了一起：整个两层 MLP 从头到尾只需要在最后做 <strong>1 次前向通信</strong>！这就是大名鼎鼎的 <strong>Megatron-LM 张量并行</strong>。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l11_tp_mlp.png" alt="Megatron-LM MLP 列切加行切与共轭算子 f 和 f_bar 原版架构图">
+      <img loading="lazy" width="2069" height="1197" src="figs/slides/l11_tp_mlp.png" alt="Megatron-LM MLP 列切加行切与共轭算子 f 和 f_bar 原版架构图">
       <figcaption><b>原版课件图（11 讲 p.9 · Megatron-LM 张量并行）：</b>符号：$X$ 输入激活、$A=[A_1,A_2]$ 列切第一层权重、$Y_1,Y_2$ 经 GeLU 后的局部隐层、$B=[B_1;B_2]$ 行切第二层权重、$Z_1,Z_2$ 部分和、$f/\bar f$ 共轭算子（$\bar f$ 前向 <code>All-Reduce</code> 求和得完整输出 $Z$）。</figcaption>
     </figure>
 
@@ -114,7 +119,7 @@
     <p>多头注意力的各个头天生彼此独立，直接复用 MLP 的「先列切、后行切」套路——只不过切的是<strong>注意力头维</strong>：</p>
 
     <figure>
-      <img src="figs/l11-tp-attn-flow.svg" alt="2 张 GPU 按头维列切 W_QKV 本地零通信计算 Self-Attention 再行切 W_O 经一次 All-Reduce 汇总的张量并行数据流图">
+      <img loading="lazy" width="780" height="370" src="figs/l11-tp-attn-flow.svg" alt="2 张 GPU 按头维列切 W_QKV 本地零通信计算 Self-Attention 再行切 W_O 经一次 All-Reduce 汇总的张量并行数据流图">
       <figcaption><b>Attention 张量并行（8 头跑 2 卡，课件 11 p.10）：</b>$W_{QKV}$ 竖切按头、本地零通信算完自注意力，$W_O$ 横切出部分和，最后一次 $\bar f$（<code>All-Reduce</code>）汇总。</figcaption>
     </figure>
 
@@ -126,7 +131,7 @@
     <p>换成现代大模型普遍使用的 <strong>GQA（分组查询注意力，多条 Q 共享 1 条 KV）</strong>，按头切就会撞上一道硬门槛：</p>
 
     <figure>
-      <img src="figs/l11-tp-gqa-constraint.svg" alt="8 个 Query 头共享 4 个 KV 头在 TP=2 合法整除与 TP=8 越界被迫复制 KV 副本的对比图">
+      <img loading="lazy" width="780" height="356" src="figs/l11-tp-gqa-constraint.svg" alt="8 个 Query 头共享 4 个 KV 头在 TP=2 合法整除与 TP=8 越界被迫复制 KV 副本的对比图">
       <figcaption><b>GQA 头数整除约束（8 Q / 4 KV，课件 11 p.11）：</b>左图 <code>TP = 2</code> 每组完整归单卡、KV 零重复；右图 <code>TP = 8</code> 拆散共享组，被迫把同一份 KV 复制到多张卡。</figcaption>
     </figure>
 
@@ -142,7 +147,7 @@
     <h3>1. 切哪一维？怎么零额外通信省显存？</h3>
 
     <figure>
-      <img src="figs/l11-sp-why-and-shift.svg" alt="左图对比按特征维 H 竖切失败与按词维 S 横切成功，右图对比经典 TP 与 TP+SP 相邻两层接缝挪动 All-Gather 实现零额外通信">
+      <img loading="lazy" width="780" height="378" src="figs/l11-sp-why-and-shift.svg" alt="左图对比按特征维 H 竖切失败与按词维 S 横切成功，右图对比经典 TP 与 TP+SP 相邻两层接缝挪动 All-Gather 实现零额外通信">
       <figcaption><b>切分维度与接缝等价变换（$p=4,\; M=16\text{ MiB}$，课件 11 p.18）：</b>左图看为什么 Norm 只能沿词维 $S$ 切；右图看把 <code>All-Gather</code> 挪过逐词算子后，通信总量纹丝不动、每卡 Norm 显存直降 4 倍。</figcaption>
     </figure>
 
@@ -154,14 +159,14 @@
     <p>图里那几个具体数字（<code>16</code>、<code>4</code>、<code>12</code>、<code>24</code>、<code>48 MiB</code>）到底怎么一笔笔对上的？把整份激活切成 4 块 <code>4 MiB</code>，顺着下面四步直接数出来：</p>
 
     <figure>
-      <img src="figs/l11-sp-4gpu-byte-ledger.svg" alt="4 张 GPU 按 4 块 4 MiB 可视化拆解 SP 入口 All-Gather 发 12 MiB、出口 Reduce-Scatter 发 12 MiB 以及整层 48 MiB 与 Norm 显存对比图">
+      <img loading="lazy" width="780" height="418" src="figs/l11-sp-4gpu-byte-ledger.svg" alt="4 张 GPU 按 4 块 4 MiB 可视化拆解 SP 入口 All-Gather 发 12 MiB、出口 Reduce-Scatter 发 12 MiB 以及整层 48 MiB 与 Norm 显存对比图">
       <figcaption><b>4 卡逐块对账图（课件 11 p.13, 18）：</b>每张卡自己已持 1 片（<code>4 MiB</code>），所以入口 <code>AG</code> 和出口 <code>RS</code> 都只发其余 3 片（$3 \times 4 = 12\text{ MiB}$）；反向传播对称互换 <code>RS/AG</code>，整层同样发 <code>48 MiB</code>。</figcaption>
     </figure>
 
     <h3>2. 双卡前向实景：数据怎么跨卡？临时拼回全序列为何还省显存？</h3>
 
     <figure>
-      <img src="figs/l11-sp-two-gpu-trace.svg" alt="GPU 0 与 GPU 1 双泳道展示 4 个词经过 Norm、All-Gather、TP 半份权重计算、Reduce-Scatter 与残差相加的完整前向数据流">
+      <img loading="lazy" width="800" height="406" src="figs/l11-sp-two-gpu-trace.svg" alt="GPU 0 与 GPU 1 双泳道展示 4 个词经过 Norm、All-Gather、TP 半份权重计算、Reduce-Scatter 与残差相加的完整前向数据流">
       <figcaption><b>2 卡 4 词前向实景（课件 11 p.15–16）：</b>看清跨卡线上飞的词与部分和，以及上下两条 2 词残差支路如何与出口对齐。</figcaption>
     </figure>
 
@@ -174,7 +179,7 @@
     <h3>3. 反向对偶：为什么 <code>All-Gather</code> 与 <code>Reduce-Scatter</code> 互为反向？</h3>
 
     <figure>
-      <img src="figs/l11-sp-backward-dual.svg" alt="GPU 0 与 GPU 1 从右向左的反向数据流图，展示 g_bar 反向 All-Gather 与 g 反向 Reduce-Scatter 求和 1+10=11 等课件原数字">
+      <img loading="lazy" width="800" height="326" src="figs/l11-sp-backward-dual.svg" alt="GPU 0 与 GPU 1 从右向左的反向数据流图，展示 g_bar 反向 All-Gather 与 g 反向 Reduce-Scatter 求和 1+10=11 等课件原数字">
       <figcaption><b>反向对偶（从右向左，课件 11 p.17 原数字）：</b>出口 $\bar g$（<code>RS</code>）反向变 <code>All-Gather</code>，入口 $g$（<code>AG</code>）反向变 <code>Reduce-Scatter</code>。</figcaption>
     </figure>
 
@@ -270,7 +275,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
     <p>为了跨越这道墙，工业界走出了两条风格迥异的经典路线：<strong>Ring Attention</strong> 和 <strong>DeepSpeed-Ulysses</strong>。</p>
 
     <figure>
-      <img src="figs/l11-ring-vs-ulysses.svg" alt="Ring Attention 传 KV 绕圈与 DeepSpeed-Ulysses 两次 All-to-All 按头转置对比示意图">
+      <img loading="lazy" width="760" height="464" src="figs/l11-ring-vs-ulysses.svg" alt="Ring Attention 传 KV 绕圈与 DeepSpeed-Ulysses 两次 All-to-All 按头转置对比示意图">
       <figcaption><b>原理图解：</b>两种路线用截然不同的思路解决「词分散在多卡怎么算注意力」——Ring 是人不动、KV 绕环串门；Ulysses 是瞬间转置成「每卡拿全序列、只算一部分头」。</figcaption>
     </figure>
 
@@ -279,7 +284,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
     <p><strong>核心思路：</strong>每张 GPU 死守自己本地的 Query 分块 $Q_i$，把 $p$ 张卡逻辑上连成一个环。每张卡先把本地 $(K_i, V_i)$ 和 $Q_i$ 算一遍局部注意力，同时通过点对点（P2P）把自己的 $(K, V)$ 发给下一张卡、从上一张卡收来新的 $(K, V)$——绕环传递 <strong>$p - 1$ 跳</strong>后，每张卡都见过全序列所有的 $(K, V)$，再借助 FlashAttention 的在线运行最大值合并技巧，就能精准拼出最终输出 $O_i$！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l11_ring_attn.png" alt="Ring Attention 固定本地 Query 让 KV 分块绕环流转原版架构图">
+      <img loading="lazy" width="1861" height="1192" src="figs/slides/l11_ring_attn.png" alt="Ring Attention 固定本地 Query 让 KV 分块绕环流转原版架构图">
       <figcaption><b>原版课件图（11 讲 p.29 · Ring Attention 环形流转）：</b>符号：$Q_i$ 本卡查询分块、$(K,V)$ 绕环顺时针传递的键/值分块、$O_0\text{–}O_3$ 各卡最终累积出的精确注意力输出。</figcaption>
     </figure>
 
@@ -301,7 +306,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
     <p><strong>核心思路：</strong>进入注意力之前，数据是「按词切分、每卡持全部 $h$ 个头」。Ulysses 直接做一次 <strong><code>All-to-All</code> 矩阵转置</strong>，瞬间变成「每卡集齐<strong>完整序列 $S$</strong>，但只负责 <strong>$h/p$ 个注意力头</strong>」！接下来每张卡直接调用现成的单卡 FlashAttention 算完自己的那几个头（无需写任何跨卡注意力合并逻辑），最后再做一次 <strong><code>All-to-All</code></strong> 把输出 $O$ 转置回「按词切分、全头」交还给后续 MLP。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l11_ulysses.png" alt="DeepSpeed-Ulysses 通过 All-to-All 按注意力头重分布 QKV 原版架构图">
+      <img loading="lazy" width="1998" height="1082" src="figs/slides/l11_ulysses.png" alt="DeepSpeed-Ulysses 通过 All-to-All 按注意力头重分布 QKV 原版架构图">
       <figcaption><b>原版课件图（11 讲 p.33 · DeepSpeed-Ulysses 头重排）：</b>符号：<code>t0–t3</code> 为 4 个词、<code>h0–h3</code> 为 4 个注意力头。左侧按词分（GPU 0 拿 <code>t0,t1</code> 全头），一次 <code>All-to-All</code> 后（黑框 <code>t2,h0</code> 跨卡迁移）转为右侧按头分（GPU 0 集齐全部 4 词的 <code>h0,h1</code>）。</figcaption>
     </figure>
 
@@ -340,7 +345,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
     <h3>1. EP 的五步往返：2 卡 4 词看懂 Dispatch 与 Combine</h3>
 
     <figure>
-      <img src="figs/l11-ep-all2all-trace.svg" alt="GPU 0 持 E0,E1 与 GPU 1 持 E2,E3 通过 Gate Top-2 路由、Dispatch All-to-All、本地完整专家 FFN、Combine All-to-All 与加权还原的五步双卡数据流图">
+      <img loading="lazy" width="800" height="384" src="figs/l11-ep-all2all-trace.svg" alt="GPU 0 持 E0,E1 与 GPU 1 持 E2,E3 通过 Gate Top-2 路由、Dispatch All-to-All、本地完整专家 FFN、Combine All-to-All 与加权还原的五步双卡数据流图">
       <figcaption><b>2 卡 4 词 4 专家实景（课件 11 p.40–45 原例）：</b>每张卡独占 2 个完整专家，<code>Dispatch</code> 发走 6 条外卡路由、本地零通信算完 FFN，<code>Combine</code> 原路回 6 条按权重还原。</figcaption>
     </figure>
 
@@ -352,7 +357,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
     <h3>2. 闭卷必证：EP 什么时候通信字节比 TP 更少？</h3>
 
     <figure>
-      <img src="figs/l11-ep-vs-tp-comm.svg" alt="MoE 层采用 TP 切碎每个专家走 AG+RS 与采用 EP 完整专家驻单卡走两轮 All-to-All 的通信总量对比及 fk 小于 p-1 判据图">
+      <img loading="lazy" width="780" height="356" src="figs/l11-ep-vs-tp-comm.svg" alt="MoE 层采用 TP 切碎每个专家走 AG+RS 与采用 EP 完整专家驻单卡走两轮 All-to-All 的通信总量对比及 fk 小于 p-1 判据图">
       <figcaption><b>MoE 层 TP vs EP 全网通信对比（课件 11 p.38–39, 46）：</b>左图 TP 把每个专家切碎跨全组通信；右图 EP 仅跨网传递落到外卡的稀疏路由词。</figcaption>
     </figure>
 
@@ -366,7 +371,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
     <h3>3. EP 的阿喀琉斯之踵：热专家（Hot Expert）过载危机</h3>
 
     <figure>
-      <img src="figs/l11-ep-hot-expert.svg" alt="8 个词 Top-1 路由到 4 卡专家时 5 个词扎堆冲进 E0 触发 2.5 倍过载以及 Dropless 与固定容量丢词两难对比图">
+      <img loading="lazy" width="780" height="302" src="figs/l11-ep-hot-expert.svg" alt="8 个词 Top-1 路由到 4 卡专家时 5 个词扎堆冲进 E0 触发 2.5 倍过载以及 Dropless 与固定容量丢词两难对比图">
       <figcaption><b>热专家负载失衡与工程两难（课件 11 p.47）：</b>8 词里有 5 词扎堆 <code>E0</code>（容量线 2 词被撑爆 $2.5\times$），其余 3 张卡早早算完在同步屏障处干等。</figcaption>
     </figure>
 
@@ -426,6 +431,7 @@ class _GatherFromSPRegion(torch.autograd.Function):      # 算子 g：前向 All
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

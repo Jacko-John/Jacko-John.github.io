@@ -6,6 +6,11 @@
 <title>05 无损压缩：Kraft 与 Huffman</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -70,7 +75,7 @@
     $$\frac{D^{\ell_{\max}-\ell_i}}{D^{\ell_{\max}}}=D^{-\ell_i}$$
 
     <figure>
-      <img src="figs/kraft.svg" alt="Kraft 不等式的二叉树示意图：码字 0、10、110、111 分别屏蔽底层 4、2、1、1 个叶子">
+      <img loading="lazy" width="680" height="410" src="figs/kraft.svg" alt="Kraft 不等式的二叉树示意图：码字 0、10、110、111 分别屏蔽底层 4、2、1、1 个叶子">
       <figcaption>以二元前缀码 <code>0, 10, 110, 111</code>（码长 $1,2,3,3$）为例：展开到 $\ell_{\max}=3$ 层共有 $2^3=8$ 个底层叶子，四个码字分别屏蔽 $4,2,1,1$ 个底层叶子且互不重叠，占比之和 $\frac12+\frac14+\frac18+\frac18=1$。</figcaption>
     </figure>
 
@@ -174,7 +179,7 @@
     </div>
 
     <figure>
-      <img src="figs/huffman.svg" alt="Huffman 树与码字">
+      <img loading="lazy" width="700" height="430" src="figs/huffman.svg" alt="Huffman 树与码字">
       <figcaption>五个符号的 Huffman 树。码字 $00,010,011,10,11$，平均码长 $2.300$ bit，而熵是 $2.285$ bit —— 只差 $0.015$ bit。</figcaption>
     </figure>
 
@@ -294,6 +299,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=6103faa1"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

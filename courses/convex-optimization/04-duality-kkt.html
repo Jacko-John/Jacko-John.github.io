@@ -6,6 +6,11 @@
 <title>04 拉格朗日对偶、Slater 与 KKT（第 2 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -58,7 +63,7 @@
     </ol>
 
     <figure>
-      <img class="no-zoom" src="figs/kkt-geometry.svg" alt="KKT 条件的几何直觉：负梯度落入活跃约束外法向正锥">
+      <img loading="lazy" width="680" height="300" class="no-zoom" src="figs/kkt-geometry.svg" alt="KKT 条件的几何直觉：负梯度落入活跃约束外法向正锥">
       <figcaption><strong>图 1 · 为什么乘子 $\lambda_i$ 必须非负？</strong>$\nabla g_i(x^\star)$ 指向约束被违反的“墙外”。要让最优点无处可逃（不存在既往墙内走、又让 $f$ 下降的方向），目标的下降方向 $-\nabla f(x^\star)$ 必须完全落在活跃约束外法向 $\nabla g_i(x^\star)$ 张成的<strong>非负正锥</strong>里！</figcaption>
     </figure>
 
@@ -98,6 +103,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

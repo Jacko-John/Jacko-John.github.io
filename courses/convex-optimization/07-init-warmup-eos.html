@@ -6,6 +6,11 @@
 <title>07 归一化、初始化、Warmup 与 EoS（第 3 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -49,7 +54,7 @@
     <p>在真实深网里，不同深度层承担的角色高度不对称。下面截取自课件 p34 的 GPT-2 XL（52 层）实测热图揭示了一个震撼的“<strong>卷积 + 黑框</strong>”结构：</p>
 
     <figure>
-      <img src="figs/slides/l07_layer_swap.png" alt="GPT-2 XL 52 层两两交换损失增量热图">
+      <img loading="lazy" width="1913" height="1727" src="figs/slides/l07_layer_swap.png" alt="GPT-2 XL 52 层两两交换损失增量热图">
       <figcaption><strong>图 1 · GPT-2 XL 中间层两两交换的损失增量热图（<code>Warmup…Muon.pdf</code> p34）。</strong>第 0 层（输入边界）与第 51 层（输出边界）交换会引发灾难性 $\Delta\mathrm{loss}$ 飙升；而中间约 79% 的深层（第 4–48 层）形成大片近乎全黑的低损平台（相邻交换 $\Delta\mathrm{loss} \le 0.02$）！</figcaption>
     </figure>
 
@@ -61,7 +66,7 @@
     <p>经典凸理论告诫我们：“步长必须满足 $\eta &lt; 2 / \lambda_{\max}$，否则发散。”但 <strong>Cohen et al. (2021)</strong> 在真实神经网络里发现了反直觉奇观：即便选了合理固定步长，训练过程中最大 Hessian 特征值（<strong>sharpness</strong> $\lambda_{\max}$）也会一路爬升（Progressive Sharpening），<strong>直接撞上并越过 $2/\eta$</strong>——然而训练损失并没有爆炸，而是在边缘小幅震荡并整体继续下降！</p>
 
     <figure>
-      <img class="no-zoom" src="figs/eos-sharpness-dynamics.svg" alt="稳定性边缘 Edge of Stability 曲率演化示意">
+      <img loading="lazy" width="680" height="290" class="no-zoom" src="figs/eos-sharpness-dynamics.svg" alt="稳定性边缘 Edge of Stability 曲率演化示意">
       <figcaption><strong>图 2 · 稳定性边缘（EoS）动力学示意。</strong>标准 GD 的最大曲率悬停在 $2/\eta$ 附近；加入 Polyak 动量 $\beta$ 后，则精准悬停在第 <code>05</code> 讲 Schur 稳定性推导出的天花板 $2(1+\beta)/\eta$ 上（动量允许网络承受更高的局部尖锐度！）。</figcaption>
     </figure>
 
@@ -83,6 +88,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

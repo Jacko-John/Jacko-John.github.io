@@ -6,6 +6,11 @@
 <title>03 逼近与最小二乘</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -48,7 +53,7 @@
     <p>考试最常见的是最后一种。一句话记住区别：<strong>插值是「必须过点」，拟合是「尽量靠近」。</strong>测量数据有噪声时，硬穿过去反而把噪声也拟合进去了。</p>
 
     <figure>
-      <img src="figs/lsq-fit.svg" alt="最小二乘拟合">
+      <img loading="lazy" width="385" height="227" src="figs/lsq-fit.svg" alt="最小二乘拟合">
       <figcaption>四个数据点与拟合直线。竖直虚线是残差 —— 最小二乘要做的，就是让这些虚线长度的平方和最小。</figcaption>
     </figure>
 
@@ -460,6 +465,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

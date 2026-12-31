@@ -6,6 +6,11 @@
 <title>05 椭圆型方程、奇性编码格林函数与混合迭代（Lect.02a–b）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -71,7 +76,7 @@
     </div>
 
     <figure>
-      <img class="no-zoom" src="figs/green-1d-singularity.svg" alt="一维 Poisson 格林函数折点奇性与奇性编码升维">
+      <img loading="lazy" width="720" height="304" class="no-zoom" src="figs/green-1d-singularity.svg" alt="一维 Poisson 格林函数折点奇性与奇性编码升维">
       <figcaption><strong>图 1 · 奇性编码为何能把“尖点”变成 $C^\infty$ 光滑曲面？</strong>以 1D Poisson 方程 $-u'' = f$ 为例，真格林函数 $G(x,y) = \frac{1}{2}(x + y - |x - y|) - xy$ 在 $x=y$ 处有一个导数跳变的折点；只要把 $z = |x-y|$ 作为第三维输入，$\widehat G(x,y,z) = \frac{1}{2}(x+y-z) - xy$ 对 $(x,y,z)$ 处处无穷次可微！</figcaption>
     </figure>
 
@@ -87,7 +92,7 @@
     <p><small>（注：在 <code>Lect.02a</code> 第 6 页求导时，$\partial_{yy}\widehat G$ 的奇异项来自 $2\delta(y-x)\partial_z\widehat G$，正好在 $(0,1)\setminus\Gamma$ 上消失而在 $\Gamma$ 上给出 $-2\partial_z\widehat G = 1$；另外 <code>Lect.02b</code> 第 9 页对 $-u''=f$ 的 1D 算例验证了 $\widehat G = \frac{1}{2}(x+y-z)-xy$ 的确满足 $\partial_{xx}\widehat G = \partial_{zz}\widehat G = \partial_{xz}\widehat G = 0$ 且 $-2\partial_z\widehat G = -2(-1/2) = 1$！）</small></p>
 
     <figure>
-      <img src="figs/slides/l05_green_2d.png" alt="二维单位圆盘 Poisson 方程 5D 奇性编码格林函数">
+      <img loading="lazy" width="1737" height="882" src="figs/slides/l05_green_2d.png" alt="二维单位圆盘 Poisson 方程 5D 奇性编码格林函数">
       <figcaption><strong>图 2 · 二维单位圆盘 Poisson 方程（<code>Lect.02b</code> 第 11 页）。</strong>把 $G(x_1,x_2,y_1,y_2)$ 嵌入 5 维空间 $\widehat G(x_1,x_2,y_1,y_2,\ln\|x-y\|)$ 后，源点 $(0,0)$ 和偏心源点 $(0.7,0.2)$ 处的尖峰对数奇性均被精准还原，逐点绝对误差压至 $10^{-3}$ 量级。</figcaption>
     </figure>
 
@@ -125,12 +130,12 @@
     </ul>
 
     <figure>
-      <img class="no-zoom" src="figs/spectral-bias-complement.svg" alt="阻尼 Jacobi 与神经格林预条件子的谱偏差互补示意图">
+      <img loading="lazy" width="700" height="312" class="no-zoom" src="figs/spectral-bias-complement.svg" alt="阻尼 Jacobi 与神经格林预条件子的谱偏差互补示意图">
       <figcaption><strong>图 3 · 天生一对：两个偏科生怎么互相补短？</strong>阻尼 Jacobi（红）把高频压下去却放过低频；神经格林预条件子（蓝虚线）把低频一扫而空却放过高阶微弱频率；把它们交替串联起来（绿线），<strong>全频段误差放大因子瞬间全部贴地</strong>！</figcaption>
     </figure>
 
     <figure>
-      <img src="figs/slides/l05_spectral_bias_green.png" alt="1D Poisson 格林函数特征值谱偏差实测图">
+      <img loading="lazy" width="2464" height="689" src="figs/slides/l05_spectral_bias_green.png" alt="1D Poisson 格林函数特征值谱偏差实测图">
       <figcaption><strong>图 4 · 1D 神经格林函数特征值精度实测（<code>Lect.02b</code> 第 15 页）。</strong>前 50 个低频大特征值（$\mu_j \sim 10^0$ 至 $10^{-3}$）的相对误差仅约 $10^{-3}$；到了高频区间 $151 \le j \le 200$（$\mu_j \sim 10^{-6}$），数值偏差明显拉开。</figcaption>
     </figure>
 
@@ -144,11 +149,11 @@
 
     <div class="figrow">
       <figure>
-        <img src="figs/slides/l05_hybrid_1d_spec.png" alt="1D Poisson 阻尼 Jacobi 与混合迭代频谱误差对比">
+        <img loading="lazy" width="2251" height="582" src="figs/slides/l05_hybrid_1d_spec.png" alt="1D Poisson 阻尼 Jacobi 与混合迭代频谱误差对比">
         <figcaption><strong>图 5 · 1D Poisson 频谱误差热图（<code>Lect.02b</code> 第 16 页）。</strong>左：纯阻尼 Jacobi 在 50 步后高频全灭、低频仍一片鲜绿（$10^0$）；右：混合迭代仅十余步便把低中高全频段压至 $10^{-10}$ 以下。</figcaption>
       </figure>
       <figure>
-        <img src="figs/slides/l05_hybrid_2d_spec.png" alt="2D 单位圆盘 Poisson 混合迭代频谱误差与模态曲线">
+        <img loading="lazy" width="2155" height="1018" src="figs/slides/l05_hybrid_2d_spec.png" alt="2D 单位圆盘 Poisson 混合迭代频谱误差与模态曲线">
         <figcaption><strong>图 6 · 2D 单位圆盘 Poisson 实测（<code>Lect.02b</code> 第 18 页）。</strong>无论是最低频（$j=1$）、中频（$j=541$）还是最高频（$j=1083$）模态，混合迭代的误差下降速率均全面碾压纯阻尼 Jacobi。</figcaption>
       </figure>
     </div>
@@ -170,6 +175,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

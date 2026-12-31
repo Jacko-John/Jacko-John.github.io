@@ -6,6 +6,11 @@
 <title>04 双曲守恒律与升维嵌入学习（Lect.01a–b）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -60,7 +65,7 @@
     </div>
 
     <figure>
-      <img class="no-zoom" src="figs/hcl-traffic-shock-rarefaction.svg" alt="LWR 交通流方程的激波与稀疏波特征线图">
+      <img loading="lazy" width="740" height="330" class="no-zoom" src="figs/hcl-traffic-shock-rarefaction.svg" alt="LWR 交通流方程的激波与稀疏波特征线图">
       <figcaption><strong>图 1 · 同一 LWR 方程的两种命运。</strong>左图（交通堵塞）：后方稀疏车流追上前方拥堵，斜率 $0$ 与 $-1$ 的特征线发生相交，必须引入以速度 $s = -0.5$ 倒退传播的<strong>激波</strong>；右图（绿灯放行）：特征线像扇子一样散开，形成处处连续的<strong>稀疏波</strong>。</figcaption>
     </figure>
 
@@ -104,7 +109,7 @@
     <p>在 <code>Lect.01b</code> 第 10 页，孙琪老师用最简单的 1D 阶跃函数 $u(x) = \mathbb{1}_{x \ge 0}$ 把核心瓶颈一口气讲透：</p>
 
     <figure>
-      <img class="no-zoom" src="figs/hcl-lift-and-embed.svg" alt="阶跃函数的三种逼近对比：Sigmoid、ReLU 与升维嵌入">
+      <img loading="lazy" width="740" height="286" class="no-zoom" src="figs/hcl-lift-and-embed.svg" alt="阶跃函数的三种逼近对比：Sigmoid、ReLU 与升维嵌入">
       <figcaption><strong>图 2 · 为什么“升维”是破局点？</strong>左：Sigmoid 核光滑化（类比人工黏性）必然存在过渡带宽；中：ReLU 分段线性基函数在 $[-\epsilon, \epsilon]$ 间拉陡斜率，参数易病态；右：<strong>升维嵌入</strong>引入 $\varphi(x) = \operatorname{sgn}(x)$（或 $H(x)$），在 $(x,\varphi)$ 二维平面上只需拟合一张平平无奇的光滑面 $\hat u(x,\varphi) = (1+\varphi)/2$！</figcaption>
     </figure>
 
@@ -139,22 +144,22 @@
 
     <div class="figrow">
       <figure>
-        <img src="figs/slides/l04_lelm_burgers.png" alt="无粘 Burgers 方程 LELM 升维曲面与误差">
+        <img loading="lazy" width="1856" height="1286" src="figs/slides/l04_lelm_burgers.png" alt="无粘 Burgers 方程 LELM 升维曲面与误差">
         <figcaption><strong>图 3 · 无粘 Burgers 方程（已知激波 $s=1$）。</strong>(a) 升维空间中的 $\hat u(x,t,\varphi)$ 是一张完全光滑的分片平面；(b) 投影回 $(x,t)$ 平面得到刀切般锋利的激波；(c) 绝对误差量级压至 $10^{-4}$。</figcaption>
       </figure>
       <figure>
-        <img src="figs/slides/l04_lelm_large_c.png" alt="大对流系数 c=50 的周期线性对流方程">
+        <img loading="lazy" width="1525" height="684" src="figs/slides/l04_lelm_large_c.png" alt="大对流系数 c=50 的周期线性对流方程">
         <figcaption><strong>图 4 · 大系数周期对流（$u_t - 50u_x = 0$）。</strong>这是文献中著名的普通 PINN 失效工况；用多重 Heaviside 叠加构造周期辅助变量 $\varphi$ 后，逐点误差仍压到 $10^{-4}$ 附近且零色散振荡。</figcaption>
       </figure>
     </div>
 
     <div class="figrow">
       <figure>
-        <img src="figs/slides/l04_lelm_shock_shock.png" alt="Burgers 方程双激波碰撞">
+        <img loading="lazy" width="1948" height="843" src="figs/slides/l04_lelm_shock_shock.png" alt="Burgers 方程双激波碰撞">
         <figcaption><strong>图 5 · 激波–激波碰撞（Shock-Shock Interaction）。</strong>两道激波在演化途中汇合为一道新激波，LELM 依然精准捕捉分叉前后的全部跳变，对数误差达 $-4$ 至 $-6$。</figcaption>
       </figure>
       <figure>
-        <img src="figs/slides/l04_lelm_curved.png" alt="未知弯曲激波轨迹反演">
+        <img loading="lazy" width="2033" height="668" src="figs/slides/l04_lelm_curved.png" alt="未知弯曲激波轨迹反演">
         <figcaption><strong>图 6 · 未知弯曲激波轨迹（$\gamma(t)=\sqrt{1+4t}$）。</strong>无需先验知道激波位置，联合优化 $\{\hat s_i\}$ 与网络 $\theta$，重构轨迹的逐点对数误差 $\log_{10}|\gamma-\hat\gamma|$ 仅约 $-3.5$。</figcaption>
       </figure>
     </div>
@@ -181,6 +186,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

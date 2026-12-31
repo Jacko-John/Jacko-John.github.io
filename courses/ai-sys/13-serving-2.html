@@ -6,6 +6,11 @@
 <title>13 推理服务（二）：量化、投机解码、MTP/DSpark 与 CUDA Graph</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -58,7 +63,7 @@
     <p>怎么救？解法非常直觉——<strong>分组量化（Group Quantization）</strong>：不再让整行几千个权重共用一个 $s$，而是每 <strong>128 个或 32 个权重分成一小段</strong>，各用各的 $s$，把离群值的破坏力死死关在它自己那一小组里！另外还要看清 <strong>W4A16</strong>（4-bit 权重、16-bit 激活）的反量化究竟发生在哪：<strong>绝不能先在 HBM 里解压成 16 GB 完整 FP16 再读</strong>（那样带宽一字节没省！），而是从 HBM 读入紧致 INT4 + Scales，在<strong>片上寄存器 / SRAM 里按 Tile 即时拆包还原成 FP16</strong>，直接喂给 Tensor Core！</p>
 
     <figure>
-      <img src="figs/l13-quant-outlier-group.svg" alt="W4A16片上反量化通路与分组量化避免离群值抹零原理示意图">
+      <img loading="lazy" width="780" height="416" src="figs/l13-quant-outlier-group.svg" alt="W4A16片上反量化通路与分组量化避免离群值抹零原理示意图">
       <figcaption><b>原理图解（对应课件 13 p.6–10）：</b>上栏展示 W4A16 的片上反量化数据流（省 4× HBM 带宽的关键在于片上按块还原）；下栏对比单组共享 Scale（<code>28</code> 把前三个权重全抹为 0）与每 2 个权重分组（组 1 步长缩至 <code>0.171</code>，保住 <code>-1.2</code> 和 <code>0.171</code>）。</figcaption>
     </figure>
 
@@ -117,7 +122,7 @@
     <p>破局之法与第 10 讲流水线如出一辙，但这里不需要多个请求——<strong>把这 1 条 Prompt 按先后顺序切成 3 个块（<code>C1: 1–4</code>、<code>C2: 5–8</code>、<code>C3: 9–12</code>，每块 2 ms）</strong>，逐块送进流水线！<code>2 ms</code> 刚到，<code>GPU 0</code> 就把 <code>C1</code> 的第 6 层输出发给 <code>GPU 1</code>，自己马上接手算 <code>C2</code>——两张卡在 <code>2–6 ms</code> 同时满载，整条 Prompt 在 <strong><code>8 ms</code> 就全部跑完（TTFT 直降 1/3！）</strong>。</p>
 
     <figure>
-      <img src="figs/l13-chunked-pp-overlap.svg" alt="不分块12ms与切3块8ms分块预填充流水线重叠及横竖数据依赖示意图">
+      <img loading="lazy" width="780" height="392" src="figs/l13-chunked-pp-overlap.svg" alt="不分块12ms与切3块8ms分块预填充流水线重叠及横竖数据依赖示意图">
       <figcaption><b>原理图解（整合课件 13 p.19–20）：</b>上栏对比不分块（12 ms）与切 3 块流水重叠（8 ms）；下栏点破关键数据依赖——<strong>横向复用本卡上一段刚刚写好的本地 KV Cache</strong>（绝不跨卡搬 KV！），<strong>纵向只向下级传递第 6 层薄激活</strong>，数学结果与整包预填充 100% 等价。</figcaption>
     </figure>
 
@@ -180,7 +185,7 @@
     <p>把上面的「批改 + KV 裁剪」和下面马上要推导的「无损拒绝采样」画在同一张对照图里，投机解码的两大核心机制一眼看透：</p>
 
     <figure>
-      <img src="figs/l13-spec-decode-flow.svg" alt="投机解码四位置并行批改KV裁剪及无损拒绝采样概率质量还原示意图">
+      <img loading="lazy" width="780" height="482" src="figs/l13-spec-decode-flow.svg" alt="投机解码四位置并行批改KV裁剪及无损拒绝采样概率质量还原示意图">
       <figcaption><b>原理图解（整合课件 13 p.26–34）：</b>上栏演示贪婪核对与精确 KV 裁剪；下栏可视化随机采样下如何用「共享质量 $\min(p,q)$ 直接接受」＋「20% 拒绝分支按 $(p-q)_+$ 补抽」精准还原出目标大模型分布 $p = [0.40, 0.35, 0.25]$。</figcaption>
     </figure>
 
@@ -245,7 +250,7 @@
     <p>把不同路径合树还有一个额外红利——<strong>共享前缀节点合并</strong>：例如路径 1 猜 <code>A → B → C</code>、路径 2 猜 <code>A → D → E</code>，原本两条链共 6 个候选位置；因为开头都是 <code>A</code>，合并成树后只需验证 <strong>5 个独立节点</strong>（注意：只有<strong>整个前缀路径完全相同</strong>的节点才能合并成一个节点，课件 p.42–43！）。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l13_specinfer_overview.png" alt="SpecInfer 多小草稿模型合并词树并由大模型树状并行验证全景架构图">
+      <img loading="lazy" width="2358" height="978" src="figs/slides/l13_specinfer_overview.png" alt="SpecInfer 多小草稿模型合并词树并由大模型树状并行验证全景架构图">
       <figcaption><b>原版课件图（13 讲 p.39 · SpecInfer 全景架构）：</b>上方橙色区多个小草稿模型（SSM）针对 <code>machine</code> 提出 3 条路径，合并成 6 节点候选树；下方蓝色区大模型在 1 次树状并行前向中同时给全部节点打分，左下角绿线沿最高匹配路径提交 <code>machine learning system optimization</code>。</figcaption>
     </figure>
 
@@ -261,7 +266,7 @@
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l13_specinfer_tree_mask.png" alt="5节点候选词树与对应5x5树拓扑注意力掩码矩阵原版示意图">
+      <img loading="lazy" width="2267" height="848" src="figs/slides/l13_specinfer_tree_mask.png" alt="5节点候选词树与对应5x5树拓扑注意力掩码矩阵原版示意图">
       <figcaption><b>原版课件图（13 讲 p.45 · 树拓扑注意力掩码）：</b>左图树分两条支路 <code>A→B→C</code> 与 <code>A→D→E</code>；右图每行对应一个 Query 节点、每列对应一个 Key 节点——清晰可见 <code>D</code> 和 <code>E</code> 两行避开了第 2、3 列的兄弟节点 <code>B, C</code>。</figcaption>
     </figure>
 
@@ -270,7 +275,7 @@
     <p>既然宽树命中率更高，那把树宽度开到 5 甚至 10 不就无敌了？看下面 SpecInfer 在真实 A10 GPU 上测出的曲线（<code>LLaMA-7B</code> + <code>LLaMA-68M</code>，课件 p.49）：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l13_specinfer_width_latency.png" alt="SpecInfer 在不同批大小下树宽度1到5对单Token延迟影响的实测曲线" style="max-width:560px">
+      <img loading="lazy" width="1147" height="826" src="figs/slides/l13_specinfer_width_latency.png" alt="SpecInfer 在不同批大小下树宽度1到5对单Token延迟影响的实测曲线" style="max-width:560px">
       <figcaption><b>原版课件图（13 讲 p.49 · 树宽与批大小的交叉反转）：</b>在 <code>BS = 1, 2</code> 低并发下，更宽的树（Width 4/5）单字延迟最低；可一旦涨到 <strong><code>BS = 16</code></strong>，<strong>Width = 5 的延迟飙破 41 ms，不仅远慢于 Width = 2（~28 ms），甚至比不开宽树的 Width = 1（~35.5 ms）还慢！</strong></figcaption>
     </figure>
 
@@ -301,7 +306,7 @@
     <p><strong>MTP（多词预测）</strong>在训练阶段就顺手教模型多看一步：当主模型读到序列 <code>A</code>、预测主目标 <code>B</code> 时，旁边挂接一个极轻量的 <strong>MTP 模块</strong>（只含 RMSNorm、拼接线性投影和 <strong>1 层</strong> Transformer Block，并且<strong>与主模型共享庞大的 Embedding 层和 Output Head！</strong>），让它接着把主状态和 <code>B</code> 的嵌入拼在一起，去预测再下一个词 <code>C</code>（课件 p.52–54）！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l13_deepseek_mtp.png" alt="DeepSeek-V3 链式多词预测 MTP 模块与共享嵌入层和输出头原版架构图">
+      <img loading="lazy" width="2121" height="953" src="figs/slides/l13_deepseek_mtp.png" alt="DeepSeek-V3 链式多词预测 MTP 模块与共享嵌入层和输出头原版架构图">
       <figcaption><b>原版课件图（13 讲 p.53 · DeepSeek 链式 MTP 模块）：</b>图示展开了 2 层额外深度（DeepSeek-V3 实际训练 1 层 MTP）。核心设计：每个 MTP 模块与主模型共享最底层的 <code>Embedding Layer</code> 和最顶层的 <code>Output Head</code>，中间仅通过 <code>RMSNorm → Concat → Linear → 1×Transformer Block</code> 串接前一级状态与刚生成的词。</figcaption>
     </figure>
 
@@ -333,7 +338,7 @@
     <p>拿刚才那对短语验算（课件 p.59）：并行主干给第 2 位的基础分本来是 <code>problem (1.2) &gt; course (1.0)</code>；可第 1 位刚刚抽出了 <code>"of"</code>，轻量马尔可夫头立刻加上偏置：<code>course: 1.0 + 0.7 = 1.7</code>，<code>problem: 1.2 − 0.4 = 0.8</code> → 瞬间锁死连贯词组 <strong><code>"of course"</code></strong>！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l13_dspark_arch.png" alt="DSpark 三阶段架构：目标模型、并行主干加轻量串行头与硬件感知前缀调度器原版图">
+      <img loading="lazy" width="1547" height="976" src="figs/slides/l13_dspark_arch.png" alt="DSpark 三阶段架构：目标模型、并行主干加轻量串行头与硬件感知前缀调度器原版图">
       <figcaption><b>原版课件图（13 讲 p.60 · DSpark 核心架构与「调度 vs 验收」分离）：</b>盯紧课件灵魂提问——<strong>为什么 <code>H</code> 在进验证前就消失了，而 <code>G</code> 是在验证里失败的？</strong>因为第 ② 步右侧的<strong>硬件感知前缀调度器（Hardware-Aware Prefix Scheduler）</strong>发现 <code>H</code> 的置信度 $C_4$ 过低（或验证预算已满），提前把它 <code>Drop</code> 剪枝，根本不浪费大模型算力；而留下的 <code>E, F, G</code> 送进第 ③ 步 Target Model 批改后，<code>E, F</code> 命中、<code>G</code> 未命中被改写为 <code>G*</code>！</figcaption>
     </figure>
 
@@ -372,7 +377,7 @@
     <p>把这套硬件感知预算调度放到真实的 <strong>DeepSeek-V4</strong> 预览流量上跑一遍，你会看到极其漂亮的自适应行为——并发低时放开预算猛猜（接近 5），并发升高时主动收缩预算（降到 ~3.5），全程压着固定预算 2 的 MTP-1 打：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l13_dspark_budget_throughput.png" alt="DeepSeek-V4 真实流量下 DSpark 随并发数自适应下调验证预算并全面超越固定 MTP 吞吐实测图">
+      <img loading="lazy" width="1628" height="976" src="figs/slides/l13_dspark_budget_throughput.png" alt="DeepSeek-V4 真实流量下 DSpark 随并发数自适应下调验证预算并全面超越固定 MTP 吞吐实测图">
       <figcaption><b>原版课件图（13 讲 p.64 · 先看下排再看上排）：</b>下排可见蓝色 <code>MTP</code> 验证预算死死锁在 2，而绿色 <code>DSpark</code> 随并发请求从 10 涨到 200 自动把每请求验证预算从 ~5 柔和压低到 ~3.5；上排对应可见 DSpark 在 DeepSeek-V4-Flash 与 Pro 全并发段吞吐全面领先。</figcaption>
     </figure>
 
@@ -380,7 +385,7 @@
       <summary>真实线上收益全景：固定单用户速度（TPS）下，DSpark-5 相比 MTP-1 的吞吐帕累托跃升（课件 p.65）</summary>
       <p>把上面同一批 DeepSeek-V4 流量画成「单用户吐字速度 TPS（横轴）vs 单卡总吞吐（纵轴）」的帕累托前沿曲线，优势更加悬殊：在高体验要求档位，DSpark 可以在保持同样高 TPS 的前提下把单卡吞吐拉高 <strong><code>+51%</code> 至 <code>+661%</code></strong>（Pro 版达 <strong><code>+52%</code> 至 <code>+406%</code></strong>）；或者在相同吞吐下把单用户吐字速度直接拉快 <strong><code>+57%</code> 至 <code>+85%</code></strong>！</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l13_dspark_pareto.png" alt="DeepSeek-V4 Flash与Pro在固定用户速度下DSpark-5对比MTP-1的吞吐帕累托前沿实测图">
+        <img loading="lazy" width="2320" height="878" src="figs/slides/l13_dspark_pareto.png" alt="DeepSeek-V4 Flash与Pro在固定用户速度下DSpark-5对比MTP-1的吞吐帕累托前沿实测图">
         <figcaption><b>原版课件图（13 讲 p.65 · DeepSeek-V4 吞吐-延迟帕累托前沿）：</b>绿色 DSpark 曲线将整个吞吐-速度边界大幅推向右上角。</figcaption>
       </figure>
     </details>
@@ -394,7 +399,7 @@
     <p><strong>CUDA Graph（CUDA 计算图）</strong>一招根治这个毛病：在预热阶段把整套算子执行序列（内核清单 + 依赖边）一次性<strong>录制成一张静态执行图（Capture）</strong>，真正跑 Decode 时 CPU 只需发起 <strong>1 次 <code>3 μs</code> 的整图重放（Graph Replay）</strong>，GPU 端就一口气把 <code>K1 → K2 → K3 → K4</code> 背靠背全速跑完，中间气泡彻底清零（从 <code>14 μs</code> 压到 <code>11 μs</code>，课件 p.68）！</p>
 
     <figure>
-      <img src="figs/l13-cuda-graph-timeline.svg" alt="Eager逐核提交GPU空等气泡对比CUDA Graph一次发射无气泡重放及分桶填充对比图">
+      <img loading="lazy" width="780" height="374" src="figs/l13-cuda-graph-timeline.svg" alt="Eager逐核提交GPU空等气泡对比CUDA Graph一次发射无气泡重放及分桶填充对比图">
       <figcaption><b>原理图解（整合课件 13 p.67–68, 75）：</b>上中两栏对比 4 个 <code>2 μs</code> 短核在 Eager（14 μs，核间 3 个气泡）与 CUDA Graph（11 μs，无缝紧贴）下的耗时差异；底栏展示批大小分桶 <code>G4/G8/G16</code> 如何把 4 步填充浪费从 38 槽直砍 74% 到仅 10 槽。</figcaption>
     </figure>
 
@@ -547,6 +552,7 @@ def run_step(new_token_ids_padded_to_4):
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

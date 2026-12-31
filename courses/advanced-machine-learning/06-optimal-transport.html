@@ -6,6 +6,11 @@
 <title>06 模块六：计算最优传输（OT）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -42,7 +47,7 @@
     </ul>
 
     <figure>
-      <img src="figs/06-monge-vs-kantorovich.svg" alt="Monge 模型与 Kantorovich 模型在质量拆分上的区别">
+      <img loading="lazy" width="740" height="290" src="figs/06-monge-vs-kantorovich.svg" alt="Monge 模型与 Kantorovich 模型在质量拆分上的区别">
       <figcaption>左：Monge 禁止拆分质量，源点少于目标点时直接无解；右：Kantorovich 允许源点 $x_2$ 把质量 $0.6$ 拆成 $0.1$ 和 $0.5$ 分别运往 $y_1,y_2$，转化为必然有解的线性规划。</figcaption>
     </figure>
 
@@ -160,7 +165,7 @@
     </div>
 
     <figure>
-      <img src="figs/06-sinkhorn-bregman.svg" alt="Sinkhorn 交替缩放投影收敛示意图与例题误差衰减">
+      <img loading="lazy" width="720" height="295" src="figs/06-sinkhorn-bregman.svg" alt="Sinkhorn 交替缩放投影收敛示意图与例题误差衰减">
       <figcaption>左：Sinkhorn 本质上是 KL 散度下的 Bregman 交替投影，在行和流形 $\mathcal{C}_a$ 与列和流形 $\mathcal{C}_b$ 之间锯齿式收敛到交点 $P^*$；右：例 3 中连续三轮迭代的行和误差 $\ell_1$ 范数每轮缩小约 5 倍，而列和误差始终精确为 $0$。</figcaption>
     </figure>
 
@@ -241,6 +246,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
 <title>05 GD、近端/ADMM、谱分析与动量（第 2 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -53,7 +58,7 @@
     </ul>
 
     <figure>
-      <img class="no-zoom" src="figs/prox-soft-threshold.svg" alt="L1 软阈值近端算子与 L2 线性收缩对比">
+      <img loading="lazy" width="680" height="290" class="no-zoom" src="figs/prox-soft-threshold.svg" alt="L1 软阈值近端算子与 L2 线性收缩对比">
       <figcaption><strong>图 1 · 为什么 Lasso 能选特征（产生精确零）而 Ridge 不能？</strong>$\ell_1$ 近端算子在区间 $[-\tau, \tau]$ 内有一段平坦死区，所有小坐标被<strong>精确归零</strong>；$\ell_2$ 岭回归只是把坐标等比压到 $v/(1+\tau)$，永远不等于 $0$。</figcaption>
     </figure>
 
@@ -83,7 +88,7 @@
     </div>
 
     <figure>
-      <img class="no-zoom" src="figs/gd-vs-heavy-ball.svg" alt="一维 V 形收缩曲线与 GD vs Heavy Ball 随条件数收敛率对比">
+      <img loading="lazy" width="740" height="316" class="no-zoom" src="figs/gd-vs-heavy-ball.svg" alt="一维 V 形收缩曲线与 GD vs Heavy Ball 随条件数收敛率对比">
       <figcaption><strong>图 2 · 动量究竟改变了什么？</strong>左：一维 GD 收缩曲线 $\rho=|1-\eta\lambda|$ 在 $\eta\lambda=1$ 处触底、在 $\eta\lambda=2$ 处发散；右：当条件数 $\kappa = 100$ 时，最优 GD 的收缩率高达 $0.980$（需约 230 步降到 $1\%$），而 Heavy Ball 仅 $0.818$（只需约 23 步——<strong>整整快 10 倍</strong>！）。</figcaption>
     </figure>
 
@@ -106,6 +111,7 @@
 <script src="../_assets/models.js"></script>
 <script src="../_assets/plates.js"></script>
 <script src="../_assets/lab.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

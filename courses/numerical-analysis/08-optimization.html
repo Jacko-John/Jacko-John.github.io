@@ -6,6 +6,11 @@
 <title>08 最优化方法</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -65,7 +70,7 @@
     </ul>
 
     <figure>
-      <img src="figs/gd-path.svg" alt="最速下降在椭圆等高线中的锯齿路径">
+      <img loading="lazy" width="272" height="277" src="figs/gd-path.svg" alt="最速下降在椭圆等高线中的锯齿路径">
       <figcaption>$f(x_1,x_2)=x_1^2+2x_2^2$ 从 $(1,1)$ 出发的最速下降路径。精确线搜索使相邻两步搜索方向互相正交，因此在狭长椭圆山谷（条件数 $\kappa$ 大）里会走「之」字形锯齿，收敛速度仅为<strong>线性收敛</strong>。</figcaption>
     </figure>
 
@@ -144,7 +149,7 @@
     <p>问题：$\min f(x)$，约束 $h_i(x)=0$（$i=1,\dots,m$）。</p>
 
     <figure>
-      <img src="figs/lagrange-tangent.svg" alt="目标函数等高线与约束直线相切">
+      <img loading="lazy" width="280" height="284" src="figs/lagrange-tangent.svg" alt="目标函数等高线与约束直线相切">
       <figcaption>求 $\min(x^2+y^2)$ 满足 $x+y=2$。圆周等高线从原点向外扩张，首次碰到直线 $x+y=2$ 时必然<strong>相切</strong>于 $(1,1)$——此时两曲线法向量（即梯度 $\nabla f$ 与 $\nabla h$）平行。</figcaption>
     </figure>
 
@@ -275,6 +280,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

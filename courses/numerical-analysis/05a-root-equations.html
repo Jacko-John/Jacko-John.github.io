@@ -6,6 +6,11 @@
 <title>5A 方程求根：二分、不动点、牛顿</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -101,7 +106,7 @@
     <p>连续函数在区间两端<strong>异号</strong>，区间内就至少有一个根 —— 这是介值定理。二分法做的事极其朴素：取中点，看中点函数值与哪一端异号，把同号的那半扔掉。</p>
 
     <figure>
-      <img src="figs/bisection.svg" alt="二分法在 [1,2] 上函数值三次变号">
+      <img loading="lazy" width="389" height="230" src="figs/bisection.svg" alt="二分法在 [1,2] 上函数值三次变号">
       <figcaption>$f(x)=x^2-2$ 在 $[1,2]$ 上三次二分。左上的三条粗线就是每次保留下来的有根区间：长度从 $1$ 变成 $\tfrac12$、$\tfrac14$、$\tfrac18$，每次都只留下与根同侧的那一半。</figcaption>
     </figure>
 
@@ -316,7 +321,7 @@
     $$\boxed{\,x_{k+1}=x_k-\frac{f(x_k)}{f'(x_k)}\,}$$
 
     <figure>
-      <img src="figs/newton-tangent.svg" alt="牛顿法两步切线">
+      <img loading="lazy" width="475" height="220" src="figs/newton-tangent.svg" alt="牛顿法两步切线">
       <figcaption>左：在 $x_0=2$ 处作 $f(x)=x^2-3$ 的切线，切线的零点落到 $x_1=\tfrac74=1.75$。右：局部放大，在 $x_1$ 处再作一次切线，零点已经到 $x_2\approx1.7321$，与 $\sqrt3$ 的差别在第五位小数。</figcaption>
     </figure>
 
@@ -562,6 +567,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

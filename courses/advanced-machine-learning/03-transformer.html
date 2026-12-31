@@ -6,6 +6,11 @@
 <title>03 模块三：Transformer</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -58,7 +63,7 @@
     </div>
 
     <figure>
-      <img src="figs/03-attention-mha.svg" alt="缩放点积注意力维度流与多头注意力结构图">
+      <img loading="lazy" width="740" height="310" src="figs/03-attention-mha.svg" alt="缩放点积注意力维度流与多头注意力结构图">
       <figcaption>上：缩放点积注意力的完整矩阵维度流；下：多头注意力并行在 $h$ 个低维投影子空间内执行注意力，再沿特征维拼接（Concat）并通过 $W^O$ 线性融合回 $d_{\text{model}}$。</figcaption>
     </figure>
 
@@ -152,7 +157,7 @@
     <p>因为 $e^{-\infty}=0$，所有严格上三角位置在 softmax 后权重精确归零，同时每行可见位置（下三角含对角线）的权重自动重新归一化为 $1$。对长度为 $T$ 的序列，<strong>位置 $i$（从 $1$ 计）可见的词元集合恰为 $\{1,2,\dots,i\}$，共 $i$ 个词元</strong>。</p>
 
     <figure>
-      <img src="figs/03-causal-mask-beam.svg" alt="4x4 因果掩码矩阵与贪心解码对比束搜索解码树">
+      <img loading="lazy" width="740" height="315" src="figs/03-causal-mask-beam.svg" alt="4x4 因果掩码矩阵与贪心解码对比束搜索解码树">
       <figcaption>左：4 词元序列（<code>&lt;BOS&gt;, y₁, y₂, y₃</code>）的因果掩码矩阵，第 $r$ 行仅对第 $1\dots r$ 列填 $0$（可见），上三角填 $-\infty$（屏蔽）；右：例 2 中贪心解码锁定局部最大 $A$ 而错失全局最优 $B\to Y$，束宽 $B=2$ 的束搜索成功找回。</figcaption>
     </figure>
 
@@ -258,6 +263,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

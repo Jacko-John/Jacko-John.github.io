@@ -2,6 +2,14 @@
 @import url("lab.css");
 
 .wrap { width: min(1180px, 88%); margin-inline: auto }
+/* Reserve the same space before and after the interactive controls mount. */
+[data-icon] { display: inline-block; flex: none; width: 18px; height: 18px }
+.mast .home-link [data-icon] { width: 14px }
+.sea-controls [data-icon] { width: 15px }
+#motion { min-width: 37px }
+@media (scripting: enabled) {
+  .shelf:empty { min-height: 60vh }
+}
 .mast { border-bottom: 1px solid var(--line); background: var(--paper) }
 .mast nav { height: var(--bar); display: flex; align-items: center; gap: 34px; white-space: nowrap; font-size: 14px; font-weight: 500 }
 .brand, .lab-link, .home-link { display: inline-flex; align-items: center; gap: 7px }
@@ -174,7 +182,7 @@ footer a { margin-left: auto }
   .sea { margin-left: -5vw }
   .caption { padding: 18px 19px 16px }
   .volume-foot { margin: 0 19px }
-  .link-prefix, .home-link .symbol { display: none }
+  .link-prefix, .home-link .symbol, .home-link [data-icon] { display: none }
   .mast nav :is(.home-link,.lab-link,.brand) { min-height: 42px }
   .mast nav { gap: 12px }
   .intro p { font-size: clamp(12px, 3.55vw, 15px); letter-spacing: 0 }
@@ -183,9 +191,9 @@ footer a { margin-left: auto }
 }
 @media (max-width: 380px) {
   .stats span + span::before { display: none }
-  .stats .symbol { display: none }
+  .stats .symbol, .stats [data-icon] { display: none }
   .stats { gap: 20px }
-  .lab-link .symbol, .lab-prefix { display: none }
+  .lab-link .symbol, .lab-link [data-icon], .lab-prefix { display: none }
   .brand img { width: 28px }
   .mast nav { gap: 10px }
   .brand { font-size: 18px }

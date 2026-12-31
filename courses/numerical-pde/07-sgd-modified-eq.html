@@ -6,6 +6,11 @@
 <title>07 随机梯度下降及其修正方程（Lect.05）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -82,7 +87,7 @@
     </ol>
 
     <figure>
-      <img class="no-zoom" src="figs/sgd-ou-variance.svg" alt="SGD 修正方程误差方差演化与 ASGD 平均对比">
+      <img loading="lazy" width="700" height="312" class="no-zoom" src="figs/sgd-ou-variance.svg" alt="SGD 修正方程误差方差演化与 ASGD 平均对比">
       <figcaption><strong>图 1 · 误差方差 $V[e_t]/\sigma^2$ 的精确演化。</strong>红线（$\eta/m=1$）与蓝虚线（$\eta/m=0.25$）迅速上升后停留在噪声球平台；绿线（Polyak–Ruppert 平均 ASGD）则把随机抖动正负抵消，方差以 $O(1/t)$ 趋于 $0$！</figcaption>
     </figure>
 
@@ -111,6 +116,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

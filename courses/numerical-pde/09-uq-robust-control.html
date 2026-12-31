@@ -6,6 +6,11 @@
 <title>09 不确定性量化与鲁棒路径控制（Lect.07）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -49,7 +54,7 @@
     <h2>二、控制策略全景图：从确定性到鲁棒路径控制</h2>
 
     <figure>
-      <img class="no-zoom" src="figs/uq-control-taxonomy.svg" alt="不确定性下椭圆最优控制策略全景图">
+      <img loading="lazy" width="740" height="326" class="no-zoom" src="figs/uq-control-taxonomy.svg" alt="不确定性下椭圆最优控制策略全景图">
       <figcaption><strong>图 1 · 不确定性最优控制策略谱系（汉化重绘自 <code>Lect.07</code> 第 36 页）。</strong>鲁棒确定性控制算得动但无法随输入自适应；逐样本路径控制最精确却无法泛化到未见样本；<strong>鲁棒路径控制</strong>通过神经算子 $\mathcal{N}_\theta : a_\omega \mapsto f_\omega^*$ 把两者优点合一。</figcaption>
     </figure>
 
@@ -68,7 +73,7 @@
     </ol>
 
     <figure>
-      <img src="figs/slides/l09_uq_data_driven.png" alt="数据驱动 U-Net 监督学习预测最优控制">
+      <img loading="lazy" width="2132" height="1175" src="figs/slides/l09_uq_data_driven.png" alt="数据驱动 U-Net 监督学习预测最优控制">
       <figcaption><strong>图 2 · 数据驱动鲁棒路径控制测试集表现（<code>Lect.07</code> 第 10 页）。</strong>三行展示不同的随机渗透率场 $a_{h,\omega}$、真最优控制 $f^*_{h,\omega}$、U-Net 预测 $f^{\theta^*}_{h,\omega}$ 及差值——预测误差比控制幅值低两个数量级。</figcaption>
     </figure>
 
@@ -93,11 +98,11 @@
 
     <div class="figrow">
       <figure>
-        <img src="figs/slides/l09_uq_phys_driven.png" alt="物理驱动无监督 U-Net 控制结果与状态跟踪误差">
+        <img loading="lazy" width="2132" height="1175" src="figs/slides/l09_uq_phys_driven.png" alt="物理驱动无监督 U-Net 控制结果与状态跟踪误差">
         <figcaption><strong>图 3 · 物理驱动无监督测试结果（<code>Lect.07</code> 第 16 页）。</strong>完全无需离线真值标签，直接预测未见样本的最优控制并使受控状态 $u^*_{h,\omega}$ 精准贴合目标 $U(x)$。</figcaption>
       </figure>
       <figure>
-        <img src="figs/slides/l09_uq_loss.png" alt="物理驱动与数据驱动训练损失曲线对比">
+        <img loading="lazy" width="1678" height="669" src="figs/slides/l09_uq_loss.png" alt="物理驱动与数据驱动训练损失曲线对比">
         <figcaption><strong>图 4 · 训练损失收敛对比（<code>Lect.07</code> 第 17 页）。</strong>mini-batch=250 的物理驱动（橙/棕曲线）远快于传统全批量路径基准（蓝曲线），在约 250 个 epoch 内即压低损失。</figcaption>
       </figure>
     </div>
@@ -130,6 +135,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

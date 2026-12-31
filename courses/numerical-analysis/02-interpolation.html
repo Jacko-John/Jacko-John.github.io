@@ -6,6 +6,11 @@
 <title>02 插值</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -83,7 +88,7 @@
     <p>在 $x=x_i$ 处，只有第 $i$ 项活着，值正好是 $y_i$。插值条件自动满足。</p>
 
     <figure>
-      <img src="figs/interp-basis.svg" alt="三个拉格朗日基函数">
+      <img loading="lazy" width="407" height="256" src="figs/interp-basis.svg" alt="三个拉格朗日基函数">
       <figcaption>节点 $0,1,2$ 上的三个基函数。每个都在自己的节点取 $1$，在另外两个节点取 $0$ —— 这就是「拼积木」能成立的原因。</figcaption>
     </figure>
 
@@ -344,7 +349,7 @@
     <p>节点越多、次数越高，插值多项式在区间<strong>中间</strong>越准，但在<strong>两端</strong>可能剧烈振荡。</p>
 
     <figure>
-      <img src="figs/interp-runge.svg" alt="龙格现象">
+      <img loading="lazy" width="408" height="232" src="figs/interp-runge.svg" alt="龙格现象">
       <figcaption>$f(x)=\dfrac{1}{1+25x^2}$ 在 $[-1,1]$ 上取 11 个等距节点做 10 次插值。中间很准，两端发散 —— 这就是龙格现象。</figcaption>
     </figure>
 
@@ -382,7 +387,7 @@
     </table>
 
     <figure>
-      <img src="figs/spline-three-ways.svg" alt="三种插值方法对比">
+      <img loading="lazy" width="514" height="211" src="figs/spline-three-ways.svg" alt="三种插值方法对比">
       <figcaption>同一组点、同一组数据。左：一个 10 次多项式，两端直接飞出去。中：分段线性，过点但全是折角。右：三次样条，过点且光滑。工程上要的是右图。</figcaption>
     </figure>
 
@@ -472,7 +477,7 @@
     <p>换句话说：<strong>整条曲线的二阶导，就是把 $M_0,M_1,\dots,M_n$ 这些点用折线连起来。</strong></p>
 
     <figure>
-      <img src="figs/spline-M.svg" alt="二阶导是折线">
+      <img loading="lazy" width="504" height="227" src="figs/spline-M.svg" alt="二阶导是折线">
       <figcaption>右边：二阶导 $S''$ 在节点上取值 $M_i$，段内是直线 —— 这就是「只要定下 $M$，整条曲线就定了」。左边：由这三个 $M$ 还原出来的 $S(x)$。</figcaption>
     </figure>
 
@@ -566,7 +571,7 @@
     </table>
 
     <figure>
-      <img src="figs/spline-boundary.svg" alt="不同边界条件的样条">
+      <img loading="lazy" width="410" height="238" src="figs/spline-boundary.svg" alt="不同边界条件的样条">
       <figcaption>同一组点、同样光滑，边界条件不同，曲线就不同。所以题目必须写明用哪种边界 —— 否则答案不唯一。</figcaption>
     </figure>
 
@@ -698,6 +703,7 @@
 <script src="../_assets/models.js"></script>
 <script src="../_assets/plates.js"></script>
 <script src="../_assets/lab.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

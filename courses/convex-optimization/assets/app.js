@@ -58,8 +58,8 @@ const GROUPS = {
   else start();
 })();
 
-// The index loads the illustration and reader scripts in its markup.
-if (!document.body.classList.contains("course-home")) {
+// Exported pages and course covers load the reader directly in their HTML.
+if (typeof Site === "undefined") {
   for (const name of ["site", "reader"]) {
     const script = document.createElement("script");
     script.src = "../_assets/" + name + ".js";

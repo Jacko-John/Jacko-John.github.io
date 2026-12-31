@@ -6,6 +6,11 @@
 <title>05 昇腾 NPU 架构与 Ascend C 流水线</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -70,7 +75,7 @@
     </ul>
 
     <figure>
-      <img src="figs/l05-aic-aiv-paths.svg" alt="昇腾 NPU AIC 矩阵核单向通路与 AIV 向量核 UB 闭环原理对比图">
+      <img loading="lazy" width="760" height="472" src="figs/l05-aic-aiv-paths.svg" alt="昇腾 NPU AIC 矩阵核单向通路与 AIV 向量核 UB 闭环原理对比图">
       <figcaption><b>原理图解：</b>上方为 AIC 矩阵核严格单向流水线，下方为 AIV 向量核以 UB 为中心的读写闭环；中间对比了 910B 被迫绕道外部 GM 与 Ascend 950 片上直连的根本差别。</figcaption>
     </figure>
 
@@ -81,7 +86,7 @@
     <p>先看华为经典的昇腾 910B / 910C 架构：为了不让宝贵的 Cube 矩阵引擎和 Vector 向量引擎互相闲置，硬件采用<strong>核分离（Disaggregated）</strong>设计，把负责矩阵乘的 AIC 和负责向量算术的 AIV 物理拆开，按 <code>1 : N</code> 比例配置。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l05_910b_disagg.png" alt="昇腾 910B 和 910C 核分离 AIC 与 AIV 存储通路原版架构图">
+      <img loading="lazy" width="2100" height="1260" src="figs/slides/l05_910b_disagg.png" alt="昇腾 910B 和 910C 核分离 AIC 与 AIV 存储通路原版架构图">
       <figcaption><b>原版课件图（05 讲 p.7 · 910B/910C 核分离架构）：</b>上方 AIC 内部必须沿着橙色单向箭头走完 <code>GM → L1 → L0A/L0B → Cube → L0C → FixPipe → GM</code>（图中 <code>BT/FP Buffer</code> 为偏置与后处理参数缓冲）；下方 AIV 独立围绕 <code>Unified Buffer (UB)</code> 运行。</figcaption>
     </figure>
 
@@ -92,7 +97,7 @@
     <p>为了彻底消灭这趟冤枉路，同时补齐不规则算子与大模型推理两阶段的短板，新一代 <strong>Ascend 950</strong> 在硬件微架构上做了三处极具针对性的升级：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l05_ascend_950.png" alt="昇腾 950 一颗 Cube 配两颗 SIMD 和 SIMT Vector 及片上直连原版架构图">
+      <img loading="lazy" width="2119" height="1063" src="figs/slides/l05_ascend_950.png" alt="昇腾 950 一颗 Cube 配两颗 SIMD 和 SIMT Vector 及片上直连原版架构图">
       <figcaption><b>原版课件图（05 讲 p.8 · Ascend 950 子系统）：</b>中间 1 颗 Cube 核（L1 512 KB、L0A/B 各 64 KB、L0C 256 KB）通过橙色片上链路，直接连进左右两颗支持 SIMD/SIMT 的 Vector 核（各配 256 KB UB 与独立 Register File）。</figcaption>
     </figure>
 
@@ -172,7 +177,7 @@
     <p>把算例 1（5 个 Tile、三级各 $1\,\mu\text{s}$）画成阶梯时序图，三套硬件引擎是如何同时满载跑完 7 拍的一目了然：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l05_aiv_pipeline.png" alt="Ascend C AIV 三级流水线 5 个 Tile 阶梯并发重叠原版时序图">
+      <img loading="lazy" width="1943" height="940" src="figs/slides/l05_aiv_pipeline.png" alt="Ascend C AIV 三级流水线 5 个 Tile 阶梯并发重叠原版时序图">
       <figcaption><b>原版课件图（05 讲 p.17 · 印证算例 1）：</b>横向为时间拍 1..7，纵向为 Tile 1..5。盯紧第 3、4、5 拍——同一时刻 <code>CopyIn (MTE2)</code>、<code>Compute (Vector)</code>、<code>CopyOut (MTE3)</code> 三套引擎全部并发满载，5 个 Tile 恰好 7 拍跑完！</figcaption>
     </figure>
 
@@ -247,7 +252,7 @@ private:
     </ol>
 
     <figure>
-      <img src="figs/l05-tque-raw-war.svg" alt="Ascend C EnQue DeQue 防 RAW 与 FreeTensor AllocTensor 防 WAR 硬件同步双机制时序图">
+      <img loading="lazy" width="760" height="472" src="figs/l05-tque-raw-war.svg" alt="Ascend C EnQue DeQue 防 RAW 与 FreeTensor AllocTensor 防 WAR 硬件同步双机制时序图">
       <figcaption><b>原理图解（整合课件附录 A p.38 与附录 B p.41）：</b>上方展示正向接力 <code>EnQue/DeQue</code> 防 RAW；下方展示双缓冲槽位 <code>Buf 0</code> 回环复用时，<code>FreeTensor/AllocTensor</code> 如何靠反向 <code>SetFlag/WaitFlag</code> 挡住 Tile 2 提前覆写。</figcaption>
     </figure>
 
@@ -339,6 +344,7 @@ def matmul_leaky_relu_950(A: T.Tensor((M, K), "float16"), B: T.Tensor((K, N), "f
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
 <title>06 椭圆型方程差分法</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -131,7 +136,7 @@
     $$u(0,y)=u(1,y)=u(x,0)=0,\qquad u(x,1)=x$$
 
     <figure>
-      <img src="figs/pde-setup.svg" alt="例题的网格与内点编号">
+      <img loading="lazy" width="309" height="275" src="figs/pde-setup.svg" alt="例题的网格与内点编号">
       <figcaption>步长 $h=\tfrac13$ 将 $[0,1]^2$ 划分为 $3\times 3$ 网格，产生 $2\times 2=4$ 个待求内点。顶边 $y=1$ 上 $u=x$，其余三边均为 $0$。</figcaption>
     </figure>
 
@@ -296,6 +301,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
 <title>03 线性规划：单纯形、对偶与内点法（第 1 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -45,7 +50,7 @@
     </ul>
 
     <figure>
-      <img class="no-zoom" src="figs/lp-simplex-ipm.svg" alt="生产计划 LP 的可行域、单纯形法顶点路径与内点法中心路径">
+      <img loading="lazy" width="720" height="326" class="no-zoom" src="figs/lp-simplex-ipm.svg" alt="生产计划 LP 的可行域、单纯形法顶点路径与内点法中心路径">
       <figcaption><strong>图 1 · 单纯形法 vs 内点法在生产计划 LP 上的几何对比。</strong>红色折线为单纯形法沿多面体边界跳步 $(0,0) \to (40,0) \to (0,60)$；绿色曲线为内点法沿着障碍参数 $\mu \to 0$ 的<strong>中心路径</strong>从严格内部平滑逼近最优顶点 $(0,60)$。注意第一条约束 $2x_1+x_2 \le 100$ 在可行域上完全冗余。</figcaption>
     </figure>
 
@@ -99,6 +104,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

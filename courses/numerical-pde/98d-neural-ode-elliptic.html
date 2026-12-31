@@ -6,6 +6,11 @@
 <title>98D 第 3 天：Neural ODE 伴随方程 + 受力绳子、格林函数与混合迭代</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -41,7 +46,7 @@
     <p>输入是初值 $x_0$，网络最终输出就是时刻 $t=1$ 的状态 $x(1)$，训练目标是让终值损失 $J = \varphi(x(1))$ 最小。</p>
 
     <figure>
-      <img class="no-zoom" src="figs/resnet-neural-ode.svg" alt="ResNet 与 Neural ODE 及伴随方程对偶关系">
+      <img loading="lazy" width="740" height="286" class="no-zoom" src="figs/resnet-neural-ode.svg" alt="ResNet 与 Neural ODE 及伴随方程对偶关系">
       <figcaption><strong>整体画面：</strong>正向从 $t=0$ 积到 $t=1$ 算输出 $x(1)$；反向训练时，沿伴随方程从 $t=1$ 倒积回 $t=0$ 算梯度。</figcaption>
     </figure>
 
@@ -117,7 +122,7 @@
     $$G(x, y) = \widehat G\bigl(x, y, \varphi(x, y)\bigr), \qquad \varphi(x, y) = \begin{cases} |x - y|, & d = 1, \\ \ln\|x - y\|, & d = 2, \\ \|x - y\|^{2-d}, & d \ge 3. \end{cases}$$
 
     <figure>
-      <img class="no-zoom" src="figs/green-1d-singularity.svg" alt="一维 Poisson 格林函数折点与奇性编码升维">
+      <img loading="lazy" width="720" height="304" class="no-zoom" src="figs/green-1d-singularity.svg" alt="一维 Poisson 格林函数折点与奇性编码升维">
       <figcaption><strong>一看就懂：</strong>1D Poisson 方程 $-u''=f$ 的真格林函数 $G(x,y)=\frac{1}{2}(x+y-|x-y|)-xy$ 在 $x=y$ 有尖角；把 $z=|x-y|$ 拎出来当第三个坐标，高维函数 $\widehat G(x,y,z)=\frac{1}{2}(x+y-z)-xy$ 变成一张再平滑不过的平面！</figcaption>
     </figure>
 
@@ -145,7 +150,7 @@
     </ul>
 
     <figure>
-      <img class="no-zoom" src="figs/spectral-bias-complement.svg" alt="阻尼 Jacobi 与神经格林预条件子谱偏差互补">
+      <img loading="lazy" width="700" height="312" class="no-zoom" src="figs/spectral-bias-complement.svg" alt="阻尼 Jacobi 与神经格林预条件子谱偏差互补">
       <figcaption><strong>看图秒懂混合迭代：</strong>红线（Jacobi）只压右侧高频；蓝虚线（神经格林）只压左侧低频；把它们串联起来（绿线），低中高全频段误差放大因子同时贴地！</figcaption>
     </figure>
 
@@ -159,6 +164,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

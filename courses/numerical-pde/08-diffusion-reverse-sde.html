@@ -6,6 +6,11 @@
 <title>08 反向随机微分方程与扩散模型（Lect.06）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -50,7 +55,7 @@
     <p>这里的向量场 <strong>$s(x, t) := \nabla_x \log p(x, t)$</strong> 叫 <strong>Score 函数（得分函数）</strong>，它在每个位置都指向“概率密度上升最快的方向”。只要神经网络能学会它，我们就能从纯高斯噪声 $Y_0 \sim \mathcal{N}(0, I)$ 出发，沿反向 SDE 把样本“拽回”真实数据流形！</p>
 
     <figure>
-      <img class="no-zoom" src="figs/diffusion-reverse-sde.svg" alt="前向加噪与反向去噪 SDE 及 VP-SDE 方差保持调度">
+      <img loading="lazy" width="740" height="304" class="no-zoom" src="figs/diffusion-reverse-sde.svg" alt="前向加噪与反向去噪 SDE 及 VP-SDE 方差保持调度">
       <figcaption><strong>图 1 · 扩散模型双面板直觉。</strong>左：前向加噪把复杂的双峰数据分布慢慢抹平成标准高斯；反向 SDE 依靠 Score 向量场 $\nabla \log p$ 把粒子重新分流送回两个数据峰。右：VP-SDE 线性调度 $\beta(t)$ 下，信号系数衰减趋近 $0$，噪声方差升向 $1$，全程总方差稳在 $O(1)$。</figcaption>
     </figure>
 
@@ -114,6 +119,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
 <title>09 分布式互联与集合通信算法</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -59,7 +64,7 @@
     <p>高端 GPU 服务器（如 NVIDIA DGX H100 / H200）的解法很彻底：在主板底部放几颗专用的高速交换芯片——<strong>NVSwitch</strong>，把机内 8 张 GPU 全部接到这组交换芯片上，构成一张<strong>全对全无阻塞（Non-blocking）高速网</strong>。无论哪两张卡单聊，还是 8 张卡同时群聊，都能吃满数百 GB/s 的全对分带宽！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l09_nvswitch.png" alt="DGX H100/H200 机内 NVSwitch 全互联拓扑与简化星型连接原版图">
+      <img loading="lazy" width="2344" height="1201" src="figs/slides/l09_nvswitch.png" alt="DGX H100/H200 机内 NVSwitch 全互联拓扑与简化星型连接原版图">
       <figcaption><b>原版课件图（09 讲 p.8 · DGX H100/H200 拓扑）：</b>左图绿色方块是 8 张 GPU，底部 4 颗青色芯片是 NVSwitch（负责机内超高速互联），GPU 上方还各配了 1 张橙色 ConnectX-7 高速网卡用于对外跨机通信；右图把它抽象成逻辑视图——8 张卡经中央 NVSwitch 等距全互联。</figcaption>
     </figure>
 
@@ -73,7 +78,7 @@
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l09_gpudirect_rdma.png" alt="传统 Host Memory 暂存路径与 GPUDirect RDMA 显存直通网卡原版对比图">
+      <img loading="lazy" width="2128" height="1182" src="figs/slides/l09_gpudirect_rdma.png" alt="传统 Host Memory 暂存路径与 GPUDirect RDMA 显存直通网卡原版对比图">
       <figcaption><b>原版课件图（09 讲 p.10 · GPUDirect RDMA）：</b>上方传统路径必须借道 CPU Host memory 中转；下方开启 GPUDirect RDMA 后，网卡直接访问 GPU 显存，大幅降低延迟并解放 CPU 内存带宽。</figcaption>
     </figure>
 
@@ -167,7 +172,7 @@
     </div>
 
     <figure>
-      <img src="figs/l09-collectives-4cards.svg" alt="4张GPU在Reduce-Scatter、All-Gather、All-Reduce与All-to-All前后的数据变化图解">
+      <img loading="lazy" width="760" height="478" src="figs/l09-collectives-4cards.svg" alt="4张GPU在Reduce-Scatter、All-Gather、All-Reduce与All-to-All前后的数据变化图解">
       <figcaption><b>原理图解：</b>上半部分直观印证黄金拆解式 <code>All-Reduce = Reduce-Scatter + All-Gather</code>；下半部分并排对比最容易搞混的两位——<code>All-Gather</code> 会把输出体积膨胀 $k$ 倍，而 <code>All-to-All</code> 像按颜色做矩阵转置，输出体积仍保持 $N$ 字节不变。</figcaption>
     </figure>
 
@@ -199,7 +204,7 @@
     <p>把不分片（$S = 1$）与切成 4 片（$S = 4$）画在同一条时间轴上，流水线怎么把 3 条链路同时喂满一眼就通：</p>
 
     <figure>
-      <img src="figs/l09-tiled-broadcast.svg" alt="不分片整包串行广播与S=4切片流水线广播时隙对比示意图">
+      <img loading="lazy" width="760" height="448" src="figs/l09-tiled-broadcast.svg" alt="不分片整包串行广播与S=4切片流水线广播时隙对比示意图">
       <figcaption><b>原理图解（对应课件 09 p.36–37）：</b>上栏 $S=1$ 时 3 条链路轮流闲置；中栏切为 $S=4$ 片后，第 3、4 拍实现 3 条链路全速满载，总计仅需 $S + k - 2 = 6$ 拍；底栏给出课件 80 MB 实算的「不切太慢、切太碎反扑」对比。</figcaption>
     </figure>
 
@@ -243,7 +248,7 @@
     $$T_{\text{ring}} = 2(k - 1)\alpha + \frac{2(k - 1)}{k}\frac{N}{B}$$
 
     <figure class="slide-fig">
-      <img src="figs/slides/l09_ring_phases.png" alt="Ring All-Reduce 分 Reduce-Scatter 与 All-Gather 两阶段各跑 k-1 轮原版图">
+      <img loading="lazy" width="2120" height="1057" src="figs/slides/l09_ring_phases.png" alt="Ring All-Reduce 分 Reduce-Scatter 与 All-Gather 两阶段各跑 k-1 轮原版图">
       <figcaption><b>原版课件图（09 讲 p.39 · Ring All-Reduce）：</b>$k=4$ 时每块大小 $N/4$，先沿环跑 3 轮 Reduce-Scatter，再跑 3 轮 All-Gather；每张卡单步发 $N/4$，总计发 $6 \times N/4 = 1.5N$。</figcaption>
     </figure>
 
@@ -261,7 +266,7 @@
     $$T_{\text{rd}} = \log_2(k)\!\left(\alpha + \frac{N}{B}\right)$$
 
     <figure class="slide-fig">
-      <img src="figs/slides/l09_rec_doubling.png" alt="递归倍增蝶形交换在 log2(k) 轮内完成 4 卡 All-Reduce 原版图">
+      <img loading="lazy" width="2021" height="1111" src="figs/slides/l09_rec_doubling.png" alt="递归倍增蝶形交换在 log2(k) 轮内完成 4 卡 All-Reduce 原版图">
       <figcaption><b>原版课件图（09 讲 p.47 · 递归倍增 Recursive Doubling）：</b>初始 4 卡持 <code>1, 10, 100, 1000</code>；第 1 轮相邻互换得到 <code>11, 11, 1100, 1100</code>（集齐 2 份贡献）；第 2 轮跨距 2 互换，4 张卡同时拿到完整 <code>1111</code>，仅用 2 轮！</figcaption>
     </figure>
 
@@ -335,7 +340,7 @@
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l09_hierarchical_ar.png" alt="跨节点边界分层 All-Reduce 三阶段削减跨机流量原版示意图">
+      <img loading="lazy" width="2134" height="1149" src="figs/slides/l09_hierarchical_ar.png" alt="跨节点边界分层 All-Reduce 三阶段削减跨机流量原版示意图">
       <figcaption><b>原版课件图（09 讲 p.51 · 节点边界分层 All-Reduce）：</b>先在 Node 0 和 Node 1 内部各自做 Local Reduce-Scatter（压到每卡 $N/4$），再跨机按相同分片编号配对做 All-Reduce，最后各自机内 Local All-Gather 复原完整 $N$ 字节。</figcaption>
     </figure>
 
@@ -439,6 +444,7 @@ handle.wait()                       # 等真正要消费 grad_bucket 更新参�
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

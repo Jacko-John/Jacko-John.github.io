@@ -6,6 +6,11 @@
 <title>0A 数学补丁</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -84,7 +89,7 @@
     <p>砍掉的那一截，就是局部截断误差。整门课的「几阶精度」，全部是在数「砍掉的是 $h$ 的几次方」。</p>
 
     <figure>
-      <img src="figs/taylor.svg" alt="泰勒展开的逐阶逼近">
+      <img loading="lazy" width="397" height="234" src="figs/taylor.svg" alt="泰勒展开的逐阶逼近">
       <figcaption>同一个 $e^x$，用 1 次、2 次、3 次泰勒多项式逼近。离展开点越远、阶数越低，误差越大 —— 差分格式的阶数是同一回事。</figcaption>
     </figure>
 
@@ -201,6 +206,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

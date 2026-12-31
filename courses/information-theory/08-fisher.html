@@ -6,6 +6,11 @@
 <title>08 Fisher 信息</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -96,7 +101,7 @@
     </details>
 
     <figure>
-      <img src="figs/fisher-curvature.svg" alt="归一化似然在峰值附近的曲率对比：平坦曲线对应小的 Fisher 信息，尖锐曲线对应大的 Fisher 信息">
+      <img loading="lazy" width="640" height="370" src="figs/fisher-curvature.svg" alt="归一化似然在峰值附近的曲率对比：平坦曲线对应小的 Fisher 信息，尖锐曲线对应大的 Fisher 信息">
       <figcaption>归一化似然曲线 $L(\theta)/L(\theta^\ast)$ 在峰值附近的曲率对比。曲线越尖锐，二阶导的绝对值越大，$I(\theta)$ 越大，参数越容易被精确估计；曲线越平坦，$I(\theta)$ 越小，估计方差下界越大。</figcaption>
     </figure>
 
@@ -315,6 +320,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=6103faa1"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

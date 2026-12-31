@@ -6,6 +6,11 @@
 <title>0A 前置补丁：数值格式、算力与步长</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -134,7 +139,7 @@
     <p>从第 07 讲进入大模型之后，每一页的激活显存、KV 缓存与分布式切分都会反复出现 <code>[B, S, H]</code>、<code>[S, B, H]</code> 和一堆字母（$B, S, H, d, h_q, h_{kv}, K, I, L$）。先用一张立体图把它们定死在脑子里：</p>
 
     <figure>
-      <img src="figs/l0a-tensor-bsh-cube.svg" alt="大模型三维激活张量 [B, S, H] 的批大小、序列长度与隐藏维立体图，以及 Megatron/SP 写成 [S, B, H] 的原因与常用六维速查">
+      <img loading="lazy" width="780" height="332" src="figs/l0a-tensor-bsh-cube.svg" alt="大模型三维激活张量 [B, S, H] 的批大小、序列长度与隐藏维立体图，以及 Megatron/SP 写成 [S, B, H] 的原因与常用六维速查">
       <figcaption><b>三维激活张量与常用维度密码：</b>左图把 <code>[B, S, H]</code> 拆成「句子条数 × 每句词数 × 每词特征向量宽度」；右图解释为何 Megatron / 序列并行（SP）常把词维 $S$ 换到第 0 维写成 <code>[S, B, H]</code>。</figcaption>
     </figure>
 
@@ -152,6 +157,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

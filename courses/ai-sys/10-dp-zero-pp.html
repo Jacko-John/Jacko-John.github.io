@@ -6,6 +6,11 @@
 <title>10 数据并行、ZeRO/FSDP 与流水线并行</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -46,7 +51,7 @@
     <p>PyTorch DDP 的解法两全其美——<strong>梯度分桶（Gradient Bucketing）</strong>：按反向执行的倒序，把相邻几层的梯度打包成一个几十 MB（默认约 25 MB）的连续大桶（Bucket）。只要一个桶里的全部梯度刚算齐，就<strong>立刻在后台通信流上发起异步 <code>All-Reduce</code></strong>，同时主计算流不停歇地继续算前面层的反向！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l10_ddp_buckets.png" alt="DDP 在反向传播过程中对已就绪梯度桶异步发起 All-Reduce 实现计算通信重叠原版图">
+      <img loading="lazy" width="2124" height="1109" src="figs/slides/l10_ddp_buckets.png" alt="DDP 在反向传播过程中对已就绪梯度桶异步发起 All-Reduce 实现计算通信重叠原版图">
       <figcaption><b>原版课件图（10 讲 p.13 · DDP 梯度分桶重叠）：</b>反向从 <code>L4 → L1</code> 依次推进；<code>L4</code> 刚算完就立刻在通信流上发 <code>All-Reduce(G4)</code>，与 <code>L3</code> 的反向计算并行重叠，等最后一个桶 <code>G1</code> 同步完直接执行 <code>Optimizer step</code>。</figcaption>
     </figure>
 
@@ -186,7 +191,7 @@ optimizer.step()</code></pre>
     <p>先看下面这张全流程总览图——把 <strong>DDP</strong> 和 <strong>ZeRO-1 / 2 / 3</strong> 按「① 前向 → ② 反向 → ③ 本地优化器更新 → ④ 更新后同步」四拍摊开，蓝色块传梯度 $G$、绿色块传参数 $P$，每一趟到底发什么一眼就通：</p>
 
     <figure>
-      <img src="figs/l10-zero-comm-flow.svg" alt="DDP与ZeRO-1/2/3在一步训练四个阶段分别传输梯度G与参数P的通信流程对比图">
+      <img loading="lazy" width="780" height="456" src="figs/l10-zero-comm-flow.svg" alt="DDP与ZeRO-1/2/3在一步训练四个阶段分别传输梯度G与参数P的通信流程对比图">
       <figcaption><b>一步看清「每趟传什么」：</b>蓝色块传 <strong>BF16 梯度 $G$</strong>，绿色块传 <strong>BF16 参数 $P$</strong>，黄色块纯本地 0 通信；占 75% 的 FP32 优化器状态永不上网。注意 ZeRO-1/2 的第 4 步需要 <code>All-Gather(P)</code> 拼回完整权重，而 ZeRO-3 取消了第 4 步同步、改为下一轮前向按层现拼。</figcaption>
     </figure>
 
@@ -237,7 +242,7 @@ optimizer.step()</code></pre>
     <p>把这四档策略在 $k = 4$ 张卡上的<strong>单卡常驻显存条</strong>并排画出来，显存从 <code>16M</code> 一刀一刀砍到 <code>4M</code> 的收益和对应通信代价（<code>4qM</code> vs <code>6qM</code>）立刻一目了然：</p>
 
     <figure>
-      <img src="figs/l10-zero-memory-comm.svg" alt="DDP与ZeRO-1/2/3在4张卡上的单卡常驻显存切分与通信量对比示意图">
+      <img loading="lazy" width="760" height="492" src="figs/l10-zero-memory-comm.svg" alt="DDP与ZeRO-1/2/3在4张卡上的单卡常驻显存切分与通信量对比示意图">
       <figcaption><b>显存瘦身账本（整合课件 10 p.26–65）：</b>按 $k=4$ 等比例画出单卡常驻状态如何从 DDP 的 <code>16M</code> 逐级瘦身到 ZeRO-3 的 <code>4M</code>，右侧并列给出每档的单卡总通信量。</figcaption>
     </figure>
 
@@ -267,7 +272,7 @@ optimizer.step()</code></pre>
     <p>使用 FSDP2 时有一个必记的顺序口诀：<strong>自底向上调用 <code>fully_shard</code></strong>——先给模型里的每一个 Transformer 子块（<code>for block in model.layers: fully_shard(block)</code>）套壳切分，最后再给根模型 <code>fully_shard(model)</code> 套壳。这样前反向才能一层一层按需 <code>All-Gather</code>，而不是把整个模型一次性全拼出来撑爆显存！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l10_fsdp2_dtensor.png" alt="FSDP2 使用 DTensor 在第 0 维独立切分每个参数张量原版示意图">
+      <img loading="lazy" width="1822" height="1136" src="figs/slides/l10_fsdp2_dtensor.png" alt="FSDP2 使用 DTensor 在第 0 维独立切分每个参数张量原版示意图">
       <figcaption><b>原版课件图（10 讲 p.71 · FSDP2 逐参数 <code>DTensor</code> 切分）：</b>两个参数 <code>A [4, 2]</code> 和 <code>B [2, 2]</code> 各自保持独立张量语义并沿第 0 维切分到 2 张卡上，Rank 0 和 Rank 1 本地分别持有 <code>[2, 2]</code> 与 <code>[1, 2]</code>，互不粘连。</figcaption>
     </figure>
 
@@ -299,14 +304,14 @@ optimizer.step()</code></pre>
     <p>把这几个时刻的显存组成堆成柱状图，显存是如何一路爬坡并在反向首层 <code>BD</code> 登顶的一目了然：</p>
 
     <figure>
-      <img src="figs/l10-fsdp2-peak-timeline.svg" alt="FSDP2 4层模型从常驻16GB逐层爬坡到反向首层BD 25GB及开预取27GB的堆叠柱状图">
+      <img loading="lazy" width="760" height="478" src="figs/l10-fsdp2-peak-timeline.svg" alt="FSDP2 4层模型从常驻16GB逐层爬坡到反向首层BD 25GB及开预取27GB的堆叠柱状图">
       <figcaption><b>原理图解（对应课件 10 p.80–84）：</b>每一根柱子精确拆解了常驻分片、工作区、累积激活、当前层权重与梯度。一眼记住：峰值永远出现在<strong>反向最开始那一层（<code>BD</code>）</strong>。</figcaption>
     </figure>
 
     <p><strong>那图里最右侧冲到 <code>27 GB</code> 的柱子是怎么多出 <code>2 GB</code> 的？</strong>答案叫<strong>反向预取（Backward Prefetch）</strong>：为了不让 GPU 算完 <code>BD</code> 后干等 <code>All-Gather(P_C)</code>，FSDP2 会在计算流跑 <code>BD</code> 的同时，提前在后台通信流里把上一层的完整权重 $P_C$（<code>2 GB</code>）拉进显存。代价是这一刻显存里同时并存<strong>两层完整权重（$P_D$ 和 $P_C$）</strong>，用多占 1 层权重显存换来隐藏通信延迟：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l10_fsdp2_prefetch_peak.png" alt="FSDP2 反向预取在计算 Backward B 时后台提前 All-Gather A 权重实现重叠原版时序图">
+      <img loading="lazy" width="2049" height="1109" src="figs/slides/l10_fsdp2_prefetch_peak.png" alt="FSDP2 反向预取在计算 Backward B 时后台提前 All-Gather A 权重实现重叠原版时序图">
       <figcaption><b>原版课件图（10 讲 p.83 · 反向预取的显存-时间权衡）：</b>以相邻两层 <code>B</code> 和 <code>A</code> 为例，计算流跑 <code>Backward B</code> 时，通信流后台提前执行 <code>All-Gather A</code>，无缝衔接 <code>Backward A</code>；代价是这一刻显存里同时驻留了 <code>A</code> 和 <code>B</code> 两层的完整权重。</figcaption>
     </figure>
 
@@ -377,7 +382,7 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
     <p>这就诞生了最直白的第一代调度——<strong>GPipe</strong>：先一口气把所有 $m$ 个微批次的<strong>前向</strong>全部送完，再一口气把所有 $m$ 个微批次的<strong>反向</strong>全部送回来。现在看着下面这张 <strong>GPipe 时间轴（$p = 4$ 卡、$m = 6$ 个微批次）</strong>，伸出手指一格一格就能把全课最常考的公式直接数出来：</p>
 
     <figure>
-      <img src="figs/l10-pp-gpipe.svg" alt="第一代 GPipe 在 p=4 卡 m=6 微批次下的 18 拍时间轴与气泡示意图">
+      <img loading="lazy" width="780" height="310" src="figs/l10-pp-gpipe.svg" alt="第一代 GPipe 在 p=4 卡 m=6 微批次下的 18 拍时间轴与气泡示意图">
       <figcaption><b>GPipe 时间轴（$p=4, m=6$）：</b>前向阶段共 $m+p-1=9$ 拍，反向阶段对称再花 9 拍，总计 18 拍；每张卡真正干活 12 拍、白白干等 6 拍气泡，而且 <code>Stage 0</code> 在空等期间不得不把全部 $m=6$ 份前向激活同时憋在显存里。</figcaption>
     </figure>
 
@@ -413,7 +418,7 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
     <p><strong>第二代 · 1F1B（One Forward, One Backward）</strong>的洞察拍案叫绝：<strong>微批次 1 在第 4 拍早就到达最后一级 <code>Stage 3</code> 了，凭什么非要死等 <code>F2..F6</code> 全跑完才开始算 <code>B1</code>？！</strong>直接把反向提前插进来——先看下面这张 1F1B 时间轴里的三段底色，再逐段拆解为什么它能把峰值激活死死锁在 $p - s$ 份：</p>
 
     <figure>
-      <img src="figs/l10-pp-1f1b.svg" alt="第二代 1F1B 在 p=4 卡 m=6 微批次下的预热稳态排空三阶段时间轴与峰值激活示意图">
+      <img loading="lazy" width="780" height="310" src="figs/l10-pp-1f1b.svg" alt="第二代 1F1B 在 p=4 卡 m=6 微批次下的预热稳态排空三阶段时间轴与峰值激活示意图">
       <figcaption><b>1F1B 时间轴（同为 $p=4, m=6$）：</b>总步耗时<strong>依然是精确的 18 拍</strong>、每卡气泡<strong>依然是 6 拍</strong>（只是把反向块提前插到了后几个前向前面）；但 <code>Stage 0..3</code> 在任何时刻最多只存 <strong>$4, 3, 2, 1$ 份</strong>（即 $p - s \le p$ 份）激活，彻底与微批次数 $m$ 脱钩！</figcaption>
     </figure>
 
@@ -474,7 +479,7 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
     <p>把原来一大块橙色反向劈成青色 <code>B</code> 和绿色 <code>W</code> 两小块之后，同时收获两大神效：① <strong>关键路径提速</strong>——下游算完青色 <code>B</code> 立刻就发给上游，上游提前一半时间就开工了；② <strong>拿绿色 <code>W</code> 当砖头填坑</strong>——调度器把谁也不等的绿色 <code>W</code> 像俄罗斯方块一样，精准塞进预热和排空原本空转的白色气泡里！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l10_zero_bubble.png" alt="1F1B 与 Zero-Bubble ZB1P/ZB2P 将反向拆分为青色 B 和绿色 W 填充气泡原版对比图">
+      <img loading="lazy" width="2173" height="1207" src="figs/slides/l10_zero_bubble.png" alt="1F1B 与 Zero-Bubble ZB1P/ZB2P 将反向拆分为青色 B 和绿色 W 填充气泡原版对比图">
       <figcaption><b>原版课件图（10 讲 p.109 · 1F1B vs ZB1P vs ZB2P）：</b>顶栏传统 1F1B 存在大量白色空闲气泡；中栏 <strong><code>ZB1P</code></strong> 严格守住与 1F1B 相同的激活显存上限（$1\times$），用绿色 <code>W</code> 填掉绝大部分尾端气泡；底栏 <strong><code>ZB2P</code></strong> 允许预热期多攒几个前向（激活上限约 $2\times$），配合 <code>W</code> 填坑几乎把气泡压到真正的 <strong>0</strong>！</figcaption>
     </figure>
 
@@ -540,6 +545,7 @@ dcp.load(state_dict={"model": model.state_dict()}, checkpoint_id="checkpoints/st
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

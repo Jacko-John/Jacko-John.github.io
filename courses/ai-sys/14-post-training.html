@@ -6,6 +6,11 @@
 <title>14 大模型强化学习后训练系统（RL Post-Training）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -67,7 +72,7 @@
     <p>但组内相对基线立刻引出了一个影响系统吞吐的算法现象（课件 p.11–12）：如果某道简单题（Task B）的 4 个补丁<strong>全部通过（奖励 <code>[1, 1, 1, 1]</code>）</strong>或全部失败（<code>[0, 0, 0, 0]</code>），组内方差 $\sigma = 0$，所有样本的优势都设为 <strong><code>0</code></strong>，送进训练也产出不了任何有效梯度！因此，生产系统采用<strong>动态采样（Dynamic Sampling）</strong>：若训练批需要 2 个“既有成功又有失败”的有效组，系统会保留 Task A（<code>[1,1,0,0]</code>）、<strong>直接跳过零方差的 Task B（<code>[1,1,1,1]</code>）</strong>，再额外补采 Task C（<code>[0,1,0,0]</code>）凑满训练批——这也直接解释了为什么 RL 系统里「采样出的组数」往往大于「真正用来训练的组数」。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_ppo_vs_grpo.png" alt="DeepSeekMath Fig. 4：PPO 使用独立 Value Model 估计基线，GRPO 直接使用组内得分计算优势">
+      <img loading="lazy" width="1982" height="1026" src="figs/slides/l14_ppo_vs_grpo.png" alt="DeepSeekMath Fig. 4：PPO 使用独立 Value Model 估计基线，GRPO 直接使用组内得分计算优势">
       <figcaption><b>原版课件图（14 讲 p.13 · DeepSeekMath Fig. 4，PPO vs GRPO）：</b>上部 PPO 必须同时维护并训练一套庞大的 <code>Value Model</code>（与 Policy 同级显存），再经 GAE 算优势；下部 GRPO 彻底取消 Value Model，直接对同一题 $q$ 采样 $G$ 条输出 $o_1\dots o_G$ 做组内归一化，极大减轻训练侧显存与并行排布压力。</figcaption>
     </figure>
 
@@ -75,7 +80,7 @@
       <summary>进阶视角：不同 RL 算法里究竟哪些模型需要反向梯度？（HybridFlow 对比，课件 p.15–16）</summary>
       <p>从系统调度看，一个模型是否需要反向传播决定了它要不要存梯度和 12M 的 Adam 优化器状态：在 <strong>PPO</strong> 中，<code>Actor</code> 与 <code>Critic</code> 两个模型都要反向更新，<code>Ref</code> 与 <code>RM</code> 只需纯前向；<strong>Safe-RLHF</strong> 还要多跑一个只前向的 <code>Cost Model</code> 并叠加预训练损失 $\mathcal{L}_{ptx}$；而 <strong>ReMax</strong>（及 GRPO）砍掉 Critic 后，全系统只有 <strong><code>Actor</code> 一个模型需要反向梯度</strong>！跨过「Rollout 引擎 ↔ Trainer」边界双向流动的只有两样东西（p.16）：正向从采样器发给训练器的<strong>动作 Token ID、采样 logprobs 与奖励</strong>，以及反向从训练器（产出 <code>v11</code>）发回采样器（此前在用 <code>v10</code>）的<strong>更新后权重</strong>。</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l14_hybridflow_roles.png" alt="HybridFlow 对比 PPO、Safe-RLHF 与 ReMax 三种算法中前向节点与需要梯度的训练节点">
+        <img loading="lazy" width="2076" height="951" src="figs/slides/l14_hybridflow_roles.png" alt="HybridFlow 对比 PPO、Safe-RLHF 与 ReMax 三种算法中前向节点与需要梯度的训练节点">
         <figcaption><b>原版课件图（14 讲 p.15 · HybridFlow 多模型角色图）：</b>黄色与红色底部的 <code>Training</code> 节点需要反向传播与优化器状态；中间层蓝/绿/紫色的 <code>Fwd</code> 节点只需纯推理前向。</figcaption>
       </figure>
     </details>
@@ -92,12 +97,12 @@
     </ol>
 
     <figure>
-      <img src="figs/l14-mask-tito.svg" alt="多轮工具轨迹Loss Mask、跨策略版本标注与重编码动作错位对比原理图">
+      <img loading="lazy" width="760" height="345" src="figs/l14-mask-tito.svg" alt="多轮工具轨迹Loss Mask、跨策略版本标注与重编码动作错位对比原理图">
       <figcaption><b>原理图解（整合课件 14 p.19–22, 49）：</b>上栏给出 9 位置轨迹的 Loss Mask（仅模型动作置 1）与中途切权重后的多版本标注（<code>v10 → v11</code>）；下栏对比文本重编码导致 <code>[41, 72]</code> 合并为 <code>[908]</code> 的 logprob 错位故障，以及 Miles TITO 直接透传原始 Token IDs 的根治方案。</figcaption>
     </figure>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_miles_tito.png" alt="Miles Fig. 3：通过 TITO Session Server 在 Agent Harness、SGLang 引擎与 Trainer 之间全程保留精确 Token IDs">
+      <img loading="lazy" width="2170" height="1014" src="figs/slides/l14_miles_tito.png" alt="Miles Fig. 3：通过 TITO Session Server 在 Agent Harness、SGLang 引擎与 Trainer 之间全程保留精确 Token IDs">
       <figcaption><b>原版课件图（14 讲 p.22 · Miles TITO Session Server）：</b>Agent Harness（如 Claude Code / Codex）照常走文本与工具接口，中间的 <code>TITO session server</code> 负责把精确的 <code>input token ids</code> 发给 SGLang 引擎，并把返回的 <code>output token ids, logprobs, routed experts</code> 原封不动组装成轨迹送给 Miles Trainer，实现「应用层无感、训练层零重编码漂移」。</figcaption>
     </figure>
 
@@ -110,7 +115,7 @@
     <p>看下面 HybridFlow 揭示的经典时间线（课件 p.28–29）：如果把 Actor、Critic、Ref、RM 硬拆到不同机器上（分离池），在同步依赖下会出现大段刺眼的空白空转——Rollout 池生成完只能躺着等 Trainer 训完，Trainer 池在生成期也只能干瞪眼！相反，若让<strong>同一批共享 GPU 池按时间片切换角色（<code>Rollout → Switch → Train → Publish</code>）</strong>，虽然多了一次并行布局切换与权重重排开销，却能把同步依赖下整片闲置 GPU 全部吃满。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_hybridflow_idle.png" alt="HybridFlow 对比不同模型角色放到独立机器上时同步执行时间线中的大量空白闲置区间">
+      <img loading="lazy" width="2084" height="975" src="figs/slides/l14_hybridflow_idle.png" alt="HybridFlow 对比不同模型角色放到独立机器上时同步执行时间线中的大量空白闲置区间">
       <figcaption><b>原版课件图（14 讲 p.28 · 分离放置的同步空转）：</b>将 Actor（机 A）、Critic（机 B）、Ref/RM（机 C）硬分到不同机器后，由于数据流图存在严格先后依赖，右侧时间线中三台机器在绝大部分时刻互相空等。</figcaption>
     </figure>
 
@@ -121,12 +126,12 @@
     <p>问题来了：怎么把每卡手里的 2 GB 碎片，拼成每卡需要的 4 GB 权重？对比两种做法，通信量直接差出 <strong>3 倍</strong>：</p>
 
     <figure>
-      <img src="figs/l14-reshard-tp4-tp2.svg" alt="8GB张量从Training TP4切换到两套Rollout TP2：朴素全收集6GB对比Pairwise搭档互换2GB">
+      <img loading="lazy" width="760" height="315" src="figs/l14-reshard-tp4-tp2.svg" alt="8GB张量从Training TP4切换到两套Rollout TP2：朴素全收集6GB对比Pairwise搭档互换2GB">
       <figcaption><b>原理图解（整合课件 14 p.31–33）：</b>左：朴素 Full All-Gather 让每张卡收进其余 3 份共 6 GB 拼出完整 8 GB 的 <code>abcd</code>，随后直接丢掉一半；右：Pairwise All-Gather 让 <code>GPU 0 ↔ GPU 1</code> 互换 <code>a, b</code>、<code>GPU 2 ↔ GPU 3</code> 互换 <code>c, d</code>，每卡仅收 <strong>2 GB</strong>（流量直砍 3×）且峰值零冗余！</figcaption>
     </figure>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_3d_hybridengine.png" alt="HybridFlow 3D-HybridEngine：同一组 GPU 在 Micro-DP 组内重聚合权重切换训练与推理并行布局">
+      <img loading="lazy" width="2126" height="969" src="figs/slides/l14_3d_hybridengine.png" alt="HybridFlow 3D-HybridEngine：同一组 GPU 在 Micro-DP 组内重聚合权重切换训练与推理并行布局">
       <figcaption><b>原版课件图（14 讲 p.30 · 3D-HybridEngine 全景）：</b>第 ① 步在 Micro-DP 搭档组内局部 All-Gather 拼出推理权重 → 第 ②③ 步并行加载 Prompt 生成回复 → 第 ④⑤ 步瞬时切回训练切分做参数更新，全流程零多余全网通信。</figcaption>
     </figure>
 
@@ -134,7 +139,7 @@
       <summary>进阶拓展示例：搭档互换如何自然推广到 8 卡集群？（HybridFlow Fig. 8，课件 p.34）</summary>
       <p>在 8 卡（两台 4 卡机）上，若采用与训练相同的朴素分组（图 a），必须在 4 卡内全收集再丢弃未用分片；优化后的 3D-HybridEngine（图 b）让每台机器内部把训练 TP 组 <code>(G1, G2, G3, G4)</code> 按 Micro-DP 配对为 <code>(G1↔G2)</code> 与 <code>(G3↔G4)</code> 互换缺失分片，随后将推理 TP 组正交重组为 <code>(G1, G3)</code> 与 <code>(G2, G4)</code>，第二台机器（<code>G5–G8</code>）完全复制相同映射，零跨机通信完成重分片。</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l14_hybridflow_8gpu.png" alt="HybridFlow Fig. 8：8 卡集群中传统重分片与 Micro-DP 正交配对交换对比" style="max-width:600px">
+        <img loading="lazy" width="1332" height="1029" src="figs/slides/l14_hybridflow_8gpu.png" alt="HybridFlow Fig. 8：8 卡集群中传统重分片与 Micro-DP 正交配对交换对比" style="max-width:600px">
         <figcaption><b>原版课件图（14 讲 p.34 · HybridFlow 8 卡正交重分片映射）：</b>交换搭档为 <code>G1↔G2</code>、<code>G3↔G4</code>，重排后的推理 TP 组变为 <code>G1–G3</code> 与 <code>G2–G4</code>。</figcaption>
       </figure>
     </details>
@@ -166,7 +171,7 @@
     <p>假设分离池场景下，每批生成（Gen）耗时 <code>12 s</code>、训练（Train）耗时 <code>8 s</code>、权重同步发布（P）耗时 <code>2 s</code>（且双方暂停一起完成发布）。把同步与一步重叠的时间线画在一起算一遍，所有直觉瞬间透亮（课件 p.41–43）：</p>
 
     <figure>
-      <img src="figs/l14-sync-vs-overlap.svg" alt="同步RL 22s周期与一步重叠14s稳态周期时间线精确对比图">
+      <img loading="lazy" width="760" height="330" src="figs/l14-sync-vs-overlap.svg" alt="同步RL 22s周期与一步重叠14s稳态周期时间线精确对比图">
       <figcaption><b>原理图解（整合课件 14 p.41–43）：</b>同步 RL 严格串行，每轮耗时 $12+8+2 = \mathbf{22\text{ s}}$；一步重叠在 $t=12\text{ s}$ 让 Rollout 立刻复用旧版 <code>v0</code> 采样 Batch 2 与 Train 1 并行，稳态发布间隔直降为 $\max(12, 8) + 2 = \mathbf{14\text{ s}}$。</figcaption>
     </figure>
 
@@ -180,7 +185,7 @@
     <p>一步重叠仍然被「整批边界」绑架：哪怕这批里只有 1 条超长轨迹拖了后腿，整批都得等它。<strong>全异步流式流水（如 StreamRL，课件 p.44–45）</strong>直接拆碎批边界——哪个任务组先凑齐就先流进队列，只要队列凑够 2 个合格组立刻开训（例如 p.45 中 Task A 2 s 完、Task C 5 s 完、Task B 要 11 s → Trainer 在 <strong>5 s</strong> 直接训 A+C，不等慢尾 B！）。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_streamrl_async.png" alt="StreamRL Fig. 5：对比一步异步流水线与全异步流式流水线依赖关系" style="max-width:620px">
+      <img loading="lazy" width="1519" height="1026" src="figs/slides/l14_streamrl_async.png" alt="StreamRL Fig. 5：对比一步异步流水线与全异步流式流水线依赖关系" style="max-width:620px">
       <figcaption><b>原版课件图（14 讲 p.44 · StreamRL Fig. 5）：</b>上栏一步重叠必须等待整批生成结束才同步权重（灰块）；下栏全异步流式准入已完成的小粒任务，彻底打破粗粒度批同步等待。</figcaption>
     </figure>
 
@@ -200,7 +205,7 @@
     <p>异步流水一旦跑起来，长尾请求会跨越权重发布时刻——此时要么白白等它跑完，要么像 <strong>AReaL（课件 p.48–50）</strong>那样执行<strong>可中断部分采样（Partial Rollout）</strong>：当新权重 <code>v11</code> 到达时，直接中断（<code>×</code>）仍在生成中的长请求，加载新权重（黄）后从断点续跑！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_areal_partial.png" alt="AReaL Fig. 3：Interruptible Generation 展示长请求被中断、切换权重后绿色 KV 重算并继续生成">
+      <img loading="lazy" width="2426" height="831" src="figs/slides/l14_areal_partial.png" alt="AReaL Fig. 3：Interruptible Generation 展示长请求被中断、切换权重后绿色 KV 重算并继续生成">
       <figcaption><b>原版课件图（14 讲 p.48 · AReaL 可中断部分采样）：</b>蓝块为生成、橙块为训练、黄块为权重加载、叉号为中途打断；<strong>打断后的绿色小块极易被忽略——那是切换新权重后对已生成前缀做的 KV 重算（Prefill Recompute）！</strong></figcaption>
     </figure>
 
@@ -248,7 +253,7 @@
     </div>
 
     <figure>
-      <img src="figs/l14-group-sched-mismatch.svg" alt="左：准满组优先调度3s开训对比短请求优先5s；右：解耦双比率与MoE路由翻转R3回放原理图">
+      <img loading="lazy" width="760" height="325" src="figs/l14-group-sched-mismatch.svg" alt="左：准满组优先调度3s开训对比短请求优先5s；右：解耦双比率与MoE路由翻转R3回放原理图">
       <figcaption><b>原理图解（整合课件 14 p.57–60, 69–73）：</b>左栏直观对比两种调度顺序对训练启动时刻的 2 秒差异；右栏概括下一节要讲的两大概率错配根治机制（解耦双比率截断 + MoE 路由回放 R3）。</figcaption>
     </figure>
 
@@ -257,12 +262,12 @@
     <p>把上面「准满组优先」与「沙盒等待期间保活前缀」结合到生产引擎里，就诞生了 <strong>VenusRL（课件 p.62–64）</strong>的算力–显存联合优先级调度：调度器不仅在 GPU 槽位上优先放行高优组（接近满组）的轮次、必要时做跨引擎迁移，更把优先级贯通到了 <strong>RadixCache 前缀缓存淘汰（Eviction）</strong>——因为一条正在沙盒跑单测的高优轨迹虽然此刻没有运行中的 GPU 请求，但几秒后就会回来继续 Decode！如果误踢了它的 KV 前缀，回来就得重做昂贵的长 Prefill。因此 VenusRL 严格执行三级淘汰顺序：<strong>① 先踢无活跃轨迹的孤儿页 → ② 次踢低优先级轨迹页 → ③ 最后才动高优先级轨迹页</strong>！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_venusrl_arch.png" alt="VenusRL Fig. 4：优先级感知动作调度器、页级沙盒与集群环境资源管理器架构图">
+      <img loading="lazy" width="2058" height="924" src="figs/slides/l14_venusrl_arch.png" alt="VenusRL Fig. 4：优先级感知动作调度器、页级沙盒与集群环境资源管理器架构图">
       <figcaption><b>原版课件图（14 讲 p.62 · VenusRL 端到端调度架构）：</b>左侧 <code>Priority Policy</code> 与 <code>Request Migration</code> 协同 <code>Priority-aware Action Scheduler</code>，动态插入、抢占或迁移轨迹，上方 <code>Environment Resource Manager</code> 统一管辖 Page-level Sandbox 与 k8s/MicroVM。</figcaption>
     </figure>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_venusrl_eviction.png" alt="VenusRL Fig. 7：Trajectory-aware RadixCache 按无引用、低优先级、高优先级三级顺序淘汰 KV 页面">
+      <img loading="lazy" width="1629" height="855" src="figs/slides/l14_venusrl_eviction.png" alt="VenusRL Fig. 7：Trajectory-aware RadixCache 按无引用、低优先级、高优先级三级顺序淘汰 KV 页面">
       <figcaption><b>原版课件图（14 讲 p.64 · 轨迹感知 RadixCache 淘汰）：</b>工具执行空窗期，高优轨迹（HP）前缀页受保护，优先淘汰已无活跃引用的页面，随后是低优（LP）页，避免高优轨迹恢复后重复 Prefill。</figcaption>
     </figure>
 
@@ -271,7 +276,7 @@
       <p><strong>1. slime（GLM-5）分源治理长 Rollout 延迟（p.66）：</strong>① 遇到超长 Prefill 拖慢正在 Decode 的轨迹 → 直接上第 12 讲学的 <strong>PD 分离</strong>；② 遇到超长 Decode 尾部 → 上第 13 讲学的 <strong>FP8 Rollout + MTP 多词预测</strong>加速吐字；③ 遇到故障副本卡死长尾 → 由推理路由直接剔除不健康服务器。</p>
       <p><strong>2. AReaL 2.0 复用既有 Agent 框架（p.67）：</strong>现实中企业早有写好的复杂 Agent（含专属工具、沙盒、记忆与规划逻辑）。AReaL 2.0 把推理网关伪装成标准 API（<code>base_url, api_key</code>），让既有 Agent Service 零改写直接接入，中间的 <code>Data Proxy</code> 悄悄拦截轨迹与 logprobs 写入 <code>Trajectory Storage</code> 喂给后台训练池，实现生产级在线 RL 闭环。</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l14_areal2_agent.png" alt="AReaL 2.0 Fig. 1：既有 Agent Service 通过标准 LLM API 与 Data Proxy 接入在线 RL 训练闭环">
+        <img loading="lazy" width="1902" height="1014" src="figs/slides/l14_areal2_agent.png" alt="AReaL 2.0 Fig. 1：既有 Agent Service 通过标准 LLM API 与 Data Proxy 接入在线 RL 训练闭环">
         <figcaption><b>原版课件图（14 讲 p.67 · AReaL 2.0 复用现有 Agent）：</b>应用侧保持原有沙盒、规划与记忆逻辑不动，RL 基础设施在 API 网关与 Data Proxy 透明完成轨迹采集与权重同步。</figcaption>
       </figure>
     </details>
@@ -353,7 +358,7 @@ def rl_policy_loss(
     <p>把全讲六大模块拼回一台真实的百卡生产集群，就得到了 <strong>Miles v0.1 × GLM-5.2（744B 总参数 / 40B 激活参数）</strong>在 <strong>64 张 GB300 GPU</strong> 上的完整部署形态（课件 p.76–79）：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_miles_loop.png" alt="Miles v0.1 Fig. 1：SGLang、TITO、沙盒环境与 Megatron/FSDP 训练闭环全景图">
+      <img loading="lazy" width="2008" height="996" src="figs/slides/l14_miles_loop.png" alt="Miles v0.1 Fig. 1：SGLang、TITO、沙盒环境与 Megatron/FSDP 训练闭环全景图">
       <figcaption><b>原版课件图（14 讲 p.76 · Miles v0.1 全闭环架构）：</b>左侧 Rollout 经 SGLang 路由 + TITO 会话 + 隔离沙盒产出带路由回放信息的轨迹，经中间管新鲜度的 <code>data buffer</code> 流入右侧 <code>Megatron / FSDP + RL Loss + 可卸载 Optimizer</code>，再由 NCCL / P2P RDMA / CUDA IPC 将新权重同步回推。</figcaption>
     </figure>
 
@@ -364,7 +369,7 @@ def rl_policy_loss(
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l14_miles_run.png" alt="Miles Fig. 5：64 张 GB300 运行 GLM-5.2 100 步的步时、Train-Inference KL 与奖励曲线">
+      <img loading="lazy" width="2330" height="804" src="figs/slides/l14_miles_run.png" alt="Miles Fig. 5：64 张 GB300 运行 GLM-5.2 100 步的步时、Train-Inference KL 与奖励曲线">
       <figcaption><b>原版课件图（14 讲 p.79 · GLM-5.2 百步生产监控）：</b>左：中位步时 263 s；中：Train–Inference KL 稳在 0.0369（证明 TITO + R3 有效稳住了概率一致性）；右：原始奖励从 0.44 升至 0.56。</figcaption>
     </figure>
 
@@ -372,7 +377,7 @@ def rl_policy_loss(
       <summary>在线评测归因难题：究竟是哪一版策略拿到了这个评测分？（Miles Fig. 2，课件 p.80）</summary>
       <p>如果复用 Rollout 引擎做评测（图 a），必须暂停生成并让训练池整段 <code>idle</code>；更高效的做法是用独立评测机群或外部服务（图 b），在某次 <code>weight update</code> 时截取一份<strong>权重快照（Snapshot）</strong>异步评测——但千万记住：异步评测跑完时主训练可能已经往前多走了好几步，最终汇报的评测分<strong>必须归因到「快照派发那一刻的策略步数」</strong>，而不是评测结束时的步数！</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l14_miles_eval.png" alt="Miles Fig. 2：共享引擎暂停训练评测与独立机群按快照异步评测及步数归因对比">
+        <img loading="lazy" width="1948" height="996" src="figs/slides/l14_miles_eval.png" alt="Miles Fig. 2：共享引擎暂停训练评测与独立机群按快照异步评测及步数归因对比">
         <figcaption><b>原版课件图（14 讲 p.80 · 评测归因）：</b>异步独立评测避免阻塞主训练，但分数必须挂回派发快照时的步数。</figcaption>
       </figure>
     </details>
@@ -462,6 +467,7 @@ def rl_policy_loss(
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

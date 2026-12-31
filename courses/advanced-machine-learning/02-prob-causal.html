@@ -6,6 +6,11 @@
 <title>02 模块二：概率统计与因果推断</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -170,7 +175,7 @@
     <p>因果图是一个有向无环图（DAG），节点是随机变量，有向边 $A\to B$ 表示 $A$ 是 $B$ 的直接原因。要判断两个节点之间是否通过某条无向路径（忽略箭头方向形成的通路）传递统计依赖，只需掌握路径上任意三连节点的<strong>三种基本结构</strong>：</p>
 
     <figure>
-      <img src="figs/02-causal-dsep.svg" alt="因果图三种基本结构链式、分叉、对撞与 d-分离规则">
+      <img loading="lazy" width="740" height="290" src="figs/02-causal-dsep.svg" alt="因果图三种基本结构链式、分叉、对撞与 d-分离规则">
       <figcaption>判断一条路径是否阻断（blocked），关键在于辨别中间节点是不是对撞节点（两个箭头同时指向它）：链与分叉“控制即阻断”，对撞恰好相反——“默认阻断，控制它或其后代反而打开”。</figcaption>
     </figure>
 
@@ -194,7 +199,7 @@
     <p>我们想从纯观测数据里算出干预概率 $P(Y=y\mid \operatorname{do}(X=x))$。在因果图中，实施 $\operatorname{do}(X=x)$ 的数学含义是<strong>图手术</strong>：删去所有指向 $X$ 的箭头（让 $X$ 不再受其父节点影响），其余因果机制 $P(Z)$ 和 $P(Y\mid X,Z)$ 保持不变。</p>
 
     <figure>
-      <img src="figs/02-backdoor-do.svg" alt="观测图与干预图 do(X=x) 后门截断示意图">
+      <img loading="lazy" width="720" height="270" src="figs/02-backdoor-do.svg" alt="观测图与干预图 do(X=x) 后门截断示意图">
       <figcaption>左图（观测）：混杂变量 $Z$ 经由后门路径 $X\leftarrow Z\to Y$ 把非因果关联混进 $P(Y\mid X)$；右图（干预）：$\operatorname{do}(X=x)$ 剪断 $Z\to X$，此时在每个固定 $Z=z$ 层内 $X$ 与 $Y$ 之间仅剩因果效应，按 $P(Z=z)$ 加权求和即得干预分布。</figcaption>
     </figure>
 
@@ -303,6 +308,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

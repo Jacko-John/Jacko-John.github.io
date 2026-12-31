@@ -6,6 +6,11 @@
 <title>01 常微分方程初值问题数值解（Lect.04a）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -157,7 +162,7 @@
     <p>真解 $y(x) = y_0 e^{\lambda x}$ 是衰减的。把单步法代入后得到 $y_{n+1} = E(\mu) y_n$（其中无量纲参数 $\mu := \lambda h$），若放大因子满足 <strong>$|E(\mu)| &lt; 1$</strong>，扰动就会衰减，称此时该方法<strong>绝对稳定</strong>；所有满足 $|E(\mu)| &lt; 1$ 的复数 $\mu$ 集合叫<strong>绝对稳定域</strong>。若绝对稳定域<strong>包含整个左半复平面 $\{\mu \mid \operatorname{Re}(\mu) &lt; 0\}$</strong>，则称该方法 <strong>A-稳定</strong>（步长完全不受稳定性限制！）。</p>
 
     <figure>
-      <img class="no-zoom" src="figs/ode-stability.svg" alt="常用单步法绝对稳定域对比">
+      <img loading="lazy" width="740" height="356" class="no-zoom" src="figs/ode-stability.svg" alt="常用单步法绝对稳定域对比">
       <figcaption><strong>图 1 · 绝对稳定域对比（精确边界）。</strong>左图：显式方法（向前 Euler 为圆心 $(-1,0)$、半径 $1$ 的圆盘；RK4 实轴区间约 $[-2.785, 0]$）稳定域均<strong>有界</strong>，特征值越负就必须把步长 $h$ 压得越小。右图：隐式方法（向后 Euler 为圆心 $(1,0)$、半径 $1$ 的圆<strong>外部</strong>；梯形法为整个左半平面）均为 <strong>A-稳定</strong>。</figcaption>
     </figure>
 
@@ -174,7 +179,7 @@
     <p>特别留心<strong>“不爆炸但会振荡”</strong>的过渡区！以 $y' = -2y,\ y(0) = 1$ 取步长 $h = 0.6$（$\mu = -1.2$）为例：向前欧拉的放大因子 $E = 1 - 1.2 = -0.2$，虽然 $|-0.2| &lt; 1$ 最终收敛到 $0$，但每一步都翻正负号！而向后欧拉与 RK4 均保持单调衰减：</p>
 
     <figure>
-      <img class="no-zoom" src="figs/ode-euler-vs-rk4.svg" alt="y'=-2y 下不同单步法大步长轨迹对比">
+      <img loading="lazy" width="700" height="330" class="no-zoom" src="figs/ode-euler-vs-rk4.svg" alt="y'=-2y 下不同单步法大步长轨迹对比">
       <figcaption><strong>图 2 · 大步长（$h = 0.6$）数值轨迹对比。</strong>$y' = -2y$ 的解析解是平滑正值 $e^{-2x}$。向前 Euler 在 $x = 0.6$ 处跌到 $-0.2$（符号反转）；向后 Euler（$E=0.455$）偏保守但无振荡；RK4（$E=0.318$）几乎与真解 $e^{-1.2} \approx 0.301$ 重合。</figcaption>
     </figure>
 
@@ -254,6 +259,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

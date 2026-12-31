@@ -6,6 +6,11 @@
 <title>08 FlashAttention 与 PagedAttention</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -49,7 +54,7 @@
     </div>
 
     <figure>
-      <img src="figs/l08-standard-vs-flash-hbm.svg" alt="标准注意力在 HBM 反复读写 N×N 矩阵 vs FlashAttention 片上 SRAM 分块不落盘对比图">
+      <img loading="lazy" width="760" height="448" src="figs/l08-standard-vs-flash-hbm.svg" alt="标准注意力在 HBM 反复读写 N×N 矩阵 vs FlashAttention 片上 SRAM 分块不落盘对比图">
       <figcaption><b>原理图解（对应课件 08 讲 p.2, 5–7）：</b>标准注意力把 32 MiB 的中间大矩阵 $S, P$ 反复写进慢速 HBM 再读回；FlashAttention 把所有小块 $S_{ij}, P_{ij}$ 锁死在极速片上 SRAM 里算完即焚，中间显存从 $O(N^2)$ 直降到 $O(N)$。</figcaption>
     </figure>
 
@@ -69,7 +74,7 @@
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l08_fa_tiling.png" alt="FlashAttention-1 片上 SRAM 分块结合在线 Softmax 原版示意图">
+      <img loading="lazy" width="2166" height="1238" src="figs/slides/l08_fa_tiling.png" alt="FlashAttention-1 片上 SRAM 分块结合在线 Softmax 原版示意图">
       <figcaption><b>原版课件图（08 讲 p.7 · FA1 分块流式归并）：</b>注意右图的循环方向——FA1 把 $K, V$ 放在外层循环（Outer Loop）、把 $Q$ 放在内层循环（Inner Loop），每扫完一块 $K_j, V_j$ 都要把各 $Q_i$ 对应的输出更新回 HBM。</figcaption>
     </figure>
 
@@ -119,7 +124,7 @@
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l08_fa2_warps.png" alt="FlashAttention-2 块内 Warp 切分 Sliced-K vs Sliced-Q 原版对比图">
+      <img loading="lazy" width="2046" height="1176" src="figs/slides/l08_fa2_warps.png" alt="FlashAttention-2 块内 Warp 切分 Sliced-K vs Sliced-Q 原版对比图">
       <figcaption><b>原版课件图（08 讲 p.16 · FA2 Warp 级工作切分）：</b>左图 FA1（Sliced-K）需要频繁做跨 Warp 输出归约；右图 FA2（Sliced-Q）每个 Warp 管独立 Query 行，彻底消灭跨 Warp 归约。</figcaption>
     </figure>
 
@@ -164,7 +169,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l08_fa3_hopper.png" alt="FlashAttention-3 Hopper 异步 TMA 与 WGMMA 乒乓重叠矩阵乘与 Softmax 原版时序图">
+      <img loading="lazy" width="2176" height="1182" src="figs/slides/l08_fa3_hopper.png" alt="FlashAttention-3 Hopper 异步 TMA 与 WGMMA 乒乓重叠矩阵乘与 Softmax 原版时序图">
       <figcaption><b>原版课件图（08 讲 p.18 · FA3 异步乒乓流水线）：</b>Producer 用 TMA 提前预取，Consumer A 的橙色 <code>Softmax A</code> 与 Consumer B 的蓝色 <code>QK B</code> 完美重叠，让 Tensor Core 全程满载。</figcaption>
     </figure>
 
@@ -198,7 +203,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
     <p>把刚才这 4 个词的切块过程画成示意图，跨块传历史状态与块内并行矩阵乘的分工一目了然：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l08_chunked_fla.png" alt="Flash Linear Attention 分块组合历史状态与块内并行工作原版图">
+      <img loading="lazy" width="2115" height="1156" src="figs/slides/l08_chunked_fla.png" alt="Flash Linear Attention 分块组合历史状态与块内并行工作原版图">
       <figcaption><b>原版课件图（08 讲 p.23 · Chunked FLA 分块线性注意力）：</b>精确对应上面的 4 词手算例——跨块只传历史状态 $S = 3$，块内并行算完 $[3, 7]$，相加得 $[6, 10]$。</figcaption>
     </figure>
 
@@ -233,7 +238,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l08_flashinfer_splitkv.png" alt="FlashInfer Split-KV 将不等长解码请求的 KV 切分为均衡并行块原版图">
+      <img loading="lazy" width="2003" height="1182" src="figs/slides/l08_flashinfer_splitkv.png" alt="FlashInfer Split-KV 将不等长解码请求的 KV 切分为均衡并行块原版图">
       <figcaption><b>原版课件图（08 讲 p.31 · FlashInfer Split-KV 负载均衡）：</b>单步 Decode 每请求只有 1 行 Query；沿 KV 维按 2k 粒度将 2k / 4k / 8k 三个请求拆成 <code>1 + 2 + 4 = 7</code> 个均衡子任务送进 GPU 工作队列。</figcaption>
     </figure>
 
@@ -251,7 +256,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
     <p>原版 vLLM 论文实测发现：传统推理系统里真正存放有效 KV 数据的显存竟然只占 <strong><code>20.4% – 38.2%</code></strong>——足足 <strong>60% 到 80% 的昂贵 GPU 显存全被碎片白白浪费掉了！</strong></p>
 
     <figure>
-      <img src="figs/l08-paged-fragmentation.svg" alt="传统连续预分配内外碎片浪费 vs PagedAttention 零外部碎片对比示意图">
+      <img loading="lazy" width="760" height="404" src="figs/l08-paged-fragmentation.svg" alt="传统连续预分配内外碎片浪费 vs PagedAttention 零外部碎片对比示意图">
       <figcaption><b>原理图解（对应课件 08 讲 p.39–42, 50）：</b>上方连续预分配同时遭受尾部内部碎片与释放夹缝外部碎片；下方 PagedAttention 将显存切为固定大小的物理块（图中 $B=4$），彻底消除外部碎片并把内部碎片封顶在每个请求最后一块内。</figcaption>
     </figure>
 
@@ -281,7 +286,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
     <p>光看术语对照还不够直观——先看下面这张块表映射图，再拿一句 6 个词的提示词一步步追踪物理显存是怎么按需分配的：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l08_paged_virtual.png" alt="PagedAttention 通过块表将连续逻辑块映射到非连续物理显存块原版架构图">
+      <img loading="lazy" width="2226" height="1144" src="figs/slides/l08_paged_virtual.png" alt="PagedAttention 通过块表将连续逻辑块映射到非连续物理显存块原版架构图">
       <figcaption><b>原版课件图（08 讲 p.43 · PagedAttention 虚拟块表映射）：</b>左侧请求 A 的逻辑块 0 和逻辑块 1 看起来连续排列，经中间 Block Table 分别映射到右侧非连续的物理块 7（已填 4 槽）与物理块 1（已填 2 槽）。</figcaption>
     </figure>
 
@@ -354,6 +359,7 @@ def flash_attn2_forward_tile(Q_i: torch.Tensor, K: torch.Tensor, V: torch.Tensor
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

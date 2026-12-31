@@ -6,6 +6,11 @@
 <title>07 大模型架构演进与 KV 缓存账本</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -57,7 +62,7 @@
     </div>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l07_varlen_packing.png" alt="序列打包中的单一下三角泄漏 vs 块对角因果掩码原版对比图">
+      <img loading="lazy" width="1854" height="1206" src="figs/slides/l07_varlen_packing.png" alt="序列打包中的单一下三角泄漏 vs 块对角因果掩码原版对比图">
       <figcaption><b>原版课件图（07 讲 p.17 · 打包序列的块对角因果掩码）：</b>左图套用单一下三角时，左下角 26 个橙色格全部发生跨文档泄漏；右图按 $d_i = d_j \land p_j \le p_i$ 切出三个独立蓝色因果小三角（共 19 个合法格）。</figcaption>
     </figure>
 
@@ -199,7 +204,7 @@
     </div>
 
     <figure>
-      <img src="figs/l07-mla-absorption.svg" alt="MLA 朴素展开与矩阵吸收数据流及解耦 RoPE 原因对比图">
+      <img loading="lazy" width="760" height="520" src="figs/l07-mla-absorption.svg" alt="MLA 朴素展开与矩阵吸收数据流及解耦 RoPE 原因对比图">
       <figcaption><b>原理图解（对应课件 07 讲 p.29–30）：</b>上方若逐词展开 $W_K, W_V$ 会让历史 KV 瞬间膨胀 32 倍；下方通过矩阵吸收在 512 维潜空间直接完成内容注意力，并用「拼接点积拆分」将无法吸收的 RoPE 位置路径解耦为全体头共享的 64 维缓存键。</figcaption>
     </figure>
 
@@ -217,7 +222,7 @@
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l07_dsa_arch.png" alt="DeepSeek Sparse Attention (DSA) 闪电索引器加 Top-k 稀疏读取原版架构图">
+      <img loading="lazy" width="2203" height="1180" src="figs/slides/l07_dsa_arch.png" alt="DeepSeek Sparse Attention (DSA) 闪电索引器加 Top-k 稀疏读取原版架构图">
       <figcaption><b>原版课件图（07 讲 p.31 · DSA 稀疏注意力）：</b>右下角橙色 Lightning Indexer 扫过窄索引键 $k_t^I$ 打分并送入 Top-$k$ Selector；中间主缓存 $[c_t^{KV}; k_t^R]$ 只有被选中的 $k$ 条才会被左侧 Multi-Query Attention 真正读取。</figcaption>
     </figure>
 
@@ -258,7 +263,7 @@
     <p>对照原版模块图，把上面的四个递推步骤和门控组件对应起来：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l07_kda_arch.png" alt="Kimi Delta Attention (KDA) 逐通道遗忘与纠错状态递推原版架构图">
+      <img loading="lazy" width="1968" height="1143" src="figs/slides/l07_kda_arch.png" alt="Kimi Delta Attention (KDA) 逐通道遗忘与纠错状态递推原版架构图">
       <figcaption><b>原版课件图（07 讲 p.38 · Kimi Delta Attention）：</b>左侧为包含 ShortConv、Swish、L2 归一化、低秩衰减门 $\alpha_t$、写入门 $\beta_t$ 与输出门的完整模块；右侧列出对应的四步定长矩阵状态递推式。</figcaption>
     </figure>
 
@@ -283,7 +288,7 @@
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l07_yoco_arch.png" alt="YOCO 前半自解码加后半共享全局 KV 交叉解码原版架构图">
+      <img loading="lazy" width="2223" height="1278" src="figs/slides/l07_yoco_arch.png" alt="YOCO 前半自解码加后半共享全局 KV 交叉解码原版架构图">
       <figcaption><b>原版课件图（07 讲 p.54 · YOCO 跨层共享全局 KV）：</b>左侧 $L/2$ 层 Self-decoder 产出隐状态 $M$，经中间橙色框生成唯一一份 Global K/V，供右侧全部 $L/2$ 层 Cross-decoder 共享读取。</figcaption>
     </figure>
 
@@ -303,7 +308,7 @@
     </ul>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l07_ced_csa2.png" alt="DeepSeek-V4.1 CED 因果编码器-解码器与 CSA2 跨层索引复用原版架构图">
+      <img loading="lazy" width="2227" height="1278" src="figs/slides/l07_ced_csa2.png" alt="DeepSeek-V4.1 CED 因果编码器-解码器与 CSA2 跨层索引复用原版架构图">
       <figcaption><b>原版课件图（07 讲 p.58 · DeepSeek-V4.1 CED + CSA2）：</b>左侧 20 层因果编码器输出 $H_E$ 生成全局 KV 库与 CSA2 三档索引（<code>Full · Reindex · Reuse</code>），喂给右侧 20 层带局部 SWA 的解码器。</figcaption>
     </figure>
 
@@ -341,7 +346,7 @@
     <p>现在揭晓 1M（1024k）超长上下文的终极成绩单：从 202 GB 一路杀到不到 1 GB，跨越了整整三个数量级！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l07_1m_reads.png" alt="各大模型在 1M 超长上下文下的单步解码 KV 读取量原版对比图">
+      <img loading="lazy" width="2030" height="1211" src="figs/slides/l07_1m_reads.png" alt="各大模型在 1M 超长上下文下的单步解码 KV 读取量原版对比图">
       <figcaption><b>原版课件图（07 讲 p.67 · 1M 上下文单 Token 解码读取量对比）：</b>横轴为上下文长度（最高 1024k = 1M），纵轴为每吐出 1 个词从显存读取的字节数（GB，BF16 缓存，虚线为结构外推）。</figcaption>
     </figure>
 
@@ -409,6 +414,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

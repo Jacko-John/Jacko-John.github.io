@@ -6,6 +6,11 @@
 <title>98C 第 2 天：阻尼简谐振动三态 + 双曲守恒律与堵车激波</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -68,7 +73,7 @@
     </table>
 
     <figure>
-      <img class="no-zoom" src="figs/damped-oscillator.svg" alt="欠阻尼、临界阻尼与过阻尼运动曲线对比">
+      <img loading="lazy" width="700" height="330" class="no-zoom" src="figs/damped-oscillator.svg" alt="欠阻尼、临界阻尼与过阻尼运动曲线对比">
       <figcaption><strong>看图记住三态区别：</strong>阻尼太小（蓝线欠阻尼）会来回晃；阻尼太大（红虚线过阻尼）虽然不晃，但被靠近 $0$ 的慢根拖得很慢；刚好卡在 $\delta = \omega_0$（绿线临界阻尼）最快干脆地回零。</figcaption>
     </figure>
 
@@ -122,7 +127,7 @@
     </ul>
 
     <figure>
-      <img class="no-zoom" src="figs/hcl-traffic-shock-rarefaction.svg" alt="LWR 方程激波与稀疏波特征线图">
+      <img loading="lazy" width="740" height="330" class="no-zoom" src="figs/hcl-traffic-shock-rarefaction.svg" alt="LWR 方程激波与稀疏波特征线图">
       <figcaption><strong>一眼看懂激波 vs 稀疏波：</strong>左图（交通堵塞）左斜率 $0 &gt;$ 右斜率 $-1$，直线相交被迫出激波；右图（绿灯放行）特征线扇形散开，形成光滑过渡的稀疏波。</figcaption>
     </figure>
 
@@ -154,7 +159,7 @@
     </ol>
 
     <figure>
-      <img class="no-zoom" src="figs/hcl-lift-and-embed.svg" alt="阶跃函数的 Sigmoid、ReLU 与升维嵌入逼近对比">
+      <img loading="lazy" width="740" height="286" class="no-zoom" src="figs/hcl-lift-and-embed.svg" alt="阶跃函数的 Sigmoid、ReLU 与升维嵌入逼近对比">
       <figcaption><strong>LELM 一眼看懂图：</strong>强行用光滑函数硬弯（左、中）都会在断崖处失真；引入新坐标 $\varphi$ 升维后（右），不连续阶跃变成高维里一张平平无奇的光滑平面。</figcaption>
     </figure>
 
@@ -183,6 +188,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

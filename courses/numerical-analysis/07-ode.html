@@ -6,6 +6,11 @@
 <title>07 常微分方程数值解</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -68,7 +73,7 @@
     $$y_{n+1} = y_n + h\,f(x_n,y_n)$$
 
     <figure>
-      <img src="figs/euler-tangent.svg" alt="显式 Euler 法沿切线走一步">
+      <img loading="lazy" width="387" height="249" src="figs/euler-tangent.svg" alt="显式 Euler 法沿切线走一步">
       <figcaption>显式 Euler 沿起点切线迈出一步 $h$。解曲线向上弯曲（$y''&gt;0$）时落点偏低；弯曲越剧烈、步长越大，单步误差 $\frac{h^2}{2}y''$ 越大。</figcaption>
     </figure>
 
@@ -161,7 +166,7 @@
           = 1 + \frac{0.1}{6}\times 6.6205 \approx 1.1103417 \qquad(\text{误差 }1.69\times 10^{-7})$$
 
     <figure>
-      <img src="figs/ode-compare.svg" alt="显式 Euler、改进 Euler 与 RK4 在区间上的误差对比">
+      <img loading="lazy" width="468" height="231" src="figs/ode-compare.svg" alt="显式 Euler、改进 Euler 与 RK4 在区间上的误差对比">
       <figcaption>在 $[0,1]$ 上用 $h=0.1$ 连续推进 10 步的结果。左图三条数值解肉眼几乎重合；右图取对数误差后差距一目了然：一阶 Euler 约 $10^{-2}$，二阶改进 Euler 约 $10^{-3}$，四阶 RK4 压到 $10^{-7}$ 量级。</figcaption>
     </figure>
 
@@ -218,7 +223,7 @@
     </table>
 
     <figure>
-      <img src="figs/stability.svg" alt="显式 Euler、向后 Euler 与 RK4 的绝对稳定域">
+      <img loading="lazy" width="480" height="187" src="figs/stability.svg" alt="显式 Euler、向后 Euler 与 RK4 的绝对稳定域">
       <figcaption>阴影部分为 $|R(z)|&lt;1$ 的绝对稳定域。显式 Euler 仅覆盖以 $-1$ 为圆心、半径 $1$ 的小圆盘；RK4 范围大一些但依然有限；向后 Euler 覆盖整个左半平面（A-稳定）。</figcaption>
     </figure>
 
@@ -320,6 +325,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

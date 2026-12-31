@@ -6,6 +6,11 @@
 <title>05 模块五：扩散模型</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -90,7 +95,7 @@
     <p>既然对<strong>每一个</strong> $x_0$ 都有 $q(x_T\mid x_0)\approx \mathcal{N}(\mathbf{0},I)$，对数据分布 $q(x_0)$ 积分求边缘分布 $q(x_T)=\int q(x_T\mid x_0)q(x_0)\,\dd x_0$ 后，结果依然近似等于标准正态分布 $\mathcal{N}(\mathbf{0},I)$。</p>
 
     <figure>
-      <img src="figs/05-ddpm-forward-reverse.svg" alt="DDPM 前向加噪信号衰减、方差收敛与反向去噪流程">
+      <img loading="lazy" width="740" height="336" src="figs/05-ddpm-forward-reverse.svg" alt="DDPM 前向加噪信号衰减、方差收敛与反向去噪流程">
       <figcaption>上：前向加噪允许训练时一步跳至任意 $t$，反向生成则须从 $x_T$ 逐步采样回 $x_0$；下：在线性 $\beta$ 调度下，随着 $t$ 增大，信号权重 $\sqrt{\bar\alpha_t}$ 单调归零、噪声方差 $1-\bar\alpha_t$ 单调趋近 $1$。</figcaption>
     </figure>
 
@@ -183,7 +188,7 @@
     </div>
 
     <figure>
-      <img src="figs/05-sde-vs-ode.svg" alt="反向 SDE 随机轨迹与概率流 ODE 确定性轨迹对比">
+      <img loading="lazy" width="720" height="300" src="figs/05-sde-vs-ode.svg" alt="反向 SDE 随机轨迹与概率流 ODE 确定性轨迹对比">
       <figcaption>从同一个先验噪声起点 $x_T$ 出发：反向 SDE（红虚线）每一步注入随机扰动 $\dd\bar w$，每次采样走出不同路径、可落入不同数据模式；概率流 ODE（绿实线）不含随机项，给定起点就唯一确定轨迹与终点，但两者在所有中间时刻 $t$ 的总体边缘分布 $p_t(x)$ 严格一致。</figcaption>
     </figure>
 
@@ -261,6 +266,7 @@
 <script src="../_assets/models.js"></script>
 <script src="../_assets/plates.js"></script>
 <script src="../_assets/lab.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

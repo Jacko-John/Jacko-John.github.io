@@ -6,6 +6,11 @@
 <title>08 Hessian、牛顿法与统一范数框架（第 3 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -54,7 +59,7 @@
     <p>课件第三部分把现代优化器浓缩成三个正交的旋钮：</p>
 
     <figure>
-      <img class="no-zoom" src="figs/unified-norm-framework.svg" alt="三轴统一优化框架与两条历史路线的汇合">
+      <img loading="lazy" width="740" height="290" class="no-zoom" src="figs/unified-norm-framework.svg" alt="三轴统一优化框架与两条历史路线的汇合">
       <figcaption><strong>图 1 · 现代深度学习优化器的统一总地图。</strong>上排三轴分别负责“记住历史方向（动量）”“决定几何步长预算（范数 LMO）”与“遗忘旧权重（解耦权重衰减 / 随机 Frank–Wolfe）”；下排剧透了第 <code>09–10</code> 讲最震撼的结论——二阶预条件路线与一阶范数路线在 <strong>Shampoo 恒等式</strong>处精确汇合！</figcaption>
     </figure>
 
@@ -84,6 +89,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
 <title>12 推理服务（一）：连续批处理、PD/AF 分离与前缀缓存</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -84,7 +89,7 @@
     <p>但传统深度学习（比如图像分类）用的是<strong>静态批处理（Static Batching）</strong>：把同时进来的 4 条请求 $\{S_1, S_2, S_3, S_4\}$ 焊死在一个固定批次里，必须等所有人全跑完才一起交卷、放下一批进来。在大模型生成里，这招会酿成惨案——因为谁也不知道每条请求究竟在第几步吐出结束符 <code>&lt;EOS&gt;</code>！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_static_vs_cont_1.png" alt="静态批处理：已完成槽位空转等待整批最慢请求">
+      <img loading="lazy" width="2194" height="1055" src="figs/slides/l12_static_vs_cont_1.png" alt="静态批处理：已完成槽位空转等待整批最慢请求">
       <figcaption><b>原版课件图（12 讲 p.8 · Static Batching）：</b>浅青格是输入 Prompt，深蓝格是逐词 Decode，紫格 <code>END</code> 表示结束。$S_3$ 在第 5 步结束、$S_1$ 在第 6 步结束、$S_4$ 在第 7 步结束，但 3 个空槽只能干等最慢的 $S_2$ 一直拖到第 8 步，门外新请求全被死死挡在队列里！</figcaption>
     </figure>
 
@@ -95,7 +100,7 @@
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_static_vs_cont_2.png" alt="连续批处理：每个迭代步立即回收槽位并塞入新请求">
+      <img loading="lazy" width="2194" height="1067" src="figs/slides/l12_static_vs_cont_2.png" alt="连续批处理：每个迭代步立即回收槽位并塞入新请求">
       <figcaption><b>原版课件图（12 讲 p.9 · Continuous Batching）：</b>看图里的完美接力——$S_3$ 在 $T_5$ 刚吐出 <code>END</code>，下一步 $T_6$ 原槽位立刻塞进新请求 $S_5$；紧接着 $S_1$ 结束补进 $S_6$，$S_4$ 结束补进 $S_7$，显卡几乎一刻不空转！</figcaption>
     </figure>
 
@@ -131,7 +136,7 @@
     <p>还记得第 01 讲的物理分野吗？<strong>Prefill 是算力密集型（读几千字做大矩阵乘）</strong>，而 <strong>Decode 是带宽密集型（每步只算 1 个词）</strong>。把这两个脾气截然相反的工种关在同一张显卡上，会出现严重的「双向互相伤害」：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_pd_interference.png" alt="Prefill 与 Decode 同卡混跑造成严重吐字卡顿">
+      <img loading="lazy" width="2116" height="1078" src="figs/slides/l12_pd_interference.png" alt="Prefill 与 Decode 同卡混跑造成严重吐字卡顿">
       <figcaption><b>原版课件图（12 讲 p.18 · 同卡混跑干扰）：</b><code>R1</code> 原本稳稳地每步吐一个蓝块（Decode）；一旦新插进来 <code>R2, R3, R4</code> 三个宽大的青色长 Prefill 块，<code>R1</code> 的吐字间隔立刻被硬生生拉出巨大空白（红括号 <em>Longer token gaps</em>）！</figcaption>
     </figure>
 
@@ -146,7 +151,7 @@
     <p><strong>第二台手术——PD 分离（Prefill–Decode Disaggregation）：</strong>干脆把集群物理切成两拨专用实例——<strong>Prefill Instance</strong> 专攻吃算力的首字预填充，<strong>Decode Instance</strong> 专攻吃带宽的逐词生成，两边独立扩缩容、各自挑最顺手的并行策略，彻底断绝跨阶段干扰！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_pd_arch.png" alt="PD 分离架构：独立 Prefill 实例算完将 KV Cache 传给 Decode 实例">
+      <img loading="lazy" width="1938" height="1096" src="figs/slides/l12_pd_arch.png" alt="PD 分离架构：独立 Prefill 实例算完将 KV Cache 传给 Decode 实例">
       <figcaption><b>原版课件图（12 讲 p.22 · PD 分离架构）：</b>Controller 先把请求派给专用 Prefill 集群；算完首字后，经高速网络将 Prompt KV Cache 一次性移交给专用 Decode 集群接力吐字。</figcaption>
     </figure>
 
@@ -217,7 +222,7 @@
     <p><strong>第三台手术——AF 分离（Attention–FFN Disaggregation）：</strong>干脆把 Decode 池内部也拆成两拨机器——左边放 $M$ 组只存 Attention 权重和 KV Cache 的 <strong>Attention 实例</strong>，右边放 $N$ 组按专家并行存权重的 <strong>Expert FFN 机器</strong>，中间用超低延迟 M2N 网络相连，甚至可以给两边配完全不同型号的异构芯片！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_af_arch.png" alt="AF 分离架构：M 组 Attention 实例与 N 组 Expert FFN 实例通过 M2N 低延迟通信连接">
+      <img loading="lazy" width="2040" height="1205" src="figs/slides/l12_af_arch.png" alt="AF 分离架构：M 组 Attention 实例与 N 组 Expert FFN 实例通过 M2N 低延迟通信连接">
       <figcaption><b>原版课件图（12 讲 p.32 · AF 分离 M2N 架构）：</b>左侧复制 $M$ 份 Attention 实例专管 KV，右侧用 $N$ 路专家并行专管专家参数，两者按层交换路由激活。</figcaption>
     </figure>
 
@@ -226,7 +231,7 @@
     <p>怎么把这高频通信藏起来？答案是<strong>微批次乒乓流水线（Ping-Pong Pipeline）</strong>：把活跃解码请求切成 $m = 4$ 个微批次（下图中 $1_1, 2_1, 3_1, 4_1$ 表示第 1 层的 4 个微批次）交替在 Attention 和 Expert 之间来回打乒乓球——当 Expert 在算微批次 $1_1$ 时，网络正在传 $2_1$，Attention 同时在算 $3_1$！进入稳态后，单步耗时完全由较慢的计算单元 $\max\{T_a, T_e\}$ 决定，通信延迟 $T_c$ 被严严实实压在底下！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_af_pingpong.png" alt="Attention 与 Expert 之间的微批次乒乓流水线">
+      <img loading="lazy" width="1821" height="1150" src="figs/slides/l12_af_pingpong.png" alt="Attention 与 Expert 之间的微批次乒乓流水线">
       <figcaption><b>原版课件图（12 讲 p.33 · 乒乓微批次流水线）：</b>4 个微批次在 Attention、A2E 传输、Expert、E2A 传输四条轨道上无缝交错（红箭头标示第 1 层结果回传驱动第 2 层），稳态几乎零气泡。</figcaption>
     </figure>
 
@@ -237,7 +242,7 @@
     <p><strong>EaaS（专家即服务）</strong>把右侧的专家集群彻底服务化：左侧变成独立的 <strong>Attention Clients</strong>，右侧变成可随时弹性扩缩、甚至能给热门专家动态多开副本（图中虚线框 <code>Expert f ... Expert c</code>）的 <strong>Scalable MoE Servers</strong>，中间改用<strong>无通信组异步点对点通信（Group-free Async P2P，如单边 RDMA Write）</strong>直连！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_eaas.png" alt="标准共享通信组 EP vs 解耦式 EaaS 无通信组异步 P2P">
+      <img loading="lazy" width="2059" height="1025" src="figs/slides/l12_eaas.png" alt="标准共享通信组 EP vs 解耦式 EaaS 无通信组异步 P2P">
       <figcaption><b>原版课件图（12 讲 p.34 · 标准 EP vs EaaS 专家服务化）：</b>左图 (a) 用两道全局 <code>All-to-All</code> 栅栏把全部机器锁死；右图 (b) 用无组异步 P2P 彻底解耦客户端与可弹性扩容的专家服务器。</figcaption>
     </figure>
 
@@ -254,7 +259,7 @@
     <p>考试和面试极喜欢把 PD 分离和 AF 分离放在一起对比——记住这句口诀就不会混：<strong>PD 是「大包低频 · 吃带宽」，AF 是「小包超高频 · 吃延迟」</strong>。</p>
 
     <figure>
-      <img src="figs/l12-pd-vs-af-boundary.svg" alt="PD 分离边界与 AF 分离边界通信对象、频率及权衡对比图">
+      <img loading="lazy" width="760" height="390" src="figs/l12-pd-vs-af-boundary.svg" alt="PD 分离边界与 AF 分离边界通信对象、频率及权衡对比图">
       <figcaption><b>原理图解：</b>PD 在阶段交接处搬运一次几十到几百 MB 的 Prompt KV；AF 在 Decode 阶段每步每层往返微小路由激活，全靠微批次乒乓流水与异步 P2P 藏住微秒级延迟。</figcaption>
     </figure>
 
@@ -278,7 +283,7 @@
     <p><strong>第四台手术——前缀缓存（Prefix Cache）：</strong>借助第 08 讲 PagedAttention 的「物理块」思想，把已经算好的前缀 KV 块留在显存池里。新请求带着相同开头进来时，<strong>连 1 次矩阵乘都不用重算，直接把自己的逻辑块指针指向现成的物理块</strong>（引用计数加 1）！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_prefix_blocks.png" alt="前缀缓存块共享与输出分叉后的私有物理块分配">
+      <img loading="lazy" width="2142" height="1209" src="figs/slides/l12_prefix_blocks.png" alt="前缀缓存块共享与输出分叉后的私有物理块分配">
       <figcaption><b>原版课件图（12 讲 p.40 · 共享前缀块与私有分叉块）：</b>提示词 <code>"Choose an integer value between 1 and 6"</code> 共 8 词，块大小 <code>4</code>。Request 1 与 Request 2 零拷贝共享物理 <code>block 7</code> 和 <code>block 1</code>；一旦分别采样出不同的 <code>"1"</code> 和 <code>"4"</code>，各自申请私有物理块 <code>block 2</code> 与 <code>block 4</code> 继续往后写，互不打扰！</figcaption>
     </figure>
 
@@ -287,7 +292,7 @@
     <p>初学者看到块复用，常常会冒出一个直觉：「如果两段长文档只有中间第 2 块改了一个字，第 1 块和第 3 块文字都一模一样，那能不能把第 1 块和第 3 块都复用，只重算第 2 块？」——<strong>绝对不行！这是大模型的因果注意力铁律！</strong></p>
 
     <figure>
-      <img src="figs/l12-prefix-cache-match.svg" alt="前缀缓存严格从头连续匹配与链式前缀哈希断链原理图">
+      <img loading="lazy" width="760" height="452" src="figs/l12-prefix-cache-match.svg" alt="前缀缓存严格从头连续匹配与链式前缀哈希断链原理图">
       <figcaption><b>原理图解（对应课件 12 讲 p.41 原题）：</b>请求 B 仅把第 8 个词从 <code>h</code> 改为 <code>X</code>，虽然后面第 3 块文字仍是 <code>ijkl</code>，但因为多层因果自注意力会混合第 8 个词，第 3 块的真实 KV 数值早已面目全非！</figcaption>
     </figure>
 
@@ -308,7 +313,7 @@
     <p>单张显卡的显存（VRAM）终究太贵太小，存不下几万条历史会话的前缀 KV。于是 <strong>Mooncake</strong> 把视野放到了整个集群——把所有服务器里大把闲置的 <strong>CPU 内存（DRAM）和本地 SSD</strong> 联合池化，建成横跨全集群的 <strong>Mooncake Store（分布式 KV 缓存池）</strong>，再由左侧全局大脑 <strong>Conductor</strong> 统一指挥：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l12_mooncake.png" alt="Mooncake 以 KV Cache 为中心的分布式推理架构">
+      <img loading="lazy" width="1823" height="1228" src="figs/slides/l12_mooncake.png" alt="Mooncake 以 KV Cache 为中心的分布式推理架构">
       <figcaption><b>原版课件图（12 讲 p.42 · Mooncake 架构）：</b>中间层把全集群 CPU/DRAM/SSD 池化成 Mooncake Store，上下分别对接专用 Prefill 池和 Decoding 池，由左侧 Conductor 以 KV 位置为核心调度。</figcaption>
     </figure>
 
@@ -371,6 +376,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

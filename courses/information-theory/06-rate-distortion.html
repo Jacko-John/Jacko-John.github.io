@@ -6,6 +6,11 @@
 <title>06 率失真与信息瓶颈</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -114,7 +119,7 @@
     </div>
 
     <figure>
-      <img src="figs/rate-distortion.svg" alt="高斯源的率失真曲线：R(D) 随允许失真 D 单调下降，曲线右上方为可达区">
+      <img loading="lazy" width="620" height="370" src="figs/rate-distortion.svg" alt="高斯源的率失真曲线：R(D) 随允许失真 D 单调下降，曲线右上方为可达区">
       <figcaption>高斯源（$\sigma^2=1$）在平方误差下的 $R(D)=\frac12\log_2(\sigma^2/D)$ 曲线。阴影区域位于曲线<strong>右上方</strong>（$R\ge R(D)$），表示可达区；左下方为不可达区。当 $D\ge D_{\max}=\sigma^2$ 时 $R(D)=0$，不传输信息而恒定输出均值 0 即可满足失真要求。</figcaption>
     </figure>
 
@@ -325,6 +330,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=6103faa1"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

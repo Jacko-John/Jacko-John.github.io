@@ -6,6 +6,11 @@
 <title>02 熵、条件熵、互信息</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -103,7 +108,7 @@
     $$h(p)=-p\log_2 p-(1-p)\log_2(1-p)$$
 
     <figure>
-      <img src="figs/entropy-hb.svg" alt="二元熵函数曲线">
+      <img loading="lazy" width="620" height="360" src="figs/entropy-hb.svg" alt="二元熵函数曲线">
       <figcaption>二元熵 $h(p)$：在 $p=0.5$ 取最大值 1 bit，两端趋于 0，整体是凹函数。注意 $h(0.1)=h(0.9)\approx0.469$。</figcaption>
     </figure>
 
@@ -142,7 +147,7 @@
     <p>把 $H(X)$、$H(Y)$ 画成两个圆，所有度量就都变成了面积。这张图能救你一命：遇到不会推的等式，先在图上画出来。</p>
 
     <figure>
-      <img src="figs/info-diagram.svg" alt="信息图：H(X)、H(Y)、互信息与条件熵的关系">
+      <img loading="lazy" width="640" height="410" src="figs/info-diagram.svg" alt="信息图：H(X)、H(Y)、互信息与条件熵的关系">
       <figcaption>二元信息图。左月牙是 $H(X|Y)$，中间交集是 $I(X;Y)$，右月牙是 $H(Y|X)$，两圆并集是 $H(X,Y)$。两变量时各区域都非负；扩展到三变量时，中心三交区 $I(X;Y;Z)$ 可以为负，不能简单当成普通面积。</figcaption>
     </figure>
 
@@ -280,6 +285,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=6103faa1"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

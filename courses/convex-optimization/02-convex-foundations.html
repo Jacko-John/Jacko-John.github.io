@@ -6,6 +6,11 @@
 <title>02 凸集、凸函数与为什么凸“简单”（第 1 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -38,7 +43,7 @@
     $$f\bigl(\theta x + (1-\theta)y\bigr) \le \theta f(x) + (1-\theta)f(y),\qquad \forall x,y \in \dom f,\;\theta \in [0,1].$$
 
     <figure>
-      <img class="no-zoom" src="figs/convex-set-vs-epigraph.svg" alt="凸集与非凸集对比以及凸函数的割线、切线和上镜图">
+      <img loading="lazy" width="740" height="290" class="no-zoom" src="figs/convex-set-vs-epigraph.svg" alt="凸集与非凸集对比以及凸函数的割线、切线和上镜图">
       <figcaption><strong>图 1 · 凸分析的几何母图。</strong>左：凸集内任意两点连线不越界，非凸集则会“抄近道”穿出集合；右：凸函数的割线总在曲线上方、切线总在曲线下方（一阶全局下界），其上方区域 $\operatorname{epi}(f)$ 恰是一个凸集。</figcaption>
     </figure>
 
@@ -95,6 +100,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

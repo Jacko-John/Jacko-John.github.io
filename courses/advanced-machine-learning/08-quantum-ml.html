@@ -6,6 +6,11 @@
 <title>08 模块八：量子机器学习</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -76,7 +81,7 @@
     </div>
 
     <figure>
-      <img src="figs/08-quantum-circuit-qnn.svg" alt="贝尔态量子线路与变分量子线路混合训练闭环">
+      <img loading="lazy" width="740" height="295" src="figs/08-quantum-circuit-qnn.svg" alt="贝尔态量子线路与变分量子线路混合训练闭环">
       <figcaption>左：最经典的单比特 $H$ 门接双比特 $\mathrm{CNOT}$ 线路，先制造叠加再建立纠缠，生成贝尔态 $|\Phi^+\rangle$；右：变分量子线路（QNN / VQE）在量子处理器执行前向采样、在经典计算机计算损失与更新参数的混合闭环。</figcaption>
     </figure>
 
@@ -208,7 +213,7 @@
     <p>测量出经典伴随式 $s$ 后，译码器（Decoder）必须在量子比特退相干之前迅速推断最可能发生的错误并给出恢复操作。在实时容错量子计算中，评价译码器主要看两大核心指标：<strong>逻辑错误率（Logical Error Rate, LER，越低越准）</strong>与<strong>译码时延（Decoding Latency，必须低于硬件微秒级相干周期，否则错误堆积导致系统崩溃）</strong>。</p>
 
     <figure>
-      <img src="figs/08-qec-css-decoder.svg" alt="CSS 量子纠错伴随式测量与传统译码器、神经网络译码器对比">
+      <img loading="lazy" width="740" height="290" src="figs/08-qec-css-decoder.svg" alt="CSS 量子纠错伴随式测量与传统译码器、神经网络译码器对比">
       <figcaption>CSS 码提取经典伴随式后交由译码器推断恢复操作：传统图论译码器依赖独立噪声简化假设但扩展性强；神经网络译码器能从数据中学习复杂关联噪声以降低逻辑错误率，但须权衡模型体量带来的时延与大码距训练成本。</figcaption>
     </figure>
 
@@ -274,6 +279,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

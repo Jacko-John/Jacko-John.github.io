@@ -6,6 +6,11 @@
 <title>04 模块四：变分自编码器（VAE）与生成对抗网络（GAN）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -95,7 +100,7 @@
     <p>容易验证：该 $z$ 的均值仍是 $\mu$、协方差仍是 $\diag(\sigma^2)$，与原分布完全同分布；但梯度现在可以直接穿过 $z$ 回传：$\dfrac{\partial z_j}{\partial \mu_j}=1$，$\dfrac{\partial z_j}{\partial \sigma_j}=\epsilon_j$。</p>
 
     <figure>
-      <img src="figs/04-vae-reparam.svg" alt="VAE 重参数化采样与反向传播梯度通路图">
+      <img loading="lazy" width="740" height="285" src="figs/04-vae-reparam.svg" alt="VAE 重参数化采样与反向传播梯度通路图">
       <figcaption>重参数化把随机噪声 $\epsilon\sim\mathcal{N}(0,I)$ 移到计算图侧枝，主干 $z=\mu+\sigma\odot\epsilon$ 对 $\mu,\sigma$ 完全可微，红色虚线箭头标示了畅通的梯度回传路径。</figcaption>
     </figure>
 
@@ -182,7 +187,7 @@
     <p>其中第二个等号是 Kantorovich–Rubinstein 对偶形式，$f$ 被称为<strong>评论家（Critic）</strong>，需满足 1-Lipschitz 连续约束（$|f(x_1)-f(x_2)|\le \|x_1-x_2\|$，不再需要末尾 sigmoid）。</p>
 
     <figure>
-      <img src="figs/04-js-vs-w1.svg" alt="支撑集不相交时 JS 散度与 Wasserstein-1 距离对比图">
+      <img loading="lazy" width="720" height="305" src="figs/04-js-vs-w1.svg" alt="支撑集不相交时 JS 散度与 Wasserstein-1 距离对比图">
       <figcaption>经典平行线段反例：$P_0$ 均匀分布在 $(0,y)$，$P_\theta$ 均匀分布在 $(\theta,y)$（$y\in[0,1]$）。只要 $\theta\ne 0$，两分布零重叠，$D_{\mathrm{JS}}(P_0\|P_\theta)=\ln 2$ 呈阶跃不可导、梯度为零；而 $W_1(P_0,P_\theta)=|\theta|$ 处处连续，且对 $\theta\ne 0$ 给出恒定非零梯度 $\pm 1$。</figcaption>
     </figure>
 
@@ -234,6 +239,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

@@ -6,6 +6,11 @@
 <title>01 模块一：机器学习基础</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -136,7 +141,7 @@
     <p>训练集上的平均损失称为<strong>训练误差（经验风险）</strong>，测试集上的平均损失称为<strong>测试误差（泛化风险估计）</strong>，两者之差 $E_{\text{test}}-E_{\text{train}}$ 称为<strong>泛化差距（Generalization Gap）</strong>。随着模型容量增大或训练轮数增加，两者的典型走势如下：</p>
 
     <figure>
-      <img src="figs/01-bias-variance-overfit.svg" alt="模型复杂度与训练误差、测试误差变化曲线">
+      <img loading="lazy" width="680" height="320" src="figs/01-bias-variance-overfit.svg" alt="模型复杂度与训练误差、测试误差变化曲线">
       <figcaption>随着模型复杂度提高，训练误差单调下降，而测试误差先降后升，呈 U 形曲线。最佳泛化点位于测试误差谷底；越过谷底继续提高复杂度，模型开始拟合训练集特有噪声，泛化差距拉大。</figcaption>
     </figure>
 
@@ -186,7 +191,7 @@
     <p>学习率 $\eta_t$ 决定了步幅与稳定性：<strong>$\eta_t$ 过小</strong>时单步下降极慢、耗时过多；<strong>$\eta_t$ 过大</strong>时会跨过极小值谷底，导致损失剧烈震荡甚至发散（例如对二次函数 $L(\omega)=\frac{1}{2}a\omega^2$，一步更新为 $\omega_{t+1}=(1-\eta a)\omega_t$，一旦 $\eta\gt 2/a$ 就有 $|1-\eta a|\gt 1$，必然发散）。</p>
 
     <figure>
-      <img src="figs/01-gd-step.svg" alt="梯度下降二元等高线更新与一维学习率对比">
+      <img loading="lazy" width="700" height="320" src="figs/01-gd-step.svg" alt="梯度下降二元等高线更新与一维学习率对比">
       <figcaption>左：例 2 在 $L(\omega_1,\omega_2)=(\omega_1-3)^2+2(\omega_2+1)^2$ 上的精确两步梯度下降轨迹，每步垂直于等高线向谷底推进；右：学习率适中与过大的典型行为对比。</figcaption>
     </figure>
 
@@ -251,6 +256,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=e4065581"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

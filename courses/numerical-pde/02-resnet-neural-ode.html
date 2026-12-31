@@ -6,6 +6,11 @@
 <title>02 残差网络、神经微分方程与最优控制（Lect.04b–c）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -42,7 +47,7 @@
     <p>这就是<strong>神经微分方程（Neural ODE）</strong>：离散的层号 $\ell$ 变成了连续时间 $t \in [0, 1]$，层间权重序列 $\{w_\ell\}$ 变成了随时间变化的控制函数 $w(t)$，网络输出就是状态轨迹的终值 $x(1)$！</p>
 
     <figure>
-      <img class="no-zoom" src="figs/resnet-neural-ode.svg" alt="ResNet 与 Neural ODE 及伴随方程对偶图">
+      <img loading="lazy" width="740" height="286" class="no-zoom" src="figs/resnet-neural-ode.svg" alt="ResNet 与 Neural ODE 及伴随方程对偶图">
       <figcaption><strong>图 1 · 离散 ResNet 与连续 Neural ODE 的对偶关系。</strong>上行：离散残差网络每层做一次向前 Euler 推演；下行：取步长 $h = 1/L \to 0$ 得到连续前向 ODE，而它的梯度反传对应一条从 $t=1$ 倒积分回 $t=0$ 的<strong>伴随 ODE</strong>。</figcaption>
     </figure>
 
@@ -157,6 +162,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=8d04ef74"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

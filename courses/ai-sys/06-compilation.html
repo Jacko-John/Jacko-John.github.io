@@ -6,6 +6,11 @@
 <title>06 机器学习编译与算子生成</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -48,14 +53,14 @@
     <p>这样一来，每新增一个新模型算子只需接入前端，每新增一款新芯片只需写一个后端，工程复杂度瞬间从 <strong>$M \times N$ 暴降到 $M + N$</strong>！</p>
 
     <figure>
-      <img src="figs/l06-m-times-n-lowering.svg" alt="手写算子库 M 乘 N 组合爆炸对比分层 IR 降级 M 加 N 原理图">
+      <img loading="lazy" width="760" height="392" src="figs/l06-m-times-n-lowering.svg" alt="手写算子库 M 乘 N 组合爆炸对比分层 IR 降级 M 加 N 原理图">
       <figcaption><b>原理图解：</b>左侧手写算子库每增一种新算子或新芯片都要全量适配；右侧通过 <code>Graph IR → Tensor IR → Target Code</code> 分层降级，把模型前端与硬件后端彻底解耦。</figcaption>
     </figure>
 
     <p>在真实工业界编译器（例如 <strong>TVM v0.20 的 <code>IRModule</code> / <code>@I.ir_module</code></strong>）里，高层数据流图和底层循环代码甚至可以直接住在同一个模块里：高层用 <strong><code>Relax</code>（<code>@R.function</code>）</strong> 描绘整张模型拓扑，底层用 <strong><code>TIR</code>（<code>@T.prim_func</code>）</strong> 写清显式多重循环和数组缓冲，中间用一条 <code>R.call_tir</code> 无缝桥接。先在图级把相邻的 <code>@Linear</code> 和 <code>@ReLU</code> 合二为一，再降级露出显式循环做循环融合，直接消灭中间缓冲区！</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l06_irmodule_lowering.png" alt="TVM IRModule 将图级融合后的 Linear_ReLU 降级展开显式循环与缓冲区原版图">
+      <img loading="lazy" width="2382" height="1159" src="figs/slides/l06_irmodule_lowering.png" alt="TVM IRModule 将图级融合后的 Linear_ReLU 降级展开显式循环与缓冲区原版图">
       <figcaption><b>原版课件图（06 讲 p.19 · <code>IRModule</code> 分层降级）：</b>左侧 <code>@Model</code> 调用融合后的图函数 <code>@Linear_ReLU</code>；经蓝色箭头降级（Lowering）后，右侧 <code>@Linear_ReLU</code> 完整暴露出底层的三重循环与缓冲区读写，交给下一阶段优化。</figcaption>
     </figure>
 
@@ -109,7 +114,7 @@
     <p>比如下图中，张量 <code>A</code> 只活在 <code>[1, 2]</code>，第 2 步用完就「死亡」了；张量 <code>C</code> 到第 3 步才诞生（活在 <code>[3, 4]</code>），于是 <code>A</code> 和 <code>C</code> 完美共享同一块物理缓冲槽；只有横跨 <code>[2, 4]</code> 的 <code>B</code> 与两者都相交，需要独占第二块缓冲槽——3 个 16 MiB 的张量总共只需 <strong>32 MiB</strong> 物理显存，凭空省下三分之一！</p>
 
     <figure>
-      <img src="figs/l06-fusion-and-liveness.svg" alt="图级算子融合流量对比与非重叠生命周期静态内存复用原理图">
+      <img loading="lazy" width="760" height="476" src="figs/l06-fusion-and-liveness.svg" alt="图级算子融合流量对比与非重叠生命周期静态内存复用原理图">
       <figcaption><b>原理图解（整合课件 p.23–27）：</b>上半部分展示 <code>ReLU(a*x+b)</code> 从 24 MiB 压至 8 MiB 及多消费者 12 MiB 边界；下半部分展示 <code>A [1,2]</code> 与 <code>C [3,4]</code> 寿命错开后共用物理缓冲槽 0，峰值显存从 48 MiB 压至 32 MiB。</figcaption>
     </figure>
 
@@ -257,7 +262,7 @@ def matmul_cutile(A, B, C, K_tiles: int):
       <summary>看懂 <code>Event Tensor</code> 原论文伪代码：<code>ij -&gt; i</code> 与 <code>i -&gt; i</code> 如何写进图依赖（课件 p.52）</summary>
       <p>左侧 <code>@device_func</code> 定义了每个块真正怎么算（<code>partial_sum</code> 沿列切 4 块先各自求和，<code>final_sum</code> 把 4 块部分和汇总）；右侧 <code>@graph_func</code> 创建了初值为 <code>4</code> 的计数器张量 <code>E = ETensor((n,), wait_count=4)</code>，用 <code>out_edges={E: "ij-&gt;i"}</code> 和 <code>in_edges={E: "i-&gt;i"}</code> 把行级细粒度同步清晰地声明在了图上，彻底摆脱全芯片大屏障：</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l06_event_tensor.png" alt="Event Tensor 论文伪代码显式表达细粒度分块计数依赖原版图">
+        <img loading="lazy" width="2115" height="1204" src="figs/slides/l06_event_tensor.png" alt="Event Tensor 论文伪代码显式表达细粒度分块计数依赖原版图">
         <figcaption><b>原版课件图（06 讲 p.52 · Event Tensor 论文伪代码）：</b>某一行 $i$ 的 4 个分块 <code>(i, 0..3)</code> 全部完成后，<code>E[i]</code> 从 4 减至 0，立刻放行该行的 <code>final_sum(i)</code>，无需等待其他行。</figcaption>
       </figure>
     </details>
@@ -279,7 +284,7 @@ def matmul_cutile(A, B, C, K_tiles: int):
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l06_cake_loop.png" alt="CAKE 内核演化与编译器框架双循环协同演化原版论文图">
+      <img loading="lazy" width="2094" height="1204" src="figs/slides/l06_cake_loop.png" alt="CAKE 内核演化与编译器框架双循环协同演化原版论文图">
       <figcaption><b>原版课件图（06 讲 p.60 · CAKE 论文 Figure 1）：</b>左侧 (a) 是传统只改内核的单循环；右侧 (b) 展示 CAKE 的蓝色内循环（搜内核）与橙色外循环（补齐能力缺口、升级 IR 与静态检查器）如何经由共享评估框架协同演化。</figcaption>
     </figure>
 
@@ -339,6 +344,7 @@ def matmul_cutile(A, B, C, K_tiles: int):
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

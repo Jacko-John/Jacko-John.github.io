@@ -6,6 +6,11 @@
 <title>06 SGD 精确矩、临界批量与非凸预算（第 2 讲）</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -57,14 +62,14 @@
     <p>一眼看清<strong>线性缩放法则（Linear Scaling Law）</strong>为什么有效又何时失效：保持 $\eta / B$ 恒定就能守住同一块噪声地板，并把所需步数压低 $B$ 倍——但前提是 $\eta$ 没撞上稳定天花板 $2/\lambda_{\max}$ 且 $B$ 没超过<strong>临界批量大小 $B_{\text{crit}}$</strong>！</p>
 
     <figure>
-      <img class="no-zoom" src="figs/sgd-critical-batch.svg" alt="临界批量大小的双曲线权衡：步数 vs 总算力">
+      <img loading="lazy" width="700" height="306" class="no-zoom" src="figs/sgd-critical-batch.svg" alt="临界批量大小的双曲线权衡：步数 vs 总算力">
       <figcaption><strong>图 1 · 临界批量 $B_{\text{crit}}$ 的双曲线帕累托前沿。</strong>步数 $S(B)/S_{\min} = 1 + B_{\text{crit}}/B$ 随 $B$ 增大迅速饱和，而总样本计算量 $E(B)/E_{\min} = 1 + B/B_{\text{crit}}$ 线性飙升。在拐点 $B = B_{\text{crit}}$ 处，步数与算力恰各为理论最小值的 $2$ 倍。</figcaption>
     </figure>
 
     <p>在真实高维网络中（McCandlish et al., 2018），局部 Hessian 加权把梯度的<strong>噪声尺度（Gradient Noise Scale）</strong>统一定义为：</p>
     $$B_{\text{noise}} = \frac{\tr(H\Sigma)}{g^\top H g}, \qquad \frac{B_{\text{simple}}}{B_{\text{simple}} + B_{\text{noise}}} \text{ 决定并行效率}.$$
     <figure>
-      <img src="figs/slides/l06_critical_batch.png" alt="McCandlish et al. 2018 梯度噪声尺度与实测临界批量跨 7 个数量级吻合">
+      <img loading="lazy" width="2009" height="1403" src="figs/slides/l06_critical_batch.png" alt="McCandlish et al. 2018 梯度噪声尺度与实测临界批量跨 7 个数量级吻合">
       <figcaption><strong>图 2 · 跨 7 个数量级的实证核验（<code>KKT与梯度递降.pdf</code> p35，引自 McCandlish et al. 2018）。</strong>从 MNIST、CIFAR10、ImageNet 到 Billion Word LSTM 与 Dota 5v5，简单噪声尺度 $B_{\text{noise}}$ 精准预测了实测临界批量 $B_{\text{crit}}$。</figcaption>
     </figure>
 
@@ -78,7 +83,7 @@
     </ul>
 
     <figure>
-      <img src="figs/slides/l06_sgd_temp.png" alt="Smith et al. 2018 衰减学习率与增大批量的训练曲线重合实验">
+      <img loading="lazy" width="2986" height="1138" src="figs/slides/l06_sgd_temp.png" alt="Smith et al. 2018 衰减学习率与增大批量的训练曲线重合实验">
       <figcaption><strong>图 3 · 退火对偶性实验（<code>KKT与梯度递降.pdf</code> p40，引自 Smith et al. 2018）。</strong>(a) 按 epoch 计，“衰减学习率”“混合”与“增大批量”三条训练曲线几乎完全重合；(b) 按参数更新步数计，大批量显著压低了串行更新总步数（约 8 万步降至约 3 万步）。</figcaption>
     </figure>
 
@@ -95,6 +100,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=81421a3e"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

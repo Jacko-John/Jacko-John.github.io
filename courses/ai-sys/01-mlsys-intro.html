@@ -6,6 +6,11 @@
 <title>01 深度学习与机器学习系统全景</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -128,7 +133,7 @@
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l01_decoder_transformer.png" alt="现代 Decoder-only 自回归 Transformer 标准架构图">
+      <img loading="lazy" width="2036" height="1167" src="figs/slides/l01_decoder_transformer.png" alt="现代 Decoder-only 自回归 Transformer 标准架构图">
       <figcaption><b>原版课件图（01 讲 p.22）：</b>左侧是重复堆叠的单个 Transformer Block（注意力子块 + 前馈子块，各带一条残差旁路）；右侧是顶层输出头，把最后一层的向量投影到词表大小，给出下一个词的概率分布 $p(x_{t+1}\mid x_1,\dots,x_t)$。</figcaption>
     </figure>
 
@@ -144,7 +149,7 @@
     </ul>
 
     <figure>
-      <img src="figs/l01-prefill-vs-decode.svg" alt="Prefill 预填充与 Decode 解码两阶段对比示意图">
+      <img loading="lazy" width="760" height="350" src="figs/l01-prefill-vs-decode.svg" alt="Prefill 预填充与 Decode 解码两阶段对比示意图">
       <figcaption><b>原理图解：</b>Prefill 是一次性吃进整段提问的「大矩阵乘」（算力受限），Decode 是每步只喂 1 个新词却要重读全部权重与历史 KV Cache 的「矩阵乘向量」（显存带宽受限）。</figcaption>
     </figure>
 
@@ -157,7 +162,7 @@
     <p>在 DeepSeek-V3 等现代 MoE 设计里，还会把专家分成两组：左边几个<strong>共享专家（Shared Experts）</strong>对所有词永远开启，兜底语法和通用常识；右边大批<strong>路由专家（Routed Experts）</strong>按需点名激活。</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l01_deepseek_moe.png" alt="DeepSeekMoE 常驻共享专家加 Top-K 路由专家架构图">
+      <img loading="lazy" width="2121" height="1179" src="figs/slides/l01_deepseek_moe.png" alt="DeepSeekMoE 常驻共享专家加 Top-K 路由专家架构图">
       <figcaption><b>原版课件图（01 讲 p.35）：</b>左图展示 MoE 替换了原 Transformer 中的 FFN 层；右图展示单个词的向量 $u_t$ 同时经过橙色常驻共享专家，以及经 Router 选中的少数几个蓝色路由专家（其余未连线的蓝色专家本次直接跳过），最后加权求和输出。</figcaption>
     </figure>
 
@@ -177,7 +182,7 @@
       </ul>
       <p>这些缩写现在只需要知道<strong>「它们都是为了砍 KV Cache 和加速推理而生的」</strong>，完全不用死记，第 <a href="07-llm-arch.html">07 讲</a> 会一个个从零推导。</p>
       <figure class="slide-fig">
-        <img src="figs/slides/l01_deepseek_v4.png" alt="DeepSeek-V4 混合稀疏压缩注意力与多残差流架构图">
+        <img loading="lazy" width="1892" height="1179" src="figs/slides/l01_deepseek_v4.png" alt="DeepSeek-V4 混合稀疏压缩注意力与多残差流架构图">
         <figcaption><b>原版课件图（01 讲 p.32 · DeepSeek-V4 宏观架构）：</b>仅作全景预览，核心结构细节将在第 07 讲展开。</figcaption>
       </figure>
     </details>
@@ -187,7 +192,7 @@
     <p>把上面提到的所有问题收拾整齐，整个机器学习系统（MLSys）就像一栋四层楼，每一层各管一摊事，刚好严丝合缝地对应我们这门课接下来的全部章节：</p>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l01_mlsys_stack.png" alt="机器学习系统四层全局架构栈">
+      <img loading="lazy" width="1562" height="1201" src="figs/slides/l01_mlsys_stack.png" alt="机器学习系统四层全局架构栈">
       <figcaption><b>原版课件图（01 讲 p.37）：</b>最顶层是你写的 ML 模型，最底层是 NVIDIA GPU、华为昇腾 NPU 和手机等真实硬件，中间由四层系统软件打通。</figcaption>
     </figure>
 
@@ -228,7 +233,7 @@ y = torch.relu(u)   # 第 2 步：负数置零 max(u, 0)</code></pre>
     <p><strong>算子融合（Operator Fusion）</strong>做的事情非常直白：把两步合成一个 GPU 内核，读一次 <code>x, b</code> 进来，趁热在芯片内部极快的寄存器里直接算完 <code>max(x[i] + b[i], 0)</code>，直接写出 <code>y</code>。数学运算一次没少，但显存搬运量从 $5N$ 直接砍到 $3N$（省掉 40% 流量），还少了一次内核启动开销！</p>
 
     <figure>
-      <img src="figs/l01-fusion-hbm.svg" alt="未融合逐行执行与算子融合的显存读写次数对比图">
+      <img loading="lazy" width="760" height="370" src="figs/l01-fusion-hbm.svg" alt="未融合逐行执行与算子融合的显存读写次数对比图">
       <figcaption><b>原理图解：</b>对于计算极轻的逐元素操作，瓶颈在显存读写带宽而非算术次数；融合砍掉了中间结果 <code>u</code> 落盘显存再读回的冤枉路。</figcaption>
     </figure>
 
@@ -252,7 +257,7 @@ y = torch.relu(u)   # 第 2 步：负数置零 max(u, 0)</code></pre>
     </ol>
 
     <figure class="slide-fig">
-      <img src="figs/slides/l01_torch_compile.png" alt="torch.compile 三阶段编译流水线架构图">
+      <img loading="lazy" width="2106" height="1167" src="figs/slides/l01_torch_compile.png" alt="torch.compile 三阶段编译流水线架构图">
       <figcaption><b>原版课件图（01 讲 p.43）：</b>Python 代码依次流经 TorchDynamo（抓图与守卫）→ AOTAutograd（展开前反向图）→ TorchInductor（生成可执行融合内核）。</figcaption>
     </figure>
 
@@ -344,6 +349,7 @@ def broken_step(x: torch.Tensor, w: torch.Tensor) -&gt; torch.Tensor:
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=9c2b1eaa"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>

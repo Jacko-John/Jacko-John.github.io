@@ -6,6 +6,11 @@
 <title>04 数值积分与数值微分</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" as="style" href="../_assets/base.css">
+<link rel="preload" as="style" href="../_assets/reader.css">
+<link rel="preload" as="style" href="../_assets/lab.css">
+<link rel="icon" href="../_assets/mark.svg">
+<script src="../_assets/site.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -76,7 +81,7 @@
     </ul>
 
     <figure>
-      <img src="figs/trapezoid-bow.svg" alt="梯形公式与 Simpson 抛物线近似">
+      <img loading="lazy" width="509" height="237" src="figs/trapezoid-bow.svg" alt="梯形公式与 Simpson 抛物线近似">
       <figcaption>以 $f(x)=\dfrac{1}{1+x}$ 在 $[0,1]$ 上为例。左：用直线（弦）近似，面积就是一块梯形；右：改用过三点的抛物线，贴合度大幅提高，它比梯形多出的正是中间那片抛物线弓形。</figcaption>
     </figure>
 
@@ -688,6 +693,7 @@
 
 <script src="assets/katex/katex.min.js"></script>
 <script src="assets/katex/contrib/auto-render.min.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=31c09f39"></script>
+<script src="../_assets/reader.js"></script>
 </body>
 </html>
