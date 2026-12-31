@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="assets/home.css" />
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar home-bar">
     <a class="topbar-brand" href="./">Jacko John</a>
     <nav class="topbar-nav" aria-label="主导航">
       <a class="btn" href="research/">论文调研</a>
@@ -53,13 +53,23 @@
             <span class="badge badge-teal">持续更新</span>
             <span class="card-path">/courses/</span>
           </div>
-          <h3>课程讲义与核心推导</h3>
+          <h3>课程讲义与交互实验</h3>
           <p>
-            按学科主线整理的课堂精学讲义、架构图逐框拆解与公式推导笔记，支持章节直达、双轨速通与考前速查。
+            按章节阅读人工智能、数学与科学计算的讲义和推导。在实验室里旋转三维波场、调节弹簧阻尼，或观察梯度下降的轨迹。
           </p>
           <div class="card-footer">
             <span id="courses-stats" class="stat-text">课堂讲义 · 架构精解</span>
-            <a class="btn btn-primary" href="courses/">进入栏目 →</a>
+            <div class="course-actions">
+              <a class="experiment-link" href="courses/#experiment">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <ellipse cx="12" cy="12" rx="12" ry="4.5" transform="rotate(45 12 12)"/>
+                  <ellipse cx="12" cy="12" rx="12" ry="4.5" transform="rotate(-45 12 12)"/>
+                  <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+                </svg>
+                交互实验室
+              </a>
+              <a class="btn btn-primary" href="courses/">课程目录 →</a>
+            </div>
           </div>
         </article>
       </div>

@@ -295,6 +295,37 @@ a:hover {
   color: var(--text-faint);
 }
 
+.course-actions,
+.experiment-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.course-actions .btn-primary {
+  color: var(--surface);
+}
+
+.card-footer:has(.course-actions) {
+  container-type: inline-size;
+}
+
+@container (max-width: 318px) {
+  .course-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+.experiment-link {
+  gap: 5px;
+  min-height: 36px;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .recent-list {
   display: flex;
   flex-direction: column;
@@ -419,5 +450,46 @@ a:hover {
   .section-card,
   .recent-item {
     padding: 16px;
+  }
+}
+
+@media (max-width: 460px) {
+  .home-bar .topbar-brand {
+    white-space: nowrap;
+  }
+
+  .home-bar .topbar-nav {
+    gap: 3px;
+  }
+
+  .home-bar .topbar-nav .btn {
+    padding: 0 clamp(2px, 1.6vw - 3px, 5px);
+    min-height: 40px;
+    background: transparent;
+    border: 0;
+  }
+
+  .home-bar .topbar-nav .btn:hover {
+    color: var(--accent);
+  }
+
+  .home-bar .topbar-nav #theme-toggle {
+    justify-content: center;
+    gap: 0;
+    width: 36px;
+    font-size: 0;
+  }
+
+  #theme-toggle::before {
+    content: "☾";
+    font-size: 20px;
+  }
+
+  [data-theme="dark"] #theme-toggle::before {
+    content: "☀";
+  }
+
+  .course-actions {
+    gap: 10px;
   }
 }
