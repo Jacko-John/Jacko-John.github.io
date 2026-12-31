@@ -21,5 +21,58 @@
         "systems"
       ]
     }
+  ],
+  "search": [
+    {
+      "title": "GPU Megakernel 原理与论文调研",
+      "href": "topics/gpu-megakernel/survey.html",
+      "kind": "topic",
+      "keywords": "从 GPU 车间类比和 Llama-1B 单步解码账本出发，逐层拆解 MegaKernel 四大微架构机制、600 µs 瓶颈迁移、十七年演进因果、2025–2026 四大技术路线，以及 2026 年底的四次反证与工程选型矩阵。 gpu megakernel systems"
+    },
+    {
+      "title": "1. 先把问题算明白：为什么推理时 GPU 一直在“等”？",
+      "href": "topics/gpu-megakernel/survey.html#primer",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "2. 拆开 MegaKernel：一次启动跑完整模型，要解决哪四个问题？",
+      "href": "topics/gpu-megakernel/survey.html#machine",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "3. 600 微秒的真实账本：瓶颈为什么搬家了？",
+      "href": "topics/gpu-megakernel/survey.html#ledger",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "4. 十七年演进：同一套想法，为什么在光追里“有害”、在深度学习里却暴涨 30 倍？",
+      "href": "topics/gpu-megakernel/survey.html#history",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "5. 2025–2026 四大技术路线：各自在攻克什么工程死结？",
+      "href": "topics/gpu-megakernel/survey.html#routes",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "6. 2026 下半年的四次冷静纠偏：边界在哪，还能怎么选？",
+      "href": "topics/gpu-megakernel/survey.html#limits",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "7. 带走的五条判断、进阶上手路线与一手资料",
+      "href": "topics/gpu-megakernel/survey.html#guide",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "附录 A：术语速查",
+      "href": "topics/gpu-megakernel/survey.html#glossary",
+      "context": "GPU Megakernel 原理与论文调研"
+    },
+    {
+      "title": "附录 B：底本物理页码速查",
+      "href": "topics/gpu-megakernel/survey.html#source-map",
+      "context": "GPU Megakernel 原理与论文调研"
+    }
   ]
 }

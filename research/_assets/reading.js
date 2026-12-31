@@ -1,170 +1,104 @@
-/* Papers Workspace — Shared Reading Behavior (file:// safe, zero dependencies) */
-(function () {
+/* Local reading and the public export use the same DOM and original SVGs. */
+(() => {
   "use strict";
-
-  var STORAGE_KEY = "papers-workspace-theme";
-
-  function readSavedTheme() {
-    try {
-      return window.localStorage.getItem(STORAGE_KEY);
-    } catch (_err) {
-      return null;
-    }
-  }
-
-  function saveTheme(theme) {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
-    } catch (_err) {
-      /* Ignore storage restriction on strict file:// origins */
-    }
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute("data-theme", theme);
-    var btn = document.getElementById("theme-toggle");
-    if (btn) {
-      btn.textContent = theme === "dark" ? "☀ 浅色" : "☾ 深色";
-      btn.setAttribute("aria-label", theme === "dark" ? "切换浅色模式" : "切换深色模式");
-    }
-  }
-
-  function initTheme() {
-    var saved = readSavedTheme();
-    var prefersDark =
-      window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    applyTheme(saved || (prefersDark ? "dark" : "light"));
-
-    var btn = document.getElementById("theme-toggle");
-    if (btn) {
-      btn.addEventListener("click", function () {
-        var current = document.documentElement.getAttribute("data-theme") || "light";
-        var next = current === "dark" ? "light" : "dark";
-        applyTheme(next);
-        saveTheme(next);
-      });
-    }
-  }
-
-  function buildToc() {
-    var tocList = document.getElementById("toc-list");
-    var article = document.querySelector(".article");
-    if (!tocList || !article) return;
-
-    var aside = tocList.closest(".toc");
-    var headings = article.querySelectorAll("h2, h3");
-    if (headings.length === 0) {
-      if (aside) aside.style.display = "none";
-      return;
-    }
-
-    var links = [];
-    var h2Count = 0;
-    headings.forEach(function (heading, index) {
-      if (!heading.id) {
-        heading.id = "sec-" + (index + 1);
-      }
-      if (heading.tagName === "H2") {
-        h2Count += 1;
-      }
-      var li = document.createElement("li");
-      li.className = heading.tagName === "H3" ? "toc-h3" : "toc-h2";
-
-      var a = document.createElement("a");
-      a.href = "#" + heading.id;
-      a.textContent = heading.textContent.trim();
-      li.appendChild(a);
-      tocList.appendChild(li);
-      links.push({ id: heading.id, el: a });
+  Site.setup();
+  const article = document.querySelector(".article");
+  // MathJax SVGs already have a spoken description on their parent.
+  article.querySelectorAll('.math-display[aria-label] > svg').forEach(svg => svg.setAttribute("aria-hidden", "true"));
+  const sidebar = document.querySelector(".toc");
+  const list = document.getElementById("toc-list");
+  const headings = [...article.querySelectorAll("h2, h3")];
+  const anchors = headings.map((heading, index) => {
+    if (!heading.id) heading.id = "sec-" + (index + 1);
+    const li = document.createElement("li");
+    li.className = "toc-" + heading.localName;
+    const link = document.createElement("a");
+    link.href = "#" + heading.id;
+    link.textContent = heading.textContent.trim();
+    li.append(link);
+    list.append(li);
+    return link;
+  });
+  if (anchors.length) {
+    sidebar.querySelector(".toc-heading").textContent = "本页目录";
+    Site.readerMenu(sidebar, "本页目录", () => {
+      const current = list.querySelector("[aria-current]");
+      if (current) list.scrollTop = current.offsetTop - list.clientHeight * .4;
     });
+    Site.progress(article, headings, anchors);
+  } else sidebar.hidden = true;
 
-    /* Mobile / tablet collapsible TOC so first screen stays focused on the article */
-    if (aside) {
-      var headingEl = aside.querySelector(".toc-heading");
-      var mq = window.matchMedia ? window.matchMedia("(max-width: 1024px)") : null;
-      var toggleBtn = document.createElement("button");
-      toggleBtn.type = "button";
-      toggleBtn.className = "toc-toggle";
-      toggleBtn.setAttribute("aria-controls", "toc-list");
-
-      var labelSpan = document.createElement("span");
-      labelSpan.textContent = "目录" + (h2Count > 0 ? "（" + h2Count + " 节）" : "");
-      var caretSpan = document.createElement("span");
-      caretSpan.className = "toc-caret";
-      caretSpan.setAttribute("aria-hidden", "true");
-      toggleBtn.appendChild(labelSpan);
-      toggleBtn.appendChild(caretSpan);
-
-      if (headingEl) {
-        headingEl.parentNode.replaceChild(toggleBtn, headingEl);
-      } else {
-        aside.insertBefore(toggleBtn, tocList);
-      }
-
-      function setExpanded(open) {
-        aside.classList.toggle("is-open", open);
-        toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-        caretSpan.textContent = open ? "收起 ▴" : "展开 ▾";
-      }
-
-      function syncViewport() {
-        var isCompact = mq ? mq.matches : window.innerWidth <= 1024;
-        aside.classList.toggle("toc-compact", isCompact);
-        if (!isCompact) {
-          setExpanded(true);
-        } else {
-          setExpanded(false);
-        }
-      }
-
-      toggleBtn.addEventListener("click", function () {
-        if (!aside.classList.contains("toc-compact")) return;
-        setExpanded(!aside.classList.contains("is-open"));
-      });
-
-      tocList.addEventListener("click", function (ev) {
-        if (!aside.classList.contains("toc-compact")) return;
-        if (ev.target && ev.target.closest("a")) {
-          setExpanded(false);
-        }
-      });
-
-      if (mq) {
-        if (typeof mq.addEventListener === "function") {
-          mq.addEventListener("change", syncViewport);
-        } else if (typeof mq.addListener === "function") {
-          mq.addListener(syncViewport);
-        }
-      }
-      syncViewport();
-    }
-
-    if (!("IntersectionObserver" in window)) return;
-
-    var observer = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          links.forEach(function (item) {
-            item.el.classList.toggle("active", item.id === entry.target.id);
-          });
-        });
-      },
-      { rootMargin: "-72px 0px -70% 0px", threshold: 0 }
-    );
-
-    headings.forEach(function (heading) {
-      observer.observe(heading);
-    });
+  function overlay(svg, type) {
+    const shape = document.createElementNS(svg.namespaceURI, type);
+    shape.classList.add("diagram-playhead");
+    shape.setAttribute("aria-hidden", "true");
+    svg.append(shape);
+    return shape;
   }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      initTheme();
-      buildToc();
+  // Read panel and connector geometry from the figure, never from CSS pixels.
+  function schedule(svg) {
+    const markers = [...svg.querySelectorAll(".s-panel")].map(panel => {
+      const bounds = panel.getBBox();
+      const marker = overlay(svg, "path");
+      marker.setAttribute("d", "M-5 0h10L0 7Z M0 7v" + (bounds.height - 7));
+      marker.setAttribute("fill", "var(--red)");
+      marker.setAttribute("stroke", "var(--red)");
+      marker.setAttribute("stroke-width", "1.6");
+      return { marker, bounds };
     });
-  } else {
-    initTheme();
-    buildToc();
+    return phase => {
+      for (const { marker, bounds } of markers) {
+        const x = bounds.x + 12 + phase * (bounds.width - 24);
+        marker.setAttribute("transform", "translate(" + x + " " + bounds.y + ")");
+      }
+    };
+  }
+  function transfer(svg) {
+    const paths = [...svg.querySelectorAll(".s-arrow")].map(route => {
+      const dot = overlay(svg, "circle");
+      dot.setAttribute("r", "4");
+      dot.setAttribute("stroke", "var(--paper)");
+      dot.setAttribute("fill", "var(--red)");
+      return { route, dot, length: route.getTotalLength() };
+    });
+    return phase => {
+      for (const { route, dot, length } of paths) {
+        const point = route.getPointAtLength(phase * length);
+        dot.setAttribute("cx", point.x);
+        dot.setAttribute("cy", point.y);
+      }
+    };
+  }
+  for (const svg of article.querySelectorAll("svg[data-motion]")) {
+    const isSchedule = svg.dataset.motion === "schedule";
+    const title = isSchedule ? "调度时间线" : "数据流向";
+    const step = isSchedule ? schedule(svg) : transfer(svg);
+    const controls = document.createElement("div");
+    controls.className = "diagram-tools";
+    const toggle = document.createElement("button");
+    toggle.className = "icon-btn";
+    const timeline = document.createElement("input");
+    timeline.type = "range";
+    timeline.max = "1000";
+    timeline.setAttribute("aria-label", title + "示意进度");
+    controls.append(toggle, timeline, title + "示意");
+    svg.closest(".figure-scroll").after(controls);
+
+    let phase = 0;
+    function render(value) {
+      phase = value;
+      timeline.value = Math.round(phase * 1000);
+      timeline.setAttribute("aria-valuetext", Math.round(phase * 100) + "%");
+      step(phase);
+    }
+    const player = Site.player(toggle, title, (el, time, dt) => {
+      render((phase + dt / (isSchedule ? 12 : 2.8)) % 1);
+    }, 24);
+    player.observe(svg);
+    timeline.oninput = () => {
+      player.pause();
+      render(timeline.valueAsNumber / 1000);
+    };
+    render(0);
   }
 })();

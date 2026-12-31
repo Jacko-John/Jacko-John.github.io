@@ -4,14 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GPU MegaKernel 原理精讲与论文全景调研</title>
-  <link rel="stylesheet" href="../../_assets/reading.css" />
+  <link rel="icon" href="../../_assets/mark.svg">
+  <script src="../../_assets/site.js"></script>
+  <link rel="stylesheet" href="../../_assets/reading.css">
   <style>
     :root {
-      --mk-blue: #3b82f6;
-      --mk-amber: #f59e0b;
-      --mk-teal: #14b8a6;
-      --mk-rose: #f43f5e;
-      --mk-violet: #8b5cf6;
+      --mk-blue: #2d7595;
+      --mk-amber: #de8835;
+      --mk-teal: #289384;
+      --mk-rose: #c85c39;
+      --mk-violet: #8b73a1;
       --mk-gray: #a8a29e;
     }
 
@@ -23,7 +25,7 @@
     /* Concept primer cards (4-card GPU analogy grid) */
     .primer-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
       gap: 12px;
       margin: 16px 0 20px;
     }
@@ -45,7 +47,7 @@
       margin-bottom: 4px;
     }
 
-    .primer-card strong {
+    .primer-card > strong {
       display: block;
       font-size: 14.5px;
       color: var(--text);
@@ -67,7 +69,8 @@
       margin: 18px 0 12px;
     }
 
-    .path-card {
+    .article .path-card:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--text) }
+    .article .path-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -77,6 +80,7 @@
       line-height: 1.55;
     }
 
+    .path-card strong::after { content: " ↗"; color: var(--red) }
     .path-card strong {
       display: block;
       color: var(--text);
@@ -540,13 +544,13 @@
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" data-home="../../../index.html">
     <div class="topbar-left">
-      <a class="btn" href="../../index.html">← 总索引</a>
+      <a class="back-research" href="../../index.html">← 论文调研</a>
       <span class="topbar-title">专题 · GPU MegaKernel 原理精讲</span>
     </div>
     <div class="topbar-right">
-      <button id="theme-toggle" class="btn" type="button">☾ 深色</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题"></button>
     </div>
   </header>
 
@@ -574,18 +578,18 @@
       </section>
 
       <div class="reading-paths">
-        <div class="path-card">
+        <a class="path-card" href="#primer">
           <strong>第一次接触 GPU 底层</strong>
           从第 1 节“车间类比”顺序读到第 3 节，跟着 Llama-1B 单步生成的例子把账算清。
-        </div>
-        <div class="path-card">
+        </a>
+        <a class="path-card" href="#history">
           <strong>关心论文全景与路线</strong>
           重点看第 4 节（十七年因果）与第 5 节（手工、编译、MoE、Agent 四大路线怎么破局）。
-        </div>
-        <div class="path-card">
+        </a>
+        <a class="path-card" href="#limits">
           <strong>要做推理/训练选型</strong>
           直奔第 6 节：批大小交叉点推导、TMA 带宽饱和真相、四范式选型矩阵。
-        </div>
+        </a>
       </div>
 
       <!-- ================================================================ -->
@@ -701,20 +705,20 @@
 
       <div class="figure-box">
         <div class="figure-scroll figure-scroll-wide">
-          <svg viewBox="0 0 860 470" role="img" aria-labelledby="fig1-title fig1-desc">
+          <svg data-motion="schedule" viewBox="0 0 860 470" role="img" aria-labelledby="fig1-title fig1-desc">
             <title id="fig1-title">传统单算子、PDL 与持久化 MegaKernel 的时间线对比</title>
             <desc id="fig1-desc">以 4 个 SM 跑 4 个算子 A、B、C、D 示意。传统模式下 A 有 6 个块，尾波只剩 2 个，2 个 SM 空转，且必须等 A 全退场才启动 B；PDL 允许 B 提前占用空出的 SM 做预热，但仍不能读 A 的数据；持久 MegaKernel 只发 4 个常驻块，A 算完一块就用原子计数器放行 B 的对应块。</desc>
 
             <!-- Legend -->
-            <rect x="116" y="10" width="12" height="12" fill="#3b82f6" rx="3" />
+            <rect x="116" y="10" width="12" height="12" fill="#2d7595" rx="3" />
             <text x="134" y="21" class="s-small">A 归一化</text>
-            <rect x="214" y="10" width="12" height="12" fill="#14b8a6" rx="3" />
+            <rect x="214" y="10" width="12" height="12" fill="#289384" rx="3" />
             <text x="232" y="21" class="s-small">B QKV 投影</text>
-            <rect x="330" y="10" width="12" height="12" fill="#8b5cf6" rx="3" />
+            <rect x="330" y="10" width="12" height="12" fill="#8b73a1" rx="3" />
             <text x="348" y="21" class="s-small">C 注意力</text>
-            <rect x="428" y="10" width="12" height="12" fill="#f59e0b" rx="3" />
+            <rect x="428" y="10" width="12" height="12" fill="#de8835" rx="3" />
             <text x="446" y="21" class="s-small">D MLP</text>
-            <rect x="516" y="10" width="12" height="12" fill="#d6d3d1" rx="3" />
+            <rect x="516" y="10" width="12" height="12" fill="#aebcbe" rx="3" />
             <text x="534" y="21" class="s-small">SM 空转</text>
             <text x="626" y="21" class="s-tiny">纵轴 = 4 条 SM 产线（示意） · 横轴 = 时间 →</text>
 
@@ -726,78 +730,78 @@
             <text x="106" y="100" class="s-tiny" text-anchor="end">SM2</text>
             <text x="106" y="118" class="s-tiny" text-anchor="end">SM3</text>
             <rect x="116" y="42" width="724" height="92" class="s-panel" rx="8" />
-            <rect x="128" y="53" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="71" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="89" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="107" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="314" y="53" width="78" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="314" y="71" width="78" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="314" y="89" width="78" height="13" fill="#d6d3d1" rx="3" />
-            <rect x="314" y="107" width="78" height="13" fill="#d6d3d1" rx="3" />
+            <rect x="128" y="53" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="71" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="89" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="107" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="314" y="53" width="78" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="314" y="71" width="78" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="314" y="89" width="78" height="13" fill="#aebcbe" rx="3" />
+            <rect x="314" y="107" width="78" height="13" fill="#aebcbe" rx="3" />
             <text x="353" y="109" class="s-tiny" text-anchor="middle" style="fill:#44403c">尾波空转</text>
             <line x1="402" y1="45" x2="402" y2="132" class="s-dash" />
-            <rect x="414" y="53" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="414" y="71" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="414" y="89" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="414" y="107" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="570" y="53" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="570" y="71" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="570" y="89" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="570" y="107" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="686" y="53" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="686" y="71" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="686" y="89" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="686" y="107" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
+            <rect x="414" y="53" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="414" y="71" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="414" y="89" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="414" y="107" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="570" y="53" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="570" y="71" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="570" y="89" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="570" y="107" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="686" y="53" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="686" y="71" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="686" y="89" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="686" y="107" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
             <text x="116" y="152" class="s-small">硬边界：A 尾波只剩 2 块，SM2/SM3 空转；A 全部退场且清台后，B 才能启动。</text>
 
             <!-- Panel 2: PDL -->
             <text x="12" y="226" class="s-text">② 硬件 PDL</text>
             <text x="12" y="244" class="s-small">依赖提前热身</text>
             <rect x="116" y="182" width="724" height="92" class="s-panel" rx="8" />
-            <rect x="128" y="193" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="211" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="229" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="247" width="180" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="314" y="193" width="78" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="314" y="211" width="78" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="314" y="229" width="78" height="13" fill="#14b8a6" opacity="0.32" stroke="#0f766e" stroke-dasharray="3 2" rx="3" />
-            <rect x="314" y="247" width="78" height="13" fill="#14b8a6" opacity="0.32" stroke="#0f766e" stroke-dasharray="3 2" rx="3" />
-            <text x="353" y="249" class="s-tiny" text-anchor="middle" style="fill:#0f766e">B 预热</text>
+            <rect x="128" y="193" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="211" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="229" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="247" width="180" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="314" y="193" width="78" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="314" y="211" width="78" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="314" y="229" width="78" height="13" fill="#289384" opacity="0.32" stroke="#0f766e" stroke-dasharray="3 2" rx="3" />
+            <rect x="314" y="247" width="78" height="13" fill="#289384" opacity="0.32" stroke="#0f766e" stroke-dasharray="3 2" rx="3" />
+            <text x="353" y="249" class="s-tiny" text-anchor="middle" style="fill:var(--teal)">B 预热</text>
             <line x1="402" y1="185" x2="402" y2="272" class="s-dash" />
-            <rect x="408" y="193" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="408" y="211" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="408" y="229" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="408" y="247" width="142" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="558" y="193" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="558" y="211" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="558" y="229" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="558" y="247" width="102" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="668" y="193" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="668" y="211" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="668" y="229" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="668" y="247" width="140" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
+            <rect x="408" y="193" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="408" y="211" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="408" y="229" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="408" y="247" width="142" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="558" y="193" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="558" y="211" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="558" y="229" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="558" y="247" width="102" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="668" y="193" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="668" y="211" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="668" y="229" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="668" y="247" width="140" height="13" fill="#de8835" opacity="0.85" rx="3" />
             <text x="116" y="292" class="s-small">半开放边界：B 提前挤进空 SM 做无关加载并隐藏启动开销，但仍要等 A 写完才能消费数据。</text>
 
             <!-- Panel 3: MegaKernel -->
             <text x="12" y="366" class="s-text">③ 持久大核</text>
             <text x="12" y="384" class="s-small">MegaKernel</text>
             <rect x="116" y="322" width="724" height="92" class="s-panel" rx="8" />
-            <rect x="128" y="333" width="176" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="351" width="176" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="369" width="176" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="128" y="387" width="176" height="13" fill="#3b82f6" opacity="0.85" rx="3" />
-            <rect x="308" y="333" width="152" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="308" y="351" width="152" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="308" y="369" width="152" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="308" y="387" width="152" height="13" fill="#14b8a6" opacity="0.85" rx="3" />
-            <rect x="464" y="333" width="128" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="464" y="351" width="128" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="464" y="369" width="128" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="464" y="387" width="128" height="13" fill="#8b5cf6" opacity="0.82" rx="3" />
-            <rect x="596" y="333" width="156" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="596" y="351" width="156" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="596" y="369" width="156" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
-            <rect x="596" y="387" width="156" height="13" fill="#f59e0b" opacity="0.85" rx="3" />
+            <rect x="128" y="333" width="176" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="351" width="176" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="369" width="176" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="128" y="387" width="176" height="13" fill="#2d7595" opacity="0.85" rx="3" />
+            <rect x="308" y="333" width="152" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="308" y="351" width="152" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="308" y="369" width="152" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="308" y="387" width="152" height="13" fill="#289384" opacity="0.85" rx="3" />
+            <rect x="464" y="333" width="128" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="464" y="351" width="128" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="464" y="369" width="128" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="464" y="387" width="128" height="13" fill="#8b73a1" opacity="0.82" rx="3" />
+            <rect x="596" y="333" width="156" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="596" y="351" width="156" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="596" y="369" width="156" height="13" fill="#de8835" opacity="0.85" rx="3" />
+            <rect x="596" y="387" width="156" height="13" fill="#de8835" opacity="0.85" rx="3" />
             <line x1="306" y1="325" x2="306" y2="412" class="s-dash" />
             <line x1="462" y1="325" x2="462" y2="412" class="s-dash" />
             <line x1="594" y1="325" x2="594" y2="412" class="s-dash" />
@@ -871,7 +875,7 @@
 
       <div class="figure-box">
         <div class="figure-scroll figure-scroll-wide">
-          <svg viewBox="0 0 860 330" role="img" aria-labelledby="fig2-title fig2-desc">
+          <svg data-motion="transfer" viewBox="0 0 860 330" role="img" aria-labelledby="fig2-title fig2-desc">
             <title id="fig2-title">单个 SM 内的持久内核数据流</title>
             <desc id="fig2-desc">HBM 的权重经 TMA 搬运工异步装入 13 页 16 KiB SMEM 托盘池；计算工用张量核心计算并把激活写出到全局缓冲，同时递增原子计数器通知下游 SM 抢跑；解释器主循环把释放的空页分配给下一条指令预取。</desc>
             <defs>
@@ -901,15 +905,15 @@
               <rect x="334" y="122" width="32" height="18" fill="#60a5fa" opacity="0.85" rx="3" />
               <rect x="372" y="122" width="32" height="18" fill="#60a5fa" opacity="0.85" rx="3" />
               <rect x="410" y="122" width="32" height="18" fill="#60a5fa" opacity="0.85" rx="3" />
-              <rect x="448" y="122" width="32" height="18" fill="#d6d3d1" rx="3" />
+              <rect x="448" y="122" width="32" height="18" fill="#aebcbe" rx="3" />
               <rect x="334" y="146" width="32" height="18" fill="#60a5fa" opacity="0.85" rx="3" />
               <rect x="372" y="146" width="32" height="18" fill="#60a5fa" opacity="0.85" rx="3" />
-              <rect x="410" y="146" width="32" height="18" fill="#d6d3d1" rx="3" />
-              <rect x="448" y="146" width="32" height="18" fill="#d6d3d1" rx="3" />
-              <rect x="334" y="170" width="32" height="18" fill="#14b8a6" opacity="0.75" rx="3" />
-              <rect x="372" y="170" width="32" height="18" fill="#d6d3d1" rx="3" />
-              <rect x="410" y="170" width="32" height="18" fill="#d6d3d1" rx="3" />
-              <rect x="448" y="170" width="32" height="18" fill="#d6d3d1" rx="3" />
+              <rect x="410" y="146" width="32" height="18" fill="#aebcbe" rx="3" />
+              <rect x="448" y="146" width="32" height="18" fill="#aebcbe" rx="3" />
+              <rect x="334" y="170" width="32" height="18" fill="#289384" opacity="0.75" rx="3" />
+              <rect x="372" y="170" width="32" height="18" fill="#aebcbe" rx="3" />
+              <rect x="410" y="170" width="32" height="18" fill="#aebcbe" rx="3" />
+              <rect x="448" y="170" width="32" height="18" fill="#aebcbe" rx="3" />
             </g>
             <text x="414" y="207" class="s-small" text-anchor="middle">13 × 16 KiB（蓝=在用 · 绿=预取）</text>
 
